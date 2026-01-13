@@ -4,6 +4,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.hilt)
     alias(libs.plugins.ksp)
+    kotlin("plugin.serialization") version "2.2.0"
 }
 
 android {
@@ -60,5 +61,12 @@ dependencies {
 
     implementation(libs.androidx.navigation.compose)
     implementation(libs.hilt.andriod)
+    implementation(libs.hilt.navigation)
     ksp(libs.hilt.compiler)
+
+    implementation(libs.kotlinx.serialization.json)
+    implementation(libs.androidx.datastore.preferences)
+
+    implementation(libs.extended.icon)
+
 }

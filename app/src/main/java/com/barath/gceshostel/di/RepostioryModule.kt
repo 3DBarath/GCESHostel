@@ -1,0 +1,20 @@
+package com.barath.gceshostel.di
+
+import com.barath.gceshostel.data.repository.AuthRepositoryImpl
+import com.barath.gceshostel.domain.repository.AuthRepository
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+import javax.inject.Singleton
+
+@InstallIn(SingletonComponent::class)
+@Module
+object RepostioryModule {
+
+    @Singleton
+    @Provides
+    fun provideAuthRepository(): AuthRepository {
+        return AuthRepositoryImpl()
+    }
+}

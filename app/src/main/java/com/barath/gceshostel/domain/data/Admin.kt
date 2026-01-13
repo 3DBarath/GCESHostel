@@ -1,6 +1,6 @@
-package com.barath.gceshostel.domain
+package com.barath.gceshostel.domain.data
 
-sealed class Admin(val student: Student) : Student(
+data class Admin(val student: Student, val level: AdminLevel) : Student(
     id = student.id,
     name = student.name,
     year = student.year,
@@ -11,5 +11,12 @@ sealed class Admin(val student: Student) : Student(
     override val announcementCapabilities = object : AnnouncementCapabilities {
         override val canReceive: Boolean = true
         override val canSend: Boolean = true
+        override val sendAccessControl: AnnouncementLevel = AnnouncementLevel.FULL
     }
+}
+
+enum class AdminLevel {
+    HEAD,
+    HEAD_LOWER,
+    NORMAL
 }
