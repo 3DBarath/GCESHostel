@@ -7,6 +7,7 @@ sealed class User {
     abstract val complaintCapabilities: ComplaintCapabilities
     abstract val reviewCapabilities: ReviewCap
     abstract val attendanceCap: AttendanceCap
+    abstract val tokenCap: TokenCap
 }
 
 interface AnnouncementCapabilities {
@@ -24,7 +25,10 @@ interface ReviewCap {
     val canPost: Boolean
     val canView: Boolean
 }
-
+interface TokenCap {
+    val canPost: Boolean
+    val canView: Boolean
+}
 interface AttendanceCap {
     val canPost: Boolean
     val viewLevel: AttendanceLevel

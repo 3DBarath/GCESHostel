@@ -21,4 +21,8 @@ data class Staff(override val id: String, override val name: String) : User() {
         override val canPost: Boolean = false
         override val viewLevel: AttendanceLevel = AttendanceLevel.FULL
     }
+    override val tokenCap: TokenCap = object : TokenCap{
+        override val canPost: Boolean = false
+        override val canView: Boolean = false
+    }
 }

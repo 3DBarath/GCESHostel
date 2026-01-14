@@ -25,6 +25,10 @@ open class Student(
         override val canPost: Boolean = true
         override val viewLevel: AttendanceLevel = AttendanceLevel.FULL
     }
+    override val tokenCap: TokenCap = object : TokenCap{
+        override val canPost: Boolean = true
+        override val canView: Boolean = false
+    }
 }
 
 enum class Gender {

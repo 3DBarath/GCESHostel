@@ -3,13 +3,17 @@ package com.barath.gceshostel.ui.screen
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CatchingPokemon
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Egg
+import androidx.compose.material.icons.filled.HistoryToggleOff
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -18,8 +22,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.barath.gceshostel.domain.data.Staff
-import com.barath.gceshostel.domain.data.User
+import com.barath.gceshostel.Screen
+import com.barath.gceshostel.domain.data.*
 import com.barath.gceshostel.ui.theme.GCESHostelTheme
 import com.barath.gceshostel.ui.viewmodel.HomeViewModel
 
@@ -37,14 +41,15 @@ fun HomeRoute(innerPadding: PaddingValues, viewModel: HomeViewModel = hiltViewMo
 
 @Composable
 fun HomeScreen(user: User, innerPadding: PaddingValues) {
+    val menuItems = remember(user) { getDashBoardItems(user = user) }
     Column(
         Modifier.padding(innerPadding)
     ) {
         AddReviewCard()
 
         LazyVerticalGrid(GridCells.Fixed(2)) {
-            items(4) {
-                DashboardCard()
+            items(menuItems) {
+                DashboardCard(it)
             }
         }
 
@@ -121,17 +126,34 @@ fun Review(value: Float) {
     }
 }
 
-@Composable
-fun GetDashBoardItems(user: User): List<DashboardItem> {
+
+fun getDashBoardItems(user: User): List<DashboardItem> {
     val items = mutableListOf<DashboardItem>()
 
+    if (user.attendanceCap.canPost || user.attendanceCap.viewLevel != AttendanceLevel.NONE) items.add(
+        DashboardItem(
+            "Attendance",
+            Icons.Default.HistoryToggleOff,
+            Screen.Attendance.route
+        )
+    )
 
+    if (user.complaintCapabilities.sendLevel != ComplaintType.NONE || user.complaintCapabilities.receiveLevel.isNotEmpty()) items.add(
+        DashboardItem("Complaint", Icons.Default.Build, Screen.Complaint.route)
+    )
 
+    if (user.tokenCap.canPost || user.tokenCap.canView) items.add(
+        DashboardItem(
+            "Token",
+            Icons.Default.Egg,
+            Screen.Token.route
+        )
+    )
     return items
 }
 
 @Composable
-fun DashboardCard() {
+fun DashboardCard(menuItem: DashboardItem) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -146,9 +168,9 @@ fun DashboardCard() {
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Icon(Icons.Default.CatchingPokemon, "Pokemon", Modifier.size(64.dp), tint = Color.Green)
+            Icon(menuItem.icon, menuItem.label, Modifier.size(64.dp), tint = Color.Green)
             Text(
-                "Label",
+                text = menuItem.label,
                 style = MaterialTheme.typography.labelLarge,
                 modifier = Modifier.padding(top = 8.dp)
             )
@@ -161,7 +183,29 @@ fun DashboardCard() {
 fun Prev() {
     GCESHostelTheme(darkTheme = true) {
         Scaffold {
-            HomeScreen(Staff("1", "Mani"), it)
+            HomeScreen(
+                Student(
+                    "1", "Mani",
+                    dept = "CSE",
+                    year = 3,
+                    gender = Gender.MALE,
+                    attendance = true
+                ), it
+            )
+        }
+    }
+}
+
+@Composable
+@Preview
+fun Prev2() {
+    GCESHostelTheme(darkTheme = true) {
+        Scaffold {
+            HomeScreen(
+                Staff(
+                    "1", "Mani"
+                ), it
+            )
         }
     }
 }

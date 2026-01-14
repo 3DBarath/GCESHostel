@@ -13,6 +13,10 @@ data class Admin(val student: Student, val level: AdminLevel) : Student(
         override val canSend: Boolean = true
         override val sendAccessControl: AnnouncementLevel = AnnouncementLevel.FULL
     }
+    override val tokenCap: TokenCap = object : TokenCap{
+        override val canView: Boolean = true
+        override val canPost: Boolean = true
+    }
 }
 
 enum class AdminLevel {
