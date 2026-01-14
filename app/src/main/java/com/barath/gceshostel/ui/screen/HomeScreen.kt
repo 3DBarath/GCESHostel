@@ -6,10 +6,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.Egg
-import androidx.compose.material.icons.filled.HistoryToggleOff
-import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -68,8 +65,7 @@ fun AddReviewCard() {
         modifier = Modifier
             .fillMaxHeight(0.25f)
             .fillMaxWidth()
-            .padding(8.dp),
-        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 8.dp, pressedElevation = (-8).dp)
+            .padding(8.dp)
     ) {
         Column(
             Modifier
@@ -141,7 +137,9 @@ fun getDashBoardItems(user: User): List<DashboardItem> {
     if (user.complaintCapabilities.sendLevel != ComplaintType.NONE || user.complaintCapabilities.receiveLevel.isNotEmpty()) items.add(
         DashboardItem("Complaint", Icons.Default.Build, Screen.Complaint.route)
     )
-
+    if (user.announcementCapabilities.canSend || user.announcementCapabilities.canReceive) items.add(
+        DashboardItem("Announcement", Icons.Default.RecordVoiceOver, Screen.Announcement.route)
+    )
     if (user.tokenCap.canPost || user.tokenCap.canView) items.add(
         DashboardItem(
             "Token",

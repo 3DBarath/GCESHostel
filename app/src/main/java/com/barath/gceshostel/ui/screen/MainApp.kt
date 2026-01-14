@@ -12,9 +12,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Reviews
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -27,12 +25,15 @@ import com.barath.gceshostel.NavGraph
 import com.barath.gceshostel.R
 import com.barath.gceshostel.Screen
 import com.barath.gceshostel.ui.viewmodel.MainViewModel
+import kotlinx.coroutines.launch
 
 @Composable
 fun MainApp() {
     val viewmodel: MainViewModel = hiltViewModel()
     val startDestination by viewmodel.startDestination.collectAsState()
     val navController = rememberNavController()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
 //    val currentRoute = navController.currentDestination?.route
     val currentBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = currentBackStackEntry?.destination?.route
@@ -49,9 +50,18 @@ fun MainApp() {
                     isVisible = currentRoute in showBottomBar,
                     currentRoute = currentRoute ?: startDestination!!,
                     onNav = { navController.navigateSingleTopTo(it) })
-            }
+            },
+            snackbarHost = { SnackbarHost(snackbarHostState) }
         ) { innerPadding ->
-            NavGraph(navController, startDestination!!, innerPadding)
+            NavGraph(
+                navController,
+                startDestination!!,
+                innerPadding,
+                onShowToast = {
+                    scope.launch {
+                        snackbarHostState.showSnackbar(message = it)
+                    }
+                })
         }
     } else {
         Box(

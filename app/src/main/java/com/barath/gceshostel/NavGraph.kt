@@ -14,21 +14,32 @@ sealed class Screen(val route: String) {
     data object Attendance : Screen("attendance")
     data object Complaint : Screen("complaint")
     data object Token : Screen("token")
+    data object Announcement : Screen("announcement")
     data object Login : Screen("login")
     data object Error : Screen("error")
 
 }
 
 @Composable
-fun NavGraph(navController: NavHostController, startDestination: String, innerPadding: PaddingValues) {
+fun NavGraph(
+    navController: NavHostController,
+    startDestination: String,
+    innerPadding: PaddingValues,
+    onShowToast: (String) -> Unit
+) {
     NavHost(navController = navController, startDestination = startDestination) {
         composable(route = Screen.Home.route) {
             HomeRoute(innerPadding = innerPadding)
         }
         composable(route = Screen.Login.route) {
-            LoginRoute(onNavHome = {
-                navController.navigate(Screen.Home.route)
-            })
+            LoginRoute(
+
+                innerPadding = innerPadding,
+                onShowToast = onShowToast,
+                onNavHome = {
+                    navController.navigate(Screen.Home.route)
+                },
+            )
         }
         composable(Screen.Error.route) {
             ErrorScreen()
@@ -45,8 +56,11 @@ fun NavGraph(navController: NavHostController, startDestination: String, innerPa
         composable(Screen.Complaint.route) {
             ComplaintScreen(innerPadding = innerPadding)
         }
-        composable(Screen.Complaint.route) {
-            ComplaintScreen(innerPadding = innerPadding)
+        composable(Screen.Token.route) {
+            TokenScreen(innerPadding = innerPadding)
+        }
+        composable(Screen.Announcement.route) {
+            AnnouncementScreen(innerPadding = innerPadding)
         }
     }
 }
