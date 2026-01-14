@@ -29,7 +29,7 @@ fun NavGraph(
 ) {
     NavHost(navController = navController, startDestination = startDestination) {
         composable(route = Screen.Home.route) {
-            HomeRoute(innerPadding = innerPadding)
+            HomeRoute(innerPadding = innerPadding, onNav = { navController.navigate(it) })
         }
         composable(route = Screen.Login.route) {
             LoginRoute(

@@ -1,8 +1,6 @@
 package com.barath.gceshostel.ui.screen
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -81,7 +79,7 @@ fun MainApp() {
 
 @Composable
 fun AppBottomBar(isVisible: Boolean, currentRoute: String, onNav: (String) -> Unit) {
-    AnimatedVisibility(visible = isVisible, enter = slideInVertically(), exit = slideOutVertically()) {
+    AnimatedVisibility(visible = isVisible) {
         NavigationBar {
             val items = listOf(
                 Triple(Screen.Home.route, "Home", Icons.Default.Home),

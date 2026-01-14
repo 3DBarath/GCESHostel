@@ -1,5 +1,6 @@
 package com.barath.gceshostel.ui.screen
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -31,13 +32,13 @@ data class DashboardItem(
 )
 
 @Composable
-fun HomeRoute(innerPadding: PaddingValues, viewModel: HomeViewModel = hiltViewModel()) {
+fun HomeRoute(innerPadding: PaddingValues, onNav: (String) -> Unit, viewModel: HomeViewModel = hiltViewModel()) {
     val user by viewModel.user.collectAsStateWithLifecycle()
-    user?.let { HomeScreen(user = it, innerPadding = innerPadding) }
+    user?.let { HomeScreen(user = it, innerPadding = innerPadding, onNav = onNav) }
 }
 
 @Composable
-fun HomeScreen(user: User, innerPadding: PaddingValues) {
+fun HomeScreen(user: User, innerPadding: PaddingValues, onNav: (String) -> Unit) {
     val menuItems = remember(user) { getDashBoardItems(user = user) }
     Column(
         Modifier.padding(innerPadding)
@@ -46,7 +47,7 @@ fun HomeScreen(user: User, innerPadding: PaddingValues) {
 
         LazyVerticalGrid(GridCells.Fixed(2)) {
             items(menuItems) {
-                DashboardCard(it)
+                DashboardCard(it, onNav = onNav)
             }
         }
 
@@ -77,7 +78,6 @@ fun AddReviewCard() {
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-
                 Text("Today's Average Food Review", style = MaterialTheme.typography.titleMedium)
                 Text("Add review", style = MaterialTheme.typography.labelMedium)
             }
@@ -151,12 +151,13 @@ fun getDashBoardItems(user: User): List<DashboardItem> {
 }
 
 @Composable
-fun DashboardCard(menuItem: DashboardItem) {
+fun DashboardCard(menuItem: DashboardItem, onNav: (String) -> Unit) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(1f)
-            .padding(24.dp),
+            .padding(24.dp)
+            .clickable(onClick = { onNav(menuItem.route) }),
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 16.dp)
@@ -188,7 +189,7 @@ fun Prev() {
                     year = 3,
                     gender = Gender.MALE,
                     attendance = true
-                ), it
+                ), it, {}
             )
         }
     }
@@ -202,7 +203,7 @@ fun Prev2() {
             HomeScreen(
                 Staff(
                     "1", "Mani"
-                ), it
+                ), it, {}
             )
         }
     }

@@ -65,7 +65,7 @@ class LoginViewModel @Inject constructor(
                 }
 
                 is Resource.Success<*> -> {
-                    onShowToast(message = result.data.toString())
+                    onShowToast(message = "Successfully Logged in")
                     _state.update { it.copy(isLoading = false, isLogged = true) }
                 }
 
