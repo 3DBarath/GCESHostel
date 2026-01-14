@@ -4,12 +4,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.StarOutline
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.LinearGradient
+import androidx.compose.ui.tooling.preview.AndroidUiModes.UI_MODE_NIGHT_YES
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -17,6 +16,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.gceshostel.domain.data.Staff
 import com.barath.gceshostel.domain.data.Student
 import com.barath.gceshostel.domain.data.User
+import com.barath.gceshostel.ui.theme.GCESHostelTheme
 import com.barath.gceshostel.ui.viewmodel.HomeViewModel
 
 @Composable
@@ -40,6 +40,7 @@ fun HomeScreen(user: User) {
                 is Staff -> {
                     Text("A staff")
                 }
+
                 is Student -> {
                     Text("Gender" + user.gender)
                 }
@@ -60,7 +61,8 @@ fun AddReviewCard() {
         modifier = Modifier
             .fillMaxHeight(0.25f)
             .fillMaxWidth()
-            .padding(8.dp), elevation = CardDefaults.elevatedCardElevation(defaultElevation = 8.dp, pressedElevation = (-8).dp)
+            .padding(8.dp),
+        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 8.dp, pressedElevation = (-8).dp)
     ) {
         Column(
             Modifier
@@ -120,5 +122,8 @@ inline fun Review(value: Float) {
 @Composable
 @Preview
 fun Prev() {
-    AddReviewCard()
+    GCESHostelTheme(darkTheme = true) {
+
+        HomeScreen(Staff("1", "Mani"))
+    }
 }
