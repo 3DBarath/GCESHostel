@@ -5,9 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
-import com.barath.gceshostel.ui.screen.ErrorScreen
-import com.barath.gceshostel.ui.screen.HomeRoute
-import com.barath.gceshostel.ui.screen.LoginRoute
+import com.barath.gceshostel.ui.screen.*
 
 sealed class Screen(val route: String) {
     data object Home : Screen("home")
@@ -19,7 +17,7 @@ sealed class Screen(val route: String) {
 }
 
 @Composable
-fun NavGraph(navController: NavHostController, startDestination: String,innerPadding: PaddingValues) {
+fun NavGraph(navController: NavHostController, startDestination: String, innerPadding: PaddingValues) {
     NavHost(navController = navController, startDestination = startDestination) {
         composable(route = Screen.Home.route) {
             HomeRoute(innerPadding = innerPadding)
@@ -31,6 +29,12 @@ fun NavGraph(navController: NavHostController, startDestination: String,innerPad
         }
         composable(Screen.Error.route) {
             ErrorScreen()
+        }
+        composable(Screen.Profile.route) {
+            ProfileScreen(innerPadding = innerPadding)
+        }
+        composable(Screen.Review.route) {
+            ReviewScreen(innerPadding = innerPadding)
         }
     }
 }

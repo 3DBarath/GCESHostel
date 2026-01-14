@@ -1,21 +1,33 @@
 package com.barath.gceshostel.ui.screen
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CatchingPokemon
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.gceshostel.domain.data.Staff
-import com.barath.gceshostel.domain.data.Student
 import com.barath.gceshostel.domain.data.User
 import com.barath.gceshostel.ui.theme.GCESHostelTheme
 import com.barath.gceshostel.ui.viewmodel.HomeViewModel
+
+data class DashboardItem(
+    val label: String,
+    val icon: ImageVector,
+    val route: String
+)
 
 @Composable
 fun HomeRoute(innerPadding: PaddingValues, viewModel: HomeViewModel = hiltViewModel()) {
@@ -30,16 +42,12 @@ fun HomeScreen(user: User, innerPadding: PaddingValues) {
     ) {
         AddReviewCard()
 
-        Text("Name:" + user.name)
-        when (user) {
-            is Staff -> {
-                Text("A staff")
-            }
-
-            is Student -> {
-                Text("Gender" + user.gender)
+        LazyVerticalGrid(GridCells.Fixed(2)) {
+            items(4) {
+                DashboardCard()
             }
         }
+
     }
 }
 
@@ -90,7 +98,7 @@ fun Review(value: Float) {
     Row {
         repeat(value.toInt()) {
             Icon(
-                Icons.Default.Star, contentDescription = "", tint = androidx.compose.ui.graphics.Color(
+                Icons.Default.Star, contentDescription = "", tint = Color(
                     red = 255,
                     green = 193,
                     blue = 7,
@@ -101,7 +109,7 @@ fun Review(value: Float) {
         var valu = value.toInt()
         while (valu < 5) {
             Icon(
-                Icons.Default.Star, contentDescription = "", tint = androidx.compose.ui.graphics.Color(
+                Icons.Default.Star, contentDescription = "", tint = Color(
                     red = 154,
                     green = 154,
                     blue = 151,
@@ -109,6 +117,41 @@ fun Review(value: Float) {
                 )
             )
             valu += 1
+        }
+    }
+}
+
+@Composable
+fun GetDashBoardItems(user: User): List<DashboardItem> {
+    val items = mutableListOf<DashboardItem>()
+
+
+
+    return items
+}
+
+@Composable
+fun DashboardCard() {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .aspectRatio(1f)
+            .padding(24.dp),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 16.dp)
+    ) {
+        Column(
+            Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Icon(Icons.Default.CatchingPokemon, "Pokemon", Modifier.size(64.dp), tint = Color.Green)
+            Text(
+                "Label",
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.padding(top = 8.dp)
+            )
         }
     }
 }

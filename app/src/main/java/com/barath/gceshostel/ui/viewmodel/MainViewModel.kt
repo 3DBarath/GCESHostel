@@ -1,7 +1,8 @@
-package com.barath.gceshostel
+package com.barath.gceshostel.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.barath.gceshostel.Screen
 import com.barath.gceshostel.data.local.SessionManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
@@ -13,5 +14,5 @@ import javax.inject.Inject
 class MainViewModel @Inject constructor(private val sessionManager: SessionManager) : ViewModel() {
     val startDestination = sessionManager.isLogged().map {
         if (it) Screen.Home.route else Screen.Login.route
-    }.stateIn(viewModelScope, started = SharingStarted.WhileSubscribed(5000), null)
+    }.stateIn(viewModelScope, started = SharingStarted.Companion.WhileSubscribed(5000), null)
 }

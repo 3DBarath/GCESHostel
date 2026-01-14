@@ -23,10 +23,10 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.barath.gceshostel.MainViewModel
 import com.barath.gceshostel.NavGraph
 import com.barath.gceshostel.R
 import com.barath.gceshostel.Screen
+import com.barath.gceshostel.ui.viewmodel.MainViewModel
 
 @Composable
 fun MainApp() {
@@ -47,7 +47,7 @@ fun MainApp() {
             bottomBar = {
                 AppBottomBar(
                     isVisible = currentRoute in showBottomBar,
-                    currentRoute = currentRoute!!,
+                    currentRoute = currentRoute ?: startDestination!!,
                     onNav = { navController.navigateSingleTopTo(it) })
             }
         ) { innerPadding ->
