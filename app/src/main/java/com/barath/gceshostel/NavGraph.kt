@@ -10,6 +10,8 @@ import com.barath.gceshostel.ui.screen.LoginRoute
 
 sealed class Screen(val route: String) {
     data object Home : Screen("home")
+    data object Profile : Screen("profile")
+    data object Review : Screen("review")
     data object Login : Screen("login")
     data object Error : Screen("error")
 

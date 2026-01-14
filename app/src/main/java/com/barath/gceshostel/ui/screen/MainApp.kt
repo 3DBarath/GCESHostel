@@ -1,16 +1,24 @@
 package com.barath.gceshostel.ui.screen
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Reviews
+import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.compose.rememberNavController
 import com.barath.gceshostel.MainViewModel
@@ -20,12 +28,11 @@ import com.barath.gceshostel.Screen
 
 @Composable
 fun MainApp() {
-
     val viewmodel: MainViewModel = hiltViewModel()
     val startDestination by viewmodel.startDestination.collectAsState()
     val navController = rememberNavController()
     if (startDestination != null) {
-        NavGraph(navController, startDestination ?: Screen.Error.route)
+        NavGraph(navController, startDestination!!)
     } else {
         Box(
             Modifier
@@ -42,3 +49,35 @@ fun MainApp() {
 }
 
 
+@Composable
+fun AppBottomBar(isVisible: Boolean, currentRoute: String, onNav: (String) -> Unit) {
+    AnimatedVisibility(visible = isVisible, enter = slideInVertically(), exit = slideOutVertically()) {
+        NavigationBar {
+            val items = listOf(
+                Triple(Screen.Home.route, "Home", Icons.Default.Home),
+                Triple(Screen.Review.route, "Review", Icons.Default.Reviews),
+                Triple(Screen.Profile.route, "Profile", Icons.Default.Person)
+            )
+            items.forEach { (screen, name, icon) ->
+                NavigationBarItem(
+                    selected = screen == currentRoute,
+                    onClick = { onNav(screen) },
+                    icon = { Icon(icon, name) },
+                    label = { Text(name, style = MaterialTheme.typography.labelMedium) },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = MaterialTheme.colorScheme.primary,
+                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                        indicatorColor = MaterialTheme.colorScheme.secondaryContainer
+                    )
+                )
+            }
+        }
+    }
+
+}
+
+@Preview
+@Composable
+private fun bottom() {
+    AppBottomBar(true, Screen.Home.route, {})
+}
