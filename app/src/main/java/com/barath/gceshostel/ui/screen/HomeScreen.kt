@@ -1,6 +1,5 @@
 package com.barath.gceshostel.ui.screen
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
@@ -19,30 +18,26 @@ import com.barath.gceshostel.ui.theme.GCESHostelTheme
 import com.barath.gceshostel.ui.viewmodel.HomeViewModel
 
 @Composable
-fun HomeRoute(viewModel: HomeViewModel = hiltViewModel()) {
+fun HomeRoute(innerPadding: PaddingValues, viewModel: HomeViewModel = hiltViewModel()) {
     val user by viewModel.user.collectAsStateWithLifecycle()
-    user?.let { HomeScreen(user = it) }
+    user?.let { HomeScreen(user = it, innerPadding = innerPadding) }
 }
 
 @Composable
-fun HomeScreen(user: User) {
-    Scaffold(
-        Modifier.background(MaterialTheme.colorScheme.background)
+fun HomeScreen(user: User, innerPadding: PaddingValues) {
+    Column(
+        Modifier.padding(innerPadding)
     ) {
-        Column(
-            Modifier.padding(it)
-        ) {
-            AddReviewCard()
+        AddReviewCard()
 
-            Text("Name:" + user.name)
-            when (user) {
-                is Staff -> {
-                    Text("A staff")
-                }
+        Text("Name:" + user.name)
+        when (user) {
+            is Staff -> {
+                Text("A staff")
+            }
 
-                is Student -> {
-                    Text("Gender" + user.gender)
-                }
+            is Student -> {
+                Text("Gender" + user.gender)
             }
         }
     }
@@ -122,7 +117,8 @@ fun Review(value: Float) {
 @Preview
 fun Prev() {
     GCESHostelTheme(darkTheme = true) {
-
-        HomeScreen(Staff("1", "Mani"))
+        Scaffold {
+            HomeScreen(Staff("1", "Mani"), it)
+        }
     }
 }

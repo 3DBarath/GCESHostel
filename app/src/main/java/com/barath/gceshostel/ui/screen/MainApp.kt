@@ -20,6 +20,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.barath.gceshostel.MainViewModel
 import com.barath.gceshostel.NavGraph
@@ -31,8 +33,26 @@ fun MainApp() {
     val viewmodel: MainViewModel = hiltViewModel()
     val startDestination by viewmodel.startDestination.collectAsState()
     val navController = rememberNavController()
+//    val currentRoute = navController.currentDestination?.route
+    val currentBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = currentBackStackEntry?.destination?.route
+    val showBottomBar = listOf(
+        Screen.Home.route,
+        Screen.Profile.route,
+        Screen.Review.route
+    )
+
     if (startDestination != null) {
-        NavGraph(navController, startDestination!!)
+        Scaffold(
+            bottomBar = {
+                AppBottomBar(
+                    isVisible = currentRoute in showBottomBar,
+                    currentRoute = currentRoute!!,
+                    onNav = { navController.navigateSingleTopTo(it) })
+            }
+        ) { innerPadding ->
+            NavGraph(navController, startDestination!!, innerPadding)
+        }
     } else {
         Box(
             Modifier
@@ -74,6 +94,16 @@ fun AppBottomBar(isVisible: Boolean, currentRoute: String, onNav: (String) -> Un
         }
     }
 
+}
+
+private fun NavHostController.navigateSingleTopTo(route: String) {
+    this.navigate(route = route) {
+        popUpTo(this@navigateSingleTopTo.graph.startDestinationId) {
+            saveState = true
+        }
+        launchSingleTop = true
+        restoreState = true
+    }
 }
 
 @Preview

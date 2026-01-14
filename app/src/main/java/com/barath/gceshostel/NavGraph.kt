@@ -1,5 +1,6 @@
 package com.barath.gceshostel
 
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -18,10 +19,10 @@ sealed class Screen(val route: String) {
 }
 
 @Composable
-fun NavGraph(navController: NavHostController, startDestination: String) {
+fun NavGraph(navController: NavHostController, startDestination: String,innerPadding: PaddingValues) {
     NavHost(navController = navController, startDestination = startDestination) {
         composable(route = Screen.Home.route) {
-            HomeRoute()
+            HomeRoute(innerPadding = innerPadding)
         }
         composable(route = Screen.Login.route) {
             LoginRoute(onNavHome = {
