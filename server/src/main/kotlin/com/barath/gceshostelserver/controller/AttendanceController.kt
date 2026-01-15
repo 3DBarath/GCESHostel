@@ -19,16 +19,16 @@ open class AttendanceController(private val userRepository: UserRepository) {
     fun updateAttendance(@RequestBody request: AttendanceRequest): ResponseEntity<MessageResponse> {
         val userOptional = userRepository.findById(request.id)
         if (userOptional.isEmpty) return ResponseEntity.status(HttpStatus.NOT_FOUND)
-            .body(MessageResponse("User not found"))
+            .body(MessageResponse(message = "User not found", success = false))
 
         val user = userOptional.get()
         if (user is StudentEntity) {
             if (user.toDomain().permission.attendanceCap.canPost) {
                 user.attendance = request.state
                 userRepository.save(user)
-                return ResponseEntity.ok(MessageResponse("Attendance updated"))
+                return ResponseEntity.ok(MessageResponse("Attendance updated", success = true))
             }
         }
-        return ResponseEntity.badRequest().body(MessageResponse("Action not Allowed"))
+        return ResponseEntity.badRequest().body(MessageResponse("Action not Allowed", success = false))
     }
 }

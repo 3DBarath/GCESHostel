@@ -1,11 +1,3 @@
-buildscript {
-    repositories {
-        mavenCentral()
-    }
-    dependencies {
-        classpath("org.apache.commons:commons-compress:1.26.1")
-    }
-}
 plugins {
     kotlin("jvm")
     kotlin("plugin.spring") version "2.2.0"
@@ -35,6 +27,7 @@ dependencies {
 //    testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
     testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    implementation("org.apache.commons:commons-compress:1.26.1")
 }
 
 kotlin {
@@ -51,16 +44,4 @@ allOpen {
 
 tasks.withType<Test> {
     useJUnitPlatform()
-}
-
-tasks.withType<org.springframework.boot.gradle.tasks.bundling.BootJar> {
-    archiveFileName.set("server.jar")
-    launchScript()
-}
-configurations.all {
-    resolutionStrategy.eachDependency {
-        if (requested.group == "org.apache.commons" && requested.name == "commons-compress") {
-            useVersion("1.26.1")
-        }
-    }
 }

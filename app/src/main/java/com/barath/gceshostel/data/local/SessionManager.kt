@@ -5,6 +5,8 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.barath.common.data.Admin
+import com.barath.common.data.Student
 import com.barath.common.data.User
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -33,6 +35,27 @@ class SessionManager @Inject constructor(private val dataStore: DataStore<Prefer
 
     fun isLogged(): Flow<Boolean> = dataStore.data.map {
         it[IS_LOGGED] ?: false
+    }
+
+    fun updateAttendance(isPresent: Boolean) {
+        dataStore.data.map {
+
+            val jsonString = it[USER_DATA]
+            if (jsonString.isNullOrEmpty()) null
+            else {
+                try {
+                    val user = json.decodeFromString<User>(jsonString)
+                    val updateUser = when (user) {
+                        is Admin -> user.copy(attendance = isPresent)
+                        is Student -> user.copy(attendance = isPresent)
+                        else -> user
+                    }
+                    saveUser(updateUser)
+                } catch (e: Exception) {
+                    e.printStackTrace()
+                }
+            }
+        }
     }
 
     fun getUser(): Flow<User?> = dataStore.data.map {
