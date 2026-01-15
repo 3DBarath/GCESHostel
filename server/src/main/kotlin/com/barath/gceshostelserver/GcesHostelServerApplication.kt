@@ -4,8 +4,8 @@ import org.springframework.boot.autoconfigure.SpringBootApplication
 import org.springframework.boot.runApplication
 
 @SpringBootApplication
-class GceshostelserverApplication
+class GcesHostelServerApplication
 
 fun main(args: Array<String>) {
-	runApplication<GceshostelserverApplication>(*args)
+    runApplication<GcesHostelServerApplication>(*args)
 }
