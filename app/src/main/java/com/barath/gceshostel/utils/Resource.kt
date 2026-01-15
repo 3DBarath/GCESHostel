@@ -1,4 +1,4 @@
-package com.barath.gceshostel.common
+package com.barath.gceshostel.utils
 
 sealed class Resource<out T> {
     data class Success<out T>(val data: T) : Resource<T>()

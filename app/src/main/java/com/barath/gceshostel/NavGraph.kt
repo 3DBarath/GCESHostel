@@ -14,6 +14,7 @@ sealed class Screen(val route: String) {
     data object Attendance : Screen("attendance")
     data object Complaint : Screen("complaint")
     data object Token : Screen("token")
+    data object Menu : Screen("menu")
     data object Announcement : Screen("announcement")
     data object Login : Screen("login")
     data object Error : Screen("error")
@@ -60,6 +61,9 @@ fun NavGraph(
         }
         composable(Screen.Token.route) {
             TokenScreen(innerPadding = innerPadding)
+        }
+        composable(Screen.Menu.route) {
+            MenuScreen(innerPadding = innerPadding)
         }
         composable(Screen.Announcement.route) {
             AnnouncementScreen(innerPadding = innerPadding)

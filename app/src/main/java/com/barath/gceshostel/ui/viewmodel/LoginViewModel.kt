@@ -2,9 +2,9 @@ package com.barath.gceshostel.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.barath.gceshostel.common.Resource
 import com.barath.gceshostel.data.local.SessionManager
 import com.barath.gceshostel.data.usecase.LoginUseCase
+import com.barath.gceshostel.utils.Resource
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow

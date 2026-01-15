@@ -22,3 +22,4 @@ dependencyResolutionManagement {
 rootProject.name = "GCES Hostel"
 include(":app")
 include(":server")
+include(":common")

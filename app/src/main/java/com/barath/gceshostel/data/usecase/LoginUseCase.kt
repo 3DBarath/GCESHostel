@@ -1,9 +1,9 @@
 package com.barath.gceshostel.data.usecase
 
-import com.barath.gceshostel.common.Resource
 import com.barath.gceshostel.data.local.SessionManager
 import com.barath.gceshostel.domain.data.User
 import com.barath.gceshostel.domain.repository.AuthRepository
+import com.barath.gceshostel.utils.Resource
 import javax.inject.Inject
 
 class LoginUseCase @Inject constructor(
@@ -23,6 +23,7 @@ class LoginUseCase @Inject constructor(
                 sessionManager.saveUser(user.data as User)
                 return Resource.Success("")
             }
+
             else -> {
                 return user
             }

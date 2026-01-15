@@ -1,5 +1,6 @@
 package com.barath.gceshostel.di
 
+import com.barath.gceshostel.data.cloud.ApiService
 import com.barath.gceshostel.data.repository.AuthRepositoryImpl
 import com.barath.gceshostel.domain.repository.AuthRepository
 import dagger.Module
@@ -14,7 +15,7 @@ object RepostioryModule {
 
     @Singleton
     @Provides
-    fun provideAuthRepository(): AuthRepository {
-        return AuthRepositoryImpl()
+    fun provideAuthRepository(apiService: ApiService): AuthRepository {
+        return AuthRepositoryImpl(apiService)
     }
 }

@@ -16,12 +16,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.barath.gceshostel.NavGraph
 import com.barath.gceshostel.R
 import com.barath.gceshostel.Screen
+import com.barath.gceshostel.domain.data.Admin
+import com.barath.gceshostel.domain.data.Staff
+import com.barath.gceshostel.domain.data.Student
+import com.barath.gceshostel.domain.data.User
 import com.barath.gceshostel.ui.viewmodel.MainViewModel
 import kotlinx.coroutines.launch
 
@@ -29,6 +34,7 @@ import kotlinx.coroutines.launch
 fun MainApp() {
     val viewmodel: MainViewModel = hiltViewModel()
     val startDestination by viewmodel.startDestination.collectAsState()
+    val user by viewmodel.user.collectAsStateWithLifecycle()
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -40,13 +46,13 @@ fun MainApp() {
         Screen.Profile.route,
         Screen.Review.route
     )
-
     if (startDestination != null) {
         Scaffold(
             bottomBar = {
                 AppBottomBar(
                     isVisible = currentRoute in showBottomBar,
                     currentRoute = currentRoute ?: startDestination!!,
+                    user = user,
                     onNav = { navController.navigateSingleTopTo(it) })
             },
             snackbarHost = { SnackbarHost(snackbarHostState) }
@@ -78,7 +84,7 @@ fun MainApp() {
 
 
 @Composable
-fun AppBottomBar(isVisible: Boolean, currentRoute: String, onNav: (String) -> Unit) {
+fun AppBottomBar(isVisible: Boolean, currentRoute: String, user: User?, onNav: (String) -> Unit) {
     AnimatedVisibility(visible = isVisible) {
         NavigationBar {
             val items = listOf(
@@ -86,22 +92,30 @@ fun AppBottomBar(isVisible: Boolean, currentRoute: String, onNav: (String) -> Un
                 Triple(Screen.Review.route, "Review", Icons.Default.Reviews),
                 Triple(Screen.Profile.route, "Profile", Icons.Default.Person)
             )
-            items.forEach { (screen, name, icon) ->
-                NavigationBarItem(
-                    selected = screen == currentRoute,
-                    onClick = { onNav(screen) },
-                    icon = { Icon(icon, name) },
-                    label = { Text(name, style = MaterialTheme.typography.labelMedium) },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = MaterialTheme.colorScheme.primary,
-                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                        indicatorColor = MaterialTheme.colorScheme.secondaryContainer
+            user.let {
+                when (it) {
+                    is Admin -> {}
+                    is Student -> {}
+                    is Staff -> {}
+                    else -> {}
+                }
+                items.forEach { (screen, name, icon) ->
+                    NavigationBarItem(
+                        selected = screen == currentRoute,
+                        onClick = { onNav(screen) },
+                        icon = { Icon(icon, name) },
+                        label = { Text(name, style = MaterialTheme.typography.labelMedium) },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = MaterialTheme.colorScheme.primary,
+                            selectedTextColor = MaterialTheme.colorScheme.primary,
+                            indicatorColor = MaterialTheme.colorScheme.secondaryContainer
+                        )
                     )
-                )
+                }
             }
         }
-    }
 
+    }
 }
 
 private fun NavHostController.navigateSingleTopTo(route: String) {
@@ -117,5 +131,8 @@ private fun NavHostController.navigateSingleTopTo(route: String) {
 @Preview
 @Composable
 private fun bottom() {
-    AppBottomBar(true, Screen.Home.route, {})
+    AppBottomBar(
+        true, Screen.Home.route, null,
+        onNav = TODO()
+    )
 }

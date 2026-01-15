@@ -42,7 +42,7 @@ android {
 }
 
 dependencies {
-
+    implementation(project(":common"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.activity.compose)
@@ -68,5 +68,8 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
 
     implementation(libs.extended.icon)
+    implementation(libs.retrofit)
+    implementation(libs.okhttp)
+    implementation(libs.retrofit.serializer)
 
 }

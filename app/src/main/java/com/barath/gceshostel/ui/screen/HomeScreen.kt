@@ -147,6 +147,7 @@ fun getDashBoardItems(user: User): List<DashboardItem> {
             Screen.Token.route
         )
     )
+    items.add(DashboardItem("Menu", Icons.Default.RestaurantMenu, Screen.Menu.route))
     return items
 }
 
