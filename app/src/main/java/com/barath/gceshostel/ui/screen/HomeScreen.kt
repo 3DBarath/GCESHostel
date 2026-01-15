@@ -1,6 +1,10 @@
 package com.barath.gceshostel.ui.screen
 
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -15,7 +19,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -66,7 +72,9 @@ fun AddReviewCard() {
         modifier = Modifier
             .fillMaxHeight(0.25f)
             .fillMaxWidth()
-            .padding(8.dp)
+            .padding(8.dp),
+        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.elevatedCardElevation(8.dp)
     ) {
         Column(
             Modifier
@@ -153,22 +161,46 @@ fun getDashBoardItems(user: User): List<DashboardItem> {
 
 @Composable
 fun DashboardCard(menuItem: DashboardItem, onNav: (String) -> Unit) {
+
+    val scale = remember { Animatable(1f) }
     Card(
         modifier = Modifier
             .fillMaxWidth()
+            .padding(16.dp)
             .aspectRatio(1f)
-            .padding(24.dp)
-            .clickable(onClick = { onNav(menuItem.route) }),
+            .graphicsLayer(scaleX = scale.value, scaleY = scale.value)
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onPress = {
+                        try {
+                            scale.animateTo(0.8f, animationSpec = tween(100))
+//                            awaitRelease()
+                        } finally {
+                            scale.animateTo(
+                                1f, animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                                    stiffness = Spring.StiffnessLow
+                                )
+                            )
+                        }
+                    },
+                    onTap = {
+                        onNav(menuItem.route)
+                    }
+                )
+            },
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 16.dp)
+        elevation = CardDefaults.cardElevation(
+            defaultElevation = 16.dp
+        )
     ) {
         Column(
             Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Icon(menuItem.icon, menuItem.label, Modifier.size(64.dp), tint = Color.Green)
+            Icon(menuItem.icon, menuItem.label, Modifier.size(64.dp), tint = MaterialTheme.colorScheme.tertiary)
             Text(
                 text = menuItem.label,
                 style = MaterialTheme.typography.labelLarge,
@@ -199,7 +231,7 @@ fun Prev() {
 @Composable
 @Preview
 fun Prev2() {
-    GCESHostelTheme(darkTheme = true) {
+    GCESHostelTheme(darkTheme = false) {
         Scaffold {
             HomeScreen(
                 Staff(

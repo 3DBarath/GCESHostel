@@ -86,7 +86,9 @@ fun MainApp() {
 @Composable
 fun AppBottomBar(isVisible: Boolean, currentRoute: String, user: User?, onNav: (String) -> Unit) {
     AnimatedVisibility(visible = isVisible) {
-        NavigationBar {
+        NavigationBar(
+            containerColor = MaterialTheme.colorScheme.surface
+        ) {
             val items = listOf(
                 Triple(Screen.Home.route, "Home", Icons.Default.Home),
                 Triple(Screen.Review.route, "Review", Icons.Default.Reviews),
@@ -130,7 +132,7 @@ private fun NavHostController.navigateSingleTopTo(route: String) {
 
 @Preview
 @Composable
-private fun bottom() {
+private fun Bottom() {
     AppBottomBar(
         true, Screen.Home.route, null,
         onNav = TODO()
