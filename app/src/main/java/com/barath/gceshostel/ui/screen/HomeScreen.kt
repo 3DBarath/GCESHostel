@@ -20,8 +20,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.barath.common.data.*
 import com.barath.gceshostel.Screen
-import com.barath.gceshostel.domain.data.*
 import com.barath.gceshostel.ui.theme.GCESHostelTheme
 import com.barath.gceshostel.ui.viewmodel.HomeViewModel
 

@@ -1,10 +1,9 @@
-package com.barath.gceshostel.domain.data
+package com.barath.common.data
 
-import androidx.compose.runtime.Immutable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-@Immutable
+
 @Serializable
 sealed class BaseStudent() : User() {
     abstract val dept: String
@@ -25,7 +24,7 @@ val baseStudentPermission = UserPermission(
     tokenCap = TokenCap(canPost = true)
 )
 
-@Immutable
+
 @Serializable
 @SerialName("student")
 data class Student(
@@ -39,7 +38,7 @@ data class Student(
     override val permission: UserPermission get() = baseStudentPermission
 }
 
-@Immutable
+
 @Serializable
 enum class Gender {
     MALE,

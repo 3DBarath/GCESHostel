@@ -1,8 +1,8 @@
 package com.barath.gceshostel.data.repository
 
+import com.barath.common.data.User
 import com.barath.common.dto.LoginRequest
 import com.barath.gceshostel.data.cloud.ApiService
-import com.barath.gceshostel.domain.data.User
 import com.barath.gceshostel.domain.repository.AuthRepository
 import com.barath.gceshostel.utils.Resource
 

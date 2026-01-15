@@ -1,6 +1,6 @@
 package com.barath.gceshostel.domain.repository
 
-import com.barath.gceshostel.domain.data.User
+import com.barath.common.data.User
 import com.barath.gceshostel.utils.Resource
 
 interface AuthRepository {

@@ -1,4 +1,4 @@
-package com.barath.gceshostelserver.data.repository
+package com.barath.gceshostelserver.repository
 
 import com.barath.gceshostelserver.data.entity.UserEntity
 import org.springframework.data.jpa.repository.JpaRepository

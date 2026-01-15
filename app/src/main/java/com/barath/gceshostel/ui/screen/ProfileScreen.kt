@@ -10,9 +10,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.barath.gceshostel.domain.data.BaseStudent
-import com.barath.gceshostel.domain.data.Staff
-import com.barath.gceshostel.domain.data.User
+import com.barath.common.data.BaseStudent
+import com.barath.common.data.Staff
+import com.barath.common.data.User
 import com.barath.gceshostel.ui.viewmodel.ProfileViewmodel
 
 @Composable

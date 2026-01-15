@@ -20,13 +20,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.barath.common.data.Admin
+import com.barath.common.data.Staff
+import com.barath.common.data.Student
+import com.barath.common.data.User
 import com.barath.gceshostel.NavGraph
 import com.barath.gceshostel.R
 import com.barath.gceshostel.Screen
-import com.barath.gceshostel.domain.data.Admin
-import com.barath.gceshostel.domain.data.Staff
-import com.barath.gceshostel.domain.data.Student
-import com.barath.gceshostel.domain.data.User
 import com.barath.gceshostel.ui.viewmodel.MainViewModel
 import kotlinx.coroutines.launch
 

@@ -1,7 +1,7 @@
 package com.barath.gceshostel.data.usecase
 
+import com.barath.common.data.User
 import com.barath.gceshostel.data.local.SessionManager
-import com.barath.gceshostel.domain.data.User
 import com.barath.gceshostel.domain.repository.AuthRepository
 import com.barath.gceshostel.utils.Resource
 import javax.inject.Inject

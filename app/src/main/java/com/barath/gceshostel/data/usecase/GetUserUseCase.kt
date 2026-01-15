@@ -1,7 +1,7 @@
 package com.barath.gceshostel.data.usecase
 
+import com.barath.common.data.User
 import com.barath.gceshostel.data.local.SessionManager
-import com.barath.gceshostel.domain.data.User
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 
