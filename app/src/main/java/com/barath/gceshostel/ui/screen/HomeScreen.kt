@@ -7,8 +7,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -22,6 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -46,18 +48,35 @@ fun HomeRoute(innerPadding: PaddingValues, onNav: (String) -> Unit, viewModel: H
 @Composable
 fun HomeScreen(user: User, innerPadding: PaddingValues, onNav: (String) -> Unit) {
     val menuItems = remember(user) { getDashBoardItems(user = user) }
-    Column(
-        Modifier.padding(innerPadding)
-    ) {
-        AddReviewCard()
 
-        LazyVerticalGrid(GridCells.Fixed(2)) {
-            items(menuItems) {
-                DashboardCard(it, onNav = onNav)
+
+    LazyVerticalGrid(
+        GridCells.Fixed(2),
+        contentPadding = PaddingValues(
+            top = innerPadding.calculateTopPadding() + 16.dp,
+            bottom = 32.dp,
+            start = 8.dp,
+            end = 8.dp
+        ),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxSize()
+    ) {
+        item(span = { GridItemSpan(2) }) {
+            AddReviewCard()
+        }
+        itemsIndexed(menuItems) { index, item ->
+            Box(
+                modifier = Modifier.padding(
+                    start = if (index % 2 == 0) 32.dp else 8.dp,
+                    end = if (index % 2 == 0) 8.dp else 32.dp
+                )
+            ) {
+                DashboardCard(item, onNav = onNav)
             }
         }
-
     }
+
 }
 
 @Composable
@@ -70,31 +89,43 @@ fun AddReviewCard() {
     )
     Card(
         modifier = Modifier
-            .fillMaxHeight(0.25f)
-            .fillMaxWidth()
-            .padding(8.dp),
-        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface),
+            .fillMaxWidth(),
+        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+        shape = RoundedCornerShape(24.dp),
         elevation = CardDefaults.elevatedCardElevation(8.dp)
     ) {
         Column(
             Modifier
                 .fillMaxSize()
-                .padding(start = 16.dp, end = 16.dp),
+                .padding(20.dp),
             Arrangement.SpaceAround,
         ) {
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text("Today's Average Food Review", style = MaterialTheme.typography.titleMedium)
-                Text("Add review", style = MaterialTheme.typography.labelMedium)
+                Text(
+                    "Today's Average Food Review",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+                Text("Add review", style = MaterialTheme.typography.labelLarge)
             }
+            Spacer(Modifier.height(12.dp))
             for (i in listReview) {
                 Row(
-                    Modifier.fillMaxWidth(),
-                    Arrangement.SpaceBetween
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(4.dp),
+                    Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(i.key)
+                    Text(
+                        i.key,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
                     Review(i.value)
                 }
             }
@@ -143,7 +174,7 @@ fun getDashBoardItems(user: User): List<DashboardItem> {
     )
 
     if (user.permission.complaintCapabilities.sendLevel != ComplaintType.NONE || user.permission.complaintCapabilities.receiveLevel.isNotEmpty()) items.add(
-        DashboardItem("Complaint", Icons.Default.Build, Screen.Complaint.route)
+        DashboardItem("Complaint", Icons.Filled.Build, Screen.Complaint.route)
     )
     if (user.permission.announcementCapabilities.canSend || user.permission.announcementCapabilities.canReceive) items.add(
         DashboardItem("Announcement", Icons.Default.RecordVoiceOver, Screen.Announcement.route)
@@ -166,7 +197,6 @@ fun DashboardCard(menuItem: DashboardItem, onNav: (String) -> Unit) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(16.dp)
             .aspectRatio(1f)
             .graphicsLayer(scaleX = scale.value, scaleY = scale.value)
             .pointerInput(Unit) {
@@ -192,7 +222,7 @@ fun DashboardCard(menuItem: DashboardItem, onNav: (String) -> Unit) {
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(
-            defaultElevation = 16.dp
+            defaultElevation = 8.dp
         )
     ) {
         Column(
@@ -200,7 +230,8 @@ fun DashboardCard(menuItem: DashboardItem, onNav: (String) -> Unit) {
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Icon(menuItem.icon, menuItem.label, Modifier.size(64.dp), tint = MaterialTheme.colorScheme.tertiary)
+            Icon(menuItem.icon, menuItem.label, Modifier.size(52.dp), tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.height(2.dp))
             Text(
                 text = menuItem.label,
                 style = MaterialTheme.typography.labelLarge,

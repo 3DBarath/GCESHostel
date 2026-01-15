@@ -10,6 +10,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.barath.common.data.Admin
 import com.barath.common.data.BaseStudent
 import com.barath.common.data.Staff
 import com.barath.common.data.User
@@ -35,6 +36,11 @@ fun ProfileScreen(innerPadding: PaddingValues, user: User?, onLogout: () -> Unit
         user?.name?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
         user?.id?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
         when (user) {
+            is Admin -> {
+                Text("Admin Level" + user.level.toString(), style = MaterialTheme.typography.bodyLarge)
+
+            }
+
             is BaseStudent -> {
 
                 Text("Dept" + user.dept, style = MaterialTheme.typography.bodyLarge)
@@ -43,6 +49,7 @@ fun ProfileScreen(innerPadding: PaddingValues, user: User?, onLogout: () -> Unit
 
             is Staff -> {
 
+                Text("Staff", style = MaterialTheme.typography.bodyLarge)
             }
 
             else -> {}
