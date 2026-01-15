@@ -9,21 +9,28 @@ class AuthRepositoryImpl : AuthRepository {
         id: String,
         password: String
     ): Resource<User> {
-        val barath = Student(
-            id = "23cs512",
-            name = "Barath",
-            dept = "CSE",
-            year = 3,
-            gender = Gender.MALE,
-            attendance = true
-        )
         if (id in listOf("23cs512") && password == ".") {
             return Resource.Success(
-                barath
+                Student(
+                    id = "23cs512",
+                    name = "Barath",
+                    dept = "CSE",
+                    year = 3,
+                    gender = Gender.MALE,
+                    attendance = true
+                )
             )
         } else if (id == "admin" && password == ".") {
             return Resource.Success(
-                Admin(student = barath, level = AdminLevel.HEAD)
+                Admin(
+                    id = "23cs512",
+                    name = "Barath",
+                    dept = "CSE",
+                    year = 3,
+                    gender = Gender.MALE,
+                    attendance = true,
+                    level = AdminLevel.HEAD
+                )
             )
         }
         return Resource.Failure("Invalid Username or Password")

@@ -1,14 +1,29 @@
 package com.barath.gceshostel.ui.screen
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.barath.gceshostel.domain.data.BaseStudent
+import com.barath.gceshostel.domain.data.Staff
+import com.barath.gceshostel.domain.data.User
+import com.barath.gceshostel.ui.viewmodel.ProfileViewmodel
 
 @Composable
-fun ProfileScreen(innerPadding: PaddingValues) {
+fun ProfileRoute(innerPadding: PaddingValues, onShowToast: (String) -> Unit) {
+    val viewModel = hiltViewModel<ProfileViewmodel>()
+    val user by viewModel.user.collectAsStateWithLifecycle()
+    ProfileScreen(innerPadding = innerPadding, user = user, onLogout = viewModel::onLogout, onShowToast = onShowToast)
+}
+
+@Composable
+fun ProfileScreen(innerPadding: PaddingValues, user: User?, onLogout: () -> Unit, onShowToast: (String) -> Unit) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -16,6 +31,27 @@ fun ProfileScreen(innerPadding: PaddingValues) {
             .fillMaxSize()
             .padding(innerPadding)
     ) {
-        Text("Profile Screen", style = MaterialTheme.typography.bodyLarge)
+        Text("Profile Screen", style = MaterialTheme.typography.titleMedium)
+        user?.name?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
+        user?.id?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
+        when (user) {
+            is BaseStudent -> {
+
+                Text("Dept" + user.dept, style = MaterialTheme.typography.bodyLarge)
+                Text("Year" + user.year.toString(), style = MaterialTheme.typography.bodyLarge)
+            }
+
+            is Staff -> {
+
+            }
+
+            else -> {}
+        }
+        Button(onClick = {
+            onLogout()
+            onShowToast("Logged out")
+        }) {
+            Text("Logout", style = MaterialTheme.typography.bodyMedium)
+        }
     }
 }

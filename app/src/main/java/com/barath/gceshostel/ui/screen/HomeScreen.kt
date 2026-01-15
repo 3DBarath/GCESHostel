@@ -126,7 +126,7 @@ fun Review(value: Float) {
 fun getDashBoardItems(user: User): List<DashboardItem> {
     val items = mutableListOf<DashboardItem>()
 
-    if (user.attendanceCap.canPost || user.attendanceCap.viewLevel != AttendanceLevel.NONE) items.add(
+    if (user.permission.attendanceCap.canPost || user.permission.attendanceCap.viewLevel != AttendanceLevel.NONE) items.add(
         DashboardItem(
             "Attendance",
             Icons.Default.HistoryToggleOff,
@@ -134,13 +134,13 @@ fun getDashBoardItems(user: User): List<DashboardItem> {
         )
     )
 
-    if (user.complaintCapabilities.sendLevel != ComplaintType.NONE || user.complaintCapabilities.receiveLevel.isNotEmpty()) items.add(
+    if (user.permission.complaintCapabilities.sendLevel != ComplaintType.NONE || user.permission.complaintCapabilities.receiveLevel.isNotEmpty()) items.add(
         DashboardItem("Complaint", Icons.Default.Build, Screen.Complaint.route)
     )
-    if (user.announcementCapabilities.canSend || user.announcementCapabilities.canReceive) items.add(
+    if (user.permission.announcementCapabilities.canSend || user.permission.announcementCapabilities.canReceive) items.add(
         DashboardItem("Announcement", Icons.Default.RecordVoiceOver, Screen.Announcement.route)
     )
-    if (user.tokenCap.canPost || user.tokenCap.canView) items.add(
+    if (user.permission.tokenCap.canPost || user.permission.tokenCap.canView) items.add(
         DashboardItem(
             "Token",
             Icons.Default.Egg,

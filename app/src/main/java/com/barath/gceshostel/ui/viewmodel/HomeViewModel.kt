@@ -12,5 +12,4 @@ import javax.inject.Inject
 class HomeViewModel @Inject constructor(private val sessionManager: SessionManager) : ViewModel() {
     val user = sessionManager.getUser().stateIn(viewModelScope, started = SharingStarted.WhileSubscribed(5000), null)
 
-
 }

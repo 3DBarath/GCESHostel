@@ -1,34 +1,40 @@
 package com.barath.gceshostel.domain.data
 
-open class Student(
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+
+@Serializable
+sealed class BaseStudent() : User() {
+    abstract val dept: String
+    abstract val year: Int
+    abstract val gender: Gender
+    abstract val attendance: Boolean
+}
+
+val baseStudentPermission = UserPermission(
+    announcementCapabilities = AnnouncementCapabilities(canReceive = true),
+    complaintCapabilities = ComplaintCapabilities(
+        sendLevel = ComplaintType.ALL, receiveLevel = listOf(
+            ComplaintType.MISSING_ITEM, ComplaintType.FLOOR
+        )
+    ),
+    reviewCap = ReviewCap(canPost = true, canView = true),
+    attendanceCap = AttendanceCap(canPost = true, viewLevel = AttendanceLevel.FULL),
+    tokenCap = TokenCap(canPost = true)
+)
+
+@Serializable
+@SerialName("student")
+data class Student(
     override val id: String,
     override val name: String,
-    val dept: String,
-    val year: Int,
-    val gender: Gender,
-    val attendance: Boolean,
-) : User() {
-    override val announcementCapabilities = object : AnnouncementCapabilities {
-        override val canSend: Boolean = false
-        override val canReceive: Boolean = true
-        override val sendAccessControl: AnnouncementLevel = AnnouncementLevel.NONE
-    }
-    override val complaintCapabilities = object : ComplaintCapabilities {
-        override val sendLevel: ComplaintType = ComplaintType.ALL
-        override val receiveLevel: List<ComplaintType> = listOf(ComplaintType.MISSING_ITEM, ComplaintType.FLOOR)
-    }
-    override val reviewCapabilities = object : ReviewCap {
-        override val canPost: Boolean = true
-        override val canView: Boolean = true
-    }
-    override val attendanceCap = object : AttendanceCap {
-        override val canPost: Boolean = true
-        override val viewLevel: AttendanceLevel = AttendanceLevel.FULL
-    }
-    override val tokenCap: TokenCap = object : TokenCap{
-        override val canPost: Boolean = true
-        override val canView: Boolean = false
-    }
+    override val dept: String,
+    override val gender: Gender,
+    override val year: Int,
+    override val attendance: Boolean
+) : BaseStudent() {
+    override val permission: UserPermission get() = baseStudentPermission
 }
 
 enum class Gender {

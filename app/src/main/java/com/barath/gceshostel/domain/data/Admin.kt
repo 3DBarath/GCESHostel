@@ -1,22 +1,26 @@
 package com.barath.gceshostel.domain.data
 
-data class Admin(val student: Student, val level: AdminLevel) : Student(
-    id = student.id,
-    name = student.name,
-    year = student.year,
-    attendance = student.attendance,
-    gender = student.gender,
-    dept = student.dept
-) {
-    override val announcementCapabilities = object : AnnouncementCapabilities {
-        override val canReceive: Boolean = true
-        override val canSend: Boolean = true
-        override val sendAccessControl: AnnouncementLevel = AnnouncementLevel.FULL
-    }
-    override val tokenCap: TokenCap = object : TokenCap{
-        override val canView: Boolean = true
-        override val canPost: Boolean = true
-    }
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+@Serializable
+@SerialName("admin")
+data class Admin(
+    override val id: String,
+    override val name: String,
+    override val dept: String,
+    override val year: Int,
+    override val attendance: Boolean,
+    override val gender: Gender,
+    val level: AdminLevel
+) : BaseStudent() {
+    override val permission: UserPermission
+        get() = baseStudentPermission.copy(
+            announcementCapabilities = AnnouncementCapabilities(
+                canSend = true,
+                sendAccessControl = AnnouncementLevel.FULL
+            ), tokenCap = TokenCap(canView = true)
+        )
 }
 
 enum class AdminLevel {

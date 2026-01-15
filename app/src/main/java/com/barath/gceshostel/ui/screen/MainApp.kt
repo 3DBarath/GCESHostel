@@ -52,9 +52,9 @@ fun MainApp() {
             snackbarHost = { SnackbarHost(snackbarHostState) }
         ) { innerPadding ->
             NavGraph(
-                navController,
-                startDestination!!,
-                innerPadding,
+                navController = navController,
+                startDestination = startDestination!!,
+                innerPadding = innerPadding,
                 onShowToast = {
                     scope.launch {
                         snackbarHostState.showSnackbar(message = it)

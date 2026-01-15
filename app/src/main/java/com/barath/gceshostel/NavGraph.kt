@@ -45,7 +45,10 @@ fun NavGraph(
             ErrorScreen()
         }
         composable(Screen.Profile.route) {
-            ProfileScreen(innerPadding = innerPadding)
+            ProfileRoute(
+                innerPadding = innerPadding,
+                onShowToast = onShowToast
+            )
         }
         composable(Screen.Review.route) {
             ReviewScreen(innerPadding = innerPadding)
