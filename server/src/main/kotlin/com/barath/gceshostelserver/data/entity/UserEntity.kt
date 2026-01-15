@@ -33,7 +33,7 @@ open class StudentEntity(
     val dept: String,
     val year: Int,
     val gender: String,
-    val attendance: Boolean
+    var attendance: Boolean
 ) : UserEntity(id, name)
 
 @Entity

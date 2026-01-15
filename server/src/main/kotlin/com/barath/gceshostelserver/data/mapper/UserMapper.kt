@@ -18,7 +18,6 @@ fun UserEntity.toDomain(): User {
             level = AdminLevel.valueOf(this.level)
         )
 
-
         is StudentEntity -> Student(
             id = this.id,
             name = this.name,

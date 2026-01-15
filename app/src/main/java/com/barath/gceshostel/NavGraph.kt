@@ -54,7 +54,7 @@ fun NavGraph(
             ReviewScreen(innerPadding = innerPadding)
         }
         composable(Screen.Attendance.route) {
-            AttendanceScreen(innerPadding = innerPadding)
+            AttendanceRoute(innerPadding = innerPadding, onShowToast = onShowToast)
         }
         composable(Screen.Complaint.route) {
             ComplaintScreen(innerPadding = innerPadding)
