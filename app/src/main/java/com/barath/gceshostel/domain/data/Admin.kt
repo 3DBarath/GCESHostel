@@ -1,8 +1,10 @@
 package com.barath.gceshostel.domain.data
 
+import androidx.compose.runtime.Immutable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
+@Immutable
 @Serializable
 @SerialName("admin")
 data class Admin(
@@ -23,6 +25,8 @@ data class Admin(
         )
 }
 
+@Immutable
+@Serializable
 enum class AdminLevel {
     HEAD,
     HEAD_LOWER,

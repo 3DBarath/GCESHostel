@@ -87,7 +87,6 @@ fun LoginScreen(
 @Composable
 fun LoginPrev() {
     Scaffold {
-
         LoginScreen(
             state = LoginUiState(), onEvent = {}, innerPadding = it,
             onShowToast = {}

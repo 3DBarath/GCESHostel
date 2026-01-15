@@ -33,7 +33,6 @@ fun NavGraph(
         }
         composable(route = Screen.Login.route) {
             LoginRoute(
-
                 innerPadding = innerPadding,
                 onShowToast = onShowToast,
                 onNavHome = {
