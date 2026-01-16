@@ -5,7 +5,6 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
-import com.barath.common.data.Admin
 import com.barath.common.data.Student
 import com.barath.common.data.User
 import kotlinx.coroutines.flow.Flow
@@ -46,7 +45,6 @@ class SessionManager @Inject constructor(private val dataStore: DataStore<Prefer
                 try {
                     val user = json.decodeFromString<User>(jsonString)
                     val updateUser = when (user) {
-                        is Admin -> user.copy(attendance = isPresent)
                         is Student -> user.copy(attendance = isPresent)
                         else -> user
                     }

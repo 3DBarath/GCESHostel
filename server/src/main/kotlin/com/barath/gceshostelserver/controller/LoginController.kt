@@ -1,6 +1,6 @@
 package com.barath.gceshostelserver.controller
 
-import com.barath.common.data.User
+import com.barath.common.dto.AuthResponse
 import com.barath.common.dto.LoginRequest
 import com.barath.gceshostelserver.data.mapper.toDomain
 import com.barath.gceshostelserver.repository.UserRepository
@@ -12,12 +12,12 @@ import org.springframework.web.bind.annotation.*
 class LoginController(private val repository: UserRepository) {
 
     @PostMapping("/login")
-    fun login(@RequestBody loginRequest: LoginRequest): ResponseEntity<User> {
-        if (loginRequest.password != ".") return ResponseEntity.status(409).build()
+    fun login(@RequestBody loginRequest: LoginRequest): ResponseEntity<AuthResponse> {
+        if (loginRequest.password != ".") return ResponseEntity.ok(AuthResponse(message = "Incorrect Password"))
         return repository.findById(loginRequest.id).map { userEntity ->
-            ResponseEntity.ok(userEntity.toDomain())
+            ResponseEntity.ok(AuthResponse(success = true, user = userEntity.toDomain()))
         }.orElse(
-            ResponseEntity.status(401).build()
+            ResponseEntity.ok(AuthResponse(message = "User not found"))
         )
     }
 

@@ -10,9 +10,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.barath.common.data.Admin
-import com.barath.common.data.BaseStudent
 import com.barath.common.data.Staff
+import com.barath.common.data.Student
 import com.barath.common.data.User
 import com.barath.gceshostel.ui.viewmodel.ProfileViewmodel
 
@@ -36,15 +35,13 @@ fun ProfileScreen(innerPadding: PaddingValues, user: User?, onLogout: () -> Unit
         user?.name?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
         user?.id?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
         when (user) {
-            is Admin -> {
-                Text("Admin Level" + user.level.toString(), style = MaterialTheme.typography.bodyLarge)
 
-            }
-
-            is BaseStudent -> {
-
+            is Student -> {
                 Text("Dept" + user.dept, style = MaterialTheme.typography.bodyLarge)
                 Text("Year" + user.year.toString(), style = MaterialTheme.typography.bodyLarge)
+                user.admin_level?.let {
+                    Text("Admin Level" + user.admin_level.toString(), style = MaterialTheme.typography.bodyLarge)
+                }
             }
 
             is Staff -> {

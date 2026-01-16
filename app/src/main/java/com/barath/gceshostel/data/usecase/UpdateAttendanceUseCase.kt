@@ -12,7 +12,7 @@ class UpdateAttendanceUseCase @Inject constructor(
     suspend operator fun invoke(id: String, isPresent: Boolean): String {
         if (id.isEmpty()) return "Invalid User"
         return try {
-            val response = apiService.update_attendance(AttendanceRequest(id = id, state = isPresent))
+            val response = apiService.updateAttendance(AttendanceRequest(id = id, state = isPresent))
             if (response.success) sessionManager.updateAttendance(isPresent = isPresent)
             response.message
         } catch (e: Exception) {

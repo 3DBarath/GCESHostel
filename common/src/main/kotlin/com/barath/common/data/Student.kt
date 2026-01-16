@@ -4,13 +4,18 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 
-@Serializable
-sealed class BaseStudent() : User() {
-    abstract val dept: String
-    abstract val year: Int
-    abstract val gender: Gender
-    abstract val attendance: Boolean
-}
+//@Serializable
+//sealed class BaseStudent() : User() {
+//    abstract val dept: String
+//    abstract val year: Int
+//    abstract val gender: Gender
+//    abstract val attendance: Boolean
+//    abstract val is_egg: Boolean
+//    abstract val is_always_egg: Boolean
+//    abstract val is_chicken: Boolean
+//    abstract val is_always_chicken: Boolean
+//
+//}
 
 val baseStudentPermission = UserPermission(
     announcementCapabilities = AnnouncementCapabilities(canReceive = true),
@@ -24,23 +29,44 @@ val baseStudentPermission = UserPermission(
     tokenCap = TokenCap(canPost = true)
 )
 
-
 @Serializable
 @SerialName("student")
 data class Student(
     override val id: String,
     override val name: String,
-    override val dept: String,
-    override val gender: Gender,
-    override val year: Int,
-    override val attendance: Boolean
-) : BaseStudent() {
-    override val permission: UserPermission get() = baseStudentPermission
-}
+    val dept: String,
+    val gender: Gender,
+    val year: Int,
+    val attendance: Boolean,
+    val is_egg: Boolean,
+    val is_always_egg: Boolean,
+    val is_chicken: Boolean,
+    val is_always_chicken: Boolean,
 
+    val admin_level: AdminLevel = AdminLevel.NONE
+) : User() {
+    override val permission: UserPermission
+        get() = if (admin_level == AdminLevel.NONE) {
+            baseStudentPermission
+        } else
+            baseStudentPermission.copy(
+                announcementCapabilities = AnnouncementCapabilities(
+                    canSend = true,
+                    sendAccessControl = AnnouncementLevel.FULL
+                ), tokenCap = TokenCap(canView = true)
+            )
+}
 
 @Serializable
 enum class Gender {
     MALE,
     FEMALE
+}
+
+@Serializable
+enum class AdminLevel {
+    HEAD,
+    HEAD_LOWER,
+    NORMAL,
+    NONE
 }

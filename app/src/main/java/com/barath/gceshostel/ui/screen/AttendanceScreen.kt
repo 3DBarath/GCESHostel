@@ -30,7 +30,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.*
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.barath.common.data.BaseStudent
+import com.barath.common.data.Student
 import com.barath.gceshostel.ui.theme.GCESHostelTheme
 import com.barath.gceshostel.ui.viewmodel.AttendanceViewModel
 import com.barath.gceshostel.ui.viewmodel.UiEvent
@@ -48,8 +48,8 @@ fun AttendanceRoute(innerPadding: PaddingValues, onShowToast: (String) -> Unit) 
             }
         }
     }
-    if (user is BaseStudent) {
-        val currentAttendance = (user as BaseStudent).attendance
+    if (user is Student) {
+        val currentAttendance = (user as Student).attendance
         AttendanceScreen(
             innerPadding = innerPadding,
             isPresent = currentAttendance,

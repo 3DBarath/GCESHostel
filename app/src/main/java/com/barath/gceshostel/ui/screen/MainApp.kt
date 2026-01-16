@@ -20,7 +20,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.barath.common.data.Admin
 import com.barath.common.data.Staff
 import com.barath.common.data.Student
 import com.barath.common.data.User
@@ -96,7 +95,6 @@ fun AppBottomBar(isVisible: Boolean, currentRoute: String, user: User?, onNav: (
             )
             user.let {
                 when (it) {
-                    is Admin -> {}
                     is Student -> {}
                     is Staff -> {}
                     else -> {}

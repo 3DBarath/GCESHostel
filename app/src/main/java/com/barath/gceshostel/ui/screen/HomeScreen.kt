@@ -230,7 +230,7 @@ fun DashboardCard(menuItem: DashboardItem, onNav: (String) -> Unit) {
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Icon(menuItem.icon, menuItem.label, Modifier.size(52.dp), tint = MaterialTheme.colorScheme.primary)
+            Icon(menuItem.icon, menuItem.label, Modifier.size(52.dp), tint = MaterialTheme.colorScheme.tertiary)
             Spacer(Modifier.height(2.dp))
             Text(
                 text = menuItem.label,
@@ -252,7 +252,12 @@ fun Prev() {
                     dept = "CSE",
                     year = 3,
                     gender = Gender.MALE,
-                    attendance = true
+                    attendance = true,
+                    is_egg = true,
+                    is_always_egg = true,
+                    is_chicken = true,
+                    is_always_chicken = true,
+                    admin_level = null
                 ), it, {}
             )
         }

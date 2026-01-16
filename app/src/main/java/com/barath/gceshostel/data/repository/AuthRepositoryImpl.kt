@@ -1,6 +1,6 @@
 package com.barath.gceshostel.data.repository
 
-import android.util.Log
+import android.util.Log.e
 import com.barath.common.data.User
 import com.barath.common.dto.LoginRequest
 import com.barath.gceshostel.data.cloud.ApiService
@@ -15,11 +15,15 @@ class AuthRepositoryImpl(private val apiService: ApiService) : AuthRepository {
 
         try {
             val request = LoginRequest(id = id, password = password)
-            val user = apiService.login(request = request)
-            return Resource.Success(user)
+            val response = apiService.login(request = request)
+            return if (response.success) {
+                Resource.Success(response.user!!)
+            } else {
+                Resource.Failure(response.message)
+            }
         } catch (e: Exception) {
-            Log.e("Login", e.message.toString())
-            return Resource.Failure("Failed ${e.message.toString()}")
+            e("Login", e.message.toString())
+            return Resource.Failure("Login: " + "\uD83D\uDCA5 ${e.message.toString()}")
         }
 //
 //        if (id in listOf("23cs512") && password == ".") {
