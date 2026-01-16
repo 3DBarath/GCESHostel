@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -19,10 +20,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -89,10 +92,18 @@ fun AddReviewCard() {
     )
     Card(
         modifier = Modifier
-            .fillMaxWidth(),
+            .fillMaxWidth()
+            .shadow(
+                elevation = 8.dp,
+                shape = RoundedCornerShape(24.dp),
+                clip = true,
+                ambientColor = MaterialTheme.colorScheme.onBackground,
+                spotColor = MaterialTheme.colorScheme.onBackground
+            ),
         colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
         shape = RoundedCornerShape(24.dp),
-        elevation = CardDefaults.elevatedCardElevation(8.dp)
+        elevation = CardDefaults.elevatedCardElevation(8.dp),
+        border = BorderStroke(1.dp, color = MaterialTheme.colorScheme.tertiary)
     ) {
         Column(
             Modifier
@@ -108,9 +119,14 @@ fun AddReviewCard() {
                     "Today's Average Food Review",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                    color = MaterialTheme.colorScheme.tertiary
                 )
-                Text("Add review", style = MaterialTheme.typography.labelLarge)
+                Text(
+                    "Add Review",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    fontFamily = FontFamily.Monospace
+                )
             }
             Spacer(Modifier.height(12.dp))
             for (i in listReview) {
@@ -124,7 +140,8 @@ fun AddReviewCard() {
                     Text(
                         i.key,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        style = MaterialTheme.typography.bodyMedium
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontFamily = FontFamily.Monospace
                     )
                     Review(i.value)
                 }
@@ -199,6 +216,14 @@ fun DashboardCard(menuItem: DashboardItem, onNav: (String) -> Unit) {
             .fillMaxWidth()
             .aspectRatio(1f)
             .graphicsLayer(scaleX = scale.value, scaleY = scale.value)
+            .shadow(
+                elevation = 6.dp,
+                shape = RoundedCornerShape(24.dp),
+                clip = true,
+                ambientColor = MaterialTheme.colorScheme.onBackground,
+                spotColor = MaterialTheme.colorScheme.onBackground
+            )
+//            .dropShadow(shape = RoundedCornerShape(24.dp), shadow =)
             .pointerInput(Unit) {
                 detectTapGestures(
                     onPress = {
@@ -223,7 +248,8 @@ fun DashboardCard(menuItem: DashboardItem, onNav: (String) -> Unit) {
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(
             defaultElevation = 8.dp
-        )
+        ),
+        border = BorderStroke(1.dp, color = MaterialTheme.colorScheme.tertiary)
     ) {
         Column(
             Modifier.fillMaxSize(),
@@ -257,23 +283,26 @@ fun Prev() {
                     is_always_egg = true,
                     is_chicken = true,
                     is_always_chicken = true,
-                    admin_level = null
+                    admin_level = AdminLevel.NONE
                 ), it, {}
             )
         }
     }
 }
 
-@Composable
-@Preview
-fun Prev2() {
-    GCESHostelTheme(darkTheme = false) {
-        Scaffold {
-            HomeScreen(
-                Staff(
-                    "1", "Mani"
-                ), it, {}
-            )
-        }
-    }
-}
+//@Composable
+//@Preview(
+//    device = "spec:width=1080px,height=2340px,dpi=440,navigation=buttons",
+//    showBackground = false, showSystemUi = false, uiMode = Configuration.UI_MODE_TYPE_NORMAL
+//)
+//fun Prev2() {
+//    GCESHostelTheme(darkTheme = false) {
+//        Scaffold {
+//            HomeScreen(
+//                Staff(
+//                    "1", "Mani"
+//                ), it, {}
+//            )
+//        }
+//    }
+//}

@@ -36,22 +36,54 @@ class SessionManager @Inject constructor(private val dataStore: DataStore<Prefer
         it[IS_LOGGED] ?: false
     }
 
-    fun updateAttendance(isPresent: Boolean) {
-        dataStore.data.map {
-
-            val jsonString = it[USER_DATA]
-            if (jsonString.isNullOrEmpty()) null
-            else {
-                try {
-                    val user = json.decodeFromString<User>(jsonString)
-                    val updateUser = when (user) {
-                        is Student -> user.copy(attendance = isPresent)
-                        else -> user
-                    }
-                    saveUser(updateUser)
-                } catch (e: Exception) {
-                    e.printStackTrace()
+    suspend fun updateAttendance(isPresent: Boolean) {
+        dataStore.edit {
+            val jsonString = it[USER_DATA] ?: return@edit
+            try {
+                val user = json.decodeFromString<User>(jsonString)
+                val updateUser = when (user) {
+                    is Student -> user.copy(attendance = isPresent)
+                    else -> user
                 }
+                it[USER_DATA] = json.encodeToString(updateUser)
+//                saveUser(updateUser)
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
+
+    suspend fun updateEgg(isEgg: Boolean, isAlwaysEgg: Boolean) {
+        dataStore.edit {
+            val jsonString = it[USER_DATA] ?: return@edit
+            try {
+                val user = json.decodeFromString<User>(jsonString)
+                val updateUser = when (user) {
+                    is Student -> user.copy(is_egg = isEgg, is_always_egg = isAlwaysEgg)
+                    else -> user
+                }
+//                saveUser(updateUser)
+                it[USER_DATA] = json.encodeToString(updateUser)
+            } catch (e: Exception) {
+                e.printStackTrace()
+
+            }
+        }
+    }
+
+    suspend fun updateChicken(isChicken: Boolean, isAlwaysChicken: Boolean) {
+        dataStore.edit {
+            val jsonString = it[USER_DATA] ?: return@edit
+            try {
+                val user = json.decodeFromString<User>(jsonString)
+                val updateUser = when (user) {
+                    is Student -> user.copy(is_chicken = isChicken, is_always_chicken = isAlwaysChicken)
+                    else -> user
+                }
+//                    saveUser(updateUser)
+                it[USER_DATA] = json.encodeToString(updateUser)
+            } catch (e: Exception) {
+                e.printStackTrace()
             }
         }
     }

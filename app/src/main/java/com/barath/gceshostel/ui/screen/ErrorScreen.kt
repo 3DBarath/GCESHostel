@@ -17,7 +17,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 
 @Composable
-fun ErrorScreen() {
+fun ErrorScreen(text: String) {
     Column(
         Modifier
             .fillMaxSize()
@@ -26,9 +26,10 @@ fun ErrorScreen() {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Icon(Icons.Default.ErrorOutline, "", Modifier.fillMaxSize(0.3f), tint = MaterialTheme.colorScheme.error)
+        Text(text = text, style = MaterialTheme.typography.titleLarge, fontFamily = FontFamily.Monospace)
         Text(
             "App run into a trouble...\nReport the bug \uD83D\uDEA8",
-            style = MaterialTheme.typography.headlineLarge,
+            style = MaterialTheme.typography.labelLarge,
             fontFamily = FontFamily.Cursive
         )
     }
@@ -37,5 +38,5 @@ fun ErrorScreen() {
 @Preview
 @Composable
 private fun Preve() {
-    ErrorScreen()
+    ErrorScreen("No Error")
 }

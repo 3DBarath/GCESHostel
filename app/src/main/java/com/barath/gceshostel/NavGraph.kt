@@ -42,7 +42,7 @@ fun NavGraph(
             )
         }
         composable(Screen.Error.route) {
-            ErrorScreen()
+            ErrorScreen("")
         }
         composable(Screen.Profile.route) {
             ProfileRoute(
@@ -60,7 +60,7 @@ fun NavGraph(
             ComplaintScreen(innerPadding = innerPadding)
         }
         composable(Screen.Token.route) {
-            TokenScreen(innerPadding = innerPadding)
+            TokenRoute(innerPadding = innerPadding,onShowToast = onShowToast)
         }
         composable(Screen.Menu.route) {
             MenuScreen(innerPadding = innerPadding)

@@ -1,9 +1,6 @@
 package com.barath.gceshostel.data.cloud
 
-import com.barath.common.dto.AttendanceRequest
-import com.barath.common.dto.AuthResponse
-import com.barath.common.dto.LoginRequest
-import com.barath.common.dto.MessageResponse
+import com.barath.common.dto.*
 import retrofit2.http.Body
 import retrofit2.http.POST
 
@@ -17,4 +14,15 @@ interface ApiService {
     suspend fun updateAttendance(
         @Body request: AttendanceRequest
     ): MessageResponse
+
+    @POST("api/update_egg")
+    suspend fun updateEgg(
+        @Body tokenRequest: TokenRequest
+    ): MessageResponse
+
+    @POST("api/update_chicken")
+    suspend fun updateChicken(
+        @Body tokenRequest: TokenRequest
+    ): MessageResponse
+
 }

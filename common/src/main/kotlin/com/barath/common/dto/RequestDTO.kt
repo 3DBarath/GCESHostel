@@ -14,3 +14,9 @@ data class AttendanceRequest(
     val state: Boolean
 )
 
+@Serializable
+data class TokenRequest(
+    val id: String,
+    val isToken: Boolean,
+    val isAlwaysToken: Boolean
+)

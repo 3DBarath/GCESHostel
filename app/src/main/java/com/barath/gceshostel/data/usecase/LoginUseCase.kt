@@ -1,33 +1,28 @@
 package com.barath.gceshostel.data.usecase
 
-import com.barath.common.data.User
 import com.barath.gceshostel.data.local.SessionManager
 import com.barath.gceshostel.domain.repository.AuthRepository
-import com.barath.gceshostel.utils.Resource
 import javax.inject.Inject
 
 class LoginUseCase @Inject constructor(
     private val authRepository: AuthRepository,
     private val sessionManager: SessionManager
 ) {
-    suspend operator fun invoke(id: String, password: String): Resource<Any> {
+    suspend operator fun invoke(id: String, password: String): Result<String> {
         if (id.isEmpty()) {
-            return Resource.Failure("Please Enter RollNo")
+            return Result.failure(IllegalArgumentException("Please Enter RollNo"))
         }
 
         if (password.isEmpty()) {
-            return Resource.Failure("Please Enter Password")
+            return Result.failure(IllegalArgumentException("Please Enter Password"))
         }
-        when (val user = authRepository.login(id = id, password = password)) {
-            is Resource.Success<*> -> {
-                sessionManager.saveUser(user.data as User)
-                return Resource.Success("")
-            }
-
-            else -> {
-                return user
-            }
+        val response = authRepository.login(id = id, password = password)
+        response.onSuccess { user ->
+            sessionManager.saveUser(user)
+            return Result.success("Login Successful")
+        }.onFailure { throwable ->
+            return Result.failure(throwable)
         }
-
+        return Result.failure(IllegalArgumentException("Unknown error"))
     }
 }

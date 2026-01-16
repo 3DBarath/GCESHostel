@@ -32,10 +32,10 @@ open class StudentEntity(
     val year: Int,
     val gender: String,
     var attendance: Boolean = true,
-    val is_egg: Boolean = false,
-    val is_always_egg: Boolean = false,
-    val is_chicken: Boolean = false,
-    val is_always_chicken: Boolean = false,
+    var is_egg: Boolean = false,
+    var is_always_egg: Boolean = false,
+    var is_chicken: Boolean = false,
+    var is_always_chicken: Boolean = false,
     val admin_level: String
 ) : UserEntity(id, name)
 

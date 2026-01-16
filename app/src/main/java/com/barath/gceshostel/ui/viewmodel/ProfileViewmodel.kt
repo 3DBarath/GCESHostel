@@ -2,20 +2,35 @@ package com.barath.gceshostel.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.barath.common.data.User
 import com.barath.gceshostel.data.local.SessionManager
 import com.barath.gceshostel.data.usecase.GetUserUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+
+data class ProfileData(
+    val user: User? = null,
+    val loading: Boolean = true
+)
 
 @HiltViewModel
 class ProfileViewmodel @Inject constructor(
     private val sessionManager: SessionManager,
     private val getUserUseCase: GetUserUseCase
 ) : ViewModel() {
-    val user = getUserUseCase().stateIn(viewModelScope, started = SharingStarted.WhileSubscribed(5000), null)
+    val userUiState: StateFlow<ProfileData> =
+        getUserUseCase().map { ProfileData(it, loading = false) }
+            .stateIn(
+                viewModelScope,
+                started = SharingStarted.WhileSubscribed(5000),
+                initialValue = ProfileData()
+            )
+
     fun onLogout() {
         viewModelScope.launch {
             sessionManager.logout()

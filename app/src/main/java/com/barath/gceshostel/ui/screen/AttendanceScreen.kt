@@ -11,13 +11,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apartment
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.KeyboardDoubleArrowLeft
 import androidx.compose.material.icons.filled.KeyboardDoubleArrowRight
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,6 +29,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.data.Student
 import com.barath.gceshostel.ui.theme.GCESHostelTheme
+import com.barath.gceshostel.ui.viewmodel.AttendanceUiState
 import com.barath.gceshostel.ui.viewmodel.AttendanceViewModel
 import com.barath.gceshostel.ui.viewmodel.UiEvent
 import kotlin.math.roundToInt
@@ -39,7 +37,7 @@ import kotlin.math.roundToInt
 @Composable
 fun AttendanceRoute(innerPadding: PaddingValues, onShowToast: (String) -> Unit) {
     val viewModel: AttendanceViewModel = hiltViewModel()
-    val user by viewModel.user.collectAsStateWithLifecycle()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(key1 = true) {
         viewModel.uiEvent.collect { uiEvent ->
             when (uiEvent) {
@@ -48,20 +46,30 @@ fun AttendanceRoute(innerPadding: PaddingValues, onShowToast: (String) -> Unit) 
             }
         }
     }
-    if (user is Student) {
-        val currentAttendance = (user as Student).attendance
-        AttendanceScreen(
-            innerPadding = innerPadding,
-            isPresent = currentAttendance,
-            onToggleAttendance = { newState ->
-                (viewModel::onToggleAttendance)(newState)
-            }
-        )
+    when (val state = uiState.user) {
+        is Student -> {
+            val currentAttendance = state.attendance
+            AttendanceScreen(
+                innerPadding = innerPadding,
+                uiState = uiState,
+                isPresent = currentAttendance,
+                onToggleAttendance = { newState ->
+                    (viewModel::onToggleAttendance)(newState)
+                }
+            )
+        }
+
+        else -> {}
     }
 }
 
 @Composable
-fun AttendanceScreen(innerPadding: PaddingValues, isPresent: Boolean, onToggleAttendance: (Boolean) -> Unit) {
+fun AttendanceScreen(
+    innerPadding: PaddingValues,
+    uiState: AttendanceUiState,
+    isPresent: Boolean,
+    onToggleAttendance: (Boolean) -> Unit
+) {
     var localIsPresent by remember(isPresent) { mutableStateOf(isPresent) }
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -70,17 +78,22 @@ fun AttendanceScreen(innerPadding: PaddingValues, isPresent: Boolean, onToggleAt
             .fillMaxSize()
             .padding(innerPadding)
     ) {
+        Spacer(Modifier.height(128.dp))
         Header(localIsPresent)
-        Spacer(Modifier.height(16.dp))
-        SwipeToToggle(isPresent = localIsPresent, onToggle = {
-            localIsPresent = it
+        Spacer(Modifier.height(128.dp))
+        SwipeToToggle(isPresent = localIsPresent, isLoading = uiState.isLoading, onToggle = {
+            if (!uiState.isLoading) {
+                localIsPresent = it
+            }
             onToggleAttendance(it)
         })
-        Spacer(Modifier.height(16.dp))
+
+        Spacer(Modifier.height(32.dp))
         Text(
             text = if (localIsPresent) "Slide to mark yourself when leaving campus" else
                 "Slide to mark yourself when arrived on campus",
-            style = MaterialTheme.typography.bodyLarge
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.tertiary
         )
     }
 }
@@ -101,7 +114,7 @@ fun Header(isPresent: Boolean) {
 }
 
 @Composable
-fun SwipeToToggle(isPresent: Boolean, onToggle: (Boolean) -> Unit) {
+fun SwipeToToggle(isPresent: Boolean, isLoading: Boolean, onToggle: (Boolean) -> Unit) {
     val width = 300.dp
     val height = 64.dp
     val thumbSize = 56.dp
@@ -118,8 +131,6 @@ fun SwipeToToggle(isPresent: Boolean, onToggle: (Boolean) -> Unit) {
     LaunchedEffect(isPresent) {
         offsetX = if (isPresent) endX else 0f
     }
-    val scope = rememberCoroutineScope()
-
     val trackColor by animateColorAsState(
         if (isPresent) Color(0xFFE8F5E9) else Color(0xFFFFEBEE)
     )
@@ -137,8 +148,8 @@ fun SwipeToToggle(isPresent: Boolean, onToggle: (Boolean) -> Unit) {
     ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(
-                text = if (isPresent) "<< SLIDE TO LEAVE" else "SLIDE TO ENTER >>",
-                color = thumbColor.copy(0.4f),
+                text = if (isPresent) " SLIDE TO LEAVE" else "SLIDE TO ENTER ",
+                color = thumbColor.copy(0.5f),
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 2.sp
             )
@@ -151,6 +162,7 @@ fun SwipeToToggle(isPresent: Boolean, onToggle: (Boolean) -> Unit) {
                 .clip(CircleShape)
                 .background(thumbColor)
                 .draggable(
+                    enabled = !isLoading,
                     orientation = Orientation.Horizontal,
                     state = rememberDraggableState { delta ->
                         val newOffset = (offsetX + delta).coerceIn(0f, endX)
@@ -160,19 +172,25 @@ fun SwipeToToggle(isPresent: Boolean, onToggle: (Boolean) -> Unit) {
                         val threshold = endX / 2
                         val targetState = if (offsetX > threshold) true else false
                         offsetX = if (targetState) endX else 0f
-//                        scope.launch {
                         onToggle(targetState)
-//                        }
                     }
                 ),
             contentAlignment = Alignment.Center
         ) {
             AnimatedContent(isPresent) { checked ->
-                if (checked) {
-                    Icon(Icons.Default.Check, contentDescription = "", tint = Color.White)
+                if (isLoading) {
+                    CircularProgressIndicator(
+                        color = Color.White,
+                        strokeWidth = 3.dp,
+                        modifier = Modifier.size(32.dp)
+                    )
                 } else {
-                    Icon(Icons.Default.KeyboardDoubleArrowRight, contentDescription = "", tint = Color.White)
+                    if (checked) {
+                        Icon(Icons.Default.KeyboardDoubleArrowLeft, contentDescription = "", tint = Color.White)
+                    } else {
+                        Icon(Icons.Default.KeyboardDoubleArrowRight, contentDescription = "", tint = Color.White)
 
+                    }
                 }
             }
         }
@@ -188,7 +206,11 @@ fun Dp.toPx(density: Density): Float {
 fun AttPrev() {
     GCESHostelTheme(darkTheme = true) {
         Scaffold {
-            AttendanceScreen(isPresent = false, innerPadding = it, onToggleAttendance = {})
+            AttendanceScreen(
+                isPresent = false,
+                innerPadding = it,
+                uiState = AttendanceUiState(),
+                onToggleAttendance = {})
         }
     }
 }

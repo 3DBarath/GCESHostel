@@ -2,9 +2,7 @@ package com.barath.gceshostel.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.barath.gceshostel.data.local.SessionManager
 import com.barath.gceshostel.data.usecase.LoginUseCase
-import com.barath.gceshostel.utils.Resource
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,7 +29,6 @@ sealed class LoginEvent {
 @HiltViewModel
 class LoginViewModel @Inject constructor(
     private val loginUseCase: LoginUseCase,
-    private val sessionManager: SessionManager
 ) : ViewModel() {
     private val _state = MutableStateFlow(LoginUiState())
     val state = _state.asStateFlow()
@@ -57,19 +54,12 @@ class LoginViewModel @Inject constructor(
         viewModelScope.launch {
             _state.update { it.copy(isLoading = true, message = null) }
             val result = loginUseCase(_state.value.rollNo, _state.value.password)
-
-            when (result) {
-                is Resource.Failure<*> -> {
-                    onShowToast(message = result.message.toString())
-                    _state.update { it.copy(isLoading = false) }
-                }
-
-                is Resource.Success<*> -> {
-                    onShowToast(message = "Successfully Logged in")
-                    _state.update { it.copy(isLoading = false, isLogged = true) }
-                }
-
-                is Resource.Loading -> {}
+            result.onSuccess { message ->
+                onShowToast(message = message)
+                _state.update { it.copy(isLoading = false) }
+            }.onFailure { throwable ->
+                onShowToast(throwable.message ?: "error")
+                _state.update { it.copy(isLoading = false, isLogged = true) }
             }
         }
     }
