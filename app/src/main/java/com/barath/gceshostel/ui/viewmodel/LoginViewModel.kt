@@ -59,7 +59,7 @@ class LoginViewModel @Inject constructor(
                 _state.update { it.copy(isLoading = false) }
             }.onFailure { throwable ->
                 onShowToast(throwable.message ?: "error")
-                _state.update { it.copy(isLoading = false, isLogged = true) }
+                _state.update { it.copy(isLoading = false, isLogged = false) }
             }
         }
     }

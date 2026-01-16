@@ -1,5 +1,6 @@
 package com.barath.gceshostel.ui.screen
 
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -10,10 +11,13 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Reviews
 import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -28,7 +32,6 @@ import com.barath.gceshostel.NavGraph
 import com.barath.gceshostel.R
 import com.barath.gceshostel.Screen
 import com.barath.gceshostel.ui.viewmodel.MainViewModel
-import kotlinx.coroutines.launch
 
 @Composable
 fun MainApp() {
@@ -36,8 +39,7 @@ fun MainApp() {
     val startDestination by viewmodel.startDestination.collectAsState()
     val user by viewmodel.user.collectAsStateWithLifecycle()
     val navController = rememberNavController()
-    val snackbarHostState = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
 //    val currentRoute = navController.currentDestination?.route
     val currentBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = currentBackStackEntry?.destination?.route
@@ -55,16 +57,13 @@ fun MainApp() {
                     user = user,
                     onNav = { navController.navigateSingleTopTo(it) })
             },
-            snackbarHost = { SnackbarHost(snackbarHostState) }
         ) { innerPadding ->
             NavGraph(
                 navController = navController,
                 startDestination = startDestination!!,
                 innerPadding = innerPadding,
                 onShowToast = {
-                    scope.launch {
-                        snackbarHostState.showSnackbar(message = it)
-                    }
+                    Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
                 })
         }
     } else {

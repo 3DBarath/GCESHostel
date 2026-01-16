@@ -207,7 +207,7 @@ fun SubscriptionBadge(
         modifier = modifier
             .size(48.dp)
             .clip(CircleShape)
-            .clickable(onClick = { onToggleAlways(!isAlways) }),
+            .clickable(enabled = !isLoading, onClick = { onToggleAlways(!isAlways) }),
         color = bgColor,
         shape = CircleShape
     ) {
