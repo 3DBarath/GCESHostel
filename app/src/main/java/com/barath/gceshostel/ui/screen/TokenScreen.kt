@@ -221,31 +221,3 @@ fun SubscriptionBadge(
         }
     }
 }
-
-//@SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
-//@Preview
-//@Composable
-//fun prevew() {
-////    SubscriptionBadge(isActive = true,Color.Blue,{})
-//    Scaffold {
-//        TokenScreen(
-//            it,
-//            uiState = TokenUiState(
-//                user = Student(
-//                    id = "1",
-//                    name = "barath",
-//                    dept = "TODO()",
-//                    gender = Gender.MALE,
-//                    year = 3,
-//                    attendance = true,
-//                    is_egg = true,
-//                    is_always_egg = true,
-//                    is_chicken = true,
-//                    is_always_chicken = true,
-//                    admin_level = AdminLevel.HEAD
-//                )
-//            ),
-//            onEggUpdate = { isEgg, isAlwaysEgg -> },
-//        ) { isChicken, isAlwaysChicken -> }
-//    }
-//}

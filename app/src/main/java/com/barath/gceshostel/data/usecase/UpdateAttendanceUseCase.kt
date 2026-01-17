@@ -14,8 +14,13 @@ class UpdateAttendanceUseCase @Inject constructor(
         if (id.isEmpty()) return Result.failure(InvalidKeyException("Invalid User"))
         return try {
             val response = apiService.updateAttendance(AttendanceRequest(id = id, state = isPresent))
-            if (response.success) sessionManager.updateAttendance(isPresent = isPresent)
-            Result.success(response.message)
+            if (response.success) {
+                sessionManager.updateAttendance(isPresent = isPresent)
+                Result.success(response.message)
+            }else
+            {
+                Result.failure(Exception(response.message))
+            }
         } catch (e: Exception) {
             Result.failure(e)
         }

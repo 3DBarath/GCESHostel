@@ -48,11 +48,10 @@ fun AttendanceRoute(innerPadding: PaddingValues, onShowToast: (String) -> Unit) 
     }
     when (val state = uiState.user) {
         is Student -> {
-            val currentAttendance = state.attendance
             AttendanceScreen(
                 innerPadding = innerPadding,
                 uiState = uiState,
-                isPresent = currentAttendance,
+                isPresent = state.attendance,
                 onToggleAttendance = { newState ->
                     (viewModel::onToggleAttendance)(newState)
                 }
@@ -70,7 +69,6 @@ fun AttendanceScreen(
     isPresent: Boolean,
     onToggleAttendance: (Boolean) -> Unit
 ) {
-    var localIsPresent by remember(isPresent) { mutableStateOf(isPresent) }
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -79,18 +77,15 @@ fun AttendanceScreen(
             .padding(innerPadding)
     ) {
         Spacer(Modifier.height(128.dp))
-        Header(localIsPresent)
+        Header(isPresent)
         Spacer(Modifier.height(128.dp))
-        SwipeToToggle(isPresent = localIsPresent, isLoading = uiState.isLoading, onToggle = {
-            if (!uiState.isLoading) {
-                localIsPresent = it
-            }
+        SwipeToToggle(isPresent = isPresent, isLoading = uiState.isLoading, onToggle = {
             onToggleAttendance(it)
         })
 
         Spacer(Modifier.height(32.dp))
         Text(
-            text = if (localIsPresent) "Slide to mark yourself when leaving campus" else
+            text = if (isPresent) "Slide to mark yourself when leaving campus" else
                 "Slide to mark yourself when arrived on campus",
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.tertiary
