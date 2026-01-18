@@ -17,18 +17,13 @@ interface UserRepository : JpaRepository<UserEntity, String> {
         SELECT 
             year, 
             dept, 
+            gender,
             COUNT(*) FILTER (WHERE attendance = TRUE) AS totalDeptWise
         FROM students
-        GROUP BY year, dept
-        ORDER BY year, dept
+        GROUP BY year, dept, gender
+        ORDER BY year, dept,gender
     """,
         nativeQuery = true
     )
-    fun getAttendanceRaw(): List<Array<Any>>
-}
-
-interface AttendanceProjection {
-    val year: Int
-    val dept: String
-    val totalDeptWise: Long
+    fun getAttendanceRaw(): List<Map<String, Any>>
 }

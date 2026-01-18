@@ -18,8 +18,8 @@ object NetworkModule {
     @Singleton
     @Provides
     fun provideRetrofit(): Retrofit {
-//        val baseUrl = "http://10.0.2.2:8080/"
-        val baseUrl = "http://10.183.37.14:8080/"
+        val baseUrl = "http://10.0.2.2:8080/"
+//        val baseUrl = "http://10.183.37.14:8080/"
         val contentType = "application/json".toMediaType()
         val json = Json {
             ignoreUnknownKeys = true

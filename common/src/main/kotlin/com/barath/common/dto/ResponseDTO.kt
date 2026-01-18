@@ -1,6 +1,5 @@
 package com.barath.common.dto
 
-import com.barath.common.data.Gender
 import com.barath.common.data.User
 import kotlinx.serialization.Serializable
 
@@ -17,20 +16,6 @@ data class AuthResponse(
     val user: User? = null
 )
 
-@Serializable
-data class GetAttendanceResponse(
-    val message: String,
-    val attendanceList: List<AttendanceStudent>? = null
-)
-
-@Serializable
-data class AttendanceStudent(
-    val id: String,
-    val gender: Gender,
-    val dept: String,
-    val year: Int,
-    val attendance: Boolean
-)
 
 @Serializable
 data class ViewAttendanceResponse(
@@ -43,5 +28,6 @@ data class ViewAttendanceResponse(
 data class SQLAttendance(
     val year: Int = -1,
     val dept: String = "",
+    val gender: String = "",
     val totalDeptWise: Int = -1
 )

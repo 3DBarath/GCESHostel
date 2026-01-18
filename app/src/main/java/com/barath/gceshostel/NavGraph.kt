@@ -13,6 +13,7 @@ import androidx.navigation.navArgument
 import com.barath.gceshostel.ui.screen.*
 import com.barath.gceshostel.ui.screen.attendance.AttendanceRoute
 import com.barath.gceshostel.ui.screen.attendance.ViewAttendanceRoute
+import com.barath.gceshostel.ui.screen.token.ViewTokenRoute
 
 sealed class Screen(val route: String, val title: String, val icon: ImageVector? = null) {
     data object Home : Screen("home", "Home")
@@ -22,6 +23,7 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
     data object ViewAttendance : Screen("viewAttendance", "View Attendance", icon = Icons.Default.Receipt)
     data object Complaint : Screen("complaint", "Complaint")
     data object Token : Screen("token", "Token")
+    data object ViewToken : Screen("viewToken", "View Token", icon = Icons.Default.Receipt)
     data object Menu : Screen("menu", "Menu")
     data object Announcement : Screen("announcement", "Announcement")
     data object Login : Screen("login", "Login")
@@ -113,6 +115,9 @@ fun NavGraph(
         }
         composable(Screen.Token.route) {
             TokenRoute(onShowToast = onShowToast)
+        }
+        composable(Screen.ViewToken.route) {
+            ViewTokenRoute(onShowToast = onShowToast)
         }
         composable(Screen.Menu.route) {
             MenuScreen()

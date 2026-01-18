@@ -209,13 +209,25 @@ fun getDashBoardItems(user: User): List<DashboardItem> {
     if (user.permission.announcementCapabilities.canSend || user.permission.announcementCapabilities.canReceive) items.add(
         DashboardItem("Announcement", Icons.Default.RecordVoiceOver, listOf(Screen.Announcement.route))
     )
-    if (user.permission.tokenCap.canPost || user.permission.tokenCap.canView) items.add(
-        DashboardItem(
-            "Token",
-            Icons.Default.Egg,
-            listOf(Screen.Token.route)
-        )
-    )
+    if (user.permission.tokenCap.canPost) {
+        if (user.permission.tokenCap.canView) {
+            items.add(
+                DashboardItem(
+                    "Token",
+                    Icons.Default.Egg,
+                    listOf(Screen.Token.route, Screen.ViewToken.route)
+                )
+            )
+        } else {
+            items.add(
+                DashboardItem(
+                    "Token",
+                    Icons.Default.Egg,
+                    listOf(Screen.Token.route)
+                )
+            )
+        }
+    }
     items.add(DashboardItem("Menu", Icons.Default.RestaurantMenu, listOf(Screen.Menu.route)))
     return items
 }
