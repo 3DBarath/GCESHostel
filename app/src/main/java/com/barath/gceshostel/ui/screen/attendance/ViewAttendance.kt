@@ -1,6 +1,5 @@
 package com.barath.gceshostel.ui.screen.attendance
 
-import android.util.Log
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,7 +28,7 @@ fun ViewAttendanceRoute(onShowToast: (String) -> Unit) {
 fun ViewAttendanceScreen(attendanceData: List<SQLAttendance>) {
     Scaffold(
         topBar = NavBackTopBar("Attendance Summary", LocalOnBack.current)
-    ) {
+    ) { paddingValues ->
         var selectedGender by remember { mutableStateOf("Both") }
         val options = listOf("Male", "Female", "Both")
         val filteredData = remember(attendanceData, selectedGender) {
@@ -38,10 +37,6 @@ fun ViewAttendanceScreen(attendanceData: List<SQLAttendance>) {
             } else {
                 attendanceData.filter { it.gender.equals(selectedGender, ignoreCase = true) }
             }
-        }
-        attendanceData.forEach {
-            Log.d("Gender", it.gender)
-
         }
         val stats = remember(filteredData) {
             object {
@@ -53,7 +48,7 @@ fun ViewAttendanceScreen(attendanceData: List<SQLAttendance>) {
             }
         }
         Column(
-            modifier = Modifier.padding(top = it.calculateTopPadding())
+            modifier = Modifier.padding(top = paddingValues.calculateTopPadding())
         ) {
             SingleChoiceSegmentedButtonRow(
                 Modifier
@@ -73,7 +68,6 @@ fun ViewAttendanceScreen(attendanceData: List<SQLAttendance>) {
 
             LazyColumn(
                 modifier = Modifier
-                    .padding(it)
                     .fillMaxSize()
             ) {
                 item {

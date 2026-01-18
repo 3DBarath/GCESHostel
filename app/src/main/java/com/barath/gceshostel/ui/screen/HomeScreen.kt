@@ -210,23 +210,18 @@ fun getDashBoardItems(user: User): List<DashboardItem> {
         DashboardItem("Announcement", Icons.Default.RecordVoiceOver, listOf(Screen.Announcement.route))
     )
     if (user.permission.tokenCap.canPost) {
+        val routes = mutableListOf(Screen.Token.route)
         if (user.permission.tokenCap.canView) {
-            items.add(
-                DashboardItem(
-                    "Token",
-                    Icons.Default.Egg,
-                    listOf(Screen.Token.route, Screen.ViewToken.route)
-                )
-            )
-        } else {
-            items.add(
-                DashboardItem(
-                    "Token",
-                    Icons.Default.Egg,
-                    listOf(Screen.Token.route)
-                )
-            )
+            routes.add(Screen.ViewToken.route)
         }
+        items.add(
+            DashboardItem(
+                "Token",
+                Icons.Default.Egg,
+                routes
+            )
+        )
+
     }
     items.add(DashboardItem("Menu", Icons.Default.RestaurantMenu, listOf(Screen.Menu.route)))
     return items

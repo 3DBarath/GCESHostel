@@ -1,4 +1,4 @@
-package com.barath.gceshostel.ui.viewmodel
+package com.barath.gceshostel.ui.screen.token
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope

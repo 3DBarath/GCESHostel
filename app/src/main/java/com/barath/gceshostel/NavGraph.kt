@@ -13,6 +13,7 @@ import androidx.navigation.navArgument
 import com.barath.gceshostel.ui.screen.*
 import com.barath.gceshostel.ui.screen.attendance.AttendanceRoute
 import com.barath.gceshostel.ui.screen.attendance.ViewAttendanceRoute
+import com.barath.gceshostel.ui.screen.token.TokenRoute
 import com.barath.gceshostel.ui.screen.token.ViewTokenRoute
 
 sealed class Screen(val route: String, val title: String, val icon: ImageVector? = null) {

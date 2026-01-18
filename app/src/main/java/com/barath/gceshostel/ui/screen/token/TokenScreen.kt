@@ -1,4 +1,4 @@
-package com.barath.gceshostel.ui.screen
+package com.barath.gceshostel.ui.screen.token
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.border
@@ -24,9 +24,10 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.data.Student
+import com.barath.gceshostel.ui.screen.LocalInnerPadding
+import com.barath.gceshostel.ui.screen.LocalOnBack
+import com.barath.gceshostel.ui.screen.NavBackTopBar
 import com.barath.gceshostel.ui.util.CircularProgressIndicatorX
-import com.barath.gceshostel.ui.viewmodel.TokenUiState
-import com.barath.gceshostel.ui.viewmodel.TokenViewModel
 
 @Composable
 fun TokenRoute(onShowToast: (String) -> Unit) {

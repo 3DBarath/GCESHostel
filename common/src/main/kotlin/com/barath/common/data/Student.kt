@@ -45,16 +45,15 @@ data class Student(
 
     val admin_level: AdminLevel = AdminLevel.NONE
 ) : User() {
-    override val permission: UserPermission
-        get() = if (admin_level == AdminLevel.NONE) {
-            baseStudentPermission
-        } else
-            baseStudentPermission.copy(
-                announcementCapabilities = AnnouncementCapabilities(
-                    canSend = true,
-                    sendAccessControl = AnnouncementLevel.FULL
-                ), tokenCap = TokenCap(canView = true)
-            )
+    override val permission: UserPermission = if (admin_level == AdminLevel.NONE) {
+        baseStudentPermission
+    } else
+        baseStudentPermission.copy(
+            announcementCapabilities = baseStudentPermission.announcementCapabilities.copy(
+                canSend = true,
+                sendAccessControl = AnnouncementLevel.FULL
+            ), tokenCap = baseStudentPermission.tokenCap.copy(canView = true)
+        )
 }
 
 @Serializable
