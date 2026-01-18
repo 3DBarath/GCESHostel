@@ -1,4 +1,4 @@
-package com.barath.gceshostel.ui.screen
+package com.barath.gceshostel.ui.screen.attendance
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
@@ -28,14 +28,13 @@ import androidx.compose.ui.unit.*
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.data.Student
+import com.barath.gceshostel.ui.screen.LocalOnBack
+import com.barath.gceshostel.ui.screen.NavBackTopBar
 import com.barath.gceshostel.ui.theme.GCESHostelTheme
-import com.barath.gceshostel.ui.viewmodel.AttendanceUiState
-import com.barath.gceshostel.ui.viewmodel.AttendanceViewModel
-import com.barath.gceshostel.ui.viewmodel.UiEvent
 import kotlin.math.roundToInt
 
 @Composable
-fun AttendanceRoute(innerPadding: PaddingValues, onShowToast: (String) -> Unit) {
+fun AttendanceRoute(onShowToast: (String) -> Unit) {
     val viewModel: AttendanceViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(key1 = true) {
@@ -49,7 +48,6 @@ fun AttendanceRoute(innerPadding: PaddingValues, onShowToast: (String) -> Unit) 
     when (val state = uiState.user) {
         is Student -> {
             AttendanceScreen(
-                innerPadding = innerPadding,
                 uiState = uiState,
                 isPresent = state.attendance,
                 onToggleAttendance = { newState ->
@@ -64,32 +62,34 @@ fun AttendanceRoute(innerPadding: PaddingValues, onShowToast: (String) -> Unit) 
 
 @Composable
 fun AttendanceScreen(
-    innerPadding: PaddingValues,
     uiState: AttendanceUiState,
     isPresent: Boolean,
-    onToggleAttendance: (Boolean) -> Unit
+    onToggleAttendance: (Boolean) -> Unit,
 ) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(innerPadding)
+    Scaffold(
+        topBar = NavBackTopBar("Attendance", onNavBack = LocalOnBack.current)
     ) {
-        Spacer(Modifier.height(128.dp))
-        Header(isPresent)
-        Spacer(Modifier.height(128.dp))
-        SwipeToToggle(isPresent = isPresent, isLoading = uiState.isLoading, onToggle = {
-            onToggleAttendance(it)
-        })
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier
+                .fillMaxSize()
+        ) {
+            Spacer(Modifier.height(128.dp))
+            Header(isPresent)
+            Spacer(Modifier.height(128.dp))
+            SwipeToToggle(isPresent = isPresent, isLoading = uiState.isLoading, onToggle = {
+                onToggleAttendance(it)
+            })
 
-        Spacer(Modifier.height(32.dp))
-        Text(
-            text = if (isPresent) "Slide to mark yourself when leaving campus" else
-                "Slide to mark yourself when arrived on campus",
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.tertiary
-        )
+            Spacer(Modifier.height(32.dp))
+            Text(
+                text = if (isPresent) "Slide to mark yourself when leaving campus" else
+                    "Slide to mark yourself when arrived on campus",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.tertiary
+            )
+        }
     }
 }
 
@@ -200,12 +200,9 @@ fun Dp.toPx(density: Density): Float {
 @Preview
 fun AttPrev() {
     GCESHostelTheme(darkTheme = true) {
-        Scaffold {
-            AttendanceScreen(
-                isPresent = false,
-                innerPadding = it,
-                uiState = AttendanceUiState(),
-                onToggleAttendance = {})
-        }
+        AttendanceScreen(
+            isPresent = false,
+            uiState = AttendanceUiState(),
+            onToggleAttendance = {})
     }
 }

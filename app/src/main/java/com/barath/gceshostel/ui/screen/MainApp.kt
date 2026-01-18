@@ -5,21 +5,22 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBackIosNew
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Reviews
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
@@ -33,6 +34,10 @@ import com.barath.gceshostel.R
 import com.barath.gceshostel.Screen
 import com.barath.gceshostel.ui.viewmodel.MainViewModel
 
+val LocalInnerPadding = compositionLocalOf { PaddingValues(0.dp) }
+val LocalOnBack = compositionLocalOf { {} }
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainApp() {
     val viewmodel: MainViewModel = hiltViewModel()
@@ -48,6 +53,11 @@ fun MainApp() {
         Screen.Profile.route,
         Screen.Review.route
     )
+    val onBack: () -> Unit = remember(navController) {
+        {
+            navController.navigateUp()
+        }
+    }
     if (startDestination != null) {
         Scaffold(
             bottomBar = {
@@ -58,13 +68,17 @@ fun MainApp() {
                     onNav = { navController.navigateSingleTopTo(it) })
             },
         ) { innerPadding ->
-            NavGraph(
-                navController = navController,
-                startDestination = startDestination!!,
-                innerPadding = innerPadding,
-                onShowToast = {
-                    Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
-                })
+            CompositionLocalProvider(
+                LocalInnerPadding provides innerPadding,
+                LocalOnBack provides onBack
+            ) {
+                NavGraph(
+                    navController = navController,
+                    startDestination = startDestination!!,
+                    onShowToast = {
+                        Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
+                    })
+            }
         }
     } else {
         Box(
@@ -114,6 +128,25 @@ fun AppBottomBar(isVisible: Boolean, currentRoute: String, user: User?, onNav: (
                 }
             }
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun NavBackTopBar(title: String, onNavBack: () -> Unit): @Composable (() -> Unit) {
+    return {
+        CenterAlignedTopAppBar(
+            title = { Text(text = title, style = MaterialTheme.typography.titleLarge) },
+            navigationIcon = {
+                IconButton(onClick = onNavBack) {
+
+                    Icon(imageVector = Icons.Default.ArrowBackIosNew, contentDescription = "Back")
+                }
+            },
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = MaterialTheme.colorScheme.background
+            )
+        )
     }
 }
 

@@ -38,32 +38,37 @@ import com.barath.gceshostel.ui.viewmodel.HomeViewModel
 
 data class DashboardItem(
     val label: String,
-    val icon: ImageVector,
-    val route: String
+    val icon: ImageVector?,
+    val route: List<String>
 )
 
 @Composable
-fun HomeRoute(innerPadding: PaddingValues, onNav: (String) -> Unit, viewModel: HomeViewModel = hiltViewModel()) {
+fun HomeRoute(
+    onNav: (routes: List<String>) -> Unit,
+    viewModel: HomeViewModel = hiltViewModel()
+) {
     val user by viewModel.user.collectAsStateWithLifecycle()
-    user?.let { HomeScreen(user = it, innerPadding = innerPadding, onNav = onNav) }
+    user?.let { user -> HomeScreen(user = user, onNav = { onNav(it) }) }
 }
 
 @Composable
-fun HomeScreen(user: User, innerPadding: PaddingValues, onNav: (String) -> Unit) {
+fun HomeScreen(user: User, onNav: (List<String>) -> Unit) {
     val menuItems = remember(user) { getDashBoardItems(user = user) }
-
-
     LazyVerticalGrid(
         GridCells.Fixed(2),
         contentPadding = PaddingValues(
-            top = innerPadding.calculateTopPadding() + 16.dp,
+            top = 16.dp,
             bottom = 32.dp,
             start = 8.dp,
             end = 8.dp
         ),
         verticalArrangement = Arrangement.spacedBy(16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.fillMaxSize()
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(
+                top = LocalInnerPadding.current.calculateTopPadding()
+            )
     ) {
         item(span = { GridItemSpan(2) }) {
             AddReviewCard()
@@ -182,39 +187,52 @@ fun Review(value: Float) {
 fun getDashBoardItems(user: User): List<DashboardItem> {
     val items = mutableListOf<DashboardItem>()
 
-    if (user.permission.attendanceCap.canPost || user.permission.attendanceCap.viewLevel != AttendanceLevel.NONE) items.add(
+    if (user.permission.attendanceCap.canPost && user.permission.attendanceCap.viewLevel == AttendanceLevel.NONE) items.add(
         DashboardItem(
             "Attendance",
-            Icons.Default.HistoryToggleOff,
-            Screen.Attendance.route
+            Screen.Attendance.icon,
+            listOf(Screen.Attendance.route)
         )
-    )
+    ) else if (user.permission.attendanceCap.canPost && user.permission.attendanceCap.viewLevel == AttendanceLevel.FULL) {
+        items.add(
+            DashboardItem(
+                "Attendance",
+                Icons.Default.HistoryToggleOff,
+                listOf(Screen.Attendance.route, Screen.ViewAttendance.route)
+            )
+        )
+    }
 
     if (user.permission.complaintCapabilities.sendLevel != ComplaintType.NONE || user.permission.complaintCapabilities.receiveLevel.isNotEmpty()) items.add(
-        DashboardItem("Complaint", Icons.Filled.Build, Screen.Complaint.route)
+        DashboardItem("Complaint", Icons.Filled.Build, listOf(Screen.Complaint.route))
     )
     if (user.permission.announcementCapabilities.canSend || user.permission.announcementCapabilities.canReceive) items.add(
-        DashboardItem("Announcement", Icons.Default.RecordVoiceOver, Screen.Announcement.route)
+        DashboardItem("Announcement", Icons.Default.RecordVoiceOver, listOf(Screen.Announcement.route))
     )
     if (user.permission.tokenCap.canPost || user.permission.tokenCap.canView) items.add(
         DashboardItem(
             "Token",
             Icons.Default.Egg,
-            Screen.Token.route
+            listOf(Screen.Token.route)
         )
     )
-    items.add(DashboardItem("Menu", Icons.Default.RestaurantMenu, Screen.Menu.route))
+    items.add(DashboardItem("Menu", Icons.Default.RestaurantMenu, listOf(Screen.Menu.route)))
     return items
 }
 
 @Composable
-fun DashboardCard(menuItem: DashboardItem, onNav: (String) -> Unit) {
+fun DashboardCard(
+    menuItem: DashboardItem,
+    modifier: Modifier = Modifier,
+    aspecRatio: Float = 1f,
+    onNav: (List<String>) -> Unit
+) {
 
     val scale = remember { Animatable(1f) }
     Card(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .aspectRatio(1f)
+            .aspectRatio(aspecRatio)
             .graphicsLayer(scaleX = scale.value, scaleY = scale.value)
             .shadow(
                 elevation = 6.dp,
@@ -256,7 +274,14 @@ fun DashboardCard(menuItem: DashboardItem, onNav: (String) -> Unit) {
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Icon(menuItem.icon, menuItem.label, Modifier.size(52.dp), tint = MaterialTheme.colorScheme.tertiary)
+            menuItem.icon?.let {
+                Icon(
+                    it,
+                    menuItem.label,
+                    Modifier.size(52.dp),
+                    tint = MaterialTheme.colorScheme.tertiary
+                )
+            }
             Spacer(Modifier.height(2.dp))
             Text(
                 text = menuItem.label,
@@ -273,7 +298,7 @@ fun Prev() {
     GCESHostelTheme(darkTheme = true) {
         Scaffold {
             HomeScreen(
-                Student(
+                user = Student(
                     "1", "Mani",
                     dept = "CSE",
                     year = 3,
@@ -284,7 +309,7 @@ fun Prev() {
                     is_chicken = true,
                     is_always_chicken = true,
                     admin_level = AdminLevel.NONE
-                ), it, {}
+                ), onNav = {}
             )
         }
     }

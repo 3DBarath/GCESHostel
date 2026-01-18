@@ -1,6 +1,8 @@
 package com.barath.gceshostel.ui.screen
 
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -18,14 +20,13 @@ import com.barath.common.data.User
 import com.barath.gceshostel.ui.viewmodel.ProfileViewmodel
 
 @Composable
-fun ProfileRoute(innerPadding: PaddingValues, onShowToast: (String) -> Unit) {
+fun ProfileRoute(onShowToast: (String) -> Unit) {
     val viewModel = hiltViewModel<ProfileViewmodel>()
     val userUiState by viewModel.userUiState.collectAsStateWithLifecycle()
     if (userUiState.loading || (userUiState.user == null)) {
         CircularProgressIndicator()
     } else {
         ProfileScreen(
-            innerPadding = innerPadding,
             user = userUiState.user!!,
             onShowToast = onShowToast,
             onLogout = viewModel::onLogout
@@ -34,13 +35,12 @@ fun ProfileRoute(innerPadding: PaddingValues, onShowToast: (String) -> Unit) {
 }
 
 @Composable
-fun ProfileScreen(innerPadding: PaddingValues, user: User, onLogout: () -> Unit, onShowToast: (String) -> Unit) {
+fun ProfileScreen(user: User, onLogout: () -> Unit, onShowToast: (String) -> Unit) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
         modifier = Modifier
             .fillMaxSize()
-            .padding(innerPadding)
     ) {
         Text("Profile Screen", style = MaterialTheme.typography.titleMedium)
 
@@ -62,7 +62,6 @@ fun ProfileScreen(innerPadding: PaddingValues, user: User, onLogout: () -> Unit,
                 Text("Staff", style = MaterialTheme.typography.bodyLarge)
             }
 
-            else -> {}
         }
         Button(onClick = {
             onLogout()

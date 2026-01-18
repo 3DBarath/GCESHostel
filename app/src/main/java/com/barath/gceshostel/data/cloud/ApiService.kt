@@ -25,4 +25,6 @@ interface ApiService {
         @Body tokenRequest: TokenRequest
     ): MessageResponse
 
+    @POST("api/get_attendance")
+    suspend fun getAttendance(): ViewAttendanceResponse
 }

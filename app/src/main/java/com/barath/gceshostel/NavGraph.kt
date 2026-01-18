@@ -1,40 +1,90 @@
 package com.barath.gceshostel
 
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.HistoryToggleOff
+import androidx.compose.material.icons.filled.Receipt
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.navArgument
 import com.barath.gceshostel.ui.screen.*
+import com.barath.gceshostel.ui.screen.attendance.AttendanceRoute
+import com.barath.gceshostel.ui.screen.attendance.ViewAttendanceRoute
 
-sealed class Screen(val route: String) {
-    data object Home : Screen("home")
-    data object Profile : Screen("profile")
-    data object Review : Screen("review")
-    data object Attendance : Screen("attendance")
-    data object Complaint : Screen("complaint")
-    data object Token : Screen("token")
-    data object Menu : Screen("menu")
-    data object Announcement : Screen("announcement")
-    data object Login : Screen("login")
-    data object Error : Screen("error")
+sealed class Screen(val route: String, val title: String, val icon: ImageVector? = null) {
+    data object Home : Screen("home", "Home")
+    data object Profile : Screen("profile", "Profile")
+    data object Review : Screen("review", "Review")
+    data object Attendance : Screen("attendance", "Attendance", icon = Icons.Default.HistoryToggleOff)
+    data object ViewAttendance : Screen("viewAttendance", "View Attendance", icon = Icons.Default.Receipt)
+    data object Complaint : Screen("complaint", "Complaint")
+    data object Token : Screen("token", "Token")
+    data object Menu : Screen("menu", "Menu")
+    data object Announcement : Screen("announcement", "Announcement")
+    data object Login : Screen("login", "Login")
+    data object Error : Screen("error", "Error")
+    data object MultiView : Screen("multiView?ids={ids}", "Multi View") {
+        fun createRoute(ids: List<String>): String {
+            val idString = ids.joinToString(",")
+            return "multiView?ids=$idString"
+        }
+    }
 
+    companion object {
+
+        val allScreen by lazy {
+            listOf(
+                Home,
+                Profile,
+                Review,
+                Attendance,
+                ViewAttendance,
+                Complaint,
+                Token,
+                Menu,
+                Announcement,
+                Login,
+                Error,
+                MultiView
+            )
+        }
+
+        fun getById(id: String?): Screen? {
+            if (id == null) return null
+            return allScreen.firstOrNull { screen ->
+//                val screenBase = screen.route.substringBefore("?").substringBefore("/")
+//                val inputBase = id.substringBefore("?").substringBefore("/")
+//                screenBase == inputBase
+                id == screen.route
+            }
+        }
+    }
 }
 
 @Composable
 fun NavGraph(
     navController: NavHostController,
     startDestination: String,
-    innerPadding: PaddingValues,
     onShowToast: (String) -> Unit
 ) {
-    NavHost(navController = navController, startDestination = startDestination) {
+
+    NavHost(
+        navController = navController,
+        startDestination = startDestination,
+    ) {
         composable(route = Screen.Home.route) {
-            HomeRoute(innerPadding = innerPadding, onNav = { navController.navigate(it) })
+            HomeRoute(onNav = {
+                onMultiRoutes(
+                    routes = it,
+                    navController = navController
+                )
+            })
         }
         composable(route = Screen.Login.route) {
             LoginRoute(
-                innerPadding = innerPadding,
                 onShowToast = onShowToast,
                 onNavHome = {
                     navController.navigate(Screen.Home.route)
@@ -46,27 +96,60 @@ fun NavGraph(
         }
         composable(Screen.Profile.route) {
             ProfileRoute(
-                innerPadding = innerPadding,
                 onShowToast = onShowToast
             )
         }
         composable(Screen.Review.route) {
-            ReviewScreen(innerPadding = innerPadding)
+            ReviewScreen()
         }
         composable(Screen.Attendance.route) {
-            AttendanceRoute(innerPadding = innerPadding, onShowToast = onShowToast)
+            AttendanceRoute(onShowToast = onShowToast)
+        }
+        composable(Screen.ViewAttendance.route) {
+            ViewAttendanceRoute(onShowToast = onShowToast)
         }
         composable(Screen.Complaint.route) {
-            ComplaintScreen(innerPadding = innerPadding)
+            ComplaintScreen()
         }
         composable(Screen.Token.route) {
-            TokenRoute(innerPadding = innerPadding,onShowToast = onShowToast)
+            TokenRoute(onShowToast = onShowToast)
         }
         composable(Screen.Menu.route) {
-            MenuScreen(innerPadding = innerPadding)
+            MenuScreen()
         }
         composable(Screen.Announcement.route) {
-            AnnouncementScreen(innerPadding = innerPadding)
+            AnnouncementScreen()
         }
+        composable(
+            Screen.MultiView.route, arguments = listOf(
+                navArgument("ids") {
+                    type = NavType.StringType
+                    defaultValue = ""
+                    nullable = true
+                }
+            )
+        ) { backStackEntry ->
+            val idsString = backStackEntry.arguments?.getString("ids") ?: ""
+            val ids = if (idsString.isNotEmpty()) {
+                idsString.split(",")
+            } else {
+                emptyList()
+            }
+
+            MultiScreen(ids = ids, onNav = {
+                onMultiRoutes(
+                    routes = it,
+                    navController = navController
+                )
+            })
+        }
+    }
+}
+
+fun onMultiRoutes(routes: List<String>, navController: NavHostController) {
+    if (routes.count() > 1) {
+        navController.navigate(Screen.MultiView.createRoute(routes))
+    } else {
+        navController.navigate(routes[0])
     }
 }

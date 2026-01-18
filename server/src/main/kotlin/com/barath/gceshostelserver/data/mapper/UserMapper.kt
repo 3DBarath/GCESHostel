@@ -32,6 +32,22 @@ fun UserEntity.toDomain(): User {
     }
 }
 
+fun StudentEntity.toDomain(): Student {
+    return Student(
+        id = this.id,
+        name = this.name,
+        dept = this.dept,
+        year = this.year,
+        attendance = this.attendance,
+        gender = Gender.valueOf(this.gender),
+        is_egg = this.is_egg,
+        is_always_egg = this.is_always_egg,
+        is_chicken = this.is_chicken,
+        is_always_chicken = this.is_always_chicken,
+        admin_level = AdminLevel.valueOf(this.admin_level)
+    )
+}
+
 fun User.toEntity(): UserEntity {
     return when (this) {
         is Student -> StudentEntity(

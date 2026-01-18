@@ -1,5 +1,6 @@
 package com.barath.gceshostel.ui.screen
 
+import android.annotation.SuppressLint
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -22,7 +23,6 @@ import com.barath.gceshostel.ui.viewmodel.LoginViewModel
 
 @Composable
 fun LoginRoute(
-    innerPadding: PaddingValues,
     onShowToast: (String) -> Unit,
     onNavHome: () -> Unit,
     viewModel: LoginViewModel = hiltViewModel()
@@ -33,13 +33,12 @@ fun LoginRoute(
             onNavHome()
         }
     }
-    LoginScreen(state = state, onEvent = viewModel::onEvent, innerPadding = innerPadding, onShowToast = onShowToast)
+    LoginScreen(state = state, onEvent = viewModel::onEvent, onShowToast = onShowToast)
 }
 
 @Composable
 fun LoginScreen(
     state: LoginUiState,
-    innerPadding: PaddingValues,
     onEvent: (LoginEvent) -> Unit,
     onShowToast: (String) -> Unit
 ) {
@@ -52,7 +51,6 @@ fun LoginScreen(
     Column(
         Modifier
             .fillMaxSize()
-            .padding(innerPadding)
             .background(color = Color.White)
             .padding(top = 150.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -83,12 +81,13 @@ fun LoginScreen(
 
 }
 
+@SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
 @Preview
 @Composable
 fun LoginPrev() {
     Scaffold {
         LoginScreen(
-            state = LoginUiState(), onEvent = {}, innerPadding = it,
+            state = LoginUiState(), onEvent = {},
             onShowToast = {}
         )
     }

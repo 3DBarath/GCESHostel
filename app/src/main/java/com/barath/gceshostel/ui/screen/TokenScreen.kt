@@ -29,12 +29,11 @@ import com.barath.gceshostel.ui.viewmodel.TokenUiState
 import com.barath.gceshostel.ui.viewmodel.TokenViewModel
 
 @Composable
-fun TokenRoute(innerPadding: PaddingValues, onShowToast: (String) -> Unit) {
+fun TokenRoute(onShowToast: (String) -> Unit) {
     val viewModel: TokenViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     if (uiState.user != null) {
         TokenScreen(
-            innerPadding = innerPadding,
             uiState,
             onEggUpdate = { isEgg, isAlwaysEgg ->
                 viewModel.onEggUpdate(isEgg, isAlwaysEgg) { message ->
@@ -52,59 +51,62 @@ fun TokenRoute(innerPadding: PaddingValues, onShowToast: (String) -> Unit) {
 
 @Composable
 fun TokenScreen(
-    innerPadding: PaddingValues,
     uiState: TokenUiState,
     onEggUpdate: (isEgg: Boolean, isAlwaysEgg: Boolean) -> Unit,
     onChickenUpdate: (isChicken: Boolean, isAlwaysChicken: Boolean) -> Unit
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(innerPadding)
-            .padding(16.dp)
+    Scaffold(
+        topBar = NavBackTopBar("Token", onNavBack = LocalOnBack.current)
     ) {
-        Text(
-            "Food Tokens",
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(bottom = 16.dp)
-        )
         Column(
-            Modifier
-                .fillMaxSize()
-                .padding(32.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = LocalInnerPadding.current.calculateTopPadding())
+                .padding(16.dp)
         ) {
-            when (val student = uiState.user) {
-                is Student -> {
-                    FoodTile(
-                        isTaken = student.is_egg,
-                        modifier = Modifier.weight(1f),
-                        isAlways = student.is_always_egg,
-                        primaryColor = MaterialTheme.colorScheme.tertiary,
-                        icon = Icons.Default.Egg,
-                        label = "Egg",
-                        isLoading = uiState.loadingIds.contains("egg"),
-                        isAlwaysLoading = uiState.loadingIds.contains("eggAlways"),
-                        onToggleTaken = { onEggUpdate(it, student.is_always_egg) },
-                        onToggleAlways = { onEggUpdate(student.is_egg, it) }
-                    )
-                    FoodTile(
-                        isTaken = student.is_chicken,
-                        isAlways = student.is_always_chicken,
-                        primaryColor = MaterialTheme.colorScheme.tertiary,
-                        modifier = Modifier.weight(1f),
-                        icon = Icons.Default.Fastfood,
-                        label = "Chicken",
-                        onToggleTaken = { onChickenUpdate(it, student.is_always_chicken) },
-                        onToggleAlways = { onChickenUpdate(student.is_chicken, it) },
-                        isLoading = uiState.loadingIds.contains("chicken"),
-                        isAlwaysLoading = uiState.loadingIds.contains("chickenAlways"),
-                    )
-                }
+            Text(
+                "Food Tokens",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(bottom = 16.dp)
+            )
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .padding(32.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                when (val student = uiState.user) {
+                    is Student -> {
+                        FoodTile(
+                            isTaken = student.is_egg,
+                            modifier = Modifier.weight(1f),
+                            isAlways = student.is_always_egg,
+                            primaryColor = MaterialTheme.colorScheme.tertiary,
+                            icon = Icons.Default.Egg,
+                            label = "Egg",
+                            isLoading = uiState.loadingIds.contains("egg"),
+                            isAlwaysLoading = uiState.loadingIds.contains("eggAlways"),
+                            onToggleTaken = { onEggUpdate(it, student.is_always_egg) },
+                            onToggleAlways = { onEggUpdate(student.is_egg, it) }
+                        )
+                        FoodTile(
+                            isTaken = student.is_chicken,
+                            isAlways = student.is_always_chicken,
+                            primaryColor = MaterialTheme.colorScheme.tertiary,
+                            modifier = Modifier.weight(1f),
+                            icon = Icons.Default.Fastfood,
+                            label = "Chicken",
+                            onToggleTaken = { onChickenUpdate(it, student.is_always_chicken) },
+                            onToggleAlways = { onChickenUpdate(student.is_chicken, it) },
+                            isLoading = uiState.loadingIds.contains("chicken"),
+                            isAlwaysLoading = uiState.loadingIds.contains("chickenAlways"),
+                        )
+                    }
 
-                else -> {}
+                    else -> {}
+                }
             }
         }
     }
@@ -215,7 +217,6 @@ fun SubscriptionBadge(
             if (isLoading) {
                 CircularProgressIndicatorX()
             } else {
-
                 Icon(Icons.Default.AllInclusive, contentDescription = "Sub", Modifier.size(32.dp), tint = iconColor)
             }
         }

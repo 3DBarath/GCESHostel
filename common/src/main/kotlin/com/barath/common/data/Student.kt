@@ -66,7 +66,7 @@ enum class Gender {
 @Serializable
 enum class AdminLevel {
     HEAD,
-    HEAD_LOWER,
+    HEAD_DEPT,
     NORMAL,
     NONE
 }
