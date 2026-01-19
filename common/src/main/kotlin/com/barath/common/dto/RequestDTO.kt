@@ -20,3 +20,10 @@ data class TokenRequest(
     val isToken: Boolean,
     val isAlwaysToken: Boolean
 )
+
+@Serializable
+data class ViewTokenRequest(
+    val year: Int,
+    val dept: String,
+    val gender: String
+)

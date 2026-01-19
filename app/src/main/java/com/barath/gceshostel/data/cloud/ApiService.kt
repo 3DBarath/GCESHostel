@@ -27,4 +27,7 @@ interface ApiService {
 
     @POST("api/get_attendance")
     suspend fun getAttendance(): ViewAttendanceResponse
+
+    @POST("api/get_token_by_year_dept")
+    suspend fun getTokenByYearDept(@Body viewTokenRequest: ViewTokenRequest): ViewTokenResponse
 }

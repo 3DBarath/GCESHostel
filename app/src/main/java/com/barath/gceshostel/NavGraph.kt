@@ -1,6 +1,7 @@
 package com.barath.gceshostel
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DeveloperBoard
 import androidx.compose.material.icons.filled.HistoryToggleOff
 import androidx.compose.material.icons.filled.Receipt
 import androidx.compose.runtime.Composable
@@ -23,7 +24,7 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
     data object Attendance : Screen("attendance", "Attendance", icon = Icons.Default.HistoryToggleOff)
     data object ViewAttendance : Screen("viewAttendance", "View Attendance", icon = Icons.Default.Receipt)
     data object Complaint : Screen("complaint", "Complaint")
-    data object Token : Screen("token", "Token")
+    data object Token : Screen("token", "Token", icon = Icons.Default.DeveloperBoard)
     data object ViewToken : Screen("viewToken", "View Token", icon = Icons.Default.Receipt)
     data object Menu : Screen("menu", "Menu")
     data object Announcement : Screen("announcement", "Announcement")
@@ -51,7 +52,8 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
                 Announcement,
                 Login,
                 Error,
-                MultiView
+                MultiView,
+                ViewToken
             )
         }
 

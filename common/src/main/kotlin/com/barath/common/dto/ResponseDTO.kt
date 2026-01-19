@@ -31,3 +31,15 @@ data class SQLAttendance(
     val gender: String = "",
     val totalDeptWise: Int = -1
 )
+
+@Serializable
+data class ViewTokenResponse(
+    val success: Boolean = false,
+    val message: String = "",
+    val data: List<SQLToken>? = null
+)
+
+@Serializable
+data class SQLToken(
+    val name: String
+)

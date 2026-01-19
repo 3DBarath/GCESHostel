@@ -39,22 +39,14 @@ open class StudentEntity(
     val admin_level: String
 ) : UserEntity(id, name)
 
-//@Entity
-//@Table(name = "admins")
-//@PrimaryKeyJoinColumn(name = "student_id")
-//open class AdminEntity(
-//    id: String,
-//    name: String,
-//    dept: String,
-//    year: Int,
-//    gender: String,
-//    attendance: Boolean,
-//    is_egg: Boolean,
-//    is_always_egg: Boolean,
-//    is_chicken: Boolean,
-//    is_always_chicken: Boolean,
-//    val level: String
-//) : StudentEntity(id, name, dept, year, gender, attendance)
+@Entity
+@Table(name = "eggs")
+@PrimaryKeyJoinColumn(name = "user_id")
+class Egg(
+    id: String,
+    name: String,
+    val date: String
+) : UserEntity(id = id, name = name)
 
 @Entity
 @Table(name = "staffs")

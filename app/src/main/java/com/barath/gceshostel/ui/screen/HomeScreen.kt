@@ -218,7 +218,7 @@ fun getDashBoardItems(user: User): List<DashboardItem> {
             DashboardItem(
                 "Token",
                 Icons.Default.Egg,
-                routes
+                routes.toList()
             )
         )
 
