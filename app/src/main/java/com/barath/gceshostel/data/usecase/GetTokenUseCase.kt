@@ -6,13 +6,14 @@ import com.barath.gceshostel.data.cloud.ApiService
 import jakarta.inject.Inject
 
 class GetTokenUseCase @Inject constructor(private val apiService: ApiService) {
-    suspend operator fun invoke(year: Int, dept: String, gender: String): Result<ViewTokenResponse> {
+    suspend operator fun invoke(year: Int, dept: String, gender: String, tokenName: String): Result<ViewTokenResponse> {
         try {
             val response = apiService.getTokenByYearDept(
                 viewTokenRequest = ViewTokenRequest(
                     year = year,
                     dept = dept,
-                    gender = gender
+                    gender = gender,
+                    tokenName = tokenName
                 )
             )
             if (response.success) {

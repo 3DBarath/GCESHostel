@@ -2,6 +2,7 @@ package com.barath.gceshostel.ui.screen.token
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.barath.common.data.Student
 import com.barath.common.data.User
 import com.barath.common.dto.SQLToken
 import com.barath.gceshostel.data.usecase.GetTokenUseCase
@@ -14,40 +15,51 @@ import kotlinx.coroutines.launch
 data class ViewTokenUiState(
     var nameList: List<SQLToken> = emptyList(),
     val user: User? = null,
-    val loading: Boolean = false
+    val loading: Boolean = false,
+    val selectedToken: String = "Egg",
+    val availableTokens: List<String> = listOf("Egg", "Chicken", "Paneer")
 )
 
 @HiltViewModel
 class ViewTokenViewModel @Inject constructor(
     private val getTokenUseCase: GetTokenUseCase,
-    private val getUserUseCase: GetUserUseCase
+    private val getUserUseCase: GetUserUseCase,
 ) : ViewModel() {
 
-    private val _nameList = MutableStateFlow<List<SQLToken>>(emptyList())
-    private val _loading = MutableStateFlow(false)
-    val uiState: StateFlow<ViewTokenUiState> =
-        combine(getUserUseCase(), _loading, _nameList) { users, loading, nameList ->
-            ViewTokenUiState(
-                user = users,
-                loading = loading,
-                nameList = nameList
-            )
-        }.stateIn(viewModelScope, started = SharingStarted.WhileSubscribed(5000), ViewTokenUiState(loading = true))
+    private val _uiState = MutableStateFlow(ViewTokenUiState())
+    val uiState = _uiState.asStateFlow()
 
-    fun getTokenByYearDeptGender(year: Int, dept: String, gender: String, onShowToast: (String) -> Unit) {
-        _loading.value = true
-        viewModelScope.launch {
-            val response = getTokenUseCase(year = year, dept = dept, gender = gender)
+    init {
+        getUserUseCase().onEach { user ->
+            _uiState.update { it.copy(user = user) }
+        }.launchIn(viewModelScope)
+    }
 
-            response.onSuccess { tokenResponse ->
-                if (tokenResponse.success) {
-                    _nameList.value = tokenResponse.data ?: emptyList()
+    fun onTokenTabSelected(tokenName: String, onShowToast: (String) -> Unit) {
+        _uiState.update { it.copy(selectedToken = tokenName) }
+        fetchData(tokenName, onShowToast)
+    }
+
+    fun fetchData(tokenName: String, onShowToast: (String) -> Unit) {
+        val user = _uiState.value.user ?: return
+        if (user is Student) {
+            _uiState.update { it.copy(loading = true) }
+            viewModelScope.launch {
+                val response = getTokenUseCase(
+                    year = user.year,
+                    dept = user.dept,
+                    gender = user.gender.name,
+                    tokenName = tokenName
+                )
+
+                response.onSuccess { res ->
+                    _uiState.update { it.copy(nameList = res.data ?: emptyList(), loading = false) }
+                    onShowToast(res.message)
+                }.onFailure { ex ->
+                    _uiState.update { it.copy(loading = false, nameList = emptyList()) }
+                    onShowToast(ex.message ?: "Error")
                 }
-                onShowToast(tokenResponse.message)
-            }.onFailure { exception ->
-                onShowToast(exception.message ?: "Error")
             }
-            _loading.value = false
         }
     }
 }

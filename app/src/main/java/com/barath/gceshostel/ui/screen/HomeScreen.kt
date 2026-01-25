@@ -27,13 +27,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.barath.common.data.*
+import com.barath.common.data.AttendanceLevel
+import com.barath.common.data.ComplaintType
+import com.barath.common.data.User
 import com.barath.gceshostel.Screen
-import com.barath.gceshostel.ui.theme.GCESHostelTheme
 import com.barath.gceshostel.ui.viewmodel.HomeViewModel
 
 data class DashboardItem(
@@ -223,7 +223,19 @@ fun getDashBoardItems(user: User): List<DashboardItem> {
         )
 
     }
-    items.add(DashboardItem("Menu", Icons.Default.RestaurantMenu, listOf(Screen.Menu.route)))
+    if (user.permission.menuPermission.canView) {
+        if (user.permission.menuPermission.canEdit) {
+            items.add(
+                DashboardItem(
+                    "Menu",
+                    Icons.Default.RestaurantMenu,
+                    listOf(Screen.Menu.route, Screen.MenuUpdate.route)
+                )
+            )
+        } else {
+            items.add(DashboardItem("Menu", Icons.Default.RestaurantMenu, listOf(Screen.Menu.route)))
+        }
+    }
     return items
 }
 
@@ -298,43 +310,3 @@ fun DashboardCard(
         }
     }
 }
-
-@Composable
-@Preview
-fun Prev() {
-    GCESHostelTheme(darkTheme = true) {
-        Scaffold {
-            HomeScreen(
-                user = Student(
-                    "1", "Mani",
-                    dept = "CSE",
-                    year = 3,
-                    gender = Gender.MALE,
-                    attendance = true,
-                    is_egg = true,
-                    is_always_egg = true,
-                    is_chicken = true,
-                    is_always_chicken = true,
-                    admin_level = AdminLevel.NONE
-                ), onNav = {}
-            )
-        }
-    }
-}
-
-//@Composable
-//@Preview(
-//    device = "spec:width=1080px,height=2340px,dpi=440,navigation=buttons",
-//    showBackground = false, showSystemUi = false, uiMode = Configuration.UI_MODE_TYPE_NORMAL
-//)
-//fun Prev2() {
-//    GCESHostelTheme(darkTheme = false) {
-//        Scaffold {
-//            HomeScreen(
-//                Staff(
-//                    "1", "Mani"
-//                ), it, {}
-//            )
-//        }
-//    }
-//}

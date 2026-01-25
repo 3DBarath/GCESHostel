@@ -31,17 +31,40 @@ interface UserRepository : JpaRepository<UserEntity, String> {
     @Query(
         value = """
         SELECT u.name
-            FROM users u
-            JOIN eggs e ON u.id = e.user_id
-            JOIN students s ON u.id = s.user_id
-            WHERE s.year = :year AND s.dept = :dept AND s.gender = :gender
+        FROM users u
+        JOIN students s ON u.id = s.user_id
+        JOIN student_active_tokens sat ON s.user_id = sat.student_id
+        WHERE s.year = :year 
+          AND s.dept = :dept 
+          AND s.gender = :gender
+          AND sat.token_key = :tokenName
     """,
         nativeQuery = true
     )
     fun getTokenNameListByYearAndDept(
         @Param("year") year: Int,
         @Param("dept") dept: String,
-        @Param("gender") gender: String
+        @Param("gender") gender: String,
+        @Param("tokenName") tokenName: String
     ): List<String>
 
+    @Query(
+        value = """
+        SELECT u.name
+        FROM users u
+        JOIN students s ON u.id = s.user_id
+        JOIN student_active_tokens sat ON s.user_id = sat.student_id
+        WHERE s.year = :year 
+          AND s.dept = :dept 
+          AND s.gender = :gender
+          AND sat.token_key = :tokenName
+    """,
+        nativeQuery = true
+    )
+    fun getSubscriberNames(
+        @Param("year") year: Int,
+        @Param("dept") dept: String,
+        @Param("gender") gender: String,
+        @Param("tokenName") tokenName: String
+    ): List<String>
 }

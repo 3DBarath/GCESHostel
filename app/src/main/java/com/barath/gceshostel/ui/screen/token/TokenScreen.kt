@@ -4,11 +4,13 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AllInclusive
-import androidx.compose.material.icons.filled.Egg
 import androidx.compose.material.icons.filled.Fastfood
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -33,18 +35,12 @@ import com.barath.gceshostel.ui.util.CircularProgressIndicatorX
 fun TokenRoute(onShowToast: (String) -> Unit) {
     val viewModel: TokenViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    if (uiState.user != null) {
+
+    if (uiState.user is Student) {
         TokenScreen(
-            uiState,
-            onEggUpdate = { isEgg, isAlwaysEgg ->
-                viewModel.onEggUpdate(isEgg, isAlwaysEgg) { message ->
-                    onShowToast(message)
-                }
-            },
-            onChickenUpdate = { isToken, isAlwaysToken ->
-                viewModel.onChickenUpdate(isToken, isAlwaysToken) { message ->
-                    onShowToast(message)
-                }
+            uiState = uiState,
+            onTokenUpdate = { key, taken, always ->
+                viewModel.onTokenToggle(key, taken, always, { onShowToast(it) })
             }
         )
     }
@@ -53,16 +49,17 @@ fun TokenRoute(onShowToast: (String) -> Unit) {
 @Composable
 fun TokenScreen(
     uiState: TokenUiState,
-    onEggUpdate: (isEgg: Boolean, isAlwaysEgg: Boolean) -> Unit,
-    onChickenUpdate: (isChicken: Boolean, isAlwaysChicken: Boolean) -> Unit
+    onTokenUpdate: (String, Boolean, Boolean) -> Unit
 ) {
+    val student = uiState.user as Student
+
     Scaffold(
-        topBar = NavBackTopBar("Token", onNavBack = LocalOnBack.current)
-    ) {
+        topBar = NavBackTopBar("Tokens", onNavBack = LocalOnBack.current)
+    ) { paddingValues ->
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = LocalInnerPadding.current.calculateTopPadding())
+                .fillMaxSize()
+                .padding(top = LocalInnerPadding.current.calculateTopPadding() + paddingValues.calculateTopPadding())
                 .padding(16.dp)
         ) {
             Text(
@@ -71,42 +68,28 @@ fun TokenScreen(
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(bottom = 16.dp)
             )
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .padding(32.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                when (val student = uiState.user) {
-                    is Student -> {
-                        FoodTile(
-                            isTaken = student.is_egg,
-                            modifier = Modifier.weight(1f),
-                            isAlways = student.is_always_egg,
-                            primaryColor = MaterialTheme.colorScheme.tertiary,
-                            icon = Icons.Default.Egg,
-                            label = "Egg",
-                            isLoading = uiState.loadingIds.contains("egg"),
-                            isAlwaysLoading = uiState.loadingIds.contains("eggAlways"),
-                            onToggleTaken = { onEggUpdate(it, student.is_always_egg) },
-                            onToggleAlways = { onEggUpdate(student.is_egg, it) }
-                        )
-                        FoodTile(
-                            isTaken = student.is_chicken,
-                            isAlways = student.is_always_chicken,
-                            primaryColor = MaterialTheme.colorScheme.tertiary,
-                            modifier = Modifier.weight(1f),
-                            icon = Icons.Default.Fastfood,
-                            label = "Chicken",
-                            onToggleTaken = { onChickenUpdate(it, student.is_always_chicken) },
-                            onToggleAlways = { onChickenUpdate(student.is_chicken, it) },
-                            isLoading = uiState.loadingIds.contains("chicken"),
-                            isAlwaysLoading = uiState.loadingIds.contains("chickenAlways"),
-                        )
-                    }
 
-                    else -> {}
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(2),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier.fillMaxSize()
+            ) {
+                items(uiState.availableTokens) { token ->
+                    val isTaken = student.active_tokens.contains(token.key)
+                    val isAlways = student.permanent_tokens.contains(token.key)
+                    val isLoading = uiState.loadingTokens.contains(token.key)
+
+                    FoodTile(
+                        label = token.label,
+                        isTaken = isTaken,
+                        isAlways = isAlways,
+                        isLoading = isLoading,
+                        primaryColor = MaterialTheme.colorScheme.tertiary,
+                        icon = Icons.Default.Fastfood,
+                        onToggleTaken = { onTokenUpdate(token.key, it, isAlways) },
+                        onToggleAlways = { onTokenUpdate(token.key, isTaken, it) }
+                    )
                 }
             }
         }
@@ -115,16 +98,14 @@ fun TokenScreen(
 
 @Composable
 fun FoodTile(
+    label: String,
     isTaken: Boolean,
     isAlways: Boolean,
-    primaryColor: Color,
-    modifier: Modifier,
-    icon: ImageVector,
-    label: String,
-    onToggleTaken: (Boolean) -> Unit,
-    onToggleAlways: (Boolean) -> Unit,
     isLoading: Boolean,
-    isAlwaysLoading: Boolean
+    primaryColor: Color,
+    icon: ImageVector,
+    onToggleTaken: (Boolean) -> Unit,
+    onToggleAlways: (Boolean) -> Unit
 ) {
     val containerColor by animateColorAsState(
         if (isTaken) primaryColor.copy(0.15f) else MaterialTheme.colorScheme.surfaceContainerHigh
@@ -136,14 +117,11 @@ fun FoodTile(
         if (isTaken) primaryColor.copy(0.5f) else Color.Transparent
     )
     Card(
-        modifier = modifier
+        modifier = Modifier
             .aspectRatio(0.85f)
             .clip(RoundedCornerShape(24.dp))
             .border(2.dp, color = borderColor, shape = RoundedCornerShape(24.dp))
-            .clickable(
-                onClick = { onToggleTaken(!isTaken) },
-                enabled = !isLoading
-            ),
+            .clickable(enabled = !isLoading) { onToggleTaken(!isTaken) },
         colors = CardDefaults.cardColors(containerColor = containerColor)
     ) {
         Box(Modifier.fillMaxSize()) {
@@ -151,22 +129,21 @@ fun FoodTile(
                 isAlways = isAlways,
                 activeColor = primaryColor,
                 modifier = Modifier
-                    .align(alignment = Alignment.TopEnd)
+                    .align(Alignment.TopEnd)
                     .padding(12.dp),
                 onToggleAlways = onToggleAlways,
-                isLoading = isAlwaysLoading
+                isLoading = isLoading
             )
             Column(
-                modifier = Modifier.align(alignment = Alignment.Center),
+                modifier = Modifier.align(Alignment.Center),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 if (isLoading) {
                     CircularProgressIndicatorX()
                 } else {
-
                     Icon(
                         imageVector = icon,
-                        contentDescription = "Food",
+                        contentDescription = null,
                         modifier = Modifier.size(48.dp),
                         tint = contentColor
                     )
@@ -179,7 +156,7 @@ fun FoodTile(
                     color = contentColor
                 )
                 Text(
-                    text = if (isTaken) "COUNTED" else "NO TOKEN",
+                    text = if (isTaken) "TAKEN" else "NO TOKEN",
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
                     color = contentColor.copy(0.6f),
@@ -188,7 +165,6 @@ fun FoodTile(
             }
         }
     }
-
 }
 
 @Composable
@@ -200,26 +176,20 @@ fun SubscriptionBadge(
     isLoading: Boolean
 ) {
     val iconColor by animateColorAsState(
-        if (isAlways) Color.White else MaterialTheme.colorScheme.onSurfaceVariant.copy(
-            0.4f
-        )
+        if (isAlways) Color.White else MaterialTheme.colorScheme.onSurfaceVariant.copy(0.4f)
     )
     val bgColor by animateColorAsState(if (isAlways) activeColor else MaterialTheme.colorScheme.surface.copy(0.5f))
 
     Surface(
         modifier = modifier
-            .size(48.dp)
+            .size(40.dp)
             .clip(CircleShape)
-            .clickable(enabled = !isLoading, onClick = { onToggleAlways(!isAlways) }),
+            .clickable(enabled = !isLoading) { onToggleAlways(!isAlways) },
         color = bgColor,
         shape = CircleShape
     ) {
         Box(contentAlignment = Alignment.Center) {
-            if (isLoading) {
-                CircularProgressIndicatorX()
-            } else {
-                Icon(Icons.Default.AllInclusive, contentDescription = "Sub", Modifier.size(32.dp), tint = iconColor)
-            }
+            Icon(Icons.Default.AllInclusive, contentDescription = "Always", Modifier.size(24.dp), tint = iconColor)
         }
     }
 }

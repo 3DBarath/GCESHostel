@@ -26,7 +26,8 @@ val baseStudentPermission = UserPermission(
     ),
     reviewCap = ReviewCap(canPost = true, canView = true),
     attendanceCap = AttendanceCap(canPost = true, viewLevel = AttendanceLevel.FULL),
-    tokenCap = TokenCap(canPost = true)
+    tokenCap = TokenCap(canPost = true),
+    menuPermission = MenuCap(canView = true)
 )
 
 @Serializable
@@ -38,12 +39,10 @@ data class Student(
     val gender: Gender,
     val year: Int,
     val attendance: Boolean,
-    val is_egg: Boolean,
-    val is_always_egg: Boolean,
-    val is_chicken: Boolean,
-    val is_always_chicken: Boolean,
+    val admin_level: AdminLevel = AdminLevel.NONE,
 
-    val admin_level: AdminLevel = AdminLevel.NONE
+    val active_tokens: List<String> = emptyList(),
+    val permanent_tokens: List<String> = emptyList()
 ) : User() {
     override val permission: UserPermission = if (admin_level == AdminLevel.NONE) {
         baseStudentPermission
@@ -52,7 +51,8 @@ data class Student(
             announcementCapabilities = baseStudentPermission.announcementCapabilities.copy(
                 canSend = true,
                 sendAccessControl = AnnouncementLevel.FULL
-            ), tokenCap = baseStudentPermission.tokenCap.copy(canView = true)
+            ), tokenCap = baseStudentPermission.tokenCap.copy(canView = true),
+            menuPermission = baseStudentPermission.menuPermission.copy(canEdit = admin_level == AdminLevel.HEAD)
         )
 }
 

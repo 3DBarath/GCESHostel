@@ -46,42 +46,37 @@ class SessionManager @Inject constructor(private val dataStore: DataStore<Prefer
                     else -> user
                 }
                 it[USER_DATA] = json.encodeToString(updateUser)
-//                saveUser(updateUser)
+                saveUser(updateUser)//
             } catch (e: Exception) {
                 e.printStackTrace()
             }
         }
     }
 
-    suspend fun updateEgg(isEgg: Boolean, isAlwaysEgg: Boolean) {
-        dataStore.edit {
-            val jsonString = it[USER_DATA] ?: return@edit
+    suspend fun updateTokenSubscription(tokenName: String, isTaken: Boolean, isAlways: Boolean) {
+        dataStore.edit { prefs ->
+            val jsonString = prefs[USER_DATA] ?: return@edit
             try {
                 val user = json.decodeFromString<User>(jsonString)
-                val updateUser = when (user) {
-                    is Student -> user.copy(is_egg = isEgg, is_always_egg = isAlwaysEgg)
-                    else -> user
-                }
-//                saveUser(updateUser)
-                it[USER_DATA] = json.encodeToString(updateUser)
-            } catch (e: Exception) {
-                e.printStackTrace()
+                if (user is Student) {
+                    val newActive = user.active_tokens.toMutableList()
+                    if (isTaken) {
+                        if (!newActive.contains(tokenName)) newActive.add(tokenName)
+                    } else {
+                        newActive.remove(tokenName)
+                    }
 
-            }
-        }
-    }
+                    val newPermanent = user.permanent_tokens.toMutableList()
+                    if (isAlways) {
+                        if (!newPermanent.contains(tokenName)) newPermanent.add(tokenName)
+                    } else {
+                        newPermanent.remove(tokenName)
+                    }
 
-    suspend fun updateChicken(isChicken: Boolean, isAlwaysChicken: Boolean) {
-        dataStore.edit {
-            val jsonString = it[USER_DATA] ?: return@edit
-            try {
-                val user = json.decodeFromString<User>(jsonString)
-                val updateUser = when (user) {
-                    is Student -> user.copy(is_chicken = isChicken, is_always_chicken = isAlwaysChicken)
-                    else -> user
+                    val updatedUser = user.copy(active_tokens = newActive, permanent_tokens = newPermanent)
+                    prefs[USER_DATA] = json.encodeToString(updatedUser)
+                    saveUser(updatedUser)//
                 }
-//                    saveUser(updateUser)
-                it[USER_DATA] = json.encodeToString(updateUser)
             } catch (e: Exception) {
                 e.printStackTrace()
             }

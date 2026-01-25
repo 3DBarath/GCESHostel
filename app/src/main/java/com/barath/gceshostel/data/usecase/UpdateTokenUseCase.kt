@@ -1,6 +1,5 @@
 package com.barath.gceshostel.data.usecase
 
-import com.barath.common.dto.MessageResponse
 import com.barath.common.dto.TokenRequest
 import com.barath.gceshostel.data.cloud.ApiService
 import com.barath.gceshostel.data.local.SessionManager
@@ -12,40 +11,22 @@ class UpdateTokenUseCase @Inject constructor(
 ) {
     suspend operator fun invoke(
         id: String,
+        tokenName: String,
         isToken: Boolean,
-        isAlwaysToken: Boolean,
-        updateEgg: Boolean
-    ): String {
-        try {
-            val response: MessageResponse
-
-            if (updateEgg) {
-                response = apiService.updateEgg(
-                    tokenRequest = TokenRequest(
-                        id = id,
-                        isToken = isToken,
-                        isAlwaysToken = isAlwaysToken
-                    )
-                )
-                if (response.success) {
-                    sessionManager.updateEgg(isEgg = isToken, isAlwaysEgg = isAlwaysToken)
-                }
-                return response.message
+        isAlwaysToken: Boolean
+    ): Result<String> {
+        return try {
+            val response = apiService.updateToken(
+                TokenRequest(id, tokenName, isToken, isAlwaysToken)
+            )
+            if (response.success) {
+                sessionManager.updateTokenSubscription(tokenName, isToken, isAlwaysToken)
+                Result.success(response.message)
             } else {
-                response = apiService.updateChicken(
-                    tokenRequest = TokenRequest(
-                        id = id,
-                        isToken = isToken,
-                        isAlwaysToken = isAlwaysToken
-                    )
-                )
-                if (response.success) {
-                    sessionManager.updateChicken(isChicken = isToken, isAlwaysChicken = isAlwaysToken)
-                }
-                return response.message
+                Result.failure(Exception(response.message))
             }
         } catch (e: Exception) {
-            return e.message ?: "Error"
+            Result.failure(e)
         }
     }
 }

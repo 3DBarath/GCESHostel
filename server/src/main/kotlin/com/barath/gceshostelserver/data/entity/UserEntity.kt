@@ -32,21 +32,21 @@ open class StudentEntity(
     val year: Int,
     val gender: String,
     var attendance: Boolean = true,
-    var is_egg: Boolean = false,
-    var is_always_egg: Boolean = false,
-    var is_chicken: Boolean = false,
-    var is_always_chicken: Boolean = false,
-    val admin_level: String
+    val admin_level: String,
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(
+        name = "student_active_tokens",
+        joinColumns = [JoinColumn(name = "student_id")],
+        inverseJoinColumns = [JoinColumn(name = "token_key")]
+    )
+    var activeTokens: MutableSet<MenuTokenEntity> = mutableSetOf(),
+
+    @ElementCollection
+    @CollectionTable(name = "student_permanent_subscriptions", joinColumns = [JoinColumn(name = "student_id")])
+    @Column(name = "token_key")
+    var permanentTokens: MutableSet<String> = mutableSetOf()
 ) : UserEntity(id, name)
 
-@Entity
-@Table(name = "eggs")
-@PrimaryKeyJoinColumn(name = "user_id")
-class Egg(
-    id: String,
-    name: String,
-    val date: String
-) : UserEntity(id = id, name = name)
 
 @Entity
 @Table(name = "staffs")
@@ -55,3 +55,30 @@ open class StaffEntity(
     id: String,
     name: String
 ) : UserEntity(id, name)
+
+@Entity
+@Table(name = "weekly_menus")
+class MenuEntity(
+    @Id
+    @Enumerated(EnumType.STRING)
+    val mealTime: MealTime,
+
+    @Column(columnDefinition = "TEXT") var monday: String = "",
+    @Column(columnDefinition = "TEXT") var tuesday: String = "",
+    @Column(columnDefinition = "TEXT") var wednesday: String = "",
+    @Column(columnDefinition = "TEXT") var thursday: String = "",
+    @Column(columnDefinition = "TEXT") var friday: String = "",
+    @Column(columnDefinition = "TEXT") var saturday: String = "",
+    @Column(columnDefinition = "TEXT") var sunday: String = ""
+)
+
+@Entity
+@Table(name = "menu_tokens")
+class MenuTokenEntity(
+    @Id
+    val tokenKey: String,
+
+    val displayName: String,
+)
+
+enum class MealTime { BREAKFAST, LUNCH, DINNER }

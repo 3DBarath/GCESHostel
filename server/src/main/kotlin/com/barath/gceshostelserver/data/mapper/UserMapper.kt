@@ -1,9 +1,7 @@
 package com.barath.gceshostelserver.data.mapper
 
 import com.barath.common.data.*
-import com.barath.gceshostelserver.data.entity.StaffEntity
-import com.barath.gceshostelserver.data.entity.StudentEntity
-import com.barath.gceshostelserver.data.entity.UserEntity
+import com.barath.gceshostelserver.data.entity.*
 
 fun UserEntity.toDomain(): User {
     return when (this) {
@@ -15,11 +13,9 @@ fun UserEntity.toDomain(): User {
             year = this.year,
             attendance = this.attendance,
             gender = Gender.valueOf(this.gender),
-            is_egg = this.is_egg,
-            is_always_egg = this.is_always_egg,
-            is_chicken = this.is_chicken,
-            is_always_chicken = this.is_always_chicken,
-            admin_level = AdminLevel.valueOf(this.admin_level)
+            admin_level = AdminLevel.valueOf(this.admin_level),
+            active_tokens = this.activeTokens.map { it.tokenKey },
+            permanent_tokens = this.permanentTokens.toList()
         )
 
         is StaffEntity -> Staff(
@@ -40,11 +36,9 @@ fun StudentEntity.toDomain(): Student {
         year = this.year,
         attendance = this.attendance,
         gender = Gender.valueOf(this.gender),
-        is_egg = this.is_egg,
-        is_always_egg = this.is_always_egg,
-        is_chicken = this.is_chicken,
-        is_always_chicken = this.is_always_chicken,
-        admin_level = AdminLevel.valueOf(this.admin_level)
+        admin_level = AdminLevel.valueOf(this.admin_level),
+        active_tokens = this.activeTokens.map { it.tokenKey },
+        permanent_tokens = this.permanentTokens.toList()
     )
 }
 
@@ -57,13 +51,35 @@ fun User.toEntity(): UserEntity {
             year = this.year,
             gender = this.gender.name,
             attendance = this.attendance,
-            is_egg = this.is_egg,
-            is_always_egg = this.is_always_egg,
-            is_chicken = this.is_chicken,
-            is_always_chicken = this.is_always_chicken,
             admin_level = this.admin_level.name
         )
 
         is Staff -> StaffEntity(id = this.id, name = this.name)
     }
+}
+
+fun MenuEntity.toDomain(): Menu {
+    return Menu(
+        mealTime = this.mealTime.name,
+        monday = this.monday,
+        tuesday = this.tuesday,
+        wednesday = this.wednesday,
+        thursday = this.thursday,
+        friday = this.friday,
+        saturday = this.saturday,
+        sunday = this.sunday
+    )
+}
+
+fun Menu.toEntity(): MenuEntity {
+    return MenuEntity(
+        mealTime = MealTime.valueOf(this.mealTime),
+        monday = this.monday,
+        tuesday = this.tuesday,
+        wednesday = this.wednesday,
+        thursday = this.thursday,
+        friday = this.friday,
+        saturday = this.saturday,
+        sunday = this.sunday
+    )
 }

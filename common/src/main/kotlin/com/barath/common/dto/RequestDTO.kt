@@ -17,6 +17,7 @@ data class AttendanceRequest(
 @Serializable
 data class TokenRequest(
     val id: String,
+    val tokenName: String,
     val isToken: Boolean,
     val isAlwaysToken: Boolean
 )
@@ -25,5 +26,6 @@ data class TokenRequest(
 data class ViewTokenRequest(
     val year: Int,
     val dept: String,
-    val gender: String
+    val gender: String,
+    val tokenName: String
 )
