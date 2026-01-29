@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
 @HiltViewModel
-class HomeViewModel @Inject constructor(private val sessionManager: SessionManager) : ViewModel() {
+class HomeViewModel @Inject constructor(sessionManager: SessionManager) : ViewModel() {
     val user = sessionManager.getUser().stateIn(viewModelScope, started = SharingStarted.WhileSubscribed(5000), null)
 
 }

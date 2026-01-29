@@ -1,13 +1,15 @@
 package com.barath.gceshostelserver.repository
 
-import com.barath.gceshostelserver.data.entity.MealTime
+import com.barath.common.dto.MealType
 import com.barath.gceshostelserver.data.entity.MenuEntity
-import com.barath.gceshostelserver.data.entity.MenuTokenEntity
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.stereotype.Repository
+import java.time.LocalDate
+import java.util.*
 
 @Repository
-interface MenuRepository : JpaRepository<MenuEntity, MealTime>
-
-@Repository
-interface TokenRepository : JpaRepository<MenuTokenEntity, String>
+interface MenuRepository : JpaRepository<MenuEntity, String> {
+    fun findByDateAndMealType(date: LocalDate, mealType: MealType): Optional<MenuEntity>
+    fun findByDateBetween(startDate: LocalDate, endDate: LocalDate): List<MenuEntity>
+    fun findByDate(date: LocalDate): List<MenuEntity>
+}

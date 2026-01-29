@@ -56,21 +56,7 @@ open class StaffEntity(
     name: String
 ) : UserEntity(id, name)
 
-@Entity
-@Table(name = "weekly_menus")
-class MenuEntity(
-    @Id
-    @Enumerated(EnumType.STRING)
-    val mealTime: MealTime,
 
-    @Column(columnDefinition = "TEXT") var monday: String = "",
-    @Column(columnDefinition = "TEXT") var tuesday: String = "",
-    @Column(columnDefinition = "TEXT") var wednesday: String = "",
-    @Column(columnDefinition = "TEXT") var thursday: String = "",
-    @Column(columnDefinition = "TEXT") var friday: String = "",
-    @Column(columnDefinition = "TEXT") var saturday: String = "",
-    @Column(columnDefinition = "TEXT") var sunday: String = ""
-)
 
 @Entity
 @Table(name = "menu_tokens")
@@ -80,5 +66,3 @@ class MenuTokenEntity(
 
     val displayName: String,
 )
-
-enum class MealTime { BREAKFAST, LUNCH, DINNER }

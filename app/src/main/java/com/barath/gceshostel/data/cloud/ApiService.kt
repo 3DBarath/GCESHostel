@@ -1,9 +1,11 @@
 package com.barath.gceshostel.data.cloud
 
-import com.barath.common.data.Menu
+
 import com.barath.common.dto.*
 import retrofit2.http.Body
+import retrofit2.http.GET
 import retrofit2.http.POST
+import retrofit2.http.Path
 
 interface ApiService {
     @POST("api/login")
@@ -36,9 +38,12 @@ interface ApiService {
     @POST("api/get_token_by_year_dept")
     suspend fun getTokenByYearDept(@Body viewTokenRequest: ViewTokenRequest): ViewTokenResponse
 
-    @POST("api/get_all_menu")
-    suspend fun get_menu(): MenuResponse
+    @POST("api/menu")
+    suspend fun createMenu(@Body request: MenuRequest): MenuResponse
 
-    @POST("api/update_menu")
-    suspend fun update_menu(@Body menu: Menu): MessageResponse
+    @GET("api/menu/today")
+    suspend fun getTodayMenu(): List<MenuResponse>
+
+    @GET("api/menu/{date}")
+    suspend fun getMenuForDate(@Path("date") date: String): List<MenuResponse>
 }

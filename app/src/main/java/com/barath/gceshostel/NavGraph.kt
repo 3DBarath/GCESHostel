@@ -1,7 +1,10 @@
 package com.barath.gceshostel
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.filled.DeveloperBoard
+import androidx.compose.material.icons.filled.HistoryToggleOff
+import androidx.compose.material.icons.filled.Receipt
+import androidx.compose.material.icons.filled.RestaurantMenu
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation.NavHostController
@@ -13,7 +16,6 @@ import com.barath.gceshostel.ui.screen.*
 import com.barath.gceshostel.ui.screen.attendance.AttendanceRoute
 import com.barath.gceshostel.ui.screen.attendance.ViewAttendanceRoute
 import com.barath.gceshostel.ui.screen.menu.MenuRoute
-import com.barath.gceshostel.ui.screen.menu.MenuUpdateRoute
 import com.barath.gceshostel.ui.screen.token.TokenRoute
 import com.barath.gceshostel.ui.screen.token.ViewTokenRoute
 
@@ -27,7 +29,7 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
     data object Token : Screen("token", "Token", icon = Icons.Default.DeveloperBoard)
     data object ViewToken : Screen("viewToken", "View Token", icon = Icons.Default.Receipt)
     data object Menu : Screen("menu", "Menu", icon = Icons.Default.RestaurantMenu)
-    data object MenuUpdate : Screen("menuUpdate", "Menu Update", Icons.Default.EditNote)
+
     data object Announcement : Screen("announcement", "Announcement")
     data object Login : Screen("login", "Login")
     data object Error : Screen("error", "Error")
@@ -55,8 +57,8 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
                 Error,
                 MultiView,
                 ViewToken,
-                MenuUpdate
-            )
+
+                )
         }
 
         fun getById(id: String?): Screen? {
@@ -83,7 +85,7 @@ fun NavGraph(
         startDestination = startDestination,
     ) {
         composable(route = Screen.Home.route) {
-            HomeRoute(onNav = {
+            HomeRoute(onShowToast = onShowToast, onNav = {
                 onMultiRoutes(
                     routes = it,
                     navController = navController
@@ -127,9 +129,7 @@ fun NavGraph(
         composable(Screen.Menu.route) {
             MenuRoute()
         }
-        composable(Screen.MenuUpdate.route) {
-            MenuUpdateRoute()
-        }
+
         composable(Screen.Announcement.route) {
             AnnouncementScreen()
         }

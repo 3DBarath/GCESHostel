@@ -25,7 +25,7 @@ class SessionManager @Inject constructor(private val dataStore: DataStore<Prefer
     }
 
     suspend fun saveUser(user: User) {
-        val jsonString = json.encodeToString(user)
+        val jsonString = json.encodeToString<User>(user)
         dataStore.edit {
             it[USER_DATA] = jsonString
             it[IS_LOGGED] = true

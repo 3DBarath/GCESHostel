@@ -1,7 +1,9 @@
 package com.barath.gceshostelserver.data.mapper
 
 import com.barath.common.data.*
-import com.barath.gceshostelserver.data.entity.*
+import com.barath.gceshostelserver.data.entity.StaffEntity
+import com.barath.gceshostelserver.data.entity.StudentEntity
+import com.barath.gceshostelserver.data.entity.UserEntity
 
 fun UserEntity.toDomain(): User {
     return when (this) {
@@ -58,28 +60,3 @@ fun User.toEntity(): UserEntity {
     }
 }
 
-fun MenuEntity.toDomain(): Menu {
-    return Menu(
-        mealTime = this.mealTime.name,
-        monday = this.monday,
-        tuesday = this.tuesday,
-        wednesday = this.wednesday,
-        thursday = this.thursday,
-        friday = this.friday,
-        saturday = this.saturday,
-        sunday = this.sunday
-    )
-}
-
-fun Menu.toEntity(): MenuEntity {
-    return MenuEntity(
-        mealTime = MealTime.valueOf(this.mealTime),
-        monday = this.monday,
-        tuesday = this.tuesday,
-        wednesday = this.wednesday,
-        thursday = this.thursday,
-        friday = this.friday,
-        saturday = this.saturday,
-        sunday = this.sunday
-    )
-}

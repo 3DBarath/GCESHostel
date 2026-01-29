@@ -44,6 +44,7 @@ data class DashboardItem(
 
 @Composable
 fun HomeRoute(
+    onShowToast: (String) -> Unit,
     onNav: (routes: List<String>) -> Unit,
     viewModel: HomeViewModel = hiltViewModel()
 ) {
@@ -229,7 +230,7 @@ fun getDashBoardItems(user: User): List<DashboardItem> {
                 DashboardItem(
                     "Menu",
                     Icons.Default.RestaurantMenu,
-                    listOf(Screen.Menu.route, Screen.MenuUpdate.route)
+                    listOf(Screen.Menu.route)
                 )
             )
         } else {

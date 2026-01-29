@@ -1,6 +1,6 @@
 package com.barath.common.dto
 
-import com.barath.common.data.Menu
+
 import com.barath.common.data.User
 import kotlinx.serialization.Serializable
 
@@ -43,11 +43,4 @@ data class ViewTokenResponse(
 @Serializable
 data class SQLToken(
     val name: String
-)
-
-@Serializable
-data class MenuResponse(
-    val success: Boolean = false,
-    val message: String = "",
-    val menuData: List<Menu>? = null
 )

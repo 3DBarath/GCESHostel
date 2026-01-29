@@ -1,39 +1,54 @@
 package com.barath.gceshostelserver.controller
 
-
-import com.barath.common.data.Menu
+import com.barath.common.dto.MenuRequest
 import com.barath.common.dto.MenuResponse
 import com.barath.common.dto.MessageResponse
 import com.barath.gceshostelserver.data.mapper.toDomain
-import com.barath.gceshostelserver.data.mapper.toEntity
-import com.barath.gceshostelserver.repository.MenuRepository
+import com.barath.gceshostelserver.repository.UserRepository
+import com.barath.gceshostelserver.service.MenuService
 import org.springframework.http.ResponseEntity
-import org.springframework.web.bind.annotation.PostMapping
-import org.springframework.web.bind.annotation.RequestBody
-import org.springframework.web.bind.annotation.RequestMapping
-import org.springframework.web.bind.annotation.RestController
+import org.springframework.web.bind.annotation.*
+import java.time.LocalDate
 
 @RestController
-@RequestMapping("/api")
-class MenuController(private val menuRepository: MenuRepository) {
+@RequestMapping("/api/menu")
+class MenuController(
+    private val menuService: MenuService,
+    private val userRepository: UserRepository
+) {
 
-    @PostMapping("/get_all_menu")
-    fun getWeeklyMenu(): ResponseEntity<MenuResponse> {
-        val menuEntity = menuRepository.findAll()
-        if (menuEntity.isEmpty()) ResponseEntity.ok(MenuResponse(message = "Menu is not Entered by Admin"))
-        val menu = menuEntity.map { menuEntity ->
-            menuEntity.toDomain()
+    @PostMapping
+    fun createOrUpdateMenu(@RequestBody request: MenuRequest): ResponseEntity<Any> {
+        val userOpt = userRepository.findById(request.userId)
+        if (userOpt.isEmpty) {
+            return ResponseEntity.status(401).body(MessageResponse("User not found"))
         }
-        return ResponseEntity.ok(MenuResponse(success = true, message = "Data Loaded", menu))
+
+        val user = userOpt.get().toDomain()
+        // Check if user has permission to edit menu (HEAD student)
+        if (!user.permission.menuPermission.canEdit) {
+            return ResponseEntity.status(403).body(MessageResponse("Permission Denied: Only HEAD students can edit the menu"))
+        }
+
+        val response = menuService.createOrUpdateMenu(request)
+        return ResponseEntity.ok(response)
     }
 
-    @PostMapping("/update_menu")
-    fun updateMenu(@RequestBody updatedMenu: Menu): ResponseEntity<MessageResponse> {
+    @GetMapping("/today")
+    fun getMenuForToday(): ResponseEntity<List<MenuResponse>> {
+        val today = LocalDate.now()
+        val menus = menuService.getMenuForDate(today)
+        return ResponseEntity.ok(menus)
+    }
+
+    @GetMapping("/{date}")
+    fun getMenuForDate(@PathVariable date: String): ResponseEntity<List<MenuResponse>> {
         return try {
-            menuRepository.save(updatedMenu.toEntity())
-            ResponseEntity.ok(MessageResponse("Menu updated successfully", success = true))
+            val localDate = LocalDate.parse(date)
+            val menus = menuService.getMenuForDate(localDate)
+            ResponseEntity.ok(menus)
         } catch (e: Exception) {
-            ResponseEntity.ok(MessageResponse("Failed to update menu: ${e.message}"))
+            ResponseEntity.badRequest().build()
         }
     }
 }
