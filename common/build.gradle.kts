@@ -1,5 +1,6 @@
 plugins {
     kotlin("jvm")
+    `java-library`
     kotlin("plugin.serialization") version "2.2.0"
 }
 
@@ -11,7 +12,7 @@ java {
 }
 
 dependencies {
-    implementation(libs.kotlinx.serialization.json)
+    api(libs.kotlinx.serialization.json)
 }
 
 kotlin {
