@@ -2,6 +2,7 @@ package com.barath.gceshostel.ui.screen.token
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.barath.common.data.Student
 import com.barath.common.data.User
 import com.barath.gceshostel.data.usecase.GetUserUseCase
 import com.barath.gceshostel.data.usecase.UpdateTokenUseCase
@@ -14,6 +15,7 @@ import kotlinx.coroutines.launch
 data class TokenUiState(
     val user: User? = null,
     val loadingTokens: Set<String> = emptySet(),
+    val loadingAlwaysTokens: Set<String> = emptySet(),
     val availableTokens: List<TokenItem> = listOf(
         TokenItem("egg", "Egg"),
         TokenItem("chicken", "Chicken"),
@@ -31,18 +33,20 @@ class TokenViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val _loadingTokens = MutableStateFlow<Set<String>>(emptySet())
+    private val _loadingAlwaysTokens = MutableStateFlow<Set<String>>(emptySet())
 
-    val uiState: StateFlow<TokenUiState> = combine(getUserUseCase(), _loadingTokens) { user, loadingIds ->
-        TokenUiState(user = user, loadingTokens = loadingIds)
-    }.stateIn(viewModelScope, started = SharingStarted.WhileSubscribed(5000), TokenUiState())
+    val uiState: StateFlow<TokenUiState> =
+        combine(getUserUseCase(), _loadingTokens, _loadingAlwaysTokens) { user, loadingIds, loadingAlwaysToken ->
+            TokenUiState(user = user, loadingTokens = loadingIds, loadingAlwaysTokens = loadingAlwaysToken)
+        }.stateIn(viewModelScope, started = SharingStarted.WhileSubscribed(5000), TokenUiState())
 
-    fun onTokenToggle(
+    fun onToggleDailyToken(
         tokenKey: String,
         isTaken: Boolean,
-        isAlways: Boolean,
         onResult: (String) -> Unit
     ) {
-        val user = uiState.value.user ?: return
+        val user = uiState.value.user as? Student ?: return
+        val isAlways = user.permanent_tokens.contains(tokenKey)
 
         viewModelScope.launch {
             _loadingTokens.update { it + tokenKey }
@@ -54,12 +58,35 @@ class TokenViewModel @Inject constructor(
                 isAlwaysToken = isAlways
             )
 
-            result.onSuccess {
-                onResult(it)
-            }
+            result.onSuccess { onResult(it) }
                 .onFailure { onResult(it.message ?: "Update failed") }
 
             _loadingTokens.update { it - tokenKey }
+        }
+    }
+
+    fun onToggleSubscription(
+        tokenKey: String,
+        isAlways: Boolean,
+        onResult: (String) -> Unit
+    ) {
+        val user = uiState.value.user as? Student ?: return
+        val isTaken = user.active_tokens.contains(tokenKey)
+
+        viewModelScope.launch {
+            _loadingAlwaysTokens.update { it + tokenKey }
+
+            val result = updateTokenUseCase(
+                id = user.id,
+                tokenName = tokenKey,
+                isToken = isTaken,
+                isAlwaysToken = isAlways
+            )
+
+            result.onSuccess { onResult(it) }
+                .onFailure { onResult(it.message ?: "Update failed") }
+
+            _loadingAlwaysTokens.update { it - tokenKey }
         }
     }
 }

@@ -39,8 +39,11 @@ fun TokenRoute(onShowToast: (String) -> Unit) {
     if (uiState.user is Student) {
         TokenScreen(
             uiState = uiState,
-            onTokenUpdate = { key, taken, always ->
-                viewModel.onTokenToggle(key, taken, always, { onShowToast(it) })
+            onDailyToggle = { key, isTaken ->
+                viewModel.onToggleDailyToken(key, isTaken) { onShowToast(it) }
+            },
+            onSubscriptionToggle = { key, isAlways ->
+                viewModel.onToggleSubscription(key, isAlways) { onShowToast(it) }
             }
         )
     }
@@ -49,7 +52,8 @@ fun TokenRoute(onShowToast: (String) -> Unit) {
 @Composable
 fun TokenScreen(
     uiState: TokenUiState,
-    onTokenUpdate: (String, Boolean, Boolean) -> Unit
+    onDailyToggle: (String, Boolean) -> Unit,
+    onSubscriptionToggle: (String, Boolean) -> Unit
 ) {
     val student = uiState.user as Student
 
@@ -78,17 +82,19 @@ fun TokenScreen(
                 items(uiState.availableTokens) { token ->
                     val isTaken = student.active_tokens.contains(token.key)
                     val isAlways = student.permanent_tokens.contains(token.key)
-                    val isLoading = uiState.loadingTokens.contains(token.key)
+                    val isMainLoading = uiState.loadingTokens.contains(token.key)
+                    val isBadgeLoading = uiState.loadingAlwaysTokens.contains(token.key)
 
                     FoodTile(
                         label = token.label,
                         isTaken = isTaken,
                         isAlways = isAlways,
-                        isLoading = isLoading,
+                        isLoading = isMainLoading,
+                        isBadgeLoading = isBadgeLoading,
                         primaryColor = MaterialTheme.colorScheme.tertiary,
                         icon = Icons.Default.Fastfood,
-                        onToggleTaken = { onTokenUpdate(token.key, it, isAlways) },
-                        onToggleAlways = { onTokenUpdate(token.key, isTaken, it) }
+                        onToggleTaken = { onDailyToggle(token.key, it) },
+                        onToggleAlways = { onSubscriptionToggle(token.key, it) }
                     )
                 }
             }
@@ -102,6 +108,7 @@ fun FoodTile(
     isTaken: Boolean,
     isAlways: Boolean,
     isLoading: Boolean,
+    isBadgeLoading: Boolean,
     primaryColor: Color,
     icon: ImageVector,
     onToggleTaken: (Boolean) -> Unit,
@@ -132,7 +139,7 @@ fun FoodTile(
                     .align(Alignment.TopEnd)
                     .padding(12.dp),
                 onToggleAlways = onToggleAlways,
-                isLoading = isLoading
+                isLoading = isBadgeLoading
             )
             Column(
                 modifier = Modifier.align(Alignment.Center),
@@ -189,7 +196,15 @@ fun SubscriptionBadge(
         shape = CircleShape
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Icon(Icons.Default.AllInclusive, contentDescription = "Always", Modifier.size(24.dp), tint = iconColor)
+            if (isLoading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(16.dp),
+                    strokeWidth = 2.dp,
+                    color = iconColor
+                )
+            } else {
+                Icon(Icons.Default.AllInclusive, contentDescription = "Always", Modifier.size(24.dp), tint = iconColor)
+            }
         }
     }
 }
