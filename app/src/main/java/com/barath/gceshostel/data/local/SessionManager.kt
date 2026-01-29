@@ -45,8 +45,8 @@ class SessionManager @Inject constructor(private val dataStore: DataStore<Prefer
                     is Student -> user.copy(attendance = isPresent)
                     else -> user
                 }
-                it[USER_DATA] = json.encodeToString(updateUser)
-                saveUser(updateUser)//
+                it[USER_DATA] = json.encodeToString<User>(updateUser)
+                //saveUser(updateUser)//
             } catch (e: Exception) {
                 e.printStackTrace()
             }
@@ -74,8 +74,8 @@ class SessionManager @Inject constructor(private val dataStore: DataStore<Prefer
                     }
 
                     val updatedUser = user.copy(active_tokens = newActive, permanent_tokens = newPermanent)
-                    prefs[USER_DATA] = json.encodeToString(updatedUser)
-                    saveUser(updatedUser)//
+                    prefs[USER_DATA] = json.encodeToString<User>(updatedUser)
+                    //saveUser(updatedUser)//
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
