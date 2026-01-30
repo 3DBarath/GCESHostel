@@ -27,7 +27,8 @@ val baseStudentPermission = UserPermission(
     reviewCap = ReviewCap(canPost = true, canView = true),
     attendanceCap = AttendanceCap(canPost = true, viewLevel = AttendanceLevel.FULL),
     tokenCap = TokenCap(canPost = true),
-    menuPermission = MenuCap(canView = true)
+    menuPermission = MenuCap(canView = true),
+    countPermission = CountCapabilities(canEnter = true)
 )
 
 @Serializable
@@ -52,7 +53,8 @@ data class Student(
                 canSend = true,
                 sendAccessControl = AnnouncementLevel.FULL
             ), tokenCap = baseStudentPermission.tokenCap.copy(canView = true),
-            menuPermission = baseStudentPermission.menuPermission.copy(canEdit = admin_level == AdminLevel.HEAD)
+            menuPermission = baseStudentPermission.menuPermission.copy(canEdit = admin_level == AdminLevel.HEAD),
+            countPermission = baseStudentPermission.countPermission.copy(canView = true)
         )
 }
 

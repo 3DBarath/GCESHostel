@@ -1,10 +1,7 @@
 package com.barath.gceshostel
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DeveloperBoard
-import androidx.compose.material.icons.filled.HistoryToggleOff
-import androidx.compose.material.icons.filled.Receipt
-import androidx.compose.material.icons.filled.RestaurantMenu
+import androidx.compose.material.icons.filled.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation.NavHostController
@@ -15,6 +12,7 @@ import androidx.navigation.navArgument
 import com.barath.gceshostel.ui.screen.*
 import com.barath.gceshostel.ui.screen.attendance.AttendanceRoute
 import com.barath.gceshostel.ui.screen.attendance.ViewAttendanceRoute
+import com.barath.gceshostel.ui.screen.count.CountRoute
 import com.barath.gceshostel.ui.screen.menu.MenuRoute
 import com.barath.gceshostel.ui.screen.token.TokenRoute
 import com.barath.gceshostel.ui.screen.token.ViewTokenRoute
@@ -29,6 +27,7 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
     data object Token : Screen("token", "Token", icon = Icons.Default.DeveloperBoard)
     data object ViewToken : Screen("viewToken", "View Token", icon = Icons.Default.Receipt)
     data object Menu : Screen("menu", "Menu", icon = Icons.Default.RestaurantMenu)
+    data object Count : Screen("count", "Count", icon = Icons.Default.Timeline)
 
     data object Announcement : Screen("announcement", "Announcement")
     data object Login : Screen("login", "Login")
@@ -57,8 +56,8 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
                 Error,
                 MultiView,
                 ViewToken,
-
-                )
+                Count
+            )
         }
 
         fun getById(id: String?): Screen? {
@@ -128,6 +127,9 @@ fun NavGraph(
         }
         composable(Screen.Menu.route) {
             MenuRoute()
+        }
+        composable(Screen.Count.route) {
+            CountRoute()
         }
 
         composable(Screen.Announcement.route) {

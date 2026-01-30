@@ -237,6 +237,9 @@ fun getDashBoardItems(user: User): List<DashboardItem> {
             items.add(DashboardItem("Menu", Icons.Default.RestaurantMenu, listOf(Screen.Menu.route)))
         }
     }
+    if (user.permission.countPermission.canEnter) {
+        items.add(DashboardItem("DailyCount", Icons.Default.Timeline, listOf(Screen.Count.route)))
+    }
     return items
 }
 
