@@ -44,11 +44,11 @@ interface ApiService {
     @GET("api/menu/today")
     suspend fun getTodayMenu(): ApiResponse<List<MenuResponse>>
 
-    @GET("api/menu/{date}")
-    suspend fun getMenuForDate(@Path("date") date: String): ApiResponse<List<MenuResponse>>
-
     @GET("api/menu/tomorrow")
     suspend fun getTomorrowMenu(): ApiResponse<List<MenuResponse>>
+
+    @GET("api/menu/{date}")
+    suspend fun getMenuForDate(@Path("date") date: String): ApiResponse<List<MenuResponse>>
 
     @POST("api/smart/weekly")
     suspend fun updateWeeklyPlan(@Body request: WeeklyDietPlanRequest): String
@@ -77,4 +77,7 @@ interface ApiService {
 
     @GET("api/reviews/stats/today")
     suspend fun getTodayReviewStats(): ApiResponse<DailyReviewStats>
+
+    @POST("api/user/fcm-token")
+    suspend fun updateFcmToken(@Body request: FcmTokenRequest): ApiResponse<String>
 }

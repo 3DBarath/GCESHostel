@@ -19,7 +19,9 @@ import jakarta.persistence.*
 @Inheritance(strategy = InheritanceType.JOINED)
 abstract class UserEntity(
     @Id val id: String,
-    val name: String
+    val name: String,
+    @Column(name = "fcm_token")
+    var fcmToken: String? = null
 )
 
 @Entity
