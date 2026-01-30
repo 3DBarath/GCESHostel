@@ -26,4 +26,10 @@ object RepostioryModule {
     fun provideMenuRepository(apiService: ApiService): MenuRepository {
         return MenuRepositoryImpl(apiService)
     }
+
+    @Singleton
+    @Provides
+    fun provideSmartFoodRepository(apiService: ApiService): com.barath.gceshostel.domain.repository.SmartFoodRepository {
+        return com.barath.gceshostel.data.repository.SmartFoodRepositoryImpl(apiService)
+    }
 }
