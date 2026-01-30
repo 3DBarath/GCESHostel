@@ -105,7 +105,7 @@ class CountViewModel @Inject constructor(
             val result = repository.updateWeeklyPlan(securePlan)
 
             result.onSuccess {
-                _uiState.update { it.copy(loading = false) }
+                _uiState.update { it.copy(loading = false, weeklyPlan = securePlan) }
                 onShowToast("Updated")
             }.onFailure { e ->
                 onShowToast("Error while updating")

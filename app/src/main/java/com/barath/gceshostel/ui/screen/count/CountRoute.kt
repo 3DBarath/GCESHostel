@@ -93,8 +93,9 @@ fun CountScreen(
 
     if (showWeeklyDialog) {
         WeeklyPlanDialog(
+            initialPlan = uiState.weeklyPlan,
             onDismiss = { showWeeklyDialog = false },
-            onSubmit = {
+            onSubmit = { 
                 onUpdateWeekly(it)
                 showWeeklyDialog = false
             }
@@ -118,37 +119,38 @@ fun MealToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Un
 
 @Composable
 fun WeeklyPlanDialog(
+    initialPlan: WeeklyDietPlanRequest?,
     onDismiss: () -> Unit,
     onSubmit: (WeeklyDietPlanRequest) -> Unit
 ) {
-    // State for all 7 days * 3 meals
-    var monBf by remember { mutableStateOf(false) }
-    var monLn by remember { mutableStateOf(false) }
-    var monDn by remember { mutableStateOf(false) }
+    // State for all 7 days * 3 meals, initialized from initialPlan
+    var monBf by remember(initialPlan) { mutableStateOf(initialPlan?.mon_bf ?: false) }
+    var monLn by remember(initialPlan) { mutableStateOf(initialPlan?.mon_ln ?: false) }
+    var monDn by remember(initialPlan) { mutableStateOf(initialPlan?.mon_dn ?: false) }
 
-    var tueBf by remember { mutableStateOf(false) }
-    var tueLn by remember { mutableStateOf(false) }
-    var tueDn by remember { mutableStateOf(false) }
+    var tueBf by remember(initialPlan) { mutableStateOf(initialPlan?.tue_bf ?: false) }
+    var tueLn by remember(initialPlan) { mutableStateOf(initialPlan?.tue_ln ?: false) }
+    var tueDn by remember(initialPlan) { mutableStateOf(initialPlan?.tue_dn ?: false) }
 
-    var wedBf by remember { mutableStateOf(false) }
-    var wedLn by remember { mutableStateOf(false) }
-    var wedDn by remember { mutableStateOf(false) }
+    var wedBf by remember(initialPlan) { mutableStateOf(initialPlan?.wed_bf ?: false) }
+    var wedLn by remember(initialPlan) { mutableStateOf(initialPlan?.wed_ln ?: false) }
+    var wedDn by remember(initialPlan) { mutableStateOf(initialPlan?.wed_dn ?: false) }
 
-    var thuBf by remember { mutableStateOf(false) }
-    var thuLn by remember { mutableStateOf(false) }
-    var thuDn by remember { mutableStateOf(false) }
+    var thuBf by remember(initialPlan) { mutableStateOf(initialPlan?.thu_bf ?: false) }
+    var thuLn by remember(initialPlan) { mutableStateOf(initialPlan?.thu_ln ?: false) }
+    var thuDn by remember(initialPlan) { mutableStateOf(initialPlan?.thu_dn ?: false) }
 
-    var friBf by remember { mutableStateOf(false) }
-    var friLn by remember { mutableStateOf(false) }
-    var friDn by remember { mutableStateOf(false) }
+    var friBf by remember(initialPlan) { mutableStateOf(initialPlan?.fri_bf ?: false) }
+    var friLn by remember(initialPlan) { mutableStateOf(initialPlan?.fri_ln ?: false) }
+    var friDn by remember(initialPlan) { mutableStateOf(initialPlan?.fri_dn ?: false) }
 
-    var satBf by remember { mutableStateOf(false) }
-    var satLn by remember { mutableStateOf(false) }
-    var satDn by remember { mutableStateOf(false) }
+    var satBf by remember(initialPlan) { mutableStateOf(initialPlan?.sat_bf ?: false) }
+    var satLn by remember(initialPlan) { mutableStateOf(initialPlan?.sat_ln ?: false) }
+    var satDn by remember(initialPlan) { mutableStateOf(initialPlan?.sat_dn ?: false) }
 
-    var sunBf by remember { mutableStateOf(false) }
-    var sunLn by remember { mutableStateOf(false) }
-    var sunDn by remember { mutableStateOf(false) }
+    var sunBf by remember(initialPlan) { mutableStateOf(initialPlan?.sun_bf ?: false) }
+    var sunLn by remember(initialPlan) { mutableStateOf(initialPlan?.sun_ln ?: false) }
+    var sunDn by remember(initialPlan) { mutableStateOf(initialPlan?.sun_dn ?: false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
