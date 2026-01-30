@@ -72,7 +72,7 @@ fun HomeScreen(user: User, onNav: (List<String>) -> Unit) {
             )
     ) {
         item(span = { GridItemSpan(2) }) {
-            AddReviewCard()
+            AddReviewCard(onNav)
         }
         itemsIndexed(menuItems) { index, item ->
             Box(
@@ -89,7 +89,7 @@ fun HomeScreen(user: User, onNav: (List<String>) -> Unit) {
 }
 
 @Composable
-fun AddReviewCard() {
+fun AddReviewCard(onNav: (List<String>) -> Unit) {
     val listReview = mapOf(
         Pair("Breakfast", 3.5f),
         Pair("Lunch", 1f),
@@ -127,14 +127,8 @@ fun AddReviewCard() {
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.tertiary
                 )
-                Text(
-                    "Add Review",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    fontFamily = FontFamily.Monospace
-                )
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(12.dp))
             for (i in listReview) {
                 Row(
                     Modifier
@@ -150,6 +144,29 @@ fun AddReviewCard() {
                         fontFamily = FontFamily.Monospace
                     )
                     Review(i.value)
+                }
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly
+            ) {
+                listOf("Breakfast", "Lunch", "Dinner").forEach { meal ->
+                    OutlinedButton(
+                        onClick = {
+                            onNav(listOf(Screen.AddReview.createRoute(meal.uppercase())))
+                        },
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        ),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary)
+                    ) {
+                        Text(
+                            meal,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             }
         }

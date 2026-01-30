@@ -2,10 +2,7 @@ package com.barath.gceshostel.data.cloud
 
 
 import com.barath.common.dto.*
-import retrofit2.http.Body
-import retrofit2.http.GET
-import retrofit2.http.POST
-import retrofit2.http.Path
+import retrofit2.http.*
 
 interface ApiService {
     @POST("api/login")
@@ -64,4 +61,14 @@ interface ApiService {
 
     @POST("api/smart/next-day")
     suspend fun updateNextDayStatus(@Body request: DailyStatusRequest): DailyStatusResponse
+
+    // Review Endpoints
+    @POST("api/reviews")
+    suspend fun submitReview(@Body request: ReviewRequest): ApiResponse<String>
+
+    @GET("api/reviews/stats")
+    suspend fun getReviewStats(
+        @Query("date") date: String,
+        @Query("mealTime") mealTime: String
+    ): ApiResponse<ReviewSummary>
 }

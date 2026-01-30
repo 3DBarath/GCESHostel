@@ -1,0 +1,9 @@
+package com.barath.gceshostel.domain.repository
+
+import com.barath.common.dto.ReviewRequest
+import com.barath.common.dto.ReviewSummary
+
+interface ReviewRepository {
+    suspend fun submitReview(request: ReviewRequest): Result<String>
+    suspend fun getReviewStats(date: String, mealTime: String): Result<ReviewSummary>
+}

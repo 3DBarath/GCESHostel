@@ -32,4 +32,10 @@ object RepostioryModule {
     fun provideSmartFoodRepository(apiService: ApiService): com.barath.gceshostel.domain.repository.SmartFoodRepository {
         return com.barath.gceshostel.data.repository.SmartFoodRepositoryImpl(apiService)
     }
+
+    @Singleton
+    @Provides
+    fun provideReviewRepository(apiService: ApiService): com.barath.gceshostel.domain.repository.ReviewRepository {
+        return com.barath.gceshostel.data.repository.ReviewRepositoryImpl(apiService)
+    }
 }
