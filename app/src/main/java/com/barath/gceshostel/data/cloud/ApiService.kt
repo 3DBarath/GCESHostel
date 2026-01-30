@@ -38,17 +38,20 @@ interface ApiService {
     @POST("api/get_token_by_year_dept")
     suspend fun getTokenByYearDept(@Body viewTokenRequest: ViewTokenRequest): ViewTokenResponse
 
-    @POST("api/menu")
-    suspend fun createMenu(@Body request: MenuRequest): MenuResponse
+    @POST("api/menu/weekly")
+    suspend fun updateWeeklyMenu(@Body request: WeeklyMenuUpdateRequest): ApiResponse<String>
+
+    @GET("api/menu/weekly")
+    suspend fun getWeeklyMenu(): ApiResponse<List<WeeklyMenuDto>>
 
     @GET("api/menu/today")
-    suspend fun getTodayMenu(): List<MenuResponse>
+    suspend fun getTodayMenu(): ApiResponse<List<MenuResponse>>
 
     @GET("api/menu/{date}")
-    suspend fun getMenuForDate(@Path("date") date: String): List<MenuResponse>
+    suspend fun getMenuForDate(@Path("date") date: String): ApiResponse<List<MenuResponse>>
 
     @GET("api/menu/tomorrow")
-    suspend fun getTomorrowMenu(): List<MenuResponse>
+    suspend fun getTomorrowMenu(): ApiResponse<List<MenuResponse>>
 
     @POST("api/smart/weekly")
     suspend fun updateWeeklyPlan(@Body request: WeeklyDietPlanRequest): String

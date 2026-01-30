@@ -1,23 +1,26 @@
 package com.barath.gceshostel.ui.screen.menu
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.barath.common.dto.MealType
-import com.barath.common.dto.MenuRequest
 import com.barath.common.dto.MenuResponse
+import com.barath.common.dto.MessageResponse
+import com.barath.common.dto.WeeklyMenuDto
+import com.barath.common.dto.WeeklyMenuUpdateRequest
 import com.barath.gceshostel.data.local.SessionManager
 import com.barath.gceshostel.domain.repository.MenuRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.time.LocalDate
 import javax.inject.Inject
 
 data class MenuUiState(
     val isLoading: Boolean = false,
-    val menus: List<MenuResponse> = emptyList(),
+    val menus: List<MenuResponse> = emptyList(), // For displaying today/tomorrow
+    val weeklyMenu: List<WeeklyMenuDto> = emptyList(), // For Admin editing
     val error: String? = null,
     val canEdit: Boolean = false,
     val userId: String = ""
@@ -35,6 +38,7 @@ class MenuViewModel @Inject constructor(
     init {
         observeUser()
         fetchTodayMenu()
+        fetchWeeklyMenu()
     }
 
     private fun observeUser() {
@@ -42,15 +46,9 @@ class MenuViewModel @Inject constructor(
             sessionManager.getUser().collectLatest { user ->
                 if (user != null) {
                     val canEdit = user.permission.menuPermission.canEdit
-                    _uiState.value = _uiState.value.copy(
-                        userId = user.id,
-                        canEdit = canEdit
-                    )
+                    _uiState.update { it.copy(userId = user.id, canEdit = canEdit) }
                 } else {
-                     _uiState.value = _uiState.value.copy(
-                        userId = "",
-                        canEdit = false
-                    )
+                    _uiState.update { it.copy(userId = "", canEdit = false) }
                 }
             }
         }
@@ -58,47 +56,46 @@ class MenuViewModel @Inject constructor(
 
     fun fetchTodayMenu() {
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true, error = null)
+            _uiState.update { it.copy(isLoading = true, error = null) }
             val result = repository.getTodayMenu()
             result.onSuccess { menus ->
-                _uiState.value = _uiState.value.copy(menus = menus, isLoading = false)
+                _uiState.update { it.copy(menus = menus, isLoading = false) }
             }.onFailure { e ->
-                _uiState.value = _uiState.value.copy(error = e.message, isLoading = false)
+                _uiState.update { it.copy(error = e.message, isLoading = false) }
             }
         }
     }
 
-    fun fetchMenuForDate(date: LocalDate) {
-         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true, error = null)
-            val result = repository.getMenuForDate(date.toString())
-            result.onSuccess { menus ->
-                _uiState.value = _uiState.value.copy(menus = menus, isLoading = false)
-            }.onFailure { e ->
-                _uiState.value = _uiState.value.copy(error = e.message, isLoading = false)
-            }
-        }
-    }
-
-    fun createMenu(date: LocalDate, mealType: MealType, items: List<String>, specialItems: List<String>) {
+    fun fetchWeeklyMenu() {
         viewModelScope.launch {
-            // Optimistic update or just loading
-            _uiState.value = _uiState.value.copy(isLoading = true)
-            
-            val request = MenuRequest(
+            val result = repository.getWeeklyMenu()
+            result.onSuccess { weekly ->
+                Log.d("Weekly Menu", weekly.toString())
+                _uiState.update { it.copy(weeklyMenu = weekly) }
+            }.onFailure { exception ->
+                Log.d("Weekly Menu Error", exception.message.toString())
+            }
+        }
+    }
+
+    fun updateWeeklyMenu(weeklyDtos: List<WeeklyMenuDto>, onResult: (String) -> Unit) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true) }
+
+            val request = WeeklyMenuUpdateRequest(
                 userId = _uiState.value.userId,
-                date = date.toString(),
-                mealType = mealType,
-                items = items,
-                specialItems = specialItems
+                updates = weeklyDtos
             )
-            
-            val result = repository.createMenu(request)
-            result.onSuccess {
-                // Refresh menu for that date
-                fetchMenuForDate(date) 
+
+            val result = repository.updateWeeklyMenu(request)
+            result.onSuccess { _: MessageResponse ->
+                fetchWeeklyMenu()
+                fetchTodayMenu()
+                _uiState.update { it.copy(isLoading = false) }
+                onResult("Menu Updated Successfully")
             }.onFailure { e ->
-                _uiState.value = _uiState.value.copy(error = e.message, isLoading = false)
+                _uiState.update { it.copy(error = e.message, isLoading = false) }
+                onResult(e.message ?: "Failed to update menu")
             }
         }
     }

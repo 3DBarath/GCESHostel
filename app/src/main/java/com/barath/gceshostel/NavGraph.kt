@@ -126,7 +126,7 @@ fun NavGraph(
             ViewTokenRoute(onShowToast = onShowToast)
         }
         composable(Screen.Menu.route) {
-            MenuRoute()
+            MenuRoute(onShowToast = onShowToast)
         }
         composable(Screen.Count.route) {
             CountRoute(onShowToast = onShowToast)

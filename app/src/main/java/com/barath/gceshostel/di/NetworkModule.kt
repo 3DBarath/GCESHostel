@@ -25,8 +25,16 @@ object NetworkModule {
             ignoreUnknownKeys = true
             classDiscriminator = "type"
         }
+        
+        val client = okhttp3.OkHttpClient.Builder()
+            .connectTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+            .writeTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+            .build()
+            
         return Retrofit.Builder()
             .baseUrl(baseUrl)
+            .client(client)
             .addConverterFactory(json.asConverterFactory(contentType))
             .build()
     }

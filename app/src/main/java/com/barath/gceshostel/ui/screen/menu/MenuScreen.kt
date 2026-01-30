@@ -1,225 +1,283 @@
 package com.barath.gceshostel.ui.screen.menu
 
+import android.os.Build
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import com.barath.common.dto.MealType
-import com.barath.common.dto.MenuResponse
-import com.barath.gceshostel.ui.screen.LocalOnBack
-import com.barath.gceshostel.ui.screen.NavBackTopBar
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.barath.common.dto.WeeklyMenuDto
 import java.time.LocalDate
 
+@RequiresApi(Build.VERSION_CODES.O)
 @Composable
-fun MenuRoute(
-    viewModel: MenuViewModel = hiltViewModel()
-) {
-    val uiState by viewModel.uiState.collectAsState()
+fun MenuRoute(onShowToast: (String) -> Unit) {
+    val viewModel: MenuViewModel = hiltViewModel()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    // Simple state for switching between View and Create
-    var isCreating by remember { mutableStateOf(false) }
+    MenuScreen(
+        uiState = uiState,
+        onUpdateWeekly = { dtos -> viewModel.updateWeeklyMenu(dtos) { onShowToast(it) } }
+    )
+}
+
+@RequiresApi(Build.VERSION_CODES.O)
+@Composable
+fun MenuScreen(
+    uiState: MenuUiState,
+    onUpdateWeekly: (List<WeeklyMenuDto>) -> Unit
+) {
+    var isEditing by remember { mutableStateOf(false) }
 
     Scaffold(
-        topBar = {
-            NavBackTopBar(
-                title = if (isCreating) "Create Menu" else "Hostel Menu",
-                onNavBack = if (isCreating) {
-                    { isCreating = false }
-                } else LocalOnBack.current
-            )
-        },
         floatingActionButton = {
-            if (uiState.canEdit && !isCreating) {
-                FloatingActionButton(onClick = { isCreating = true }) {
-                    Icon(Icons.Default.Add, contentDescription = "Add Menu")
+            if (uiState.canEdit) {
+                FloatingActionButton(onClick = { isEditing = !isEditing }) {
+                    Icon(
+                        imageVector = if (isEditing) Icons.Default.Close else Icons.Default.Edit,
+                        contentDescription = if (isEditing) "Cancel Editing" else "Edit Menu"
+                    )
                 }
             }
         }
     ) { padding ->
-        Box(modifier = Modifier
-            .padding(padding)
-            .fillMaxSize()) {
+        Box(modifier = Modifier.padding(padding)) {
             if (uiState.isLoading) {
-                CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
-            } else if (uiState.error != null) {
-                Text(
-                    text = "Error: ${uiState.error}",
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.align(Alignment.Center)
-                )
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
+
+            if (isEditing) {
+                MenuEditContent(weeklyMenu = uiState.weeklyMenu, onSave = {
+                    onUpdateWeekly(it)
+                    isEditing = false
+                })
             } else {
-                if (isCreating) {
-                    MenuCreationScreen(
-                        onSubmit = { date, type, items, specials ->
-                            viewModel.createMenu(date, type, items, specials)
-                            isCreating = false
-                        }
+                MenuDisplayContent(weeklyMenu = uiState.weeklyMenu)
+            }
+        }
+    }
+}
+
+@RequiresApi(Build.VERSION_CODES.O)
+@Composable
+fun MenuDisplayContent(weeklyMenu: List<WeeklyMenuDto>) {
+    // Days of Week
+    val days = listOf("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN")
+    // Map simplified keys to full keys if needed, or just allow index mapping needed for data
+    val dayKeys = listOf("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+
+    // Default to current day (0-6, Mon-Sun)
+    val todayIndex = LocalDate.now().dayOfWeek.value - 1 // 1=Mon, 7=Sun -> 0..6
+    var selectedDayIndex by remember { mutableIntStateOf(if (todayIndex in 0..6) todayIndex else 0) }
+
+    Column {
+        ScrollableTabRow(selectedTabIndex = selectedDayIndex, edgePadding = 0.dp) {
+            days.forEachIndexed { index, title ->
+                Tab(
+                    selected = selectedDayIndex == index,
+                    onClick = { selectedDayIndex = index },
+                    text = { Text(title) }
+                )
+            }
+        }
+
+        // Pivot Data for Selected Day
+        val selectedKey = dayKeys[selectedDayIndex]
+        val breakfast =
+            weeklyMenu.find { it.mealType == "BREAKFAST" }?.let { getDayValue(it, selectedKey) } ?: "Not Set"
+        val lunch = weeklyMenu.find { it.mealType == "LUNCH" }?.let { getDayValue(it, selectedKey) } ?: "Not Set"
+        val dinner = weeklyMenu.find { it.mealType == "DINNER" }?.let { getDayValue(it, selectedKey) } ?: "Not Set"
+
+        LazyColumn(
+            contentPadding = PaddingValues(16.dp),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            item { MenuCard("Breakfast", breakfast) }
+            item { MenuCard("Lunch", lunch) }
+            item { MenuCard("Dinner", dinner) }
+        }
+    }
+}
+
+// Helper to extract property by key string without reflection (simple when)
+fun getDayValue(dto: WeeklyMenuDto, key: String): String {
+    return when (key) {
+        "mon" -> dto.mon
+        "tue" -> dto.tue
+        "wed" -> dto.wed
+        "thu" -> dto.thu
+        "fri" -> dto.fri
+        "sat" -> dto.sat
+        "sun" -> dto.sun
+        else -> ""
+    }
+}
+
+@Composable
+fun MenuCard(title: String, content: String) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(content, style = MaterialTheme.typography.bodyLarge)
+        }
+    }
+}
+
+@RequiresApi(Build.VERSION_CODES.O)
+@Composable
+fun MenuEditContent(
+    weeklyMenu: List<WeeklyMenuDto>,
+    onSave: (List<WeeklyMenuDto>) -> Unit
+) {
+    // Days of Week
+    val days = listOf("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN")
+    val dayKeys = listOf("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+
+    // Default to current day
+    val todayIndex = LocalDate.now().dayOfWeek.value - 1
+    var selectedDayIndex by remember { mutableIntStateOf(if (todayIndex in 0..6) todayIndex else 0) }
+
+    // State holder for edits
+    val editState = remember(weeklyMenu) {
+        val derived = weeklyMenu.associate { dto ->
+            dto.mealType to mutableMapOf(
+                "mon" to dto.mon, "tue" to dto.tue, "wed" to dto.wed,
+                "thu" to dto.thu, "fri" to dto.fri, "sat" to dto.sat, "sun" to dto.sun
+            )
+        }.toMutableMap()
+
+        if (!derived.containsKey("BREAKFAST")) derived["BREAKFAST"] = mutableMapOf()
+        if (!derived.containsKey("LUNCH")) derived["LUNCH"] = mutableMapOf()
+        if (!derived.containsKey("DINNER")) derived["DINNER"] = mutableMapOf()
+
+        derived
+    }
+
+    fun updateItem(type: String, dayKey: String, value: String) {
+        editState[type]?.put(dayKey, value)
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier
+            .fillMaxSize()
+            .padding(bottom = 80.dp)) {
+            ScrollableTabRow(selectedTabIndex = selectedDayIndex, edgePadding = 0.dp) {
+                days.forEachIndexed { index, title ->
+                    Tab(
+                        selected = selectedDayIndex == index,
+                        onClick = { selectedDayIndex = index },
+                        text = { Text(title) }
                     )
-                } else {
-                    MenuViewingScreen(uiState.menus)
+                }
+            }
+
+            val selectedKey = dayKeys[selectedDayIndex]
+
+            LazyColumn(contentPadding = PaddingValues(16.dp)) {
+                item {
+                    EditableMenuCard("Breakfast", "BREAKFAST", selectedKey, editState) {
+                        updateItem(
+                            "BREAKFAST",
+                            selectedKey,
+                            it
+                        )
+                    }
+                }
+                item {
+                    EditableMenuCard("Lunch", "LUNCH", selectedKey, editState) { updateItem("LUNCH", selectedKey, it) }
+                }
+                item {
+                    EditableMenuCard("Dinner", "DINNER", selectedKey, editState) {
+                        updateItem(
+                            "DINNER",
+                            selectedKey,
+                            it
+                        )
+                    }
                 }
             }
         }
+
+        // Internal Save Button for Edit Mode
+        FloatingActionButton(
+            onClick = {
+                val newDtos = editState.map { (type, days) ->
+                    WeeklyMenuDto(
+                        mealType = type,
+                        mon = days["mon"] ?: "", tue = days["tue"] ?: "",
+                        wed = days["wed"] ?: "", thu = days["thu"] ?: "",
+                        fri = days["fri"] ?: "", sat = days["sat"] ?: "",
+                        sun = days["sun"] ?: ""
+                    )
+                }
+                onSave(newDtos)
+            },
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(16.dp)
+        ) {
+            Icon(Icons.Default.Save, contentDescription = "Save Changes")
+        }
     }
 }
 
 @Composable
-fun MenuViewingScreen(menus: List<MenuResponse>) {
-    if (menus.isEmpty()) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("No menu available for this date.")
-        }
-    } else {
-        LazyColumn(contentPadding = PaddingValues(16.dp)) {
-            items(menus) { menu ->
-                MenuCard(menu)
-                Spacer(modifier = Modifier.height(16.dp))
-            }
-        }
-    }
-}
+fun EditableMenuCard(
+    title: String,
+    typeKey: String,
+    dayKey: String,
+    editState: MutableMap<String, MutableMap<String, String>>,
+    onValueChange: (String) -> Unit
+) {
+    // Force recomposition when dayKey changes by using it as a key for remember
+    // We read directly from the mutable map for initial value
+    val initialValue = editState[typeKey]?.get(dayKey) ?: ""
+    var text by remember(dayKey) { mutableStateOf(initialValue) }
 
-@Composable
-fun MenuCard(menu: MenuResponse) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface) // Lighter for edit
     ) {
-        Column(Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(16.dp)) {
             Text(
-                text = menu.mealType.name,
+                title,
                 style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
             )
             Spacer(modifier = Modifier.height(8.dp))
-
-            Text("Items:", style = MaterialTheme.typography.labelLarge)
-            FlowRow(modifier = Modifier.padding(vertical = 4.dp)) {
-                menu.items.forEach { item ->
-                    SuggestionChip(
-                        onClick = {},
-                        label = { Text(item) },
-                        modifier = Modifier.padding(end = 4.dp)
-                    )
-                }
-            }
-
-            if (menu.specialItems.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    "Specials:",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.secondary
-                )
-                FlowRow(modifier = Modifier.padding(vertical = 4.dp)) {
-                    menu.specialItems.forEach { item ->
-                        AssistChip(
-                            onClick = {},
-                            label = { Text(item) },
-                            modifier = Modifier.padding(end = 4.dp),
-                            colors = AssistChipDefaults.assistChipColors(leadingIconContentColor = MaterialTheme.colorScheme.secondary)
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
-@Composable
-fun MenuCreationScreen(
-    onSubmit: (LocalDate, MealType, List<String>, List<String>) -> Unit
-) {
-    var dateStr by remember { mutableStateOf(LocalDate.now().toString()) }
-    var selectedMealType by remember { mutableStateOf(MealType.BREAKFAST) }
-    var itemsStr by remember { mutableStateOf("") }
-    var specialItemsStr by remember { mutableStateOf("") }
-
-    var expanded by remember { mutableStateOf(false) }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        // Date Input (Simplified)
-        OutlinedTextField(
-            value = dateStr,
-            onValueChange = { dateStr = it },
-            label = { Text("Date (YYYY-MM-DD)") },
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        // Meal Type Dropdown
-        Box(modifier = Modifier.fillMaxWidth()) {
-            ExposedDropdownMenuBox(
-                expanded = expanded,
-                onExpandedChange = { expanded = !expanded }
-            ) {
-                OutlinedTextField(
-                    value = selectedMealType.name,
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text("Meal Type") },
-                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                    modifier = Modifier
-                        .menuAnchor()
-                        .fillMaxWidth()
-                )
-                ExposedDropdownMenu(
-                    expanded = expanded,
-                    onDismissRequest = { expanded = false }
-                ) {
-                    MealType.values().forEach { type ->
-                        DropdownMenuItem(
-                            text = { Text(type.name) },
-                            onClick = {
-                                selectedMealType = type
-                                expanded = false
-                            }
-                        )
-                    }
-                }
-            }
-        }
-
-        OutlinedTextField(
-            value = itemsStr,
-            onValueChange = { itemsStr = it },
-            label = { Text("Items (comma separated)") },
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        OutlinedTextField(
-            value = specialItemsStr,
-            onValueChange = { specialItemsStr = it },
-            label = { Text("Special Items (comma separated)") },
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Button(
-            onClick = {
-                val date = try {
-                    LocalDate.parse(dateStr)
-                } catch (e: Exception) {
-                    LocalDate.now()
-                } // Fallback/Error handling
-                val items = itemsStr.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-                val specials = specialItemsStr.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-                onSubmit(date, selectedMealType, items, specials)
-            },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Publish Menu")
+            OutlinedTextField(
+                value = text,
+                onValueChange = {
+                    text = it
+                    onValueChange(it)
+                },
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("Enter items...") }
+            )
         }
     }
 }

@@ -3,21 +3,30 @@ package com.barath.common.dto
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class MenuRequest(
+data class WeeklyMenuUpdateRequest(
     val userId: String,
-    val date: String, // YYYY-MM-DD
-    val mealType: MealType,
-    val items: List<String>,
-    val specialItems: List<String> = emptyList()
+    val updates: List<WeeklyMenuDto>
+)
+
+@Serializable
+data class WeeklyMenuDto(
+    val mealType: String, // BREAKFAST, LUNCH, DINNER
+    val mon: String,
+    val tue: String,
+    val wed: String,
+    val thu: String,
+    val fri: String,
+    val sat: String,
+    val sun: String
 )
 
 @Serializable
 data class MenuResponse(
-    val id: String,
+    val id: String = "", // Deprecated/Placeholder
     val date: String,
     val mealType: MealType,
     val items: List<String>,
-    val specialItems: List<String>
+    val specialItems: List<String> = emptyList()
 )
 
 @Serializable
