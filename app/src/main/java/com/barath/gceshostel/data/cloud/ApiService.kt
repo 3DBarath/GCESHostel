@@ -71,4 +71,7 @@ interface ApiService {
         @Query("date") date: String,
         @Query("mealTime") mealTime: String
     ): ApiResponse<ReviewSummary>
+
+    @GET("api/reviews/analytics")
+    suspend fun getAnalytics(): ApiResponse<List<FoodAnalyticsDTO>>
 }

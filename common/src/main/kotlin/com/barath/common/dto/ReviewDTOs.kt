@@ -16,3 +16,13 @@ data class ReviewSummary(
     val averageRating: Double,
     val totalReviews: Long
 )
+
+@Serializable
+data class FoodAnalyticsDTO(
+    val day: String,       // "MONDAY"
+    val mealType: String,  // "LUNCH"
+    val foodName: String,  // "Veg Biryani"
+    val averageRating: Double,
+    val totalReviews: Long,
+    val verdict: String    // "Student Favorite" vs "Needs Improvement"
+)

@@ -29,4 +29,10 @@ class MenuReviewController(
         val stats = service.getStats(localDate, mealTime)
         return ResponseEntity.ok(ApiResponse(success = true, data = stats))
     }
+
+    @GetMapping("/analytics")
+    fun getAnalytics(): ResponseEntity<ApiResponse<List<com.barath.common.dto.FoodAnalyticsDTO>>> {
+        val analytics = service.getAnalytics()
+        return ResponseEntity.ok(ApiResponse(success = true, data = analytics))
+    }
 }

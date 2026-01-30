@@ -25,6 +25,8 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
         fun createRoute(mealTime: String) = "add_review/$mealTime"
     }
 
+    data object Analytics : Screen("analytics", "The Verdict")
+
     data object Attendance : Screen("attendance", "Attendance", icon = Icons.Default.HistoryToggleOff)
     data object ViewAttendance : Screen("viewAttendance", "View Attendance", icon = Icons.Default.Receipt)
     data object Complaint : Screen("complaint", "Complaint")
@@ -124,6 +126,9 @@ fun NavGraph(
                 mealTime = mealTime,
                 onShowToast = onShowToast
             )
+        }
+        composable(Screen.Analytics.route) {
+            com.barath.gceshostel.ui.screen.review.ReviewAnalyticsRoute()
         }
         composable(Screen.Attendance.route) {
             AttendanceRoute(onShowToast = onShowToast)

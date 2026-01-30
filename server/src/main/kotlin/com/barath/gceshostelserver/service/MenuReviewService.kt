@@ -11,7 +11,8 @@ import java.time.LocalDate
 
 @Service
 class MenuReviewService(
-    private val repository: MenuReviewRepository
+    private val repository: MenuReviewRepository,
+    private val menuRepository: com.barath.gceshostelserver.repository.WeeklyMenuRepository
 ) {
 
     @Transactional
@@ -47,5 +48,50 @@ class MenuReviewService(
             throw IllegalArgumentException("Invalid meal time")
         }
         return repository.getStats(date, type)
+    }
+
+    fun getAnalytics(): List<com.barath.common.dto.FoodAnalyticsDTO> {
+        val rawStats = repository.getAggregatedStats()
+        // rawStats: [0]=MealTime, [1]=DayName(String), [2]=Avg(Double), [3]=Count(Long)
+
+        val menus = menuRepository.findAll() // List<WeeklyMenuEntity>
+        // Map: MealTime -> Entity
+        val menuMap = menus.associateBy { it.mealTime }
+
+        return rawStats.map { row ->
+            val mealTime = row[0] as MealTime
+            val dayName = (row[1] as String).uppercase() // "MONDAY"
+            val avgRating = (row[2] as Number).toDouble()
+            val count = (row[3] as Number).toLong()
+
+            // Find Food Name
+            val menuEntity = menuMap[mealTime]
+            val foodName = when (dayName) {
+                "MONDAY" -> menuEntity?.monday
+                "TUESDAY" -> menuEntity?.tuesday
+                "WEDNESDAY" -> menuEntity?.wednesday
+                "THURSDAY" -> menuEntity?.thursday
+                "FRIDAY" -> menuEntity?.friday
+                "SATURDAY" -> menuEntity?.saturday
+                "SUNDAY" -> menuEntity?.sunday
+                else -> "Unknown"
+            } ?: "Not Set"
+
+            val verdict = when {
+                avgRating >= 4.5 -> "Student Favorite 🏆"
+                avgRating >= 3.5 -> "Good Choice 👍"
+                avgRating >= 2.5 -> "Average 😐"
+                else -> "Needs Improvement ⚠️"
+            }
+
+            com.barath.common.dto.FoodAnalyticsDTO(
+                day = dayName,
+                mealType = mealTime.name,
+                foodName = foodName,
+                averageRating = avgRating,
+                totalReviews = count,
+                verdict = verdict
+            )
+        }.sortedByDescending { it.averageRating }
     }
 }

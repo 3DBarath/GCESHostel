@@ -35,4 +35,17 @@ class ReviewRepositoryImpl @Inject constructor(
             Result.failure(e)
         }
     }
+
+    override suspend fun getAnalytics(): Result<List<com.barath.common.dto.FoodAnalyticsDTO>> {
+        return try {
+            val response = apiService.getAnalytics()
+            if (response.success && response.data != null) {
+                Result.success(response.data!!)
+            } else {
+                Result.failure(Exception(response.message ?: "Failed to fetch analytics"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
 }

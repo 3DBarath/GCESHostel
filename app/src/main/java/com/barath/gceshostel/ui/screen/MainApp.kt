@@ -51,7 +51,7 @@ fun MainApp() {
     val showBottomBar = listOf(
         Screen.Home.route,
         Screen.Profile.route,
-        Screen.Review.route
+        Screen.Analytics.route
     )
     val onBack: () -> Unit = remember(navController) {
         {
@@ -104,7 +104,7 @@ fun AppBottomBar(isVisible: Boolean, currentRoute: String, user: User?, onNav: (
         ) {
             val items = listOf(
                 Triple(Screen.Home.route, "Home", Icons.Default.Home),
-                Triple(Screen.Review.route, "Review", Icons.Default.Reviews),
+                Triple(Screen.Analytics.route, "Verdict", Icons.Default.Reviews),
                 Triple(Screen.Profile.route, "Profile", Icons.Default.Person)
             )
             user.let {
