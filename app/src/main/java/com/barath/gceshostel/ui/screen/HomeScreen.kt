@@ -49,11 +49,12 @@ fun HomeRoute(
     viewModel: HomeViewModel = hiltViewModel()
 ) {
     val user by viewModel.user.collectAsStateWithLifecycle()
-    user?.let { user -> HomeScreen(user = user, onNav = { onNav(it) }) }
+    val stats by viewModel.reviewStats.collectAsStateWithLifecycle()
+    user?.let { user -> HomeScreen(user = user, stats = stats, onNav = { onNav(it) }) }
 }
 
 @Composable
-fun HomeScreen(user: User, onNav: (List<String>) -> Unit) {
+fun HomeScreen(user: User, stats: com.barath.common.dto.DailyReviewStats?, onNav: (List<String>) -> Unit) {
     val menuItems = remember(user) { getDashBoardItems(user = user) }
     LazyVerticalGrid(
         GridCells.Fixed(2),
@@ -72,7 +73,7 @@ fun HomeScreen(user: User, onNav: (List<String>) -> Unit) {
             )
     ) {
         item(span = { GridItemSpan(2) }) {
-            AddReviewCard(onNav)
+            AddReviewCard(stats, onNav)
         }
         itemsIndexed(menuItems) { index, item ->
             Box(
@@ -89,13 +90,18 @@ fun HomeScreen(user: User, onNav: (List<String>) -> Unit) {
 }
 
 @Composable
-fun AddReviewCard(onNav: (List<String>) -> Unit) {
+fun AddReviewCard(stats: com.barath.common.dto.DailyReviewStats?, onNav: (List<String>) -> Unit) {
+    // If stats is null, default to 0.0 or show "No Data" (Here defaulting to 0.0 for cleaner UI startup)
+    val breakfastRating = stats?.breakfastStats?.averageRating?.toFloat() ?: 0f
+    val lunchRating = stats?.lunchStats?.averageRating?.toFloat() ?: 0f
+    val dinnerRating = stats?.dinnerStats?.averageRating?.toFloat() ?: 0f
+    
     val listReview = mapOf(
-        Pair("Breakfast", 3.5f),
-        Pair("Lunch", 1f),
-        Pair("Dinner", 4.6f)
-
+        Pair("Breakfast", breakfastRating),
+        Pair("Lunch", lunchRating),
+        Pair("Dinner", dinnerRating)
     )
+
     Card(
         modifier = Modifier
             .fillMaxWidth()

@@ -52,6 +52,7 @@ class MenuReviewService(
 
     fun getAnalytics(): List<com.barath.common.dto.FoodAnalyticsDTO> {
         val rawStats = repository.getAggregatedStats()
+        // ... (existing analytics logic) ...
         // rawStats: [0]=MealTime, [1]=DayName(String), [2]=Avg(Double), [3]=Count(Long)
 
         val menus = menuRepository.findAll() // List<WeeklyMenuEntity>
@@ -93,5 +94,28 @@ class MenuReviewService(
                 verdict = verdict
             )
         }.sortedByDescending { it.averageRating }
+    }
+
+    fun getDailyStats(date: LocalDate): com.barath.common.dto.DailyReviewStats {
+        val reviews = repository.findByReviewDate(date)
+        
+        val overallAvg = if (reviews.isEmpty()) 0.0 else reviews.map { it.rating }.average()
+        val total = reviews.size.toLong()
+
+        fun getSummary(type: MealTime): ReviewSummary {
+            val typeReviews = reviews.filter { it.mealTime == type }
+            return ReviewSummary(
+                averageRating = if (typeReviews.isEmpty()) 0.0 else typeReviews.map { it.rating }.average(),
+                totalReviews = typeReviews.size.toLong()
+            )
+        }
+
+        return com.barath.common.dto.DailyReviewStats(
+            overallAverage = overallAvg,
+            totalReviews = total,
+            breakfastStats = getSummary(MealTime.BREAKFAST),
+            lunchStats = getSummary(MealTime.LUNCH),
+            dinnerStats = getSummary(MealTime.DINNER)
+        )
     }
 }

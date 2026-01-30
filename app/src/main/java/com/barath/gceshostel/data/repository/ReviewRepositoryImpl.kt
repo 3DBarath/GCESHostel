@@ -48,4 +48,17 @@ class ReviewRepositoryImpl @Inject constructor(
             Result.failure(e)
         }
     }
+
+    override suspend fun getTodayReviewStats(): Result<com.barath.common.dto.DailyReviewStats> {
+        return try {
+            val response = apiService.getTodayReviewStats()
+             if (response.success && response.data != null) {
+                Result.success(response.data!!)
+            } else {
+                Result.failure(Exception(response.message ?: "Failed to fetch today stats"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
 }

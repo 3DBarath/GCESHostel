@@ -47,7 +47,7 @@ fun ReviewAnalyticsScreen(uiState: AnalyticsUiState) {
         ) {
 
             Text(
-                "The Verdict", // Trophy Icon
+                "The Verdict",
                 style = MaterialTheme.typography.displaySmall,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(16.dp),

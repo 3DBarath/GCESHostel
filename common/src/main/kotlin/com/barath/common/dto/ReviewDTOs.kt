@@ -26,3 +26,11 @@ data class FoodAnalyticsDTO(
     val totalReviews: Long,
     val verdict: String    // "Student Favorite" vs "Needs Improvement"
 )
+@Serializable
+data class DailyReviewStats(
+    val overallAverage: Double,
+    val totalReviews: Long,
+    val breakfastStats: ReviewSummary,
+    val lunchStats: ReviewSummary,
+    val dinnerStats: ReviewSummary
+)

@@ -35,4 +35,10 @@ class MenuReviewController(
         val analytics = service.getAnalytics()
         return ResponseEntity.ok(ApiResponse(success = true, data = analytics))
     }
+
+    @GetMapping("/stats/today")
+    fun getTodayStats(): ResponseEntity<ApiResponse<com.barath.common.dto.DailyReviewStats>> {
+        val stats = service.getDailyStats(LocalDate.now())
+        return ResponseEntity.ok(ApiResponse(success = true, data = stats))
+    }
 }

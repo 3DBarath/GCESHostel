@@ -74,4 +74,7 @@ interface ApiService {
 
     @GET("api/reviews/analytics")
     suspend fun getAnalytics(): ApiResponse<List<FoodAnalyticsDTO>>
+
+    @GET("api/reviews/stats/today")
+    suspend fun getTodayReviewStats(): ApiResponse<DailyReviewStats>
 }

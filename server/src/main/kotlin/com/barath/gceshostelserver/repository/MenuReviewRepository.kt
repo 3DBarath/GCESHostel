@@ -25,4 +25,6 @@ interface MenuReviewRepository : JpaRepository<MenuReviewEntity, Long> {
            "FROM MenuReviewEntity r " +
            "GROUP BY r.mealTime, FUNCTION('to_char', r.reviewDate, 'FMDay')")
     fun getAggregatedStats(): List<Array<Any>>
+
+    fun findByReviewDate(reviewDate: LocalDate): List<MenuReviewEntity>
 }
