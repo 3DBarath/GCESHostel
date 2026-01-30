@@ -60,7 +60,7 @@ class MenuReviewService(
 
         return rawStats.map { row ->
             val mealTime = row[0] as MealTime
-            val dayName = (row[1] as String).uppercase() // "MONDAY"
+            val dayName = (row[1] as String).trim().uppercase() // "MONDAY"
             val avgRating = (row[2] as Number).toDouble()
             val count = (row[3] as Number).toLong()
 

@@ -43,6 +43,7 @@ fun ReviewAnalyticsScreen(uiState: AnalyticsUiState) {
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
                 .padding(innerPadding)
+                .padding(top = innerPadding.calculateTopPadding() + 20.dp)
         ) {
 
             Text(

@@ -21,8 +21,8 @@ interface MenuReviewRepository : JpaRepository<MenuReviewEntity, Long> {
     // Aggregate Analytics for the last N days (or all time / specific date range)
     // Here we want "Weekly" stats, but mapped to Day of Week.
     // For simplicity, we aggregate ALL Time for now, because we want to know if "Monday Lunch" is good generally.
-    @Query("SELECT r.mealTime, TRIM(FUNCTION('to_char', r.reviewDate, 'Day')), AVG(r.rating), COUNT(r.id) " +
+    @Query("SELECT r.mealTime, FUNCTION('to_char', r.reviewDate, 'FMDay'), AVG(r.rating), COUNT(r.id) " +
            "FROM MenuReviewEntity r " +
-           "GROUP BY r.mealTime, FUNCTION('to_char', r.reviewDate, 'Day')")
+           "GROUP BY r.mealTime, FUNCTION('to_char', r.reviewDate, 'FMDay')")
     fun getAggregatedStats(): List<Array<Any>>
 }
