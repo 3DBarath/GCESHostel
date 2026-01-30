@@ -20,6 +20,15 @@ class SmartFoodRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun getWeeklyPlan(userId: String): Result<WeeklyDietPlanRequest> {
+        return try {
+            val response = apiService.getWeeklyPlan(userId)
+            Result.success(response)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     override suspend fun getNextDayStatus(userId: String): Result<DailyStatusResponse> {
         return try {
             val response = apiService.getNextDayStatus(userId)

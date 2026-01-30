@@ -45,6 +45,31 @@ class SmartFoodController(
         return ResponseEntity.ok("Weekly plan updated")
     }
 
+    @GetMapping("/weekly/{userId}")
+    fun getWeeklyPlan(@PathVariable userId: String): ResponseEntity<WeeklyDietPlanRequest> {
+        val userOpt = userRepository.findById(userId)
+        if (userOpt.isEmpty) return ResponseEntity.status(404).build()
+
+        val student = userOpt.get() as? StudentEntity ?: return ResponseEntity.status(403).build()
+
+        val plan = weeklyDietPlanRepository.findById(student.id).orElse(
+            WeeklyDietPlanEntity(student.id, student)
+        )
+
+        return ResponseEntity.ok(
+            WeeklyDietPlanRequest(
+                userId = student.id,
+                mon_bf = plan.mon_bf, mon_ln = plan.mon_ln, mon_dn = plan.mon_dn,
+                tue_bf = plan.tue_bf, tue_ln = plan.tue_ln, tue_dn = plan.tue_dn,
+                wed_bf = plan.wed_bf, wed_ln = plan.wed_ln, wed_dn = plan.wed_dn,
+                thu_bf = plan.thu_bf, thu_ln = plan.thu_ln, thu_dn = plan.thu_dn,
+                fri_bf = plan.fri_bf, fri_ln = plan.fri_ln, fri_dn = plan.fri_dn,
+                sat_bf = plan.sat_bf, sat_ln = plan.sat_ln, sat_dn = plan.sat_dn,
+                sun_bf = plan.sun_bf, sun_ln = plan.sun_ln, sun_dn = plan.sun_dn
+            )
+        )
+    }
+
     @GetMapping("/next-day/{userId}")
     fun getNextDayStatus(@PathVariable userId: String): ResponseEntity<DailyStatusResponse> {
         val userOpt = userRepository.findById(userId)

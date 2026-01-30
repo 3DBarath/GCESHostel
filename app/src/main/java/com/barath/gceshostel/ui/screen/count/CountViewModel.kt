@@ -15,6 +15,7 @@ import javax.inject.Inject
 
 data class CountUiState(
     val dailyStatus: DailyStatusResponse? = null,
+    val weeklyPlan: WeeklyDietPlanRequest? = null,
     val loading: Boolean = false,
     val error: String? = null
 )
@@ -49,12 +50,21 @@ class CountViewModel @Inject constructor(
         val userId = currentUserId ?: return
         viewModelScope.launch {
             _uiState.update { it.copy(loading = true) }
-            val result = repository.getNextDayStatus(userId)
+            
+            // Launch parallel if desired, or sequential for simplicity
+            val statusResult = repository.getNextDayStatus(userId)
+            val planResult = repository.getWeeklyPlan(userId)
 
-            result.onSuccess { status ->
-                _uiState.update { it.copy(dailyStatus = status, loading = false) }
-            }.onFailure { e ->
-                _uiState.update { it.copy(error = e.message, loading = false) }
+            _uiState.update { currentState ->
+                var newState = currentState.copy(loading = false)
+                
+                statusResult.onSuccess { newState = newState.copy(dailyStatus = it) }
+                            .onFailure { newState = newState.copy(error = it.message) }
+
+                planResult.onSuccess { newState = newState.copy(weeklyPlan = it) }
+                          .onFailure { newState = newState.copy(error = it.message) }
+                
+                newState
             }
         }
     }

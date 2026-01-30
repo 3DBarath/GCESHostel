@@ -50,6 +50,9 @@ interface ApiService {
     @POST("api/smart/weekly")
     suspend fun updateWeeklyPlan(@Body request: WeeklyDietPlanRequest): String
 
+    @GET("api/smart/weekly/{userId}")
+    suspend fun getWeeklyPlan(@Path("userId") userId: String): WeeklyDietPlanRequest
+
     @GET("api/smart/next-day/{userId}")
     suspend fun getNextDayStatus(@Path("userId") userId: String): DailyStatusResponse
 

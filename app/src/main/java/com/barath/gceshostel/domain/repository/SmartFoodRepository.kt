@@ -6,6 +6,7 @@ import com.barath.common.dto.WeeklyDietPlanRequest
 
 interface SmartFoodRepository {
     suspend fun updateWeeklyPlan(request: WeeklyDietPlanRequest): Result<String>
+    suspend fun getWeeklyPlan(userId: String): Result<WeeklyDietPlanRequest>
     suspend fun getNextDayStatus(userId: String): Result<DailyStatusResponse>
     suspend fun updateNextDayStatus(request: DailyStatusRequest): Result<DailyStatusResponse>
 }
