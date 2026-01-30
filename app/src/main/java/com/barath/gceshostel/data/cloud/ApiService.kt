@@ -47,6 +47,9 @@ interface ApiService {
     @GET("api/menu/{date}")
     suspend fun getMenuForDate(@Path("date") date: String): List<MenuResponse>
 
+    @GET("api/menu/tomorrow")
+    suspend fun getTomorrowMenu(): List<MenuResponse>
+
     @POST("api/smart/weekly")
     suspend fun updateWeeklyPlan(@Body request: WeeklyDietPlanRequest): String
 

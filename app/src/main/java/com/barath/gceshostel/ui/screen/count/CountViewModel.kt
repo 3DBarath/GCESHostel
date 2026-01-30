@@ -4,7 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.barath.common.dto.DailyStatusRequest
 import com.barath.common.dto.DailyStatusResponse
+import com.barath.common.dto.MenuResponse
 import com.barath.common.dto.WeeklyDietPlanRequest
+import com.barath.gceshostel.domain.repository.MenuRepository
 import com.barath.gceshostel.domain.repository.SmartFoodRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,6 +18,7 @@ import javax.inject.Inject
 data class CountUiState(
     val dailyStatus: DailyStatusResponse? = null,
     val weeklyPlan: WeeklyDietPlanRequest? = null,
+    val tomorrowMenu: List<MenuResponse> = emptyList(),
     val loading: Boolean = false,
     val error: String? = null
 )
@@ -23,6 +26,7 @@ data class CountUiState(
 @HiltViewModel
 class CountViewModel @Inject constructor(
     private val repository: SmartFoodRepository,
+    private val menuRepository: MenuRepository,
     private val sessionManager: com.barath.gceshostel.data.local.SessionManager
 ) : ViewModel() {
 
@@ -50,20 +54,23 @@ class CountViewModel @Inject constructor(
         val userId = currentUserId ?: return
         viewModelScope.launch {
             _uiState.update { it.copy(loading = true) }
-            
+
             // Launch parallel if desired, or sequential for simplicity
             val statusResult = repository.getNextDayStatus(userId)
             val planResult = repository.getWeeklyPlan(userId)
+            val menuResult = menuRepository.getTomorrowMenu()
 
             _uiState.update { currentState ->
                 var newState = currentState.copy(loading = false)
-                
+
                 statusResult.onSuccess { newState = newState.copy(dailyStatus = it) }
-                            .onFailure { newState = newState.copy(error = it.message) }
+                    .onFailure { newState = newState.copy(error = it.message) }
 
                 planResult.onSuccess { newState = newState.copy(weeklyPlan = it) }
-                          .onFailure { newState = newState.copy(error = it.message) }
-                
+                    .onFailure { newState = newState.copy(error = it.message) }
+
+                menuResult.onSuccess { newState = newState.copy(tomorrowMenu = it) }
+
                 newState
             }
         }

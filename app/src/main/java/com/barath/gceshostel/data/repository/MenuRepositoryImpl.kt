@@ -28,6 +28,15 @@ class MenuRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun getTomorrowMenu(): Result<List<MenuResponse>> {
+        return try {
+            val response = apiService.getTomorrowMenu()
+            Result.success(response)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     override suspend fun getMenuForDate(date: String): Result<List<MenuResponse>> {
         return try {
             val response = apiService.getMenuForDate(date)

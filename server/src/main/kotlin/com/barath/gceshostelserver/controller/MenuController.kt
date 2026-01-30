@@ -41,6 +41,13 @@ class MenuController(
         return ResponseEntity.ok(menus)
     }
 
+    @GetMapping("/tomorrow")
+    fun getMenuForTomorrow(): ResponseEntity<List<MenuResponse>> {
+        val tomorrow = LocalDate.now().plusDays(1)
+        val menus = menuService.getMenuForDate(tomorrow)
+        return ResponseEntity.ok(menus)
+    }
+
     @GetMapping("/{date}")
     fun getMenuForDate(@PathVariable date: String): ResponseEntity<List<MenuResponse>> {
         return try {

@@ -72,9 +72,14 @@ fun CountScreen(
                         val ln = status?.next_day_ln ?: false
                         val dn = status?.next_day_dn ?: false
 
-                        MealToggle("Breakfast", bf) { onUpdateDaily(it, ln, dn) }
-                        MealToggle("Lunch", ln) { onUpdateDaily(bf, it, dn) }
-                        MealToggle("Dinner", dn) { onUpdateDaily(bf, ln, it) }
+                        val menus = uiState.tomorrowMenu
+                        val bfItem = menus.find { it.mealType.name == "BREAKFAST" }?.items?.firstOrNull() ?: "Not Decided Yet"
+                        val lnItem = menus.find { it.mealType.name == "LUNCH" }?.items?.firstOrNull() ?: "Not Decided Yet"
+                        val dnItem = menus.find { it.mealType.name == "DINNER" }?.items?.firstOrNull() ?: "Not Decided Yet"
+
+                        MealToggle("Breakfast", bfItem, bf) { onUpdateDaily(it, ln, dn) }
+                        MealToggle("Lunch", lnItem, ln) { onUpdateDaily(bf, it, dn) }
+                        MealToggle("Dinner", dnItem, dn) { onUpdateDaily(bf, ln, it) }
                     }
                 }
             }
@@ -104,15 +109,22 @@ fun CountScreen(
 }
 
 @Composable
-fun MealToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+fun MealToggle(label: String, foodName: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
+            .padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, style = MaterialTheme.typography.titleMedium)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(
+                text = foodName,
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (foodName == "Not Decided Yet") MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
+            )
+        }
         Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
