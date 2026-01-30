@@ -1,3 +1,17 @@
+buildscript {
+    repositories {
+        mavenCentral()
+    }
+    dependencies {
+        classpath("org.apache.commons:commons-compress:1.25.0")
+    }
+    configurations.classpath {
+        resolutionStrategy {
+            force("org.apache.commons:commons-compress:1.25.0")
+        }
+    }
+}
+
 // Top-level build file where you can add configuration options common to all sub-projects/modules.
 plugins {
     alias(libs.plugins.android.application) apply false

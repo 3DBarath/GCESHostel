@@ -7,6 +7,7 @@ import com.barath.common.dto.WeeklyMenuUpdateRequest
 import com.barath.gceshostelserver.data.entity.MealTime
 import com.barath.gceshostelserver.data.entity.WeeklyMenuEntity
 import com.barath.gceshostelserver.repository.WeeklyMenuRepository
+import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import java.time.LocalDate
 
@@ -18,6 +19,8 @@ class MenuService(
     fun getWeeklyMenu(): List<WeeklyMenuDto> {
         val entities = weeklyMenuRepository.findAll()
         // If empty, return default empty template for 3 meal types
+        val log = LoggerFactory.getLogger(MenuService::class.java)
+        log.info("Entity", entities.toList())
         if (entities.isEmpty()) {
             return MealTime.entries.map {
                 WeeklyMenuDto(it.name, "", "", "", "", "", "", "")

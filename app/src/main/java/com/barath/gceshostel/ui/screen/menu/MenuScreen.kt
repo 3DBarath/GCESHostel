@@ -1,7 +1,5 @@
 package com.barath.gceshostel.ui.screen.menu
 
-import android.os.Build
-import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
@@ -17,9 +15,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.dto.WeeklyMenuDto
-import java.time.LocalDate
 
-@RequiresApi(Build.VERSION_CODES.O)
 @Composable
 fun MenuRoute(onShowToast: (String) -> Unit) {
     val viewModel: MenuViewModel = hiltViewModel()
@@ -31,7 +27,6 @@ fun MenuRoute(onShowToast: (String) -> Unit) {
     )
 }
 
-@RequiresApi(Build.VERSION_CODES.O)
 @Composable
 fun MenuScreen(
     uiState: MenuUiState,
@@ -68,7 +63,6 @@ fun MenuScreen(
     }
 }
 
-@RequiresApi(Build.VERSION_CODES.O)
 @Composable
 fun MenuDisplayContent(weeklyMenu: List<WeeklyMenuDto>) {
     // Days of Week
@@ -77,7 +71,10 @@ fun MenuDisplayContent(weeklyMenu: List<WeeklyMenuDto>) {
     val dayKeys = listOf("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
     // Default to current day (0-6, Mon-Sun)
-    val todayIndex = LocalDate.now().dayOfWeek.value - 1 // 1=Mon, 7=Sun -> 0..6
+    val calendar = java.util.Calendar.getInstance()
+// Calendar.DAY_OF_WEEK returns: Sun=1, Mon=2, ... Sat=7
+// Formula to convert to (Mon=0 .. Sun=6): (day + 5) % 7
+    val todayIndex = (calendar.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7
     var selectedDayIndex by remember { mutableIntStateOf(if (todayIndex in 0..6) todayIndex else 0) }
 
     Column {
@@ -144,7 +141,6 @@ fun MenuCard(title: String, content: String) {
     }
 }
 
-@RequiresApi(Build.VERSION_CODES.O)
 @Composable
 fun MenuEditContent(
     weeklyMenu: List<WeeklyMenuDto>,
@@ -154,8 +150,10 @@ fun MenuEditContent(
     val days = listOf("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN")
     val dayKeys = listOf("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
-    // Default to current day
-    val todayIndex = LocalDate.now().dayOfWeek.value - 1
+    val calendar = java.util.Calendar.getInstance()
+// Calendar.DAY_OF_WEEK returns: Sun=1, Mon=2, ... Sat=7
+// Formula to convert to (Mon=0 .. Sun=6): (day + 5) % 7
+    val todayIndex = (calendar.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7
     var selectedDayIndex by remember { mutableIntStateOf(if (todayIndex in 0..6) todayIndex else 0) }
 
     // State holder for edits
@@ -179,9 +177,11 @@ fun MenuEditContent(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        Column(modifier = Modifier
-            .fillMaxSize()
-            .padding(bottom = 80.dp)) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(bottom = 80.dp)
+        ) {
             ScrollableTabRow(selectedTabIndex = selectedDayIndex, edgePadding = 0.dp) {
                 days.forEachIndexed { index, title ->
                     Tab(

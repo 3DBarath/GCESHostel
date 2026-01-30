@@ -1,3 +1,4 @@
+
 plugins {
     kotlin("jvm")
     kotlin("plugin.spring") version "2.2.0"
@@ -28,7 +29,7 @@ dependencies {
 //    testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
     testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
-    implementation("org.apache.commons:commons-compress:1.26.1")
+    implementation("org.apache.commons:commons-compress:1.25.0")
 
 
 }

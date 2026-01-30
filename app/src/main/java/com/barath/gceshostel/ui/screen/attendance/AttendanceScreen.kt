@@ -68,12 +68,13 @@ fun AttendanceScreen(
 ) {
     Scaffold(
         topBar = NavBackTopBar("Attendance", onNavBack = LocalOnBack.current)
-    ) {
+    ) { padding->
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
             modifier = Modifier
                 .fillMaxSize()
+                .padding(padding)
         ) {
             Spacer(Modifier.height(128.dp))
             Header(isPresent)
