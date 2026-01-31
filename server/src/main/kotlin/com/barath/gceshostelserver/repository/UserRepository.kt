@@ -34,10 +34,11 @@ interface UserRepository : JpaRepository<UserEntity, String> {
         FROM users u
         JOIN students s ON u.id = s.user_id
         JOIN student_active_tokens sat ON s.user_id = sat.student_id
+        JOIN menu_tokens mt ON sat.token_id = mt.id
         WHERE s.year = :year 
           AND s.dept = :dept 
           AND s.gender = :gender
-          AND sat.token_key = :tokenName
+          AND mt.token_name = :tokenName
     """,
         nativeQuery = true
     )
@@ -54,10 +55,11 @@ interface UserRepository : JpaRepository<UserEntity, String> {
         FROM users u
         JOIN students s ON u.id = s.user_id
         JOIN student_active_tokens sat ON s.user_id = sat.student_id
+        JOIN menu_tokens mt ON sat.token_id = mt.id
         WHERE s.year = :year 
           AND s.dept = :dept 
           AND s.gender = :gender
-          AND sat.token_key = :tokenName
+          AND mt.token_name = :tokenName
     """,
         nativeQuery = true
     )

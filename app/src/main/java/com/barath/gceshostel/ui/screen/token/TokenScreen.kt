@@ -66,13 +66,6 @@ fun TokenScreen(
                 .padding(top = LocalInnerPadding.current.calculateTopPadding() + paddingValues.calculateTopPadding())
                 .padding(16.dp)
         ) {
-            Text(
-                "Food Tokens",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(bottom = 16.dp)
-            )
-
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -87,6 +80,7 @@ fun TokenScreen(
 
                     FoodTile(
                         label = token.label,
+                        day = token.day,
                         isTaken = isTaken,
                         isAlways = isAlways,
                         isLoading = isMainLoading,
@@ -105,6 +99,7 @@ fun TokenScreen(
 @Composable
 fun FoodTile(
     label: String,
+    day: String,
     isTaken: Boolean,
     isAlways: Boolean,
     isLoading: Boolean,
@@ -155,13 +150,19 @@ fun FoodTile(
                         tint = contentColor
                     )
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(8.dp))
                 Text(
                     text = label,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = contentColor
                 )
+                Text(
+                    text = day,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = contentColor.copy(alpha = 0.8f)
+                )
+                Spacer(Modifier.height(4.dp))
                 Text(
                     text = if (isTaken) "TAKEN" else "NO TOKEN",
                     style = MaterialTheme.typography.labelSmall,

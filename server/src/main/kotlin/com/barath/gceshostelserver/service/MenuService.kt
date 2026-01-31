@@ -13,7 +13,8 @@ import java.time.LocalDate
 
 @Service
 class MenuService(
-    private val weeklyMenuRepository: WeeklyMenuRepository
+    private val weeklyMenuRepository: WeeklyMenuRepository,
+    private val menuTokenRepository: com.barath.gceshostelserver.repository.MenuTokenRepository
 ) {
 
     fun getWeeklyMenu(): List<WeeklyMenuDto> {
@@ -64,8 +65,46 @@ class MenuService(
                 sunday = dto.sun
             }
             weeklyMenuRepository.save(entity)
+
+            // Sync Tokens for each day
+            syncTokensForDay(dto.mon, "MONDAY", mealTimeEntry)
+            syncTokensForDay(dto.tue, "TUESDAY", mealTimeEntry)
+            syncTokensForDay(dto.wed, "WEDNESDAY", mealTimeEntry)
+            syncTokensForDay(dto.thu, "THURSDAY", mealTimeEntry)
+            syncTokensForDay(dto.fri, "FRIDAY", mealTimeEntry)
+            syncTokensForDay(dto.sat, "SATURDAY", mealTimeEntry)
+            syncTokensForDay(dto.sun, "SUNDAY", mealTimeEntry)
         }
         return "Menu Updated Successfully"
+    }
+
+    private fun syncTokensForDay(text: String, day: String, mealTime: MealTime) {
+        // 1. Parse tokens from text: Matches words between $$ like $Chicken$
+        val regex = Regex("\\$(\\w+)\\$")
+        val foundTokens = regex.findAll(text).map { it.groupValues[1] }.toList()
+
+        if (foundTokens.isEmpty()) {
+            // Clean up: If no tokens in text, remove any existing for this slot
+            menuTokenRepository.deleteByDayAndMealTime(day, mealTime)
+            return
+        }
+
+        // 2. Remove orphans (Tokens in DB but not in current text)
+        menuTokenRepository.deleteByDayAndMealTimeAndTokenNameNotIn(day, mealTime, foundTokens)
+
+        // 3. Upsert found tokens
+        foundTokens.forEach { tokenName ->
+            val existing = menuTokenRepository.findByDayAndMealTimeAndTokenName(day, mealTime, tokenName)
+            if (existing == null) {
+                menuTokenRepository.save(
+                    com.barath.gceshostelserver.data.entity.MenuTokenEntity(
+                        tokenName = tokenName,
+                        day = day,
+                        mealTime = mealTime
+                    )
+                )
+            }
+        }
     }
 
     fun getMenuForDate(date: LocalDate): List<MenuResponse> {

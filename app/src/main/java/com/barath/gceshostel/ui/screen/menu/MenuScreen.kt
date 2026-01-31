@@ -3,12 +3,9 @@ package com.barath.gceshostel.ui.screen.menu
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -34,15 +31,64 @@ fun MenuScreen(
 ) {
     var isEditing by remember { mutableStateOf(false) }
 
+    // Hoist the edit, keyed by isEditing so it resets on cancel/save
+    val editState = remember(uiState.weeklyMenu, isEditing) {
+        val derived = uiState.weeklyMenu.associate { dto ->
+            dto.mealType to mutableMapOf(
+                "mon" to dto.mon, "tue" to dto.tue, "wed" to dto.wed,
+                "thu" to dto.thu, "fri" to dto.fri, "sat" to dto.sat, "sun" to dto.sun
+            )
+        }.toMutableMap()
+
+        if (!derived.containsKey("BREAKFAST")) derived["BREAKFAST"] = mutableMapOf()
+        if (!derived.containsKey("LUNCH")) derived["LUNCH"] = mutableMapOf()
+        if (!derived.containsKey("DINNER")) derived["DINNER"] = mutableMapOf()
+
+        derived
+    }
+
     Scaffold(
         floatingActionButton = {
-            if (uiState.canEdit) {
-                FloatingActionButton(onClick = { isEditing = !isEditing }) {
+            if (uiState.canEdit && !isEditing) {
+                FloatingActionButton(onClick = { isEditing = true }) {
                     Icon(
-                        imageVector = if (isEditing) Icons.Default.Close else Icons.Default.Edit,
-                        contentDescription = if (isEditing) "Cancel Editing" else "Edit Menu"
+                        imageVector = Icons.Default.Edit,
+                        contentDescription = "Edit Menu"
                     )
                 }
+            }
+        },
+        bottomBar = {
+            if (isEditing) {
+                BottomAppBar(
+                    actions = {
+                        OutlinedButton(
+                            onClick = { isEditing = false },
+                            modifier = Modifier.padding(start = 16.dp)
+                        ) {
+                            Text("Cancel")
+                        }
+                        Spacer(Modifier.weight(1f))
+                        Button(
+                            onClick = {
+                                val newDtos = editState.map { (type, days) ->
+                                    WeeklyMenuDto(
+                                        mealType = type,
+                                        mon = days["mon"] ?: "", tue = days["tue"] ?: "",
+                                        wed = days["wed"] ?: "", thu = days["thu"] ?: "",
+                                        fri = days["fri"] ?: "", sat = days["sat"] ?: "",
+                                        sun = days["sun"] ?: ""
+                                    )
+                                }
+                                onUpdateWeekly(newDtos)
+                                isEditing = false
+                            },
+                            modifier = Modifier.padding(end = 16.dp)
+                        ) {
+                            Text("Save Changes")
+                        }
+                    }
+                )
             }
         }
     ) { padding ->
@@ -52,10 +98,10 @@ fun MenuScreen(
             }
 
             if (isEditing) {
-                MenuEditContent(weeklyMenu = uiState.weeklyMenu, onSave = {
-                    onUpdateWeekly(it)
-                    isEditing = false
-                })
+                // Pass the hoisted state
+                MenuEditContent(
+                    editState = editState
+                )
             } else {
                 MenuDisplayContent(weeklyMenu = uiState.weeklyMenu)
             }
@@ -143,8 +189,7 @@ fun MenuCard(title: String, content: String) {
 
 @Composable
 fun MenuEditContent(
-    weeklyMenu: List<WeeklyMenuDto>,
-    onSave: (List<WeeklyMenuDto>) -> Unit
+    editState: MutableMap<String, MutableMap<String, String>>
 ) {
     // Days of Week
     val days = listOf("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN")
@@ -156,21 +201,6 @@ fun MenuEditContent(
     val todayIndex = (calendar.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7
     var selectedDayIndex by remember { mutableIntStateOf(if (todayIndex in 0..6) todayIndex else 0) }
 
-    // State holder for edits
-    val editState = remember(weeklyMenu) {
-        val derived = weeklyMenu.associate { dto ->
-            dto.mealType to mutableMapOf(
-                "mon" to dto.mon, "tue" to dto.tue, "wed" to dto.wed,
-                "thu" to dto.thu, "fri" to dto.fri, "sat" to dto.sat, "sun" to dto.sun
-            )
-        }.toMutableMap()
-
-        if (!derived.containsKey("BREAKFAST")) derived["BREAKFAST"] = mutableMapOf()
-        if (!derived.containsKey("LUNCH")) derived["LUNCH"] = mutableMapOf()
-        if (!derived.containsKey("DINNER")) derived["DINNER"] = mutableMapOf()
-
-        derived
-    }
 
     fun updateItem(type: String, dayKey: String, value: String) {
         editState[type]?.put(dayKey, value)
@@ -217,27 +247,6 @@ fun MenuEditContent(
                     }
                 }
             }
-        }
-
-        // Internal Save Button for Edit Mode
-        FloatingActionButton(
-            onClick = {
-                val newDtos = editState.map { (type, days) ->
-                    WeeklyMenuDto(
-                        mealType = type,
-                        mon = days["mon"] ?: "", tue = days["tue"] ?: "",
-                        wed = days["wed"] ?: "", thu = days["thu"] ?: "",
-                        fri = days["fri"] ?: "", sat = days["sat"] ?: "",
-                        sun = days["sun"] ?: ""
-                    )
-                }
-                onSave(newDtos)
-            },
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(16.dp)
-        ) {
-            Icon(Icons.Default.Save, contentDescription = "Save Changes")
         }
     }
 }

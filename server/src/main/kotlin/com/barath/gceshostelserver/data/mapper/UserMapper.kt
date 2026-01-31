@@ -16,7 +16,7 @@ fun UserEntity.toDomain(): User {
             attendance = this.attendance,
             gender = Gender.valueOf(this.gender),
             admin_level = AdminLevel.valueOf(this.admin_level),
-            active_tokens = this.activeTokens.map { it.tokenKey },
+            active_tokens = this.activeTokens.map { it.tokenName },
             permanent_tokens = this.permanentTokens.toList()
         )
 
@@ -39,7 +39,7 @@ fun StudentEntity.toDomain(): Student {
         attendance = this.attendance,
         gender = Gender.valueOf(this.gender),
         admin_level = AdminLevel.valueOf(this.admin_level),
-        active_tokens = this.activeTokens.map { it.tokenKey },
+        active_tokens = this.activeTokens.map { it.tokenName },
         permanent_tokens = this.permanentTokens.toList()
     )
 }

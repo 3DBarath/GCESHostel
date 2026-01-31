@@ -1,50 +1,69 @@
 package com.barath.gceshostelserver.controller
 
 import com.barath.common.dto.*
-import com.barath.gceshostelserver.data.entity.MenuTokenEntity
-import com.barath.gceshostelserver.data.entity.StudentEntity
-import com.barath.gceshostelserver.repository.TokenRepository
+import com.barath.gceshostelserver.data.entity.MealTime
+import com.barath.gceshostelserver.repository.MenuTokenRepository
 import com.barath.gceshostelserver.repository.UserRepository
 import org.springframework.http.ResponseEntity
-import org.springframework.web.bind.annotation.PostMapping
-import org.springframework.web.bind.annotation.RequestBody
-import org.springframework.web.bind.annotation.RequestMapping
-import org.springframework.web.bind.annotation.RestController
+import org.springframework.web.bind.annotation.*
+import java.time.LocalDate
 
 @RestController
 @RequestMapping("/api")
-class TokenController(protected val tokenRepository: TokenRepository, private val userRepository: UserRepository) {
-    @PostMapping("/update_token")
-    fun updateToken(@RequestBody request: TokenRequest): ResponseEntity<MessageResponse> {
-        val userOptional = userRepository.findById(request.id)
-        if (userOptional.isEmpty) return ResponseEntity.ok(MessageResponse(message = "User Not Found"))
+class TokenController(
+    private val menuTokenRepository: MenuTokenRepository,
+    private val userRepository: UserRepository
+) {
 
-        val user = userOptional.get()
-        if (user is StudentEntity) {
-            val tokenKey = request.tokenName.trim()
-            val tokenEntity = tokenRepository.findById(tokenKey)
-                .orElseGet {
-                    tokenRepository.save(MenuTokenEntity(tokenKey, tokenKey))
-                }
+    @GetMapping("/tokens/available")
+    fun getAvailableTokens(@RequestParam date: String): ResponseEntity<ApiResponse<AvailableTokensResponse>> {
+        val localDate = LocalDate.parse(date)
+        val dayOfWeek = localDate.dayOfWeek.name // MONDAY, TUESDAY...
 
-            if (request.isToken) {
-                user.activeTokens.add(tokenEntity)
-            } else {
-                user.activeTokens.removeIf { it.tokenKey == tokenKey }
+        // Fetch tokens for all meal times for this day
+        println("Debug: Fetching tokens for Date: $date, Day: $dayOfWeek")
+        val allTokens = MealTime.entries.flatMap { mealTime ->
+            val tokens = menuTokenRepository.findByDayAndMealTime(dayOfWeek, mealTime)
+            println("Debug: Found ${tokens.size} tokens for $mealTime")
+            tokens.map { token ->
+                TokenItemDTO(
+                    id = token.id,
+                    name = token.tokenName,
+                    mealType = token.mealTime.name,
+                    day = token.day
+                )
             }
-
-            if (request.isAlwaysToken) {
-                user.permanentTokens.add(tokenKey)
-            } else {
-                user.permanentTokens.remove(tokenKey)
-            }
-
-            userRepository.save(user)
-            return ResponseEntity.ok(MessageResponse("Token ($tokenKey) Updated Successfully", true))
         }
-        return ResponseEntity.ok(MessageResponse("Action not Allowed"))
+        println("Debug: Total tokens returning: ${allTokens.size}")
+
+        return ResponseEntity.ok(
+            ApiResponse(
+                success = true,
+                data = AvailableTokensResponse(date, allTokens),
+                message = "Available tokens fetched successfully"
+            )
+        )
     }
 
+    @GetMapping("/tokens/weekly")
+    fun getWeeklyTokens(): ResponseEntity<ApiResponse<AvailableTokensResponse>> {
+        val allTokens = menuTokenRepository.findAll().map { token ->
+            TokenItemDTO(
+                id = token.id,
+                name = token.tokenName,
+                mealType = token.mealTime.name,
+                day = token.day
+            )
+        }
+
+        return ResponseEntity.ok(
+            ApiResponse(
+                success = true,
+                data = AvailableTokensResponse("WEEKLY", allTokens),
+                message = "Weekly tokens fetched successfully"
+            )
+        )
+    }
 
     @PostMapping("/get_token_subscribers")
     fun getTokenSubscribers(@RequestBody request: ViewTokenRequest): ResponseEntity<ViewTokenResponse> {
@@ -52,7 +71,7 @@ class TokenController(protected val tokenRepository: TokenRepository, private va
             request.year,
             request.dept,
             request.gender,
-            request.tokenName
+            request.tokenName.trim()
         )
 
         if (names.isEmpty()) {
@@ -65,15 +84,20 @@ class TokenController(protected val tokenRepository: TokenRepository, private va
 
     @PostMapping("/get_token_by_year_dept")
     fun getTokenSubscribersByYearDept(@RequestBody viewTokenRequest: ViewTokenRequest): ResponseEntity<ViewTokenResponse> {
-        val userOptional = userRepository.getTokenNameListByYearAndDept(
+        val names = userRepository.getTokenNameListByYearAndDept(
             viewTokenRequest.year,
             viewTokenRequest.dept,
             viewTokenRequest.gender,
-            viewTokenRequest.tokenName
+            viewTokenRequest.tokenName.trim()
         )
 
-        if (userOptional.isEmpty()) return ResponseEntity.ok(ViewTokenResponse(message = "No one wants egg"))
-        val users = userOptional.map { SQLToken(name = it) }
+        if (names.isEmpty()) return ResponseEntity.ok(ViewTokenResponse(message = "No one wants ${viewTokenRequest.tokenName}"))
+        val users = names.map { SQLToken(name = it) }
         return ResponseEntity.ok(ViewTokenResponse(message = "Data Loaded", success = true, data = users))
+    }
+
+    @GetMapping("/items/debug")
+    fun inspectTokens(): ResponseEntity<List<com.barath.gceshostelserver.data.entity.MenuTokenEntity>> {
+        return ResponseEntity.ok(menuTokenRepository.findAll())
     }
 }

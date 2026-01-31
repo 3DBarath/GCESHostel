@@ -15,7 +15,7 @@ interface ApiService {
         @Body request: AttendanceRequest
     ): MessageResponse
 
-    //    @POST("api/update_egg")
+//    @POST("api/update_egg")
 //    suspend fun updateEgg(
 //        @Body tokenRequest: TokenRequest
 //    ): MessageResponse
@@ -80,4 +80,10 @@ interface ApiService {
 
     @POST("api/user/fcm-token")
     suspend fun updateFcmToken(@Body request: FcmTokenRequest): ApiResponse<String>
+
+    @GET("api/tokens/available")
+    suspend fun getAvailableTokens(@Query("date") date: String): ApiResponse<AvailableTokensResponse>
+
+    @GET("api/tokens/weekly")
+    suspend fun getWeeklyTokens(): ApiResponse<AvailableTokensResponse>
 }

@@ -1,13 +1,16 @@
 package com.barath.gceshostelserver.repository
 
 import com.barath.gceshostelserver.data.entity.StudentDailyStatusEntity
+import com.barath.gceshostelserver.data.entity.StudentEntity
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.stereotype.Repository
+import java.util.*
 
 @Repository
 interface StudentDailyStatusRepository : JpaRepository<StudentDailyStatusEntity, String> {
+    fun findByStudent(student: StudentEntity): Optional<StudentDailyStatusEntity>
 
     @Query("SELECT COUNT(s) FROM StudentDailyStatusEntity s WHERE s.next_day_bf = true")
     fun countNextDayBreakfast(): Int

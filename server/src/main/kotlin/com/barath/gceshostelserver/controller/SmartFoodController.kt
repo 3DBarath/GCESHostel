@@ -26,7 +26,7 @@ class SmartFoodController(
     ): ResponseEntity<String> {
         val userOpt = userRepository.findById(request.userId)
         if (userOpt.isEmpty) return ResponseEntity.status(404).body("User not found")
-        
+
         val student = userOpt.get() as? StudentEntity ?: return ResponseEntity.status(403).body("Not a student")
 
         val plan = weeklyDietPlanRepository.findById(student.id).orElse(
@@ -74,7 +74,7 @@ class SmartFoodController(
     fun getNextDayStatus(@PathVariable userId: String): ResponseEntity<DailyStatusResponse> {
         val userOpt = userRepository.findById(userId)
         if (userOpt.isEmpty) return ResponseEntity.status(404).build()
-        
+
         val student = userOpt.get() as? StudentEntity ?: return ResponseEntity.status(403).build()
 
         val status = studentDailyStatusRepository.findById(student.id).orElse(
@@ -99,7 +99,7 @@ class SmartFoodController(
 
         val student = userOpt.get() as? StudentEntity ?: return ResponseEntity.status(403).build()
 
-        val status = studentDailyStatusRepository.findById(student.id).orElse(
+        val status = studentDailyStatusRepository.findByStudent(student).orElse(
             StudentDailyStatusEntity(student.id, student)
         ).apply {
             next_day_bf = request.next_day_bf

@@ -39,7 +39,7 @@ open class StudentEntity(
     @JoinTable(
         name = "student_active_tokens",
         joinColumns = [JoinColumn(name = "student_id")],
-        inverseJoinColumns = [JoinColumn(name = "token_key")]
+        inverseJoinColumns = [JoinColumn(name = "token_id")]
     )
     var activeTokens: MutableSet<MenuTokenEntity> = mutableSetOf(),
 
@@ -61,10 +61,24 @@ open class StaffEntity(
 
 
 @Entity
-@Table(name = "menu_tokens")
+@Table(
+    name = "menu_tokens",
+    uniqueConstraints = [
+        UniqueConstraint(columnNames = ["day", "meal_time", "token_name"])
+    ]
+)
 class MenuTokenEntity(
     @Id
-    val tokenKey: String,
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    val id: Long = 0,
 
-    val displayName: String,
+    @Column(name = "token_name")
+    val tokenName: String,
+
+    @Column(name = "day")
+    val day: String, // MONDAY, TUESDAY...
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "meal_time")
+    val mealTime: MealTime
 )
