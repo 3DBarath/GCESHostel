@@ -3,6 +3,7 @@ buildscript {
         mavenCentral()
     }
     dependencies {
+        classpath("com.google.gms:google-services:4.4.0")
         classpath("org.apache.commons:commons-compress:1.25.0")
     }
     configurations.classpath {
@@ -20,5 +21,5 @@ plugins {
     alias(libs.plugins.hilt) apply false
     alias(libs.plugins.ksp) apply false
     id("com.google.gms.google-services") version "4.4.4" apply false
-    
+
 }
