@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.barath.common.data.Student
 import com.barath.common.data.User
+import com.barath.gceshostel.data.repository.TokenRepository
 import com.barath.gceshostel.data.usecase.GetUserUseCase
 import com.barath.gceshostel.data.usecase.UpdateTokenUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -25,7 +26,7 @@ data class TokenItem(val key: String, val label: String, val day: String = "")
 class TokenViewModel @Inject constructor(
     private val getUserUseCase: GetUserUseCase,
     private val updateTokenUseCase: UpdateTokenUseCase,
-    private val tokenRepository: com.barath.gceshostel.data.repository.TokenRepository
+    private val tokenRepository: TokenRepository
 ) : ViewModel() {
 
     private val _loadingTokens = MutableStateFlow<Set<String>>(emptySet())

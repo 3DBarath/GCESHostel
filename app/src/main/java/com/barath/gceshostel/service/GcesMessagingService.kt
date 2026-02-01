@@ -46,7 +46,8 @@ class GcesMessagingService : FirebaseMessagingService() {
              CoroutineScope(Dispatchers.IO).launch {
                  try {
                      sessionManager.setMenuUpdateNeeded(true)
-                     Log.d("FCM", "Menu update flag set to true")
+                     sessionManager.invalidateAnalytics() // Invalidate analytics as menu items might have changed
+                     Log.d("FCM", "Menu update flag set to true and analytics invalidated")
                  } catch (e: Exception) {
                      Log.e("FCM", "Failed to set menu update flag", e)
                  }

@@ -37,7 +37,6 @@ fun ReviewAnalyticsScreen(uiState: AnalyticsUiState) {
     val pagerState = rememberPagerState(pageCount = { days.size })
     val scope = rememberCoroutineScope()
     Scaffold { innerPadding ->
-
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -45,7 +44,6 @@ fun ReviewAnalyticsScreen(uiState: AnalyticsUiState) {
                 .padding(innerPadding)
                 .padding(top = innerPadding.calculateTopPadding() + 20.dp)
         ) {
-
             Text(
                 "The Verdict",
                 style = MaterialTheme.typography.displaySmall,
@@ -93,7 +91,7 @@ fun ReviewAnalyticsScreen(uiState: AnalyticsUiState) {
                         Tab(
                             selected = pagerState.currentPage == index,
                             onClick = { scope.launch { pagerState.animateScrollToPage(index) } },
-                            text = { Text(title.substring(0, 3)) } // MON, TUE...
+                            text = { Text(title.take(3)) } // MON, TUE...
                         )
                     }
                 }

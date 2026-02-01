@@ -7,7 +7,6 @@ import com.barath.common.dto.DailyStatusResponse
 import com.barath.common.dto.MenuResponse
 import com.barath.common.dto.WeeklyDietPlanRequest
 import com.barath.gceshostel.data.usecase.GetMenuForDayUseCase
-import com.barath.gceshostel.data.usecase.GetWeeklyMenuUseCase
 import com.barath.gceshostel.domain.repository.MenuRepository
 import com.barath.gceshostel.domain.repository.SmartFoodRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -29,7 +28,6 @@ data class CountUiState(
 class CountViewModel @Inject constructor(
     private val repository: SmartFoodRepository,
     private val menuRepository: MenuRepository,
-    private val getWeeklyMenuUseCase: GetWeeklyMenuUseCase,
     private val getMenuForDayUseCase: GetMenuForDayUseCase,
     private val sessionManager: com.barath.gceshostel.data.local.SessionManager
 ) : ViewModel() {
@@ -130,6 +128,7 @@ class CountViewModel @Inject constructor(
                 onShowToast("Updated")
             }.onFailure { e ->
                 onShowToast("Error while updating")
+                onShowToast(e.message.toString())
                 _uiState.update { it.copy(loading = false, error = e.message) }
             }
         }

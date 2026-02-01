@@ -139,6 +139,39 @@ class SessionManager @Inject constructor(private val dataStore: DataStore<Prefer
         it[MENU_NEEDS_UPDATE] ?: true // Default to true so we fetch on first run if preference is missing
     }
 
+    // Analytics Caching
+    private val ANALYTICS_DATA = stringPreferencesKey("analytics_data")
+
+    suspend fun saveAnalytics(analytics: List<com.barath.common.dto.FoodAnalyticsDTO>) {
+         try {
+            val jsonString = json.encodeToString(analytics)
+            dataStore.edit {
+                it[ANALYTICS_DATA] = jsonString
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+
+    fun getAnalytics(): Flow<List<com.barath.common.dto.FoodAnalyticsDTO>?> = dataStore.data.map {
+        val jsonString = it[ANALYTICS_DATA]
+        if (jsonString.isNullOrEmpty()) null
+        else {
+            try {
+                json.decodeFromString<List<com.barath.common.dto.FoodAnalyticsDTO>>(jsonString)
+            } catch (e: Exception) {
+                e.printStackTrace()
+                null
+            }
+        }
+    }
+
+    suspend fun invalidateAnalytics() {
+        dataStore.edit {
+            it.remove(ANALYTICS_DATA)
+        }
+    }
+
     suspend fun logout() {
         dataStore.edit { it.clear() }
     }

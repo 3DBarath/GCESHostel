@@ -112,7 +112,7 @@ fun FoodTile(
     onToggleAlways: (Boolean) -> Unit
 ) {
     val containerColor by animateColorAsState(
-        if (isTaken) primaryColor.copy(0.15f) else MaterialTheme.colorScheme.surfaceContainerHigh
+        if (isTaken) Color.White.copy(0.15f) else MaterialTheme.colorScheme.surfaceContainerHigh
     )
     val contentColor by animateColorAsState(
         if (isTaken) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant
@@ -186,10 +186,13 @@ fun SubscriptionBadge(
     onToggleAlways: (Boolean) -> Unit,
     isLoading: Boolean
 ) {
-    val iconColor by animateColorAsState(
-        if (isAlways) Color.White else MaterialTheme.colorScheme.onSurfaceVariant.copy(0.4f)
+    val bgColor by animateColorAsState(
+        if (isAlways) MaterialTheme.colorScheme.onSurfaceVariant.copy(0.1f) else MaterialTheme.colorScheme.onSurfaceVariant.copy(
+            0.4f
+        )
     )
-    val bgColor by animateColorAsState(if (isAlways) activeColor else MaterialTheme.colorScheme.surface.copy(0.5f))
+//    val bgColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(0.1f)
+    val iconColor by animateColorAsState(if (isAlways) activeColor else MaterialTheme.colorScheme.surface.copy(0.5f))
 
     Surface(
         modifier = modifier

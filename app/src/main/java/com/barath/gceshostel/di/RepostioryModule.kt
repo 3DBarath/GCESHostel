@@ -38,7 +38,10 @@ object RepostioryModule {
 
     @Singleton
     @Provides
-    fun provideReviewRepository(apiService: ApiService): com.barath.gceshostel.domain.repository.ReviewRepository {
-        return com.barath.gceshostel.data.repository.ReviewRepositoryImpl(apiService)
+    fun provideReviewRepository(
+        apiService: ApiService,
+        sessionManager: com.barath.gceshostel.data.local.SessionManager
+    ): com.barath.gceshostel.domain.repository.ReviewRepository {
+        return com.barath.gceshostel.data.repository.ReviewRepositoryImpl(apiService, sessionManager)
     }
 }
