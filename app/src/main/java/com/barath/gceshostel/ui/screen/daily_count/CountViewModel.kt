@@ -1,4 +1,4 @@
-package com.barath.gceshostel.ui.screen.count
+package com.barath.gceshostel.ui.screen.daily_count
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -6,6 +6,7 @@ import com.barath.common.dto.DailyStatusRequest
 import com.barath.common.dto.DailyStatusResponse
 import com.barath.common.dto.MenuResponse
 import com.barath.common.dto.WeeklyDietPlanRequest
+import com.barath.gceshostel.data.usecase.GetWeeklyMenuUseCase
 import com.barath.gceshostel.domain.repository.MenuRepository
 import com.barath.gceshostel.domain.repository.SmartFoodRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -27,6 +28,7 @@ data class CountUiState(
 class CountViewModel @Inject constructor(
     private val repository: SmartFoodRepository,
     private val menuRepository: MenuRepository,
+    private val getWeeklyMenuUseCase: GetWeeklyMenuUseCase,
     private val sessionManager: com.barath.gceshostel.data.local.SessionManager
 ) : ViewModel() {
 
@@ -96,13 +98,13 @@ class CountViewModel @Inject constructor(
     fun updateWeeklyPlan(plan: WeeklyDietPlanRequest, onShowToast: (String) -> Unit) {
         val userId = currentUserId ?: return
         // Ensure the request has the correct userId attached, if the UI didn't set it (though data class is immutable, so we might need to copy)
-        // actually the UI likely constructs the request. 
+        // actually the UI likely constructs the request.
         // But WeeklyDietPlanRequest now HAS userId. The UI should set it or we should set it here.
         // Let's assume the UI creates the object, but we should override the ID to be safe or rely on the UI passing a dummy ID that we replace?
-        // Data classes are immutable. 
+        // Data classes are immutable.
         // I'll update the `updateWeeklyPlan` signature to take the plan *without* ID, or just COPY it here.
         // But `WeeklyDietPlanRequest` constructor requires ID.
-        // So I'll modify the method to accept the boolean flags or a Partial DTO? 
+        // So I'll modify the method to accept the boolean flags or a Partial DTO?
         // Or simpler: The UI passes a request with ANY id, and I overwrite it.
 
         val securePlan = plan.copy(userId = userId)

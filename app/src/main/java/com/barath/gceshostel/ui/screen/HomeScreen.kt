@@ -33,6 +33,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.data.AttendanceLevel
 import com.barath.common.data.ComplaintType
 import com.barath.common.data.User
+import com.barath.common.dto.DailyReviewStats
 import com.barath.gceshostel.Screen
 import com.barath.gceshostel.ui.viewmodel.HomeViewModel
 
@@ -90,12 +91,12 @@ fun HomeScreen(user: User, stats: com.barath.common.dto.DailyReviewStats?, onNav
 }
 
 @Composable
-fun AddReviewCard(stats: com.barath.common.dto.DailyReviewStats?, onNav: (List<String>) -> Unit) {
+fun AddReviewCard(stats: DailyReviewStats?, onNav: (List<String>) -> Unit) {
     // If stats is null, default to 0.0 or show "No Data" (Here defaulting to 0.0 for cleaner UI startup)
     val breakfastRating = stats?.breakfastStats?.averageRating?.toFloat() ?: 0f
     val lunchRating = stats?.lunchStats?.averageRating?.toFloat() ?: 0f
     val dinnerRating = stats?.dinnerStats?.averageRating?.toFloat() ?: 0f
-    
+
     val listReview = mapOf(
         Pair("Breakfast", breakfastRating),
         Pair("Lunch", lunchRating),

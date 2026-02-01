@@ -23,8 +23,11 @@ object RepostioryModule {
 
     @Singleton
     @Provides
-    fun provideMenuRepository(apiService: ApiService): MenuRepository {
-        return MenuRepositoryImpl(apiService)
+    fun provideMenuRepository(
+        apiService: ApiService,
+        sessionManager: com.barath.gceshostel.data.local.SessionManager
+    ): MenuRepository {
+        return MenuRepositoryImpl(apiService, sessionManager)
     }
 
     @Singleton

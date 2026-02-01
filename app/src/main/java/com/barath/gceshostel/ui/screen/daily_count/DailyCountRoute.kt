@@ -1,4 +1,4 @@
-package com.barath.gceshostel.ui.screen.count
+package com.barath.gceshostel.ui.screen.daily_count
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -17,7 +17,7 @@ import com.barath.gceshostel.ui.screen.LocalOnBack
 import com.barath.gceshostel.ui.screen.NavBackTopBar
 
 @Composable
-fun CountRoute(onShowToast: (String) -> Unit) {
+fun DailyCountRoute(onShowToast: (String) -> Unit) {
     val viewModel: CountViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -37,7 +37,7 @@ fun CountScreen(
     var showWeeklyDialog by remember { mutableStateOf(false) }
 
     Scaffold(
-        topBar = NavBackTopBar("Smart Food Planning", LocalOnBack.current)
+        topBar = NavBackTopBar("Daily Count", LocalOnBack.current)
     ) { padding ->
         Column(
             modifier = Modifier
@@ -46,7 +46,6 @@ fun CountScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
-            // Tomorrow's Status Card
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
                 modifier = Modifier.fillMaxWidth()
@@ -73,9 +72,12 @@ fun CountScreen(
                         val dn = status?.next_day_dn ?: false
 
                         val menus = uiState.tomorrowMenu
-                        val bfItem = menus.find { it.mealType.name == "BREAKFAST" }?.items?.firstOrNull() ?: "Not Decided Yet"
-                        val lnItem = menus.find { it.mealType.name == "LUNCH" }?.items?.firstOrNull() ?: "Not Decided Yet"
-                        val dnItem = menus.find { it.mealType.name == "DINNER" }?.items?.firstOrNull() ?: "Not Decided Yet"
+                        val bfItem =
+                            menus.find { it.mealType.name == "BREAKFAST" }?.items?.firstOrNull() ?: "Not Decided Yet"
+                        val lnItem =
+                            menus.find { it.mealType.name == "LUNCH" }?.items?.firstOrNull() ?: "Not Decided Yet"
+                        val dnItem =
+                            menus.find { it.mealType.name == "DINNER" }?.items?.firstOrNull() ?: "Not Decided Yet"
 
                         MealToggle("Breakfast", bfItem, bf) { onUpdateDaily(it, ln, dn) }
                         MealToggle("Lunch", lnItem, ln) { onUpdateDaily(bf, it, dn) }
@@ -100,7 +102,7 @@ fun CountScreen(
         WeeklyPlanDialog(
             initialPlan = uiState.weeklyPlan,
             onDismiss = { showWeeklyDialog = false },
-            onSubmit = { 
+            onSubmit = {
                 onUpdateWeekly(it)
                 showWeeklyDialog = false
             }

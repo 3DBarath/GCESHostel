@@ -41,6 +41,18 @@ class GcesMessagingService : FirebaseMessagingService() {
         val title = message.notification?.title ?: message.data["title"] ?: "New Notification"
         val body = message.notification?.body ?: message.data["body"] ?: ""
 
+        // Check for Menu Updates
+        if (message.from?.endsWith("/topics/menu_updates") == true || title.contains("Menu", ignoreCase = true)) {
+             CoroutineScope(Dispatchers.IO).launch {
+                 try {
+                     sessionManager.setMenuUpdateNeeded(true)
+                     Log.d("FCM", "Menu update flag set to true")
+                 } catch (e: Exception) {
+                     Log.e("FCM", "Failed to set menu update flag", e)
+                 }
+             }
+        }
+
         // Show local notification using NotificationManager
         com.barath.gceshostel.utils.NotificationHelper.showNotification(applicationContext, title, body)
     }

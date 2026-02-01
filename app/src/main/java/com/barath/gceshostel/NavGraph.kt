@@ -12,8 +12,9 @@ import androidx.navigation.navArgument
 import com.barath.gceshostel.ui.screen.*
 import com.barath.gceshostel.ui.screen.attendance.AttendanceRoute
 import com.barath.gceshostel.ui.screen.attendance.ViewAttendanceRoute
-import com.barath.gceshostel.ui.screen.count.CountRoute
+import com.barath.gceshostel.ui.screen.daily_count.DailyCountRoute
 import com.barath.gceshostel.ui.screen.menu.MenuRoute
+import com.barath.gceshostel.ui.screen.review.ReviewRoute
 import com.barath.gceshostel.ui.screen.token.TokenRoute
 import com.barath.gceshostel.ui.screen.token.ViewTokenRoute
 
@@ -122,7 +123,7 @@ fun NavGraph(
             arguments = listOf(navArgument("mealTime") { type = NavType.StringType })
         ) { backStackEntry ->
             val mealTime = backStackEntry.arguments?.getString("mealTime") ?: "LUNCH"
-            com.barath.gceshostel.ui.screen.review.ReviewRoute(
+            ReviewRoute(
                 mealTime = mealTime,
                 onShowToast = onShowToast
             )
@@ -149,7 +150,7 @@ fun NavGraph(
             MenuRoute(onShowToast = onShowToast)
         }
         composable(Screen.Count.route) {
-            CountRoute(onShowToast = onShowToast)
+            DailyCountRoute(onShowToast = onShowToast)
         }
 
         composable(Screen.Announcement.route) {

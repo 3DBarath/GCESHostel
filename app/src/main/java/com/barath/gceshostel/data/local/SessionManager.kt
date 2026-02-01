@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.barath.common.data.Student
 import com.barath.common.data.User
+import com.barath.common.dto.WeeklyMenuDto
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
@@ -97,6 +98,45 @@ class SessionManager @Inject constructor(private val dataStore: DataStore<Prefer
                 null
             }
         }
+    }
+
+    // Menu Caching
+    private val WEEKLY_MENU_DATA = stringPreferencesKey("weekly_menu_data")
+    private val MENU_NEEDS_UPDATE = booleanPreferencesKey("menu_needs_update")
+
+    suspend fun saveWeeklyMenu(menu: List<WeeklyMenuDto>) {
+        try {
+            val jsonString = json.encodeToString(menu)
+            dataStore.edit {
+                it[WEEKLY_MENU_DATA] = jsonString
+                it[MENU_NEEDS_UPDATE] = false // Menu is fresh
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+
+    fun getWeeklyMenu(): Flow<List<WeeklyMenuDto>?> = dataStore.data.map {
+        val jsonString = it[WEEKLY_MENU_DATA]
+        if (jsonString.isNullOrEmpty()) null
+        else {
+            try {
+                json.decodeFromString<List<WeeklyMenuDto>>(jsonString)
+            } catch (e: Exception) {
+                e.printStackTrace()
+                null
+            }
+        }
+    }
+
+    suspend fun setMenuUpdateNeeded(needed: Boolean) {
+        dataStore.edit {
+            it[MENU_NEEDS_UPDATE] = needed
+        }
+    }
+
+    fun isMenuUpdateNeeded(): Flow<Boolean> = dataStore.data.map {
+        it[MENU_NEEDS_UPDATE] ?: true // Default to true so we fetch on first run if preference is missing
     }
 
     suspend fun logout() {
