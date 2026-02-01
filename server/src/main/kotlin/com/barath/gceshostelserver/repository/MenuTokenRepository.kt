@@ -14,4 +14,6 @@ interface MenuTokenRepository : JpaRepository<MenuTokenEntity, Long> {
     fun deleteByDayAndMealTimeAndTokenNameNotIn(day: String, mealTime: MealTime, tokenNames: List<String>)
     
     fun deleteByDayAndMealTime(day: String, mealTime: MealTime)
+
+    fun findByMealTime(mealTime: MealTime): List<MenuTokenEntity>
 }

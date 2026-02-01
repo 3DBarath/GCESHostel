@@ -29,16 +29,26 @@ class MenuService(
             }
         }
 
-        return entities.map {
+        return entities.map { entity ->
+            val tokens = menuTokenRepository.findByMealTime(entity.mealTime).map { token ->
+                com.barath.common.dto.TokenItemDTO(
+                    id = token.id,
+                    name = token.tokenName,
+                    mealType = token.mealTime.name,
+                    day = token.day
+                )
+            }
+
             WeeklyMenuDto(
-                mealType = it.mealTime.name,
-                mon = it.monday,
-                tue = it.tuesday,
-                wed = it.wednesday,
-                thu = it.thursday,
-                fri = it.friday,
-                sat = it.saturday,
-                sun = it.sunday
+                mealType = entity.mealTime.name,
+                mon = entity.monday,
+                tue = entity.tuesday,
+                wed = entity.wednesday,
+                thu = entity.thursday,
+                fri = entity.friday,
+                sat = entity.saturday,
+                sun = entity.sunday,
+                tokens = tokens
             )
         }
     }

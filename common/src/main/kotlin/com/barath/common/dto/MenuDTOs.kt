@@ -17,7 +17,8 @@ data class WeeklyMenuDto(
     val thu: String,
     val fri: String,
     val sat: String,
-    val sun: String
+    val sun: String,
+    val tokens: List<TokenItemDTO> = emptyList() // Tokens associated with this meal row
 )
 
 @Serializable
