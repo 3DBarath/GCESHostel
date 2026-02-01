@@ -6,6 +6,7 @@ import com.barath.common.dto.DailyStatusRequest
 import com.barath.common.dto.DailyStatusResponse
 import com.barath.common.dto.MenuResponse
 import com.barath.common.dto.WeeklyDietPlanRequest
+import com.barath.gceshostel.data.usecase.GetMenuForDayUseCase
 import com.barath.gceshostel.data.usecase.GetWeeklyMenuUseCase
 import com.barath.gceshostel.domain.repository.MenuRepository
 import com.barath.gceshostel.domain.repository.SmartFoodRepository
@@ -29,6 +30,7 @@ class CountViewModel @Inject constructor(
     private val repository: SmartFoodRepository,
     private val menuRepository: MenuRepository,
     private val getWeeklyMenuUseCase: GetWeeklyMenuUseCase,
+    private val getMenuForDayUseCase: GetMenuForDayUseCase,
     private val sessionManager: com.barath.gceshostel.data.local.SessionManager
 ) : ViewModel() {
 
@@ -47,6 +49,14 @@ class CountViewModel @Inject constructor(
                 if (user != null) {
                     currentUserId = user.id
                     refreshData()
+
+                    // Observe Menu Reactively
+                    val tomorrowDay = java.time.LocalDate.now().plusDays(1).dayOfWeek.name
+                    launch {
+                        getMenuForDayUseCase(tomorrowDay).collect { menuList ->
+                            _uiState.update { it.copy(tomorrowMenu = menuList) }
+                        }
+                    }
                 }
             }
         }
@@ -60,7 +70,10 @@ class CountViewModel @Inject constructor(
             // Launch parallel if desired, or sequential for simplicity
             val statusResult = repository.getNextDayStatus(userId)
             val planResult = repository.getWeeklyPlan(userId)
-            val menuResult = menuRepository.getTomorrowMenu()
+
+            // Prime the Cache (Cache-First strategy handles the network call if needed)
+            // We ignore the result here because the UI updates via the reactive Flow above.
+            menuRepository.getWeeklyMenu()
 
             _uiState.update { currentState ->
                 var newState = currentState.copy(loading = false)
@@ -70,8 +83,6 @@ class CountViewModel @Inject constructor(
 
                 planResult.onSuccess { newState = newState.copy(weeklyPlan = it) }
                     .onFailure { newState = newState.copy(error = it.message) }
-
-                menuResult.onSuccess { newState = newState.copy(tomorrowMenu = it) }
 
                 newState
             }
@@ -90,6 +101,7 @@ class CountViewModel @Inject constructor(
                 _uiState.update { it.copy(dailyStatus = status) }
             }.onFailure { e ->
                 onShowToast("Ran into an error try later")
+                onShowToast(e.message.toString())
                 _uiState.update { it.copy(error = e.message) }
             }
         }
