@@ -1,5 +1,6 @@
 package com.barath.gceshostel.ui.screen.token
 
+import android.util.Log
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -74,6 +75,7 @@ fun TokenScreen(
             ) {
                 items(uiState.availableTokens) { token ->
                     val isTaken = student.active_tokens.contains(token.key)
+                    Log.d("Token key", token.key)
                     val isAlways = student.permanent_tokens.contains(token.key)
                     val isMainLoading = uiState.loadingTokens.contains(token.key)
                     val isBadgeLoading = uiState.loadingAlwaysTokens.contains(token.key)
@@ -85,7 +87,7 @@ fun TokenScreen(
                         isAlways = isAlways,
                         isLoading = isMainLoading,
                         isBadgeLoading = isBadgeLoading,
-                        primaryColor = Color(0xFFFFC107), // Yellow/Amber
+                        primaryColor = Color(0xFFFFD600),
                         icon = Icons.Default.Fastfood,
                         onToggleTaken = { onDailyToggle(token.key, it) },
                         onToggleAlways = { onSubscriptionToggle(token.key, it) }

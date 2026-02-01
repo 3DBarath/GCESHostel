@@ -1,5 +1,6 @@
 package com.barath.gceshostel.data.local
 
+import android.util.Log
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -53,7 +54,8 @@ class SessionManager @Inject constructor(private val dataStore: DataStore<Prefer
         }
     }
 
-    suspend fun updateTokenSubscription(tokenName: String, isTaken: Boolean, isAlways: Boolean) {
+    suspend fun updateTokenSubscription(tokenId: String, isTaken: Boolean, isAlways: Boolean) {
+        Log.d("Session Manager token id:", tokenId)
         dataStore.edit { prefs ->
             val jsonString = prefs[USER_DATA] ?: return@edit
             try {
@@ -61,16 +63,16 @@ class SessionManager @Inject constructor(private val dataStore: DataStore<Prefer
                 if (user is Student) {
                     val newActive = user.active_tokens.toMutableList()
                     if (isTaken) {
-                        if (!newActive.contains(tokenName)) newActive.add(tokenName)
+                        if (!newActive.contains(tokenId)) newActive.add(tokenId)
                     } else {
-                        newActive.remove(tokenName)
+                        newActive.remove(tokenId)
                     }
 
                     val newPermanent = user.permanent_tokens.toMutableList()
                     if (isAlways) {
-                        if (!newPermanent.contains(tokenName)) newPermanent.add(tokenName)
+                        if (!newPermanent.contains(tokenId)) newPermanent.add(tokenId)
                     } else {
-                        newPermanent.remove(tokenName)
+                        newPermanent.remove(tokenId)
                     }
 
                     val updatedUser = user.copy(active_tokens = newActive, permanent_tokens = newPermanent)

@@ -19,19 +19,20 @@ object NetworkModule {
     @Provides
     fun provideRetrofit(): Retrofit {
 //        val baseUrl = "http://10.0.2.2:8080/"
-        val baseUrl = "http://10.183.37.14:8080/"
+//        val baseUrl = "http://10.183.37.14:8080/"
+        val baseUrl = "http://127.0.0.1:8080/"
         val contentType = "application/json".toMediaType()
         val json = Json {
             ignoreUnknownKeys = true
             classDiscriminator = "type"
         }
-        
+
         val client = okhttp3.OkHttpClient.Builder()
             .connectTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
             .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
             .writeTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
             .build()
-            
+
         return Retrofit.Builder()
             .baseUrl(baseUrl)
             .client(client)

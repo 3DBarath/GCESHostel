@@ -12,15 +12,26 @@ class UpdateTokenUseCase @Inject constructor(
     suspend operator fun invoke(
         id: String,
         tokenName: String,
+        tokenId: Long,
         isToken: Boolean,
         isAlwaysToken: Boolean
     ): Result<String> {
         return try {
             val response = apiService.updateToken(
-                TokenRequest(id, tokenName, isToken, isAlwaysToken)
+                TokenRequest(
+                    id = id,
+                    tokenName = tokenName,
+                    tokenId = tokenId,
+                    isToken = isToken,
+                    isAlwaysToken = isAlwaysToken
+                )
             )
             if (response.success) {
-                sessionManager.updateTokenSubscription(tokenName, isToken, isAlwaysToken)
+                sessionManager.updateTokenSubscription(
+                    tokenId = tokenId.toString(),
+                    isTaken = isToken,
+                    isAlways = isAlwaysToken
+                )
                 Result.success(response.message)
             } else {
                 Result.failure(Exception(response.message))

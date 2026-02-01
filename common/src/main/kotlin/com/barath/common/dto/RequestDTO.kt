@@ -19,7 +19,8 @@ data class TokenRequest(
     val id: String,
     val tokenName: String,
     val isToken: Boolean,
-    val isAlwaysToken: Boolean
+    val isAlwaysToken: Boolean,
+    val tokenId: Long? = null
 )
 
 @Serializable

@@ -81,4 +81,15 @@ class MenuTokenEntity(
     @Enumerated(EnumType.STRING)
     @Column(name = "meal_time")
     val mealTime: MealTime
-)
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is MenuTokenEntity) return false
+        if (id == 0L) return false // New entities without ID are not equal
+        return id == other.id
+    }
+
+    override fun hashCode(): Int {
+        return id.hashCode()
+    }
+}

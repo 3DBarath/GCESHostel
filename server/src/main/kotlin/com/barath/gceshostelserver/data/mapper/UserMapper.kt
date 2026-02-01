@@ -16,7 +16,7 @@ fun UserEntity.toDomain(): User {
             attendance = this.attendance,
             gender = Gender.valueOf(this.gender),
             admin_level = AdminLevel.valueOf(this.admin_level),
-            active_tokens = this.activeTokens.map { it.tokenName },
+            active_tokens = this.activeTokens.map { it.id.toString() },
             permanent_tokens = this.permanentTokens.toList()
         )
 
