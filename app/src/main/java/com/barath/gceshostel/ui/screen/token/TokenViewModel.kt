@@ -31,23 +31,21 @@ class TokenViewModel @Inject constructor(
     private val _loadingTokens = MutableStateFlow<Set<String>>(emptySet())
     private val _loadingAlwaysTokens = MutableStateFlow<Set<String>>(emptySet())
 
-    // Dynamic Tokens from Server
     private val _availableTokens = MutableStateFlow<List<TokenItem>>(emptyList())
 
-    val uiState: StateFlow<TokenUiState> =
-        combine(
-            getUserUseCase(),
-            _loadingTokens,
-            _loadingAlwaysTokens,
-            _availableTokens
-        ) { user, loadingIds, loadingAlwaysToken, available ->
-            TokenUiState(
-                user = user,
-                loadingTokens = loadingIds,
-                loadingAlwaysTokens = loadingAlwaysToken,
-                availableTokens = available
-            )
-        }.stateIn(viewModelScope, started = SharingStarted.WhileSubscribed(5000), TokenUiState())
+    val uiState: StateFlow<TokenUiState> = combine(
+        getUserUseCase(),
+        _loadingTokens,
+        _loadingAlwaysTokens,
+        _availableTokens
+    ) { user, loadingIds, loadingAlwaysId, available ->
+        TokenUiState(
+            user = user,
+            loadingTokens = loadingIds,
+            loadingAlwaysTokens = loadingAlwaysId,
+            availableTokens = available
+        )
+    }.stateIn(viewModelScope, started = SharingStarted.WhileSubscribed(5000), TokenUiState())
 
     init {
         fetchAvailableTokens()
@@ -55,20 +53,16 @@ class TokenViewModel @Inject constructor(
 
     private fun fetchAvailableTokens() {
         viewModelScope.launch {
-            // Fetch Weekly Tokens (All available in database)
             tokenRepository.getWeeklyTokens()
                 .onSuccess { dtos ->
                     val items = dtos.map { dto ->
                         TokenItem(
-                            key = dto.name,
+                            key = dto.id.toString(),
                             label = dto.name,
                             day = dto.day
                         )
                     }
                     _availableTokens.value = items
-                }
-                .onFailure {
-                    // Handle error or leave empty
                 }
         }
     }
@@ -88,6 +82,7 @@ class TokenViewModel @Inject constructor(
                 id = user.id,
                 tokenName = tokenKey,
                 isToken = isTaken,
+                tokenId = tokenKey.toLongOrNull() ?: -1L,
                 isAlwaysToken = isAlways
             )
 
@@ -113,6 +108,7 @@ class TokenViewModel @Inject constructor(
                 id = user.id,
                 tokenName = tokenKey,
                 isToken = isTaken,
+                tokenId = tokenKey.toLongOrNull() ?: -1L,
                 isAlwaysToken = isAlways
             )
 

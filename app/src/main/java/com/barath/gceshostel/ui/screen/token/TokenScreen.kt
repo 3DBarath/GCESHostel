@@ -85,7 +85,7 @@ fun TokenScreen(
                         isAlways = isAlways,
                         isLoading = isMainLoading,
                         isBadgeLoading = isBadgeLoading,
-                        primaryColor = MaterialTheme.colorScheme.tertiary,
+                        primaryColor = Color(0xFFFFC107), // Yellow/Amber
                         icon = Icons.Default.Fastfood,
                         onToggleTaken = { onDailyToggle(token.key, it) },
                         onToggleAlways = { onSubscriptionToggle(token.key, it) }
@@ -99,7 +99,7 @@ fun TokenScreen(
 @Composable
 fun FoodTile(
     label: String,
-    day: String,
+    day: String, // Kept for weekly view
     isTaken: Boolean,
     isAlways: Boolean,
     isLoading: Boolean,
@@ -157,6 +157,7 @@ fun FoodTile(
                     fontWeight = FontWeight.SemiBold,
                     color = contentColor
                 )
+                // Displaying the Day
                 Text(
                     text = day,
                     style = MaterialTheme.typography.bodySmall,
