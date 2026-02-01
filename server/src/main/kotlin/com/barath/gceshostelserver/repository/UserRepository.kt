@@ -69,4 +69,19 @@ interface UserRepository : JpaRepository<UserEntity, String> {
         @Param("gender") gender: String,
         @Param("tokenName") tokenName: String
     ): List<String>
+
+    @Query("""
+        SELECT u.fcmToken 
+        FROM UserEntity u 
+        JOIN StudentEntity s ON u.id = s.id 
+        WHERE (:dept IS NULL OR s.dept = :dept)
+        AND (:year IS NULL OR s.year = :year)
+        AND (:gender IS NULL OR s.gender = :gender)
+        AND u.fcmToken IS NOT NULL
+    """)
+    fun findFcmTokensByCriteria(
+        @Param("dept") dept: String?,
+        @Param("year") year: Int?,
+        @Param("gender") gender: String?
+    ): List<String>
 }

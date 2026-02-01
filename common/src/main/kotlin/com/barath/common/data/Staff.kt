@@ -11,7 +11,7 @@ data class Staff(override val id: String, override val name: String) : User() {
         get() = UserPermission(
             announcementCapabilities = AnnouncementCapabilities(
                 canSend = true,
-                sendAccessControl = AnnouncementLevel.ALL
+                sendAccessControl = AnnouncementLevel.FULL
             ),
             complaintCapabilities = ComplaintCapabilities(
                 sendLevel = ComplaintType.NONE, receiveLevel = listOf(

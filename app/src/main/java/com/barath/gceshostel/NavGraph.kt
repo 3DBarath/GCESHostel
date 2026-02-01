@@ -154,7 +154,7 @@ fun NavGraph(
         }
 
         composable(Screen.Announcement.route) {
-            AnnouncementScreen()
+            AnnouncementScreen(onShowToast = onShowToast)
         }
         composable(
             Screen.MultiView.route, arguments = listOf(

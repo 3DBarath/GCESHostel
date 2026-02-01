@@ -45,8 +45,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        FirebaseMessaging.getInstance().subscribeToTopic("menu_updates")
-
+        notifiationSubscribe()
         checkPermissionStatus()
 
         enableEdgeToEdge()
@@ -101,6 +100,12 @@ class MainActivity : ComponentActivity() {
         }
         startActivity(intent)
     }
+}
+
+
+fun notifiationSubscribe() {
+    FirebaseMessaging.getInstance().subscribeToTopic("menu_updates")
+    FirebaseMessaging.getInstance().subscribeToTopic("announcements_all")
 }
 
 @Composable

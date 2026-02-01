@@ -86,4 +86,7 @@ interface ApiService {
 
     @GET("api/tokens/weekly")
     suspend fun getWeeklyTokens(): ApiResponse<AvailableTokensResponse>
+
+    @POST("api/announcement")
+    suspend fun createAnnouncement(@Body request: com.barath.common.dto.AnnouncementRequest): ApiResponse<String>
 }

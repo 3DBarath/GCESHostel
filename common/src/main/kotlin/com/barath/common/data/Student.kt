@@ -45,10 +45,15 @@ data class Student(
     val active_tokens: List<String> = emptyList(),
     val permanent_tokens: List<String> = emptyList()
 ) : User() {
-    override val permission: UserPermission = if (admin_level == AdminLevel.NONE) {
-        baseStudentPermission
-    } else
-        baseStudentPermission.copy(
+    override val permission: UserPermission = when (admin_level) {
+        AdminLevel.NONE -> baseStudentPermission
+        AdminLevel.NORMAL -> baseStudentPermission.copy(
+            announcementCapabilities = baseStudentPermission.announcementCapabilities.copy(
+                canSend = true,
+                sendAccessControl = AnnouncementLevel.ALL
+            )
+        )
+        AdminLevel.HEAD, AdminLevel.HEAD_DEPT -> baseStudentPermission.copy(
             announcementCapabilities = baseStudentPermission.announcementCapabilities.copy(
                 canSend = true,
                 sendAccessControl = AnnouncementLevel.FULL
@@ -56,6 +61,7 @@ data class Student(
             menuPermission = baseStudentPermission.menuPermission.copy(canEdit = admin_level == AdminLevel.HEAD),
             countPermission = baseStudentPermission.countPermission.copy(canView = true)
         )
+    }
 }
 
 @Serializable
