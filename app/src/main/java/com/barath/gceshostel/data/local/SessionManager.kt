@@ -172,6 +172,33 @@ class SessionManager @Inject constructor(private val dataStore: DataStore<Prefer
         }
     }
 
+    // Weekly Plan Caching
+    private val WEEKLY_PLAN_DATA = stringPreferencesKey("weekly_plan_data")
+
+    suspend fun saveWeeklyPlan(plan: com.barath.common.dto.WeeklyDietPlanRequest) {
+        try {
+            val jsonString = json.encodeToString(plan)
+            dataStore.edit {
+                it[WEEKLY_PLAN_DATA] = jsonString
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+
+    fun getWeeklyPlan(): Flow<com.barath.common.dto.WeeklyDietPlanRequest?> = dataStore.data.map {
+        val jsonString = it[WEEKLY_PLAN_DATA]
+        if (jsonString.isNullOrEmpty()) null
+        else {
+            try {
+                json.decodeFromString<com.barath.common.dto.WeeklyDietPlanRequest>(jsonString)
+            } catch (e: Exception) {
+                e.printStackTrace()
+                null
+            }
+        }
+    }
+
     suspend fun logout() {
         dataStore.edit { it.clear() }
     }
