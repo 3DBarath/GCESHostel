@@ -49,4 +49,32 @@ class FCMService(
             throw e
         }
     }
+
+    fun sendTopicNotification(topic: String, title: String, body: String) {
+        if (firebaseApp == null) {
+            logger.warn("Firebase not initialized. Skipping topic notification: $topic")
+            return
+        }
+
+        val message = Message.builder()
+            .setTopic(topic)
+            .setNotification(
+                Notification.builder()
+                    .setTitle(title)
+                    .setBody(body)
+                    .build()
+            )
+            .putData("title", title)
+            .putData("body", body)
+            .build()
+
+        try {
+            val response = FirebaseMessaging.getInstance().send(message)
+            logger.info("Successfully sent topic message to $topic: $response")
+        } catch (e: Exception) {
+            logger.error("Error sending FCM topic message", e)
+            // Functionality is optional to the main flow, so we log but don't rethrow blocking errors if needed.
+            // But usually, we want to know if it failed.
+        }
+    }
 }

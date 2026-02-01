@@ -42,7 +42,6 @@ class GcesMessagingService : FirebaseMessagingService() {
         val body = message.notification?.body ?: message.data["body"] ?: ""
 
         // Show local notification using NotificationManager
-        // For now, listing the TODO:
-        // NotificationHelper.showNotification(applicationContext, title, body)
+        com.barath.gceshostel.utils.NotificationHelper.showNotification(applicationContext, title, body)
     }
 }

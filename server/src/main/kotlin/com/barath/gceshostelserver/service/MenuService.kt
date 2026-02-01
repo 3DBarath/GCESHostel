@@ -14,7 +14,8 @@ import java.time.LocalDate
 @Service
 class MenuService(
     private val weeklyMenuRepository: WeeklyMenuRepository,
-    private val menuTokenRepository: com.barath.gceshostelserver.repository.MenuTokenRepository
+    private val menuTokenRepository: com.barath.gceshostelserver.repository.MenuTokenRepository,
+    private val fcmService: FCMService
 ) {
 
     fun getWeeklyMenu(): List<WeeklyMenuDto> {
@@ -75,6 +76,14 @@ class MenuService(
             syncTokensForDay(dto.sat, "SATURDAY", mealTimeEntry)
             syncTokensForDay(dto.sun, "SUNDAY", mealTimeEntry)
         }
+
+        // Notify Users
+        fcmService.sendTopicNotification(
+            topic = "menu_updates",
+            title = "Fresh Menu Arrived! \uD83C\uDF7D\uFE0F",
+            body = "The weekly menu has been updated. Check it out!"
+        )
+
         return "Menu Updated Successfully"
     }
 
