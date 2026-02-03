@@ -1,6 +1,8 @@
 package com.barath.gceshostelserver.service
 
+import com.barath.common.exception.ResourceNotFoundException
 import com.barath.gceshostelserver.repository.UserRepository
+import com.barath.gceshostelserver.repository.getOrThrow
 import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.messaging.Message
 import com.google.firebase.messaging.Notification
@@ -15,7 +17,7 @@ class FCMService(
     private val logger = LoggerFactory.getLogger(FCMService::class.java)
 
     fun updateFcmToken(userId: String, token: String) {
-        val user = userRepository.findById(userId).orElseThrow { Exception("User not found") }
+        val user = userRepository.getOrThrow(userId, "User")
         user.fcmToken = token
         userRepository.save(user)
         logger.info("Updated FCM token for user: $userId")
@@ -27,8 +29,8 @@ class FCMService(
             return
         }
 
-        val user = userRepository.findById(targetUserId).orElseThrow { Exception("User not found") }
-        val token = user.fcmToken ?: throw Exception("User has no FCM token")
+        val user = userRepository.getOrThrow(targetUserId, "User")
+        val token = user.fcmToken ?: throw ResourceNotFoundException("FCM Token", targetUserId)
 
         val message = Message.builder()
             .setToken(token)

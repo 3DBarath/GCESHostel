@@ -1,10 +1,9 @@
 package com.barath.gceshostelserver.service
 
-import com.barath.common.dto.MealType
+import com.barath.common.dto.MealTime
 import com.barath.common.dto.MenuResponse
 import com.barath.common.dto.WeeklyMenuDto
 import com.barath.common.dto.WeeklyMenuUpdateRequest
-import com.barath.gceshostelserver.data.entity.MealTime
 import com.barath.gceshostelserver.data.entity.WeeklyMenuEntity
 import com.barath.gceshostelserver.repository.WeeklyMenuRepository
 import org.slf4j.LoggerFactory
@@ -149,17 +148,12 @@ class MenuService(
                 else -> ""
             }
 
-            // Convert MealTime to common MealType
-            val type = try {
-                MealType.valueOf(entity.mealTime.name)
-            } catch (e: Exception) {
-                MealType.BREAKFAST // Fallback
-            }
+
 
             MenuResponse(
                 id = "${entity.mealTime}_$date",
                 date = date.toString(),
-                mealType = type,
+                mealTime = entity.mealTime,
                 items = if (itemsString.isBlank()) emptyList() else listOf(itemsString),
                 specialItems = emptyList()
             )

@@ -1,11 +1,14 @@
 package com.barath.gceshostelserver.service
 
+import com.barath.common.config.AppConfig
 import com.barath.common.data.AnnouncementLevel
 import com.barath.common.dto.AnnouncementRequest
+import com.barath.common.exception.PermissionDeniedException
 import com.barath.gceshostelserver.data.entity.AnnouncementEntity
 import com.barath.gceshostelserver.data.mapper.toDomain
 import com.barath.gceshostelserver.repository.AnnouncementRepository
 import com.barath.gceshostelserver.repository.UserRepository
+import com.barath.gceshostelserver.repository.getOrThrow
 import org.springframework.stereotype.Service
 
 @Service
@@ -17,16 +20,15 @@ class AnnouncementService(
 
     fun sendAnnouncement(request: AnnouncementRequest): String {
         // 0. Validate Permissions
-        val userEntity = userRepository.findById(request.userId).orElseThrow { Exception("User not found") }
-        val user = userEntity.toDomain()
+        val user = userRepository.getOrThrow(request.userId, "User").toDomain()
         val caps = user.permission.announcementCapabilities
 
         if (!caps.canSend) {
-            throw Exception("Permission Denied: You cannot send announcements.")
+            throw PermissionDeniedException("Permission Denied: You cannot send announcements.")
         }
 
         if (caps.sendAccessControl == AnnouncementLevel.ALL && request.level != AnnouncementLevel.ALL) {
-            throw Exception("Permission Denied: You can only send 'ALL' (Broadcast) announcements.")
+            throw PermissionDeniedException("Permission Denied: You can only send 'ALL' (Broadcast) announcements.")
         }
 
         // 1. Save to Database
@@ -46,7 +48,7 @@ class AnnouncementService(
         when (request.level) {
             AnnouncementLevel.ALL -> {
                 fcmService.sendTopicNotification(
-                    topic = "announcements_all",
+                    topic = AppConfig.TOPIC_ANNOUNCEMENTS_ALL,
                     title = request.title,
                     body = request.message
                 )
@@ -79,8 +81,7 @@ class AnnouncementService(
     }
 
     fun getAnnouncements(userId: String): List<com.barath.common.dto.AnnouncementResponse> {
-        val userEntity = userRepository.findById(userId).orElseThrow { Exception("User not found") }
-        val user = userEntity.toDomain()
+        val user = userRepository.getOrThrow(userId, "User").toDomain()
 
         // Find Student details if available
         var dept: String? = null

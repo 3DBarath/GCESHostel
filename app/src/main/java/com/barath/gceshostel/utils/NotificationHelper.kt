@@ -8,13 +8,18 @@ import android.content.Intent
 import android.media.RingtoneManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
+import com.barath.common.config.AppConfig
 import com.barath.gceshostel.MainActivity
 import com.barath.gceshostel.R
+import com.google.firebase.messaging.FirebaseMessaging
 
 object NotificationHelper {
 
     private const val CHANNEL_ID = "gces_hostel_channel"
     private const val CHANNEL_NAME = "GCES Hostel Notifications"
+    
+    // Using centralized constant from AppConfig
+    const val FCM_TOPIC_ALL = AppConfig.TOPIC_ANNOUNCEMENTS_ALL
 
     fun showNotification(context: Context, title: String, body: String, targetScreen: String? = null) {
         val intent = Intent(context, MainActivity::class.java).apply {
@@ -57,19 +62,25 @@ object NotificationHelper {
     }
 
     fun subscribeToTopic(topic: String) {
-        try {
-            com.google.firebase.messaging.FirebaseMessaging.getInstance().subscribeToTopic(topic)
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
+        FirebaseMessaging.getInstance().subscribeToTopic(topic)
+            .addOnCompleteListener { task ->
+                if (task.isSuccessful) {
+                    println("Successfully subscribed to topic: $topic")
+                } else {
+                    println("Failed to subscribe to topic: $topic")
+                }
+            }
     }
 
     fun unsubscribeFromTopic(topic: String) {
-        try {
-            com.google.firebase.messaging.FirebaseMessaging.getInstance().unsubscribeFromTopic(topic)
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
+        FirebaseMessaging.getInstance().unsubscribeFromTopic(topic)
+            .addOnCompleteListener { task ->
+                if (task.isSuccessful) {
+                    println("Successfully unsubscribed from topic: $topic")
+                } else {
+                    println("Failed to unsubscribe from topic: $topic")
+                }
+            }
     }
 
     fun createNotificationChannel(context: Context) {

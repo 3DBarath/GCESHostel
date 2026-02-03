@@ -1,9 +1,11 @@
 package com.barath.gceshostelserver.controller
 
 import com.barath.common.dto.*
-import com.barath.gceshostelserver.data.entity.MealTime
+import com.barath.common.exception.ResourceNotFoundException
 import com.barath.gceshostelserver.repository.MenuTokenRepository
 import com.barath.gceshostelserver.repository.UserRepository
+import com.barath.gceshostelserver.repository.findByIdOrNull
+import com.barath.gceshostelserver.repository.getStudentOrThrow
 import org.springframework.http.ResponseEntity
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.bind.annotation.*
@@ -104,37 +106,34 @@ class TokenController(
     @Transactional
     @PostMapping("/update_token")
     fun updateToken(@RequestBody request: TokenRequest): ResponseEntity<MessageResponse> {
-        val student =
-            userRepository.findById(request.id).orElse(null) as? com.barath.gceshostelserver.data.entity.StudentEntity
-                ?: return ResponseEntity.ok(MessageResponse("Student not found"))
+        val student = userRepository.getStudentOrThrow(request.id)
 
-        if (request.tokenId != null) {
-            val token = menuTokenRepository.findById(request.tokenId!!).orElse(null)
-            if (token != null) {
-                val active = student.activeTokens.toMutableSet()
+        val tokenId = request.tokenId
+        if (tokenId != null) {
+            val token = menuTokenRepository.findByIdOrNull(tokenId)
+                ?: throw ResourceNotFoundException("Token", tokenId.toString())
 
-                if (request.isToken) {
-                    active.add(token)
-                } else {
-                    active.removeIf { it.id == request.tokenId }
-                }
-                student.activeTokens = active
+            val active = student.activeTokens.toMutableSet()
 
-                // Permanent Tokens Logic (ID based)
-                val permanent = student.permanentTokens.toMutableList()
-                val tokenKey = request.tokenId.toString() // Store ID as key in legacy list
-                if (request.isAlwaysToken) {
-                    if (!permanent.contains(tokenKey)) permanent.add(tokenKey)
-                } else {
-                    permanent.remove(tokenKey)
-                }
-                student.permanentTokens = permanent.toMutableSet()
-
-                userRepository.save(student)
-                return ResponseEntity.ok(MessageResponse(message = "Updated token subscription", success = true))
+            if (request.isToken) {
+                active.add(token)
             } else {
-                return ResponseEntity.ok(MessageResponse("Token not found"))
+                active.removeIf { it.id == tokenId }
             }
+            student.activeTokens = active
+
+            // Permanent Tokens Logic (ID based)
+            val permanent = student.permanentTokens.toMutableList()
+            val tokenKey = tokenId.toString() // Store ID as key in legacy list
+            if (request.isAlwaysToken) {
+                if (!permanent.contains(tokenKey)) permanent.add(tokenKey)
+            } else {
+                permanent.remove(tokenKey)
+            }
+            student.permanentTokens = permanent.toMutableSet()
+
+            userRepository.save(student)
+            return ResponseEntity.ok(MessageResponse(message = "Updated token subscription", success = true))
         }
 
         return ResponseEntity.ok(MessageResponse("Update Fail"))

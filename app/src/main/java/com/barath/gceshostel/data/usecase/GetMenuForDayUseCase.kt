@@ -1,6 +1,6 @@
 package com.barath.gceshostel.data.usecase
 
-import com.barath.common.dto.MealType
+import com.barath.common.dto.MealTime
 import com.barath.common.dto.MenuResponse
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -28,15 +28,15 @@ class GetMenuForDayUseCase @Inject constructor(
                 if (items.isNullOrBlank()) return@mapNotNull null
 
                 val type = try {
-                    MealType.valueOf(dto.mealType)
+                    MealTime.valueOf(dto.mealType)
                 } catch (e: Exception) {
-                    MealType.BREAKFAST
+                    MealTime.BREAKFAST
                 }
 
                 MenuResponse(
                     id = "${dto.mealType}_$dayOfWeek",
                     date = LocalDate.now().toString(), // Approximate, as we just need the day items
-                    mealType = type,
+                    mealTime = type,
                     items = listOf(items),
                     specialItems = emptyList()
                 )

@@ -25,14 +25,15 @@ data class WeeklyMenuDto(
 data class MenuResponse(
     val id: String = "", // Deprecated/Placeholder
     val date: String,
-    val mealType: MealType,
+    val mealTime: MealTime,
     val items: List<String>,
     val specialItems: List<String> = emptyList()
 )
 
 @Serializable
-enum class MealType {
+enum class MealTime {
     BREAKFAST,
     LUNCH,
     DINNER
 }
+

@@ -1,5 +1,6 @@
 package com.barath.gceshostelserver.data.entity
 
+import com.barath.common.dto.MealTime
 import jakarta.persistence.*
 import java.time.LocalDate
 

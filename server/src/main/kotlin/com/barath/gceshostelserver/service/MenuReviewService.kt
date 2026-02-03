@@ -1,8 +1,8 @@
 package com.barath.gceshostelserver.service
 
+import com.barath.common.dto.MealTime
 import com.barath.common.dto.ReviewRequest
 import com.barath.common.dto.ReviewSummary
-import com.barath.gceshostelserver.data.entity.MealTime
 import com.barath.gceshostelserver.data.entity.MenuReviewEntity
 import com.barath.gceshostelserver.repository.MenuReviewRepository
 import jakarta.transaction.Transactional
@@ -42,7 +42,7 @@ class MenuReviewService(
     }
 
     fun getStats(date: LocalDate, mealTime: String): ReviewSummary {
-         val type = try {
+        val type = try {
             MealTime.valueOf(mealTime)
         } catch (e: Exception) {
             throw IllegalArgumentException("Invalid meal time")
@@ -98,7 +98,7 @@ class MenuReviewService(
 
     fun getDailyStats(date: LocalDate): com.barath.common.dto.DailyReviewStats {
         val reviews = repository.findByReviewDate(date)
-        
+
         val overallAvg = if (reviews.isEmpty()) 0.0 else reviews.map { it.rating }.average()
         val total = reviews.size.toLong()
 

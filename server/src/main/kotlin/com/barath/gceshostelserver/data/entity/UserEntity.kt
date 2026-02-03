@@ -1,5 +1,6 @@
 package com.barath.gceshostelserver.data.entity
 
+import com.barath.common.dto.MealTime
 import com.fasterxml.jackson.annotation.JsonSubTypes
 import com.fasterxml.jackson.annotation.JsonTypeInfo
 import jakarta.persistence.*
@@ -57,7 +58,6 @@ open class StaffEntity(
     id: String,
     name: String
 ) : UserEntity(id, name)
-
 
 
 @Entity

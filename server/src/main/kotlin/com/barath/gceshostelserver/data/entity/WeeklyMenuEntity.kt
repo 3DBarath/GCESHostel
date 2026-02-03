@@ -1,5 +1,6 @@
 package com.barath.gceshostelserver.data.entity
 
+import com.barath.common.dto.MealTime
 import jakarta.persistence.*
 
 @Entity
@@ -31,9 +32,3 @@ class WeeklyMenuEntity(
     @Column(columnDefinition = "TEXT")
     var sunday: String = ""
 )
-
-enum class MealTime {
-    BREAKFAST,
-    LUNCH,
-    DINNER
-}

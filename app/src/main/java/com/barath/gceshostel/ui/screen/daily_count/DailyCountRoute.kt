@@ -104,11 +104,11 @@ fun CountScreen(
 
                         val menus = uiState.tomorrowMenu
                         val bfItem =
-                            menus.find { it.mealType.name == "BREAKFAST" }?.items?.firstOrNull() ?: "Not Decided Yet"
+                            menus.find { it.mealTime.name == "BREAKFAST" }?.items?.firstOrNull() ?: "Not Decided Yet"
                         val lnItem =
-                            menus.find { it.mealType.name == "LUNCH" }?.items?.firstOrNull() ?: "Not Decided Yet"
+                            menus.find { it.mealTime.name == "LUNCH" }?.items?.firstOrNull() ?: "Not Decided Yet"
                         val dnItem =
-                            menus.find { it.mealType.name == "DINNER" }?.items?.firstOrNull() ?: "Not Decided Yet"
+                            menus.find { it.mealTime.name == "DINNER" }?.items?.firstOrNull() ?: "Not Decided Yet"
 
                         MealToggle("Breakfast", bfItem, bf) { onUpdateDaily(it, ln, dn) }
                         MealToggle("Lunch", lnItem, ln) { onUpdateDaily(bf, it, dn) }

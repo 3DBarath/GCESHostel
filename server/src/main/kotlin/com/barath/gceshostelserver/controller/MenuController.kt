@@ -4,8 +4,10 @@ import com.barath.common.dto.ApiResponse
 import com.barath.common.dto.MenuResponse
 import com.barath.common.dto.WeeklyMenuDto
 import com.barath.common.dto.WeeklyMenuUpdateRequest
+import com.barath.common.exception.PermissionDeniedException
 import com.barath.gceshostelserver.data.mapper.toDomain
 import com.barath.gceshostelserver.repository.UserRepository
+import com.barath.gceshostelserver.repository.getOrThrow
 import com.barath.gceshostelserver.service.MenuService
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.*
@@ -26,15 +28,10 @@ class MenuController(
 
     @PostMapping("/weekly")
     fun updateWeeklyMenu(@RequestBody request: WeeklyMenuUpdateRequest): ResponseEntity<ApiResponse<String>> {
-        val userOpt = userRepository.findById(request.userId)
-        if (userOpt.isEmpty) {
-            return ResponseEntity.status(401).body(ApiResponse(success = false, message = "User not found"))
-        }
-
-        val user = userOpt.get().toDomain()
+        val user = userRepository.getOrThrow(request.userId, "User").toDomain()
+        
         if (!user.permission.menuPermission.canEdit) {
-            return ResponseEntity.status(403)
-                .body(ApiResponse(success = false, message = "Permission Denied: Only HEAD students can edit the menu"))
+            throw PermissionDeniedException("Permission Denied: Only HEAD students can edit the menu")
         }
 
         val response = menuService.updateWeeklyMenu(request)
@@ -57,12 +54,8 @@ class MenuController(
 
     @GetMapping("/{date}")
     fun getMenuForDate(@PathVariable date: String): ResponseEntity<ApiResponse<List<MenuResponse>>> {
-        return try {
-            val localDate = LocalDate.parse(date)
-            val menus = menuService.getMenuForDate(localDate)
-            ResponseEntity.ok(ApiResponse(success = true, data = menus))
-        } catch (e: Exception) {
-            ResponseEntity.badRequest().body(ApiResponse(success = false, message = "Invalid date format"))
-        }
+        val localDate = LocalDate.parse(date) // DateTimeParseException caught by GlobalExceptionHandler
+        val menus = menuService.getMenuForDate(localDate)
+        return ResponseEntity.ok(ApiResponse(success = true, data = menus))
     }
 }

@@ -4,9 +4,11 @@ import com.barath.common.dto.AttendanceRequest
 import com.barath.common.dto.MessageResponse
 import com.barath.common.dto.SQLAttendance
 import com.barath.common.dto.ViewAttendanceResponse
+import com.barath.common.exception.PermissionDeniedException
 import com.barath.gceshostelserver.data.entity.StudentEntity
 import com.barath.gceshostelserver.data.mapper.toDomain
 import com.barath.gceshostelserver.repository.UserRepository
+import com.barath.gceshostelserver.repository.getOrThrow
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
@@ -18,18 +20,17 @@ import org.springframework.web.bind.annotation.RestController
 open class AttendanceController(protected val userRepository: UserRepository) {
     @PostMapping("/update_attendance")
     fun updateAttendance(@RequestBody request: AttendanceRequest): ResponseEntity<MessageResponse> {
-        val userOptional = userRepository.findById(request.id)
-        if (userOptional.isEmpty) return ResponseEntity.ok(MessageResponse(message = "User not found"))
-
-        val user = userOptional.get()
+        val user = userRepository.getOrThrow(request.id, "User")
+        
         if (user is StudentEntity) {
-            if (user.toDomain().permission.attendanceCap.canPost) {
-                user.attendance = request.state
-                userRepository.save(user)
-                return ResponseEntity.ok(MessageResponse("Attendance updated", success = true))
+            if (!user.toDomain().permission.attendanceCap.canPost) {
+                throw PermissionDeniedException("Not allowed to update attendance")
             }
+            user.attendance = request.state
+            userRepository.save(user)
+            return ResponseEntity.ok(MessageResponse("Attendance updated", success = true))
         }
-        return ResponseEntity.ok(MessageResponse("Action not Allowed"))
+        throw PermissionDeniedException("Action not allowed")
     }
 
     @PostMapping("/get_attendance")
