@@ -16,9 +16,12 @@ object NotificationHelper {
     private const val CHANNEL_ID = "gces_hostel_channel"
     private const val CHANNEL_NAME = "GCES Hostel Notifications"
 
-    fun showNotification(context: Context, title: String, body: String) {
+    fun showNotification(context: Context, title: String, body: String, targetScreen: String? = null) {
         val intent = Intent(context, MainActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            if (targetScreen != null) {
+                putExtra("TARGET_SCREEN", targetScreen)
+            }
         }
         
         val pendingIntent = PendingIntent.getActivity(
@@ -66,6 +69,18 @@ object NotificationHelper {
             com.google.firebase.messaging.FirebaseMessaging.getInstance().unsubscribeFromTopic(topic)
         } catch (e: Exception) {
             e.printStackTrace()
+        }
+    }
+
+    fun createNotificationChannel(context: Context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                CHANNEL_NAME,
+                NotificationManager.IMPORTANCE_HIGH
+            )
+            val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            notificationManager.createNotificationChannel(channel)
         }
     }
 }

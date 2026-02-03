@@ -84,6 +84,20 @@ fun CountScreen(
                 }
             }
 
+            // Confirm Button
+            Button(
+                onClick = {
+                    val status = uiState.dailyStatus
+                    if (status != null) {
+                        onUpdateDaily(status.next_day_bf, status.next_day_ln, status.next_day_dn)
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = uiState.dailyStatus != null
+            ) {
+                Text("Confirm Plan")
+            }
+
             // Weekly Routine Button
             OutlinedButton(
                 onClick = { showWeeklyDialog = true },

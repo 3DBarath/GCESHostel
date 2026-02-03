@@ -27,7 +27,13 @@ class GcesMessagingService : FirebaseMessagingService() {
 
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                apiService.updateFcmToken(FcmTokenRequest(token))
+                val userId = sessionManager.getUserId()
+                if (userId != null) {
+                    apiService.updateFcmToken(FcmTokenRequest(userId, token))
+                    Log.d("FCM", "Token synced for user: $userId")
+                } else {
+                    Log.w("FCM", "User not logged in, skipping token sync")
+                }
             } catch (e: Exception) {
                 Log.e("FCM", "Failed to sync token", e)
             }
@@ -55,6 +61,7 @@ class GcesMessagingService : FirebaseMessagingService() {
         }
 
         // Show local notification using NotificationManager
-        com.barath.gceshostel.utils.NotificationHelper.showNotification(applicationContext, title, body)
+        val screen = message.data["screen"]
+        com.barath.gceshostel.utils.NotificationHelper.showNotification(applicationContext, title, body, screen)
     }
 }

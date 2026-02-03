@@ -11,7 +11,32 @@ class DailyMessStatsEntity(
     @Id
     val date: LocalDate,
 
-    val total_bf: Int = 0,
-    val total_ln: Int = 0,
-    val total_dn: Int = 0
+    // BREAKFAST
+    val male_bf_verified: Int = 0,
+    val male_bf_auto: Int = 0,
+    val male_bf_total: Int = 0,
+
+    val female_bf_verified: Int = 0,
+    val female_bf_auto: Int = 0,
+    val female_bf_total: Int = 0,
+
+    // LUNCH
+    val male_ln_verified: Int = 0,
+    val male_ln_auto: Int = 0,
+    val male_ln_total: Int = 0,
+
+    val female_ln_verified: Int = 0,
+    val female_ln_auto: Int = 0,
+    val female_ln_total: Int = 0,
+
+    // DINNER
+    val male_dn_verified: Int = 0,
+    val male_dn_auto: Int = 0,
+    val male_dn_total: Int = 0,
+
+    val female_dn_verified: Int = 0,
+    val female_dn_auto: Int = 0,
+    val female_dn_total: Int = 0,
+
+    val total_unverified_students: Int = 0
 )

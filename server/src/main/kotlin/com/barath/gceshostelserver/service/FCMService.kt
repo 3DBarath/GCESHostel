@@ -38,7 +38,7 @@ class FCMService(
                     .setBody(body)
                     .build()
             )
-            .putData("click_action", "FLUTTER_NOTIFICATION_CLICK") // Optional
+            .putData("click_action", "") // Optional
             .build()
 
         try {
@@ -79,7 +79,12 @@ class FCMService(
     }
 
 
-    fun sendMulticastNotification(tokens: List<String>, title: String, body: String) {
+    fun sendMulticastNotification(
+        tokens: List<String>,
+        title: String,
+        body: String,
+        data: Map<String, String> = emptyMap()
+    ) {
         if (firebaseApp == null) {
             logger.warn("Firebase not initialized. Skipping multicast.")
             return
@@ -88,11 +93,11 @@ class FCMService(
 
         // FCM MulticastMessage supports up to 500 tokens per batch. 
         // We should handle batching if list is large.
-        
+
         val batches = tokens.chunked(500)
-        
+
         batches.forEach { batchTokens ->
-             val message = com.google.firebase.messaging.MulticastMessage.builder()
+            val message = com.google.firebase.messaging.MulticastMessage.builder()
                 .addAllTokens(batchTokens)
                 .setNotification(
                     Notification.builder()
@@ -100,12 +105,20 @@ class FCMService(
                         .setBody(body)
                         .build()
                 )
-                .putData("title", title)
-                .putData("body", body)
+                .setAndroidConfig(
+                    com.google.firebase.messaging.AndroidConfig.builder()
+                        .setNotification(
+                            com.google.firebase.messaging.AndroidNotification.builder()
+                                .setChannelId("gces_hostel_channel")
+                                .build()
+                        )
+                        .build()
+                )
+                .putAllData(data)
                 .build()
 
             try {
-                val response = FirebaseMessaging.getInstance().sendMulticast(message)
+                val response = FirebaseMessaging.getInstance().sendEachForMulticast(message)
                 logger.info("Sent multicast to ${batchTokens.size} tokens. Success: ${response.successCount}, Failure: ${response.failureCount}")
             } catch (e: Exception) {
                 logger.error("Error sending multicast FCM", e)

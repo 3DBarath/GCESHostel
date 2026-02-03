@@ -62,6 +62,9 @@ interface ApiService {
     @POST("api/smart/next-day")
     suspend fun updateNextDayStatus(@Body request: DailyStatusRequest): DailyStatusResponse
 
+    @GET("api/smart/stats/tomorrow")
+    suspend fun getTomorrowStats(): DailyMessStatsDto
+
     // Review Endpoints
     @POST("api/reviews")
     suspend fun submitReview(@Body request: ReviewRequest): ApiResponse<String>

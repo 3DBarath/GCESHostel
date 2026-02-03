@@ -10,6 +10,7 @@ import com.barath.common.data.Student
 import com.barath.common.data.User
 import com.barath.common.dto.WeeklyMenuDto
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
 import javax.inject.Inject
@@ -201,5 +202,16 @@ class SessionManager @Inject constructor(private val dataStore: DataStore<Prefer
 
     suspend fun logout() {
         dataStore.edit { it.clear() }
+    }
+    suspend fun getUserId(): String? {
+        val prefs = dataStore.data.firstOrNull() ?: return null
+        val jsonString = prefs[USER_DATA] ?: return null
+        return try {
+            val user = json.decodeFromString<User>(jsonString)
+            user.id
+        } catch (e: Exception) {
+            e.printStackTrace()
+            null
+        }
     }
 }

@@ -6,8 +6,9 @@ import com.barath.gceshostelserver.data.entity.AnnouncementEntity
 import com.barath.gceshostelserver.data.mapper.toDomain
 import com.barath.gceshostelserver.repository.AnnouncementRepository
 import com.barath.gceshostelserver.repository.UserRepository
+import org.springframework.stereotype.Service
 
-//@Service
+@Service
 class AnnouncementService(
     private val announcementRepository: AnnouncementRepository,
     private val userRepository: UserRepository,

@@ -21,6 +21,18 @@ interface StudentDailyStatusRepository : JpaRepository<StudentDailyStatusEntity,
     @Query("SELECT COUNT(s) FROM StudentDailyStatusEntity s WHERE s.next_day_dn = true")
     fun countNextDayDinner(): Int
 
+    @Query("SELECT s.student.gender, COUNT(s) FROM StudentDailyStatusEntity s WHERE s.next_day_bf = true GROUP BY s.student.gender")
+    fun countNextDayBreakfastByGender(): List<Array<Any>>
+
+    @Query("SELECT s.student.gender, COUNT(s) FROM StudentDailyStatusEntity s WHERE s.next_day_ln = true GROUP BY s.student.gender")
+    fun countNextDayLunchByGender(): List<Array<Any>>
+
+    @Query("SELECT s.student.gender, COUNT(s) FROM StudentDailyStatusEntity s WHERE s.next_day_dn = true GROUP BY s.student.gender")
+    fun countNextDayDinnerByGender(): List<Array<Any>>
+
+    @Query("SELECT COUNT(s) FROM StudentDailyStatusEntity s WHERE s.isVerified = false")
+    fun countUnverified(): Long
+
     @Modifying
     @Query(
         value = "UPDATE student_daily_status s SET next_day_bf = w.mon_bf, next_day_ln = w.mon_ln, next_day_dn = w.mon_dn FROM weekly_diet_plans w WHERE s.student_id = w.student_id",
@@ -69,4 +81,8 @@ interface StudentDailyStatusRepository : JpaRepository<StudentDailyStatusEntity,
         nativeQuery = true
     )
     fun resetToSunday()
+
+    @Modifying
+    @Query("UPDATE StudentDailyStatusEntity s SET s.isVerified = false")
+    fun resetIsVerified()
 }

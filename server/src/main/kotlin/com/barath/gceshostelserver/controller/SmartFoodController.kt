@@ -105,6 +105,7 @@ class SmartFoodController(
             next_day_bf = request.next_day_bf
             next_day_ln = request.next_day_ln
             next_day_dn = request.next_day_dn
+            isVerified = true
         }
 
         studentDailyStatusRepository.save(status)
@@ -114,6 +115,37 @@ class SmartFoodController(
                 next_day_bf = status.next_day_bf,
                 next_day_ln = status.next_day_ln,
                 next_day_dn = status.next_day_dn
+            )
+        )
+    }
+    @GetMapping("/stats/tomorrow")
+    fun getTomorrowStats(): ResponseEntity<com.barath.common.dto.DailyMessStatsDto> {
+        val bf = studentDailyStatusRepository.countNextDayBreakfast().toLong()
+        val ln = studentDailyStatusRepository.countNextDayLunch().toLong()
+        val dn = studentDailyStatusRepository.countNextDayDinner().toLong()
+
+        val bfStats = studentDailyStatusRepository.countNextDayBreakfastByGender()
+        val lnStats = studentDailyStatusRepository.countNextDayLunchByGender()
+        val dnStats = studentDailyStatusRepository.countNextDayDinnerByGender()
+        val unverified = studentDailyStatusRepository.countUnverified()
+
+        fun getCount(stats: List<Array<Any>>, gender: String): Long {
+            return stats.find { it[0].toString().equals(gender, ignoreCase = true) }
+                ?.get(1).toString().toLongOrNull() ?: 0L
+        }
+
+        return ResponseEntity.ok(
+            com.barath.common.dto.DailyMessStatsDto(
+                total_bf = bf,
+                total_ln = ln,
+                total_dn = dn,
+                male_bf = getCount(bfStats, "MALE"),
+                female_bf = getCount(bfStats, "FEMALE"),
+                male_ln = getCount(lnStats, "MALE"),
+                female_ln = getCount(lnStats, "FEMALE"),
+                male_dn = getCount(dnStats, "MALE"),
+                female_dn = getCount(dnStats, "FEMALE"),
+                total_unverified = unverified
             )
         )
     }

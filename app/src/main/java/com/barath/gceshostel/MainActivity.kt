@@ -45,6 +45,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        com.barath.gceshostel.utils.NotificationHelper.createNotificationChannel(this) // Create channel on startup
         notifiationSubscribe()
         checkPermissionStatus()
 
@@ -52,7 +53,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             GCESHostelTheme {
                 if (hasNotificationPermission) {
-                    MainApp()
+                    val targetScreen = intent.getStringExtra("TARGET_SCREEN") ?: intent.getStringExtra("screen")
+                    MainApp(deepLinkDestination = targetScreen)
                 } else {
                     PermissionRequiredScreen(
                         onGrantClick = {

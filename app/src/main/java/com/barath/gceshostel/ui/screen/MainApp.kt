@@ -6,6 +6,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBackIosNew
@@ -39,7 +40,7 @@ val LocalOnBack = compositionLocalOf { {} }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainApp() {
+fun MainApp(deepLinkDestination: String? = null) {
     val viewmodel: MainViewModel = hiltViewModel()
     val startDestination by viewmodel.startDestination.collectAsState()
     val user by viewmodel.user.collectAsStateWithLifecycle()
@@ -58,6 +59,13 @@ fun MainApp() {
             navController.navigateUp()
         }
     }
+    
+    LaunchedEffect(deepLinkDestination) {
+        if (deepLinkDestination == "daily_count") {
+             navController.navigate(Screen.Count.route)
+        }
+    }
+    
     if (startDestination != null) {
         Scaffold(
             bottomBar = {
@@ -133,16 +141,20 @@ fun AppBottomBar(isVisible: Boolean, currentRoute: String, user: User?, onNav: (
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NavBackTopBar(title: String, onNavBack: () -> Unit): @Composable (() -> Unit) {
+fun NavBackTopBar(
+    title: String,
+    onNavBack: () -> Unit,
+    actions: @Composable RowScope.() -> Unit = {}
+): @Composable (() -> Unit) {
     return {
         CenterAlignedTopAppBar(
             title = { Text(text = title, style = MaterialTheme.typography.titleLarge) },
             navigationIcon = {
                 IconButton(onClick = onNavBack) {
-
                     Icon(imageVector = Icons.Default.ArrowBackIosNew, contentDescription = "Back")
                 }
             },
+            actions = actions,
             colors = TopAppBarDefaults.topAppBarColors(
                 containerColor = MaterialTheme.colorScheme.background
             )

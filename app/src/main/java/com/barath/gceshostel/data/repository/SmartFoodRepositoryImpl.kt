@@ -65,4 +65,13 @@ class SmartFoodRepositoryImpl @Inject constructor(
             Result.failure(e)
         }
     }
+
+    override suspend fun getTomorrowStats(): Result<com.barath.common.dto.DailyMessStatsDto> {
+        return try {
+            val response = apiService.getTomorrowStats()
+            Result.success(response)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
 }

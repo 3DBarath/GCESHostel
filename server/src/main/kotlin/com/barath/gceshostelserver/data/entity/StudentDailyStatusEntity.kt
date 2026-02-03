@@ -1,6 +1,5 @@
 package com.barath.gceshostelserver.data.entity
 
-import com.barath.gceshostelserver.data.entity.StudentEntity
 import jakarta.persistence.*
 import org.springframework.data.domain.Persistable
 
@@ -18,7 +17,10 @@ class StudentDailyStatusEntity(
 
     var next_day_bf: Boolean = false,
     var next_day_ln: Boolean = false,
-    var next_day_dn: Boolean = false
+    var next_day_dn: Boolean = false,
+
+    @Column(name = "is_verified")
+    var isVerified: Boolean = false
 ) : Persistable<String> {
 
     @Transient

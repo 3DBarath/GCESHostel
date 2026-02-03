@@ -151,7 +151,7 @@ fun NavGraph(
             DailyCountRoute(onShowToast = onShowToast)
         }
         composable(Screen.ViewCount.route) {
-            ViewCountRoute(onShowToast = onShowToast)
+            ViewCountRoute()
         }
         //TODO FUTURE RELEASE
 //        composable(Screen.Complaint.route) {
