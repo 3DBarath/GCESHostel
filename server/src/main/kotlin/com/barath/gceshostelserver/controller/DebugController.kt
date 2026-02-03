@@ -1,6 +1,7 @@
 package com.barath.gceshostelserver.controller
 
 import com.barath.gceshostelserver.service.SmartFoodSchedulerService
+import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
@@ -8,26 +9,26 @@ import org.springframework.web.bind.annotation.RestController
 @RestController
 @RequestMapping("/api/debug")
 class DebugController(
-    private val reminderScheduler: SmartFoodSchedulerService
+    private val schedulerService: SmartFoodSchedulerService
 ) {
 
-    @PostMapping("/trigger/6pm")
+    @GetMapping("/notify/1")
     fun triggerFirstReminder() {
-        reminderScheduler.sendFirstReminder()
+        schedulerService.sendEveningReminder()
     }
 
-    @PostMapping("/trigger/7pm")
+    @GetMapping("/notify/2")
     fun triggerSecondReminder() {
-        reminderScheduler.sendSecondReminder()
+        schedulerService.sendUnverifiedReminder()
     }
 
-    @PostMapping("/trigger/8pm")
+    @GetMapping("/notify/3")
     fun triggerFinalReminder() {
-        reminderScheduler.sendFinalReminder()
+        schedulerService.sendReminderToUnverified()
     }
 
     @PostMapping("/trigger/snap")
-    fun snapp() {
-        reminderScheduler.takeSnapshot()
+    fun triggerSnapshot() {
+        schedulerService.takeSnapshot()
     }
 }

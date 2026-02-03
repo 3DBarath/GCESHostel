@@ -6,23 +6,23 @@ import org.springframework.data.jpa.repository.Query
 
 interface StudentRepository : JpaRepository<StudentEntity, String> {
 
-    @Query("SELECT s.fcmToken FROM StudentEntity s WHERE s.fcmToken IS NOT NULL")
-    fun findAllStudentTokens(): List<String>
+    @Query("SELECT s.fcmToken FROM StudentEntity s WHERE s.fcmToken IS NOT NULL AND s.attendance = true")
+    fun findAllPresentStudentTokens(): List<String>
 
     @Query("SELECT s.fcmToken FROM StudentEntity s WHERE s.admin_level <> 'NONE'")
     fun findAllAdminTokens(): List<String>
 
-    @org.springframework.data.jpa.repository.Query(
+    @Query(
         """
         SELECT s.fcmToken FROM StudentEntity s 
         WHERE s.fcmToken IS NOT NULL 
+        AND s.attendance = true 
         AND s.id NOT IN (
-            SELECT d.student.id FROM StudentDailyStatusEntity d 
-            WHERE d.isVerified = true
+            SELECT d.student.id FROM StudentDailyStatusEntity d WHERE d.isVerified = true
         )
     """
     )
-    fun findUnverifiedTokens(): List<String>
+    fun findUnverifiedPresentTokens(): List<String>
 
 
     @Query("""
@@ -37,6 +37,7 @@ interface StudentRepository : JpaRepository<StudentEntity, String> {
             SELECT d.student.id FROM StudentDailyStatusEntity d 
             WHERE d.isVerified = true
         )
+        AND s.attendance = true
         GROUP BY s.gender
     """)
     fun countUnverifiedDefaultsMonday(): List<Array<Any>>
@@ -53,6 +54,7 @@ interface StudentRepository : JpaRepository<StudentEntity, String> {
             SELECT d.student.id FROM StudentDailyStatusEntity d 
             WHERE d.isVerified = true
         )
+        AND s.attendance = true
         GROUP BY s.gender
     """)
     fun countUnverifiedDefaultsTuesday(): List<Array<Any>>
@@ -69,6 +71,7 @@ interface StudentRepository : JpaRepository<StudentEntity, String> {
             SELECT d.student.id FROM StudentDailyStatusEntity d 
             WHERE d.isVerified = true
         )
+        AND s.attendance = true
         GROUP BY s.gender
     """)
     fun countUnverifiedDefaultsWednesday(): List<Array<Any>>
@@ -85,6 +88,7 @@ interface StudentRepository : JpaRepository<StudentEntity, String> {
             SELECT d.student.id FROM StudentDailyStatusEntity d 
             WHERE d.isVerified = true
         )
+        AND s.attendance = true
         GROUP BY s.gender
     """)
     fun countUnverifiedDefaultsThursday(): List<Array<Any>>
@@ -101,6 +105,7 @@ interface StudentRepository : JpaRepository<StudentEntity, String> {
             SELECT d.student.id FROM StudentDailyStatusEntity d 
             WHERE d.isVerified = true
         )
+        AND s.attendance = true
         GROUP BY s.gender
     """)
     fun countUnverifiedDefaultsFriday(): List<Array<Any>>
@@ -117,6 +122,7 @@ interface StudentRepository : JpaRepository<StudentEntity, String> {
             SELECT d.student.id FROM StudentDailyStatusEntity d 
             WHERE d.isVerified = true
         )
+        AND s.attendance = true
         GROUP BY s.gender
     """)
     fun countUnverifiedDefaultsSaturday(): List<Array<Any>>
@@ -133,6 +139,7 @@ interface StudentRepository : JpaRepository<StudentEntity, String> {
             SELECT d.student.id FROM StudentDailyStatusEntity d 
             WHERE d.isVerified = true
         )
+        AND s.attendance = true
         GROUP BY s.gender
     """)
     fun countUnverifiedDefaultsSunday(): List<Array<Any>>

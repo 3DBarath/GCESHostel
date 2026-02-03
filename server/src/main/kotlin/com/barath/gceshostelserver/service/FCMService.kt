@@ -10,7 +10,7 @@ import org.springframework.stereotype.Service
 @Service
 class FCMService(
     private val userRepository: UserRepository,
-    private val firebaseApp: com.google.firebase.FirebaseApp? // Can be null if config fails
+    private val firebaseApp: com.google.firebase.FirebaseApp?
 ) {
     private val logger = LoggerFactory.getLogger(FCMService::class.java)
 

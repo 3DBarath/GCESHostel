@@ -9,6 +9,8 @@ import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.format.TextStyle
+import java.util.*
 
 @Service
 class SmartFoodSchedulerService(
@@ -171,46 +173,38 @@ class SmartFoodSchedulerService(
         }
     }
 
-    @Scheduled(cron = "0 0 18 * * *", zone = "Asia/Kolkata")
-    fun sendFirstReminder() {
-        logger.info("Sending 6 PM Daily Reminder (First Blast)")
-        val tokens = studentRepository.findAllStudentTokens()
+    @Scheduled(cron = "0 0 18 * * *")
+    fun sendEveningReminder() {
+        val tomorrow = LocalDate.now().plusDays(1)
+        val dayOfWeek = tomorrow.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
+        logger.info("Sending Evening Reminder")
+
+        val tokens = studentRepository.findAllPresentStudentTokens()
         if (tokens.isNotEmpty()) {
             fcmService.sendMulticastNotification(
                 tokens = tokens,
-                title = "Planning for Tomorrow?",
-                body = "Tap to confirm your meal status for tomorrow.",
-                data = mapOf("screen" to "count")
+                title = "Dinner Reminder",
+                body = "Verify your food status for tomorrow ($dayOfWeek).",
+                data = mapOf("screen" to "dailycount")
             )
         }
     }
 
-    // 2. The Nudge (7 PM) - To Unverified Only
-    @Scheduled(cron = "0 0 19 * * *", zone = "Asia/Kolkata")
-    fun sendSecondReminder() {
-        logger.info("Sending 7 PM Daily Reminder (The Nudge)")
-        val tokens = studentRepository.findUnverifiedTokens()
-        if (tokens.isNotEmpty()) {
-            fcmService.sendMulticastNotification(
-                tokens = tokens,
-                title = "Reminder: Meal Plan",
-                body = "You haven't confirmed tomorrow's meals yet.",
-                data = mapOf("screen" to "daily_count")
-            )
-        }
+    @Scheduled(cron = "0 0 19 * * *")
+    fun sendUnverifiedReminder() {
+        logger.info("Sending Unverified Reminder (19:00)")
+        sendReminderToUnverified()
     }
 
-    // 3. Final Warning (8 PM) - To Unverified Only
-    @Scheduled(cron = "0 0 20 * * *", zone = "Asia/Kolkata")
-    fun sendFinalReminder() {
-        logger.info("Sending 8 PM Daily Reminder (Final Call)")
-        val tokens = studentRepository.findUnverifiedTokens()
+    @Scheduled(cron = "0 0 20 * * *")
+    fun sendReminderToUnverified() {
+        val tokens = studentRepository.findUnverifiedPresentTokens()
         if (tokens.isNotEmpty()) {
             fcmService.sendMulticastNotification(
                 tokens = tokens,
-                title = "Last Call!",
-                body = "Kitchen closes soon. Please confirm status now.",
-                data = mapOf("screen" to "daily_count")
+                title = "Action Required",
+                body = "You haven't verified your food status for tomorrow. Please confirm now.",
+                data = mapOf("screen" to "dailycount")
             )
         }
     }

@@ -18,12 +18,45 @@ import com.barath.gceshostel.ui.screen.NavBackTopBar
 fun DailyCountRoute(onShowToast: (String) -> Unit) {
     val viewModel: CountViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val onBack = LocalOnBack.current
 
-    CountScreen(
-        uiState = uiState,
-        onUpdateDaily = { bf, ln, dn -> viewModel.updateNextDayStatus(bf, ln, dn) { onShowToast(it) } },
-        onUpdateWeekly = { plan -> viewModel.updateWeeklyPlan(plan) { onShowToast(it) } } // Callback can be added later
-    )
+    if (!uiState.isPresent && !uiState.isOverrideMode) {
+        val openDialog = remember { mutableStateOf(true) }
+
+        if (openDialog.value) {
+            AlertDialog(
+                onDismissRequest = {
+                    onBack()
+                },
+                title = { Text(text = "Marked as Absent") },
+                text = { Text("You are currently marked as Absent. Are you returning to the hostel tomorrow?") },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            viewModel.overrideAbsence()
+                        }
+                    ) {
+                        Text("Yes, I'm Returning")
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = {
+                            onBack()
+                        }
+                    ) {
+                        Text("No, Stay Absent")
+                    }
+                }
+            )
+        }
+    } else {
+        CountScreen(
+            uiState = uiState,
+            onUpdateDaily = { bf, ln, dn -> viewModel.updateNextDayStatus(bf, ln, dn) { onShowToast(it) } },
+            onUpdateWeekly = { plan -> viewModel.updateWeeklyPlan(plan) { onShowToast(it) } }
+        )
+    }
 }
 
 @Composable
