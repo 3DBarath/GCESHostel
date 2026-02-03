@@ -230,7 +230,17 @@ fun getDashBoardItems(user: User): List<DashboardItem> {
         )
     }
     if (user.permission.countPermission.canEnter) {
-        items.add(DashboardItem("DailyCount", Icons.Default.Timeline, listOf(Screen.Count.route)))
+        if (user.permission.countPermission.canView) {
+            items.add(
+                DashboardItem(
+                    "DailyCount",
+                    Icons.Default.Timeline,
+                    listOf(Screen.Count.route, Screen.ViewCount.route)
+                )
+            )
+        } else {
+            items.add(DashboardItem("DailyCount", Icons.Default.Timeline, listOf(Screen.Count.route)))
+        }
     }
 
     if (user.permission.menuPermission.canView) {

@@ -5,17 +5,18 @@ import com.barath.gceshostelserver.data.entity.MealTime
 import com.barath.gceshostelserver.repository.MenuTokenRepository
 import com.barath.gceshostelserver.repository.UserRepository
 import org.springframework.http.ResponseEntity
-import org.springframework.web.bind.annotation.*
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestParam
 import java.time.LocalDate
 
-@RestController
-@RequestMapping("/api")
+//@RestController
+//@RequestMapping("/api")
 class TokenController(
     private val menuTokenRepository: MenuTokenRepository,
     private val userRepository: UserRepository
 ) {
 
-    @GetMapping("/tokens/available")
+    //    @GetMapping("/tokens/available")
     fun getAvailableTokens(@RequestParam date: String): ResponseEntity<ApiResponse<AvailableTokensResponse>> {
         val localDate = LocalDate.parse(date)
         val dayOfWeek = localDate.dayOfWeek.name // MONDAY, TUESDAY...
@@ -44,7 +45,7 @@ class TokenController(
         )
     }
 
-    @GetMapping("/tokens/weekly")
+    //    @GetMapping("/tokens/weekly")
     fun getWeeklyTokens(): ResponseEntity<ApiResponse<AvailableTokensResponse>> {
         val allTokens = menuTokenRepository.findAll().map { token ->
             TokenItemDTO(
@@ -64,7 +65,7 @@ class TokenController(
         )
     }
 
-    @PostMapping("/get_token_subscribers")
+    //    @PostMapping("/get_token_subscribers")
     fun getTokenSubscribers(@RequestBody request: ViewTokenRequest): ResponseEntity<ViewTokenResponse> {
         val names = userRepository.getSubscriberNames(
             request.year,
@@ -81,7 +82,7 @@ class TokenController(
         return ResponseEntity.ok(ViewTokenResponse(message = "Data Loaded", success = true, data = data))
     }
 
-    @PostMapping("/get_token_by_year_dept")
+    //    @PostMapping("/get_token_by_year_dept")
     fun getTokenSubscribersByYearDept(@RequestBody viewTokenRequest: ViewTokenRequest): ResponseEntity<ViewTokenResponse> {
         val names = userRepository.getTokenNameListByYearAndDept(
             viewTokenRequest.year,
@@ -95,13 +96,13 @@ class TokenController(
         return ResponseEntity.ok(ViewTokenResponse(message = "Data Loaded", success = true, data = users))
     }
 
-    @GetMapping("/items/debug")
+    //    @GetMapping("/items/debug")
     fun inspectTokens(): ResponseEntity<List<com.barath.gceshostelserver.data.entity.MenuTokenEntity>> {
         return ResponseEntity.ok(menuTokenRepository.findAll())
     }
 
-    @org.springframework.transaction.annotation.Transactional
-    @PostMapping("/update_token")
+    //    @Transactional
+//    @PostMapping("/update_token")
     fun updateToken(@RequestBody request: TokenRequest): ResponseEntity<MessageResponse> {
         val student =
             userRepository.findById(request.id).orElse(null) as? com.barath.gceshostelserver.data.entity.StudentEntity

@@ -6,9 +6,8 @@ import com.barath.gceshostelserver.data.entity.AnnouncementEntity
 import com.barath.gceshostelserver.data.mapper.toDomain
 import com.barath.gceshostelserver.repository.AnnouncementRepository
 import com.barath.gceshostelserver.repository.UserRepository
-import org.springframework.stereotype.Service
 
-@Service
+//@Service
 class AnnouncementService(
     private val announcementRepository: AnnouncementRepository,
     private val userRepository: UserRepository,
@@ -81,14 +80,14 @@ class AnnouncementService(
     fun getAnnouncements(userId: String): List<com.barath.common.dto.AnnouncementResponse> {
         val userEntity = userRepository.findById(userId).orElseThrow { Exception("User not found") }
         val user = userEntity.toDomain()
-        
+
         // Find Student details if available
         var dept: String? = null
         var year: String? = null
         var gender: String? = null
 
         val student = userRepository.findAllStudents().find { it.id == userId }
-        if(student != null) {
+        if (student != null) {
             dept = student.dept
             year = student.year.toString()
             gender = student.gender
@@ -105,18 +104,18 @@ class AnnouncementService(
                 AnnouncementLevel.FULL -> {
                     // Check logic: If filter is present in entity, User must match it.
                     // If filter is null in entity, it targets everyone in that category.
-                    
+
                     val matchesDept = entity.targetDept.isNullOrBlank() || entity.targetDept == dept
                     val matchesYear = entity.targetYear.isNullOrBlank() || entity.targetYear == year
                     val matchesGender = entity.targetGender.isNullOrBlank() || entity.targetGender == gender
-                    
+
                     matchesDept && matchesYear && matchesGender
                 }
             }
-             // Also show announcements created by the user themselves
+            // Also show announcements created by the user themselves
             matchLevel || entity.userId == userId
         }.map { entity ->
-             com.barath.common.dto.AnnouncementResponse(
+            com.barath.common.dto.AnnouncementResponse(
                 id = entity.id,
                 title = entity.title,
                 message = entity.message,

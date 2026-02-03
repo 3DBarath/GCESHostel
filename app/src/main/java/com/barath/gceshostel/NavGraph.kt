@@ -16,6 +16,7 @@ import com.barath.gceshostel.ui.screen.*
 import com.barath.gceshostel.ui.screen.attendance.AttendanceRoute
 import com.barath.gceshostel.ui.screen.attendance.ViewAttendanceRoute
 import com.barath.gceshostel.ui.screen.daily_count.DailyCountRoute
+import com.barath.gceshostel.ui.screen.daily_count.ViewCountRoute
 import com.barath.gceshostel.ui.screen.menu.MenuRoute
 import com.barath.gceshostel.ui.screen.review.ReviewRoute
 
@@ -37,6 +38,9 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
     data object Error : Screen("error", "Error")
     data object Menu : Screen("menu", "Menu", icon = Icons.Default.RestaurantMenu)
     data object Count : Screen("count", "Count", icon = Icons.Default.Timeline)
+
+    data object ViewCount : Screen("viewcount", "View Count", icon = Icons.Default.Timeline)
+
 
     // TODO FUTURE
 //    data object Complaint : Screen("complaint", "Complaint")
@@ -64,7 +68,8 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
                 Login,
                 Error,
                 MultiView,
-                Count
+                Count,
+                ViewCount
                 // TODO FUTURE RELEASE
 //                Token,
 //                ViewToken,
@@ -144,6 +149,9 @@ fun NavGraph(
         }
         composable(Screen.Count.route) {
             DailyCountRoute(onShowToast = onShowToast)
+        }
+        composable(Screen.ViewCount.route) {
+            ViewCountRoute(onShowToast = onShowToast)
         }
         //TODO FUTURE RELEASE
 //        composable(Screen.Complaint.route) {
