@@ -77,4 +77,53 @@ class AnnouncementService(
 
         return "Announcement Sent Successfully"
     }
+
+    fun getAnnouncements(userId: String): List<com.barath.common.dto.AnnouncementResponse> {
+        val userEntity = userRepository.findById(userId).orElseThrow { Exception("User not found") }
+        val user = userEntity.toDomain()
+        
+        // Find Student details if available
+        var dept: String? = null
+        var year: String? = null
+        var gender: String? = null
+
+        val student = userRepository.findAllStudents().find { it.id == userId }
+        if(student != null) {
+            dept = student.dept
+            year = student.year.toString()
+            gender = student.gender
+        }
+
+        // Fetch all announcements and filter in memory (or use a complex Custom Query)
+        // For simplicity, fetching all and filtering in Kotlin. Ideally, use @Query.
+        val allAnnouncements = announcementRepository.findAll()
+
+        return allAnnouncements.filter { entity ->
+            val matchLevel = when (entity.level) {
+                AnnouncementLevel.ALL -> true
+                AnnouncementLevel.NONE -> false
+                AnnouncementLevel.FULL -> {
+                    // Check logic: If filter is present in entity, User must match it.
+                    // If filter is null in entity, it targets everyone in that category.
+                    
+                    val matchesDept = entity.targetDept.isNullOrBlank() || entity.targetDept == dept
+                    val matchesYear = entity.targetYear.isNullOrBlank() || entity.targetYear == year
+                    val matchesGender = entity.targetGender.isNullOrBlank() || entity.targetGender == gender
+                    
+                    matchesDept && matchesYear && matchesGender
+                }
+            }
+             // Also show announcements created by the user themselves
+            matchLevel || entity.userId == userId
+        }.map { entity ->
+             com.barath.common.dto.AnnouncementResponse(
+                id = entity.id,
+                title = entity.title,
+                message = entity.message,
+                date = java.time.Instant.ofEpochMilli(entity.timestamp).toString(),
+                senderName = "Admin", // TODO: Fetch real sender name if needed
+                level = entity.level
+            )
+        }.sortedByDescending { it.id }
+    }
 }

@@ -14,7 +14,8 @@ import java.security.Principal
 @RestController
 @RequestMapping("/api")
 class NotificationController(
-    private val fcmService: FCMService
+    private val fcmService: FCMService,
+    private val userRepository: com.barath.gceshostelserver.repository.UserRepository
 ) {
 
     @PostMapping("/user/fcm-token")
@@ -35,5 +36,44 @@ class NotificationController(
         // TODO: Add Admin check here
         fcmService.sendNotification(request.targetUserId, request.title, request.body)
         return ResponseEntity.ok(ApiResponse(success = true, message = "Notification sent"))
+    }
+
+    @PostMapping("/notifications/broadcast")
+    fun broadcastNotification(
+        @RequestBody request: com.barath.common.dto.NotificationTargetRequest
+    ): ResponseEntity<ApiResponse<String>> {
+        val allTokens = mutableSetOf<String>()
+
+        val roles = request.roles?.map { it.uppercase() } ?: emptyList()
+
+        // 1. Fetch Student Tokens
+        // If "roles" is null/empty OR contains "STUDENT", we check student filters
+        if (roles.isEmpty() || roles.contains("STUDENT")) {
+            val studentTokens = userRepository.findTokensByListCriteria(
+                years = request.years,
+                depts = request.depts,
+                genders = request.genders
+            )
+            allTokens.addAll(studentTokens)
+        }
+
+        // 2. Fetch Staff Tokens
+        if (roles.contains("STAFF")) {
+            // Note: Staff don't have year/dept filters in this simple implementation
+            val staffTokens = userRepository.findAllStaffTokens()
+            allTokens.addAll(staffTokens)
+        }
+
+        if (allTokens.isEmpty()) {
+            return ResponseEntity.ok(ApiResponse(success = false, message = "No users found matching criteria"))
+        }
+
+        fcmService.sendMulticastNotification(
+            tokens = allTokens.toList(),
+            title = request.title,
+            body = request.body
+        )
+
+        return ResponseEntity.ok(ApiResponse(success = true, message = "Broadcast queued for ${allTokens.size} users"))
     }
 }

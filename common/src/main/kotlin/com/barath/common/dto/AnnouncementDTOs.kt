@@ -19,3 +19,13 @@ data class TargetFilters(
     val gender: String? = null,
     val studentClass: String? = null
 )
+
+@Serializable
+data class AnnouncementResponse(
+    val id: Long,
+    val title: String,
+    val message: String,
+    val date: String, // ISO format or formatted string
+    val senderName: String,
+    val level: AnnouncementLevel
+)

@@ -52,4 +52,20 @@ object NotificationHelper {
 
         notificationManager.notify(System.currentTimeMillis().toInt(), notificationBuilder.build())
     }
+
+    fun subscribeToTopic(topic: String) {
+        try {
+            com.google.firebase.messaging.FirebaseMessaging.getInstance().subscribeToTopic(topic)
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+
+    fun unsubscribeFromTopic(topic: String) {
+        try {
+            com.google.firebase.messaging.FirebaseMessaging.getInstance().unsubscribeFromTopic(topic)
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
 }

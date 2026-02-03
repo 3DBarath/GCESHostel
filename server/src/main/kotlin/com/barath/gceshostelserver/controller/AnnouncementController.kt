@@ -19,4 +19,11 @@ class AnnouncementController(
         val resultMessage = announcementService.sendAnnouncement(request)
         return ApiResponse(success = true, message = resultMessage)
     }
+
+    @org.springframework.web.bind.annotation.GetMapping
+    fun getAnnouncements(principal: java.security.Principal): ApiResponse<List<com.barath.common.dto.AnnouncementResponse>> {
+        // Assuming principal.name is the userId
+        val announcements = announcementService.getAnnouncements(principal.name)
+        return ApiResponse(success = true, data = announcements)
+    }
 }

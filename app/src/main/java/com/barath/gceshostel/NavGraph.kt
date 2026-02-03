@@ -1,7 +1,10 @@
 package com.barath.gceshostel
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.filled.HistoryToggleOff
+import androidx.compose.material.icons.filled.Receipt
+import androidx.compose.material.icons.filled.RestaurantMenu
+import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation.NavHostController
@@ -15,8 +18,6 @@ import com.barath.gceshostel.ui.screen.attendance.ViewAttendanceRoute
 import com.barath.gceshostel.ui.screen.daily_count.DailyCountRoute
 import com.barath.gceshostel.ui.screen.menu.MenuRoute
 import com.barath.gceshostel.ui.screen.review.ReviewRoute
-import com.barath.gceshostel.ui.screen.token.TokenRoute
-import com.barath.gceshostel.ui.screen.token.ViewTokenRoute
 
 sealed class Screen(val route: String, val title: String, val icon: ImageVector? = null) {
     data object Home : Screen("home", "Home")
@@ -30,15 +31,18 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
 
     data object Attendance : Screen("attendance", "Attendance", icon = Icons.Default.HistoryToggleOff)
     data object ViewAttendance : Screen("viewAttendance", "View Attendance", icon = Icons.Default.Receipt)
-    data object Complaint : Screen("complaint", "Complaint")
-    data object Token : Screen("token", "Token", icon = Icons.Default.DeveloperBoard)
-    data object ViewToken : Screen("viewToken", "View Token", icon = Icons.Default.Receipt)
+
+    data object Login : Screen("login", "Login")
+
+    data object Error : Screen("error", "Error")
     data object Menu : Screen("menu", "Menu", icon = Icons.Default.RestaurantMenu)
     data object Count : Screen("count", "Count", icon = Icons.Default.Timeline)
 
-    data object Announcement : Screen("announcement", "Announcement")
-    data object Login : Screen("login", "Login")
-    data object Error : Screen("error", "Error")
+    // TODO FUTURE
+//    data object Complaint : Screen("complaint", "Complaint")
+//    data object Token : Screen("token", "Token", icon = Icons.Default.DeveloperBoard)
+//    data object ViewToken : Screen("viewToken", "View Token", icon = Icons.Default.Receipt)
+//    data object Announcement : Screen("announcement", "Announcement")
     data object MultiView : Screen("multiView?ids={ids}", "Multi View") {
         fun createRoute(ids: List<String>): String {
             val idString = ids.joinToString(",")
@@ -56,24 +60,22 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
                 AddReview,
                 Attendance,
                 ViewAttendance,
-                Complaint,
-                Token,
                 Menu,
-                Announcement,
                 Login,
                 Error,
                 MultiView,
-                ViewToken,
                 Count
+                // TODO FUTURE RELEASE
+//                Token,
+//                ViewToken,
+//                Announcement,
+//                Complaint,
             )
         }
 
         fun getById(id: String?): Screen? {
             if (id == null) return null
             return allScreen.firstOrNull { screen ->
-//                val screenBase = screen.route.substringBefore("?").substringBefore("/")
-//                val inputBase = id.substringBefore("?").substringBefore("/")
-//                screenBase == inputBase
                 id == screen.route
             }
         }
@@ -137,25 +139,26 @@ fun NavGraph(
         composable(Screen.ViewAttendance.route) {
             ViewAttendanceRoute(onShowToast = onShowToast)
         }
-        composable(Screen.Complaint.route) {
-            ComplaintScreen()
-        }
-        composable(Screen.Token.route) {
-            TokenRoute(onShowToast = onShowToast)
-        }
-        composable(Screen.ViewToken.route) {
-            ViewTokenRoute(onShowToast = onShowToast)
-        }
         composable(Screen.Menu.route) {
             MenuRoute(onShowToast = onShowToast)
         }
         composable(Screen.Count.route) {
             DailyCountRoute(onShowToast = onShowToast)
         }
+        //TODO FUTURE RELEASE
+//        composable(Screen.Complaint.route) {
+//            ComplaintScreen()
+//        }
+//        composable(Screen.Token.route) {
+//            TokenRoute(onShowToast = onShowToast)
+//        }
+//        composable(Screen.ViewToken.route) {
+//            ViewTokenRoute(onShowToast = onShowToast)
+//        }
 
-        composable(Screen.Announcement.route) {
-            AnnouncementScreen(onShowToast = onShowToast)
-        }
+//        composable(Screen.Announcement.route) {
+//            AnnouncementScreen(onShowToast = onShowToast)
+//        }
         composable(
             Screen.MultiView.route, arguments = listOf(
                 navArgument("ids") {

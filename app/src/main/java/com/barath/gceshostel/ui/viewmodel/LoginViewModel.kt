@@ -56,6 +56,7 @@ class LoginViewModel @Inject constructor(
             val result = loginUseCase(_state.value.rollNo, _state.value.password)
             result.onSuccess { message ->
                 onShowToast(message = message)
+                com.barath.gceshostel.utils.NotificationHelper.subscribeToTopic("announcements_all")
                 _state.update { it.copy(isLoading = false) }
             }.onFailure { throwable ->
                 onShowToast(throwable.message ?: "error")

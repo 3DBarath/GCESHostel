@@ -25,7 +25,7 @@ val baseStudentPermission = UserPermission(
         )
     ),
     reviewCap = ReviewCap(canPost = true, canView = true),
-    attendanceCap = AttendanceCap(canPost = true, viewLevel = AttendanceLevel.FULL),
+    attendanceCap = AttendanceCap(canPost = true, viewLevel = AttendanceLevel.NONE),
     tokenCap = TokenCap(canPost = true),
     menuPermission = MenuCap(canView = true),
     countPermission = CountCapabilities(canEnter = true)
@@ -51,13 +51,16 @@ data class Student(
             announcementCapabilities = baseStudentPermission.announcementCapabilities.copy(
                 canSend = true,
                 sendAccessControl = AnnouncementLevel.ALL
-            )
+            ),
+            attendanceCap = baseStudentPermission.attendanceCap.copy(viewLevel = AttendanceLevel.FULL)
         )
+
         AdminLevel.HEAD, AdminLevel.HEAD_DEPT -> baseStudentPermission.copy(
             announcementCapabilities = baseStudentPermission.announcementCapabilities.copy(
                 canSend = true,
                 sendAccessControl = AnnouncementLevel.FULL
             ), tokenCap = baseStudentPermission.tokenCap.copy(canView = true),
+            attendanceCap = baseStudentPermission.attendanceCap.copy(viewLevel = AttendanceLevel.FULL),
             menuPermission = baseStudentPermission.menuPermission.copy(canEdit = admin_level == AdminLevel.HEAD),
             countPermission = baseStudentPermission.countPermission.copy(canView = true)
         )

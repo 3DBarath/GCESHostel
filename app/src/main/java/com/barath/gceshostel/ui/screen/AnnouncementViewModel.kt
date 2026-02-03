@@ -2,8 +2,10 @@ package com.barath.gceshostel.ui.screen
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.barath.common.data.AnnouncementCapabilities
 import com.barath.common.data.AnnouncementLevel
 import com.barath.common.dto.AnnouncementRequest
+import com.barath.common.dto.AnnouncementResponse
 import com.barath.common.dto.TargetFilters
 import com.barath.gceshostel.data.repository.AnnouncementRepository
 import com.barath.gceshostel.data.usecase.GetUserUseCase
@@ -25,6 +27,7 @@ class AnnouncementViewModel @Inject constructor(
 
     init {
         fetchUserPermissions()
+        loadAnnouncements()
     }
 
     private fun fetchUserPermissions() {
@@ -36,7 +39,7 @@ class AnnouncementViewModel @Inject constructor(
             )
             // Default level selection logic
             if (caps.sendAccessControl == AnnouncementLevel.ALL) {
-                 _uiState.value = _uiState.value.copy(level = AnnouncementLevel.ALL)
+                _uiState.value = _uiState.value.copy(level = AnnouncementLevel.ALL)
             }
         }
     }
@@ -69,7 +72,7 @@ class AnnouncementViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, error = null)
             val user = getUserUseCase().firstOrNull() ?: return@launch
-            
+
             val request = AnnouncementRequest(
                 userId = user.id, // Assuming User has ID
                 title = _uiState.value.title,
@@ -86,6 +89,23 @@ class AnnouncementViewModel @Inject constructor(
                 .onSuccess {
                     _uiState.value = _uiState.value.copy(isLoading = false)
                     onSuccess()
+                    loadAnnouncements() // Refresh list after sending
+                }
+                .onFailure {
+                    _uiState.value = _uiState.value.copy(isLoading = false, error = it.message)
+                }
+        }
+    }
+
+    fun loadAnnouncements() {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoading = true)
+            repository.fetchAnnouncements()
+                .onSuccess { list ->
+                    _uiState.value = _uiState.value.copy(
+                        isLoading = false,
+                        announcements = list
+                    )
                 }
                 .onFailure {
                     _uiState.value = _uiState.value.copy(isLoading = false, error = it.message)
@@ -103,5 +123,6 @@ data class AnnouncementUiState(
     val gender: String? = null,
     val isLoading: Boolean = false,
     val error: String? = null,
-    val userCapabilities: com.barath.common.data.AnnouncementCapabilities? = null
+    val userCapabilities: AnnouncementCapabilities? = null,
+    val announcements: List<AnnouncementResponse> = emptyList()
 )

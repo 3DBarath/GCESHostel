@@ -33,6 +33,7 @@ class ProfileViewmodel @Inject constructor(
 
     fun onLogout() {
         viewModelScope.launch {
+            com.barath.gceshostel.utils.NotificationHelper.unsubscribeFromTopic("announcements_all")
             sessionManager.logout()
         }
     }

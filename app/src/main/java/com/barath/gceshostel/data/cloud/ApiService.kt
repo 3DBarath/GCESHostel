@@ -89,4 +89,7 @@ interface ApiService {
 
     @POST("api/announcement")
     suspend fun createAnnouncement(@Body request: com.barath.common.dto.AnnouncementRequest): ApiResponse<String>
+
+    @GET("api/announcement")
+    suspend fun getAnnouncements(): ApiResponse<List<com.barath.common.dto.AnnouncementResponse>>
 }

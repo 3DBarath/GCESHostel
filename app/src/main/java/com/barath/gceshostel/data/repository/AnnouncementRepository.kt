@@ -19,4 +19,17 @@ class AnnouncementRepository @Inject constructor(
             Result.failure(e)
         }
     }
+
+    suspend fun fetchAnnouncements(): Result<List<com.barath.common.dto.AnnouncementResponse>> {
+        return try {
+            val response = apiService.getAnnouncements()
+            if (response.success) {
+                Result.success(response.data ?: emptyList())
+            } else {
+                Result.failure(Exception(response.message ?: "Unknown Error"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
 }

@@ -13,3 +13,13 @@ data class NotificationRequest(
     val title: String,
     val body: String
 )
+
+@Serializable
+data class NotificationTargetRequest(
+    val title: String,
+    val body: String,
+    val roles: List<String>? = null,
+    val years: List<Int>? = null,
+    val depts: List<String>? = null,
+    val genders: List<String>? = null
+)

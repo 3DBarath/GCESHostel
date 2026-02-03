@@ -13,7 +13,10 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.filled.HistoryToggleOff
+import androidx.compose.material.icons.filled.RestaurantMenu
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,7 +34,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.data.AttendanceLevel
-import com.barath.common.data.ComplaintType
 import com.barath.common.data.User
 import com.barath.common.dto.DailyReviewStats
 import com.barath.gceshostel.Screen
@@ -55,7 +57,7 @@ fun HomeRoute(
 }
 
 @Composable
-fun HomeScreen(user: User, stats: com.barath.common.dto.DailyReviewStats?, onNav: (List<String>) -> Unit) {
+fun HomeScreen(user: User, stats: DailyReviewStats?, onNav: (List<String>) -> Unit) {
     val menuItems = remember(user) { getDashBoardItems(user = user) }
     LazyVerticalGrid(
         GridCells.Fixed(2),
@@ -227,27 +229,10 @@ fun getDashBoardItems(user: User): List<DashboardItem> {
             )
         )
     }
-
-    if (user.permission.complaintCapabilities.sendLevel != ComplaintType.NONE || user.permission.complaintCapabilities.receiveLevel.isNotEmpty()) items.add(
-        DashboardItem("Complaint", Icons.Filled.Build, listOf(Screen.Complaint.route))
-    )
-    if (user.permission.announcementCapabilities.canSend || user.permission.announcementCapabilities.canReceive) items.add(
-        DashboardItem("Announcement", Icons.Default.RecordVoiceOver, listOf(Screen.Announcement.route))
-    )
-    if (user.permission.tokenCap.canPost) {
-        val routes = mutableListOf(Screen.Token.route)
-        if (user.permission.tokenCap.canView) {
-            routes.add(Screen.ViewToken.route)
-        }
-        items.add(
-            DashboardItem(
-                "Token",
-                Icons.Default.Egg,
-                routes.toList()
-            )
-        )
-
+    if (user.permission.countPermission.canEnter) {
+        items.add(DashboardItem("DailyCount", Icons.Default.Timeline, listOf(Screen.Count.route)))
     }
+
     if (user.permission.menuPermission.canView) {
         if (user.permission.menuPermission.canEdit) {
             items.add(
@@ -261,9 +246,27 @@ fun getDashBoardItems(user: User): List<DashboardItem> {
             items.add(DashboardItem("Menu", Icons.Default.RestaurantMenu, listOf(Screen.Menu.route)))
         }
     }
-    if (user.permission.countPermission.canEnter) {
-        items.add(DashboardItem("DailyCount", Icons.Default.Timeline, listOf(Screen.Count.route)))
-    }
+    // TODO FUTURE RELEASE
+//    if (user.permission.complaintCapabilities.sendLevel != ComplaintType.NONE || user.permission.complaintCapabilities.receiveLevel.isNotEmpty()) items.add(
+//        DashboardItem("Complaint", Icons.Filled.Build, listOf(Screen.Complaint.route))
+//    )
+//    if (user.permission.announcementCapabilities.canSend || user.permission.announcementCapabilities.canReceive) items.add(
+//        DashboardItem("Announcement", Icons.Default.RecordVoiceOver, listOf(Screen.Announcement.route))
+//    )
+//    if (user.permission.tokenCap.canPost) {
+//        val routes = mutableListOf(Screen.Token.route)
+//        if (user.permission.tokenCap.canView) {
+//            routes.add(Screen.ViewToken.route)
+//        }
+//        items.add(
+//            DashboardItem(
+//                "Token",
+//                Icons.Default.Egg,
+//                routes.toList()
+//            )
+//        )
+//
+//    }
     return items
 }
 
@@ -288,7 +291,6 @@ fun DashboardCard(
                 ambientColor = MaterialTheme.colorScheme.onBackground,
                 spotColor = MaterialTheme.colorScheme.onBackground
             )
-//            .dropShadow(shape = RoundedCornerShape(24.dp), shadow =)
             .pointerInput(Unit) {
                 detectTapGestures(
                     onPress = {

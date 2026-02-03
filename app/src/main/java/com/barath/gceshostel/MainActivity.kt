@@ -137,7 +137,7 @@ fun PermissionRequiredScreen(
             )
             Spacer(modifier = Modifier.height(32.dp))
 
-            Button(onClick = onGrantClick) {
+            Button(onClick = onGrantClick) { // TODO remove it looks like not working
                 Text("Allow Notifications")
             }
 
