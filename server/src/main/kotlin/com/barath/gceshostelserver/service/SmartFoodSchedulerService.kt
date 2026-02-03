@@ -68,34 +68,95 @@ class SmartFoodSchedulerService(
     @Scheduled(cron = "0 0 21 * * *")
     fun takeSnapshot() {
         val nextDayDate = LocalDate.now().plusDays(1)
-        logger.info("Taking Snapshot for $nextDayDate")
+        val targetDay = nextDayDate.dayOfWeek
+        logger.info("Taking Snapshot for $nextDayDate ($targetDay)")
 
-        val bfCount = studentDailyStatusRepository.countNextDayBreakfast()
-        val lnCount = studentDailyStatusRepository.countNextDayLunch()
-        val dnCount = studentDailyStatusRepository.countNextDayDinner()
+        // 1. Get Active YES Votes (From Daily Status Table - Verified Only)
+        // Note: The original requirement said 'countNextDayBreakfastByGender' returns Active YES.
+        // We added specific methods for Verified Only to be safe.
+        val bfVerifiedStats = studentDailyStatusRepository.countVerifiedNextDayBreakfastByGender()
+        val lnVerifiedStats = studentDailyStatusRepository.countVerifiedNextDayLunchByGender()
+        val dnVerifiedStats = studentDailyStatusRepository.countVerifiedNextDayDinnerByGender()
 
-        val bfStats = studentDailyStatusRepository.countNextDayBreakfastByGender()
-        val lnStats = studentDailyStatusRepository.countNextDayLunchByGender()
-        val dnStats = studentDailyStatusRepository.countNextDayDinnerByGender()
-        val unverified = studentDailyStatusRepository.countUnverified()
+        // 2. Get Passive Defaults (From Student Table + Weekly Plan)
+        // We select the method based on the target day.
+        val passiveStats = when (targetDay) {
+            DayOfWeek.MONDAY -> studentRepository.countUnverifiedDefaultsMonday()
+            DayOfWeek.TUESDAY -> studentRepository.countUnverifiedDefaultsTuesday()
+            DayOfWeek.WEDNESDAY -> studentRepository.countUnverifiedDefaultsWednesday()
+            DayOfWeek.THURSDAY -> studentRepository.countUnverifiedDefaultsThursday()
+            DayOfWeek.FRIDAY -> studentRepository.countUnverifiedDefaultsFriday()
+            DayOfWeek.SATURDAY -> studentRepository.countUnverifiedDefaultsSaturday()
+            DayOfWeek.SUNDAY -> studentRepository.countUnverifiedDefaultsSunday()
+        }
 
-        fun getCount(stats: List<Array<Any>>, gender: String): Int {
+        // Helper functions to extract data safely
+        // Stats List<Array<Any>>: [Gender, Count]
+        fun getActive(stats: List<Array<Any>>, gender: String): Int {
             return stats.find { it[0].toString().equals(gender, ignoreCase = true) }
                 ?.get(1).toString().toIntOrNull() ?: 0
         }
 
+        // Passive Stats List<Array<Any>>: [Gender, BF, LN, DN, TotalStudents]
+        // colIndex: 1=BF, 2=LN, 3=DN, 4=TotalStudents
+        fun getPassive(gender: String, colIndex: Int): Int {
+            return passiveStats.find { it[0].toString().equals(gender, ignoreCase = true) }
+                ?.get(colIndex).toString().toIntOrNull() ?: 0
+        }
+
+        // 3. Construct Stats
+        // Breakfast
+        val m_bf_ver = getActive(bfVerifiedStats, "MALE")
+        val m_bf_auto = getPassive("MALE", 1)
+        val f_bf_ver = getActive(bfVerifiedStats, "FEMALE")
+        val f_bf_auto = getPassive("FEMALE", 1)
+
+        // Lunch
+        val m_ln_ver = getActive(lnVerifiedStats, "MALE")
+        val m_ln_auto = getPassive("MALE", 2)
+        val f_ln_ver = getActive(lnVerifiedStats, "FEMALE")
+        val f_ln_auto = getPassive("FEMALE", 2)
+
+        // Dinner
+        val m_dn_ver = getActive(dnVerifiedStats, "MALE")
+        val m_dn_auto = getPassive("MALE", 3)
+        val f_dn_ver = getActive(dnVerifiedStats, "FEMALE")
+        val f_dn_auto = getPassive("FEMALE", 3)
+
+        // Total Unverified (Column 4)
+        val total_unverified = getPassive("MALE", 4) + getPassive("FEMALE", 4)
+
         val stats = DailyMessStatsEntity(
             date = nextDayDate,
-            total_bf = bfCount,
-            total_ln = lnCount,
-            total_dn = dnCount,
-            male_bf = getCount(bfStats, "MALE"),
-            female_bf = getCount(bfStats, "FEMALE"),
-            male_ln = getCount(lnStats, "MALE"),
-            female_ln = getCount(lnStats, "FEMALE"),
-            male_dn = getCount(dnStats, "MALE"),
-            female_dn = getCount(dnStats, "FEMALE"),
-            total_unverified = unverified.toInt()
+
+            // Breakfast
+            male_bf_verified = m_bf_ver,
+            male_bf_auto = m_bf_auto,
+            male_bf_total = m_bf_ver + m_bf_auto,
+
+            female_bf_verified = f_bf_ver,
+            female_bf_auto = f_bf_auto,
+            female_bf_total = f_bf_ver + f_bf_auto,
+
+            // Lunch
+            male_ln_verified = m_ln_ver,
+            male_ln_auto = m_ln_auto,
+            male_ln_total = m_ln_ver + m_ln_auto,
+
+            female_ln_verified = f_ln_ver,
+            female_ln_auto = f_ln_auto,
+            female_ln_total = f_ln_ver + f_ln_auto,
+
+            // Dinner
+            male_dn_verified = m_dn_ver,
+            male_dn_auto = m_dn_auto,
+            male_dn_total = m_dn_ver + m_dn_auto,
+
+            female_dn_verified = f_dn_ver,
+            female_dn_auto = f_dn_auto,
+            female_dn_total = f_dn_ver + f_dn_auto,
+
+            total_unverified_students = total_unverified
         )
 
         dailyMessStatsRepository.save(stats)
@@ -103,8 +164,8 @@ class SmartFoodSchedulerService(
         if (tokens.isNotEmpty()) {
             fcmService.sendMulticastNotification(
                 tokens = tokens,
-                title = "Food Count",
-                body = "Student entered count for tomorrow food",
+                title = "Food Count Snapshot",
+                body = "Verified: ${m_bf_ver + f_bf_ver + m_ln_ver + f_ln_ver + m_dn_ver + f_dn_ver} | Auto: ${m_bf_auto + f_bf_auto + m_ln_auto + f_ln_auto + m_dn_auto + f_dn_auto}",
                 data = mapOf("screen" to "viewcount")
             )
         }

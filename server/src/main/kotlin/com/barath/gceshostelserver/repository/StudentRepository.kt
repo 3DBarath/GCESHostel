@@ -25,4 +25,116 @@ interface StudentRepository : JpaRepository<StudentEntity, String> {
     fun findUnverifiedTokens(): List<String>
 
 
+    @Query("""
+        SELECT s.gender, 
+               SUM(CASE WHEN w.mon_bf = true THEN 1 ELSE 0 END),
+               SUM(CASE WHEN w.mon_ln = true THEN 1 ELSE 0 END),
+               SUM(CASE WHEN w.mon_dn = true THEN 1 ELSE 0 END),
+               COUNT(s)
+        FROM StudentEntity s 
+        JOIN WeeklyDietPlanEntity w ON s.id = w.id
+        WHERE s.id NOT IN (
+            SELECT d.student.id FROM StudentDailyStatusEntity d 
+            WHERE d.isVerified = true
+        )
+        GROUP BY s.gender
+    """)
+    fun countUnverifiedDefaultsMonday(): List<Array<Any>>
+
+    @Query("""
+        SELECT s.gender, 
+               SUM(CASE WHEN w.tue_bf = true THEN 1 ELSE 0 END),
+               SUM(CASE WHEN w.tue_ln = true THEN 1 ELSE 0 END),
+               SUM(CASE WHEN w.tue_dn = true THEN 1 ELSE 0 END),
+               COUNT(s)
+        FROM StudentEntity s 
+        JOIN WeeklyDietPlanEntity w ON s.id = w.id
+        WHERE s.id NOT IN (
+            SELECT d.student.id FROM StudentDailyStatusEntity d 
+            WHERE d.isVerified = true
+        )
+        GROUP BY s.gender
+    """)
+    fun countUnverifiedDefaultsTuesday(): List<Array<Any>>
+
+    @Query("""
+        SELECT s.gender, 
+               SUM(CASE WHEN w.wed_bf = true THEN 1 ELSE 0 END),
+               SUM(CASE WHEN w.wed_ln = true THEN 1 ELSE 0 END),
+               SUM(CASE WHEN w.wed_dn = true THEN 1 ELSE 0 END),
+               COUNT(s)
+        FROM StudentEntity s 
+        JOIN WeeklyDietPlanEntity w ON s.id = w.id
+        WHERE s.id NOT IN (
+            SELECT d.student.id FROM StudentDailyStatusEntity d 
+            WHERE d.isVerified = true
+        )
+        GROUP BY s.gender
+    """)
+    fun countUnverifiedDefaultsWednesday(): List<Array<Any>>
+
+    @Query("""
+        SELECT s.gender, 
+               SUM(CASE WHEN w.thu_bf = true THEN 1 ELSE 0 END),
+               SUM(CASE WHEN w.thu_ln = true THEN 1 ELSE 0 END),
+               SUM(CASE WHEN w.thu_dn = true THEN 1 ELSE 0 END),
+               COUNT(s)
+        FROM StudentEntity s 
+        JOIN WeeklyDietPlanEntity w ON s.id = w.id
+        WHERE s.id NOT IN (
+            SELECT d.student.id FROM StudentDailyStatusEntity d 
+            WHERE d.isVerified = true
+        )
+        GROUP BY s.gender
+    """)
+    fun countUnverifiedDefaultsThursday(): List<Array<Any>>
+
+    @Query("""
+        SELECT s.gender, 
+               SUM(CASE WHEN w.fri_bf = true THEN 1 ELSE 0 END),
+               SUM(CASE WHEN w.fri_ln = true THEN 1 ELSE 0 END),
+               SUM(CASE WHEN w.fri_dn = true THEN 1 ELSE 0 END),
+               COUNT(s)
+        FROM StudentEntity s 
+        JOIN WeeklyDietPlanEntity w ON s.id = w.id
+        WHERE s.id NOT IN (
+            SELECT d.student.id FROM StudentDailyStatusEntity d 
+            WHERE d.isVerified = true
+        )
+        GROUP BY s.gender
+    """)
+    fun countUnverifiedDefaultsFriday(): List<Array<Any>>
+
+    @Query("""
+        SELECT s.gender, 
+               SUM(CASE WHEN w.sat_bf = true THEN 1 ELSE 0 END),
+               SUM(CASE WHEN w.sat_ln = true THEN 1 ELSE 0 END),
+               SUM(CASE WHEN w.sat_dn = true THEN 1 ELSE 0 END),
+               COUNT(s)
+        FROM StudentEntity s 
+        JOIN WeeklyDietPlanEntity w ON s.id = w.id
+        WHERE s.id NOT IN (
+            SELECT d.student.id FROM StudentDailyStatusEntity d 
+            WHERE d.isVerified = true
+        )
+        GROUP BY s.gender
+    """)
+    fun countUnverifiedDefaultsSaturday(): List<Array<Any>>
+
+    @Query("""
+        SELECT s.gender, 
+               SUM(CASE WHEN w.sun_bf = true THEN 1 ELSE 0 END),
+               SUM(CASE WHEN w.sun_ln = true THEN 1 ELSE 0 END),
+               SUM(CASE WHEN w.sun_dn = true THEN 1 ELSE 0 END),
+               COUNT(s)
+        FROM StudentEntity s 
+        JOIN WeeklyDietPlanEntity w ON s.id = w.id
+        WHERE s.id NOT IN (
+            SELECT d.student.id FROM StudentDailyStatusEntity d 
+            WHERE d.isVerified = true
+        )
+        GROUP BY s.gender
+    """)
+    fun countUnverifiedDefaultsSunday(): List<Array<Any>>
+
 }

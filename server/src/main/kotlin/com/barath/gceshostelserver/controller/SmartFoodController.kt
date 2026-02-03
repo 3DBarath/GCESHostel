@@ -127,6 +127,12 @@ class SmartFoodController(
         val bfStats = studentDailyStatusRepository.countNextDayBreakfastByGender()
         val lnStats = studentDailyStatusRepository.countNextDayLunchByGender()
         val dnStats = studentDailyStatusRepository.countNextDayDinnerByGender()
+
+        // Verified Stats
+        val bfVerifiedStats = studentDailyStatusRepository.countVerifiedNextDayBreakfastByGender()
+        val lnVerifiedStats = studentDailyStatusRepository.countVerifiedNextDayLunchByGender()
+        val dnVerifiedStats = studentDailyStatusRepository.countVerifiedNextDayDinnerByGender()
+
         val unverified = studentDailyStatusRepository.countUnverified()
 
         fun getCount(stats: List<Array<Any>>, gender: String): Long {
@@ -134,17 +140,49 @@ class SmartFoodController(
                 ?.get(1).toString().toLongOrNull() ?: 0L
         }
 
+        // Totals
+        val m_bf = getCount(bfStats, "MALE")
+        val f_bf = getCount(bfStats, "FEMALE")
+        val m_ln = getCount(lnStats, "MALE")
+        val f_ln = getCount(lnStats, "FEMALE")
+        val m_dn = getCount(dnStats, "MALE")
+        val f_dn = getCount(dnStats, "FEMALE")
+
+        // Verified
+        val m_bf_ver = getCount(bfVerifiedStats, "MALE")
+        val f_bf_ver = getCount(bfVerifiedStats, "FEMALE")
+        val m_ln_ver = getCount(lnVerifiedStats, "MALE")
+        val f_ln_ver = getCount(lnVerifiedStats, "FEMALE")
+        val m_dn_ver = getCount(dnVerifiedStats, "MALE")
+        val f_dn_ver = getCount(dnVerifiedStats, "FEMALE")
+
         return ResponseEntity.ok(
             com.barath.common.dto.DailyMessStatsDto(
                 total_bf = bf,
                 total_ln = ln,
                 total_dn = dn,
-                male_bf = getCount(bfStats, "MALE"),
-                female_bf = getCount(bfStats, "FEMALE"),
-                male_ln = getCount(lnStats, "MALE"),
-                female_ln = getCount(lnStats, "FEMALE"),
-                male_dn = getCount(dnStats, "MALE"),
-                female_dn = getCount(dnStats, "FEMALE"),
+                male_bf = m_bf,
+                female_bf = f_bf,
+                male_ln = m_ln,
+                female_ln = f_ln,
+                male_dn = m_dn,
+                female_dn = f_dn,
+
+                male_bf_verified = m_bf_ver,
+                male_bf_auto = m_bf - m_bf_ver,
+                female_bf_verified = f_bf_ver,
+                female_bf_auto = f_bf - f_bf_ver,
+
+                male_ln_verified = m_ln_ver,
+                male_ln_auto = m_ln - m_ln_ver,
+                female_ln_verified = f_ln_ver,
+                female_ln_auto = f_ln - f_ln_ver,
+
+                male_dn_verified = m_dn_ver,
+                male_dn_auto = m_dn - m_dn_ver,
+                female_dn_verified = f_dn_ver,
+                female_dn_auto = f_dn - f_dn_ver,
+
                 total_unverified = unverified
             )
         )
