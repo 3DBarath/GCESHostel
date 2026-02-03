@@ -9,11 +9,12 @@ import com.barath.gceshostel.domain.repository.AuthRepository
 class AuthRepositoryImpl(private val apiService: ApiService) : AuthRepository {
     override suspend fun login(
         id: String,
-        password: String
+        password: String,
+        fcmToken: String?
     ): Result<User> {
 
         try {
-            val request = LoginRequest(id = id, password = password)
+            val request = LoginRequest(id = id, password = password, fcmToken = fcmToken)
             val response = apiService.login(request = request)
             return if (response.success) {
                 Result.success(response.user!!)

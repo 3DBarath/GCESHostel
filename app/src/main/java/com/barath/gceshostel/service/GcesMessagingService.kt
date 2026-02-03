@@ -44,6 +44,13 @@ class GcesMessagingService : FirebaseMessagingService() {
         super.onMessageReceived(message)
         Log.d("FCM", "Message received: ${message.data}")
 
+        // Check for FORCE_LOGOUT action in data payload
+        val action = message.data["action"]
+        if (action == "FORCE_LOGOUT") {
+            handleForceLogout(message.data["reason"] ?: "Your account has been removed")
+            return
+        }
+
         val title = message.notification?.title ?: message.data["title"] ?: "New Notification"
         val body = message.notification?.body ?: message.data["body"] ?: ""
 
@@ -63,5 +70,39 @@ class GcesMessagingService : FirebaseMessagingService() {
         // Show local notification using NotificationManager
         val screen = message.data["screen"]
         com.barath.gceshostel.utils.NotificationHelper.showNotification(applicationContext, title, body, screen)
+    }
+
+    /**
+     * Handle forced logout when user is deleted by admin
+     * Clears all local data and restarts app at login screen
+     */
+    private fun handleForceLogout(reason: String) {
+        Log.d("FCM", "Handling force logout: $reason")
+        
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                // Clear all session data
+                sessionManager.logout()
+                Log.d("FCM", "Session data cleared successfully")
+                
+                // Show notification about account removal
+                com.barath.gceshostel.utils.NotificationHelper.showNotification(
+                    applicationContext,
+                    "Account Removed",
+                    reason,
+                    "login"
+                )
+                
+                // Navigate to login screen with clear task flags
+                val intent = android.content.Intent(this@GcesMessagingService, com.barath.gceshostel.MainActivity::class.java).apply {
+                    flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK
+                    putExtra("TARGET_SCREEN", "login")
+                }
+                startActivity(intent)
+                
+            } catch (e: Exception) {
+                Log.e("FCM", "Error during force logout", e)
+            }
+        }
     }
 }

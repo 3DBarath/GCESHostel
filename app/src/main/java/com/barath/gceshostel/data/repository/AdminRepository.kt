@@ -1,0 +1,87 @@
+package com.barath.gceshostel.data.repository
+
+import com.barath.common.dto.AddSkeletonUserRequest
+import com.barath.common.dto.CompleteProfileRequest
+import com.barath.common.dto.ManagedStudentsResponse
+import com.barath.gceshostel.data.api.AdminApi
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * Repository for admin/class representative user management operations
+ */
+@Singleton
+class AdminRepository @Inject constructor(
+    private val adminApi: AdminApi
+) {
+
+    suspend fun getMyStudents(userId: String): Result<ManagedStudentsResponse> {
+        return try {
+            val response = adminApi.getMyStudents(userId)
+            if (response.success && response.data != null) {
+                Result.success(response.data!!)
+            } else {
+                Result.failure(Exception(response.message ?: "Failed to fetch students"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun addSkeletonUser(headUserId: String, regno: String): Result<String> {
+        return try {
+            val response = adminApi.addSkeletonUser(
+                headUserId = headUserId,
+                request = AddSkeletonUserRequest(regno = regno)
+            )
+            if (response.success) {
+                Result.success(response.message ?: "Student added successfully")
+            } else {
+                Result.failure(Exception(response.message ?: "Failed to add student"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun removeStudent(headUserId: String, regno: String): Result<String> {
+        return try {
+            val response = adminApi.removeStudent(regno, headUserId) // Fixed: regno first
+            if (response.success) {
+                Result.success(response.message ?: "Student removed successfully")
+            } else {
+                Result.failure(Exception(response.message ?: "Failed to remove student"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun completeProfile(userId: String, name: String): Result<String> {
+        return try {
+            val response = adminApi.completeProfile(
+                CompleteProfileRequest(userId = userId, name = name)
+            )
+            if (response.success) {
+                Result.success(response.message ?: "Profile completed")
+            } else {
+                Result.failure(Exception(response.message ?: "Failed to complete profile"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun getProfileStatus(userId: String): Result<Boolean> {
+        return try {
+            val response = adminApi.getProfileStatus(userId)
+            if (response.success && response.data != null) {
+                Result.success(response.data!!)
+            } else {
+                Result.failure(Exception(response.message ?: "Failed to get profile status"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+}

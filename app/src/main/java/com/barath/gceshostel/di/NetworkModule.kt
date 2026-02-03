@@ -1,5 +1,6 @@
 package com.barath.gceshostel.di
 
+import com.barath.gceshostel.data.api.AdminApi
 import com.barath.gceshostel.data.cloud.ApiService
 import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
 import dagger.Module
@@ -20,8 +21,8 @@ object NetworkModule {
     fun provideRetrofit(): Retrofit {
 //        val baseUrl = "http://10.0.2.2:8080/"
 //        val baseUrl = "http://10.183.37.14:8080/"
-        val baseUrl = "http://127.0.0.1:8080/"
-//        val baseUrl = "https://gcesjar.onrender.com/"
+//        val baseUrl = "http://127.0.0.1:8080/"
+        val baseUrl = "https://gcesjar.onrender.com/"
         val contentType = "application/json".toMediaType()
         val json = Json {
             ignoreUnknownKeys = true
@@ -45,5 +46,11 @@ object NetworkModule {
     @Provides
     fun provideApiService(retrofit: Retrofit): ApiService {
         return retrofit.create(ApiService::class.java)
+    }
+
+    @Singleton
+    @Provides
+    fun provideAdminApi(retrofit: Retrofit): AdminApi {
+        return retrofit.create(AdminApi::class.java)
     }
 }

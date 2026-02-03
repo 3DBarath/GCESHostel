@@ -25,7 +25,10 @@ import com.barath.common.data.User
 import com.barath.gceshostel.ui.viewmodel.ProfileViewmodel
 
 @Composable
-fun ProfileRoute(onShowToast: (String) -> Unit) {
+fun ProfileRoute(
+    onShowToast: (String) -> Unit,
+    onNavigateToManageUsers: (String) -> Unit = {}
+) {
     val viewModel = hiltViewModel<ProfileViewmodel>()
     val userUiState by viewModel.userUiState.collectAsStateWithLifecycle()
 
@@ -37,7 +40,8 @@ fun ProfileRoute(onShowToast: (String) -> Unit) {
         ProfileScreen(
             user = userUiState.user!!,
             onShowToast = onShowToast,
-            onLogout = viewModel::onLogout
+            onLogout = viewModel::onLogout,
+            onNavigateToManageUsers = onNavigateToManageUsers
         )
     } else {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -47,7 +51,12 @@ fun ProfileRoute(onShowToast: (String) -> Unit) {
 }
 
 @Composable
-fun ProfileScreen(user: User, onLogout: () -> Unit, onShowToast: (String) -> Unit) {
+fun ProfileScreen(
+    user: User,
+    onLogout: () -> Unit,
+    onShowToast: (String) -> Unit,
+    onNavigateToManageUsers: (String) -> Unit = {}
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -102,6 +111,25 @@ fun ProfileScreen(user: User, onLogout: () -> Unit, onShowToast: (String) -> Uni
         Spacer(modifier = Modifier.weight(1f))
 
         // Actions
+        // Show Manage Users button for HEAD_DEPT and higher
+        if (user is Student && user.admin_level != AdminLevel.NONE) {
+            Button(
+                onClick = { onNavigateToManageUsers(user.id) },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            ) {
+                Icon(Icons.Default.VerifiedUser, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Manage Class", style = MaterialTheme.typography.labelLarge)
+            }
+            
+            Spacer(Modifier.height(12.dp))
+        }
+
         Button(
             onClick = {
                 onLogout()

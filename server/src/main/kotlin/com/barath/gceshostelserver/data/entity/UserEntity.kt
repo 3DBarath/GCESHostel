@@ -20,9 +20,11 @@ import jakarta.persistence.*
 @Inheritance(strategy = InheritanceType.JOINED)
 abstract class UserEntity(
     @Id val id: String,
-    val name: String,
+    var name: String,  // Changed to var to allow profile completion
     @Column(name = "fcm_token")
-    var fcmToken: String? = null
+    var fcmToken: String? = null,
+    @Column(name = "is_profile_complete")
+    var isProfileComplete: Boolean = true  // Default true for existing users, false for skeleton users
 )
 
 @Entity
@@ -31,11 +33,13 @@ abstract class UserEntity(
 open class StudentEntity(
     id: String,
     name: String,
+    var password: String,  // Added for authentication
     val dept: String,
     val year: Int,
     val gender: String,
     var attendance: Boolean = true,
     val admin_level: String,
+    isProfileComplete: Boolean = true,  // Pass through to parent
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(
         name = "student_active_tokens",
@@ -48,7 +52,7 @@ open class StudentEntity(
     @CollectionTable(name = "student_permanent_subscriptions", joinColumns = [JoinColumn(name = "student_id")])
     @Column(name = "token_key")
     var permanentTokens: MutableSet<String> = mutableSetOf()
-) : UserEntity(id, name)
+) : UserEntity(id, name, isProfileComplete = isProfileComplete)
 
 
 @Entity

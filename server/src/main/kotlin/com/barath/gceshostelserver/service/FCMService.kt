@@ -80,6 +80,41 @@ class FCMService(
         }
     }
 
+    /**
+     * Send data-only notification (no visible notification, only data payload)
+     * Used for triggering actions like forced logout
+     */
+    fun sendDataNotification(targetUserId: String, data: Map<String, String>) {
+        if (firebaseApp == null) {
+            logger.warn("Firebase not initialized. Skipping data notification")
+            return
+        }
+
+        val user = userRepository.getOrThrow(targetUserId, "User")
+        val token = user.fcmToken ?: run {
+            logger.warn("No FCM token for user $targetUserId")
+            return
+        }
+
+        val message = Message.builder()
+            .setToken(token)
+            .putAllData(data)
+            .setAndroidConfig(
+                com.google.firebase.messaging.AndroidConfig.builder()
+                    .setPriority(com.google.firebase.messaging.AndroidConfig.Priority.HIGH)
+                    .build()
+            )
+            .build()
+
+        try {
+            val response = FirebaseMessaging.getInstance().send(message)
+            logger.info("Successfully sent data notification: $response")
+        } catch (e: Exception) {
+            logger.error("Error sending data notification", e)
+            throw e
+        }
+    }
+
 
     fun sendMulticastNotification(
         tokens: List<String>,

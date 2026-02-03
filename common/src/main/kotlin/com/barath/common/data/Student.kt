@@ -43,7 +43,8 @@ data class Student(
     val admin_level: AdminLevel = AdminLevel.NONE,
 
     val active_tokens: List<String> = emptyList(),
-    val permanent_tokens: List<String> = emptyList()
+    val permanent_tokens: List<String> = emptyList(),
+    val isProfileComplete: Boolean = true // For first-login name completion
 ) : User() {
     override val permission: UserPermission = when (admin_level) {
         AdminLevel.NONE -> baseStudentPermission

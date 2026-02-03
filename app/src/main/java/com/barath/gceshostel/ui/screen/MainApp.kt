@@ -33,6 +33,7 @@ import com.barath.common.data.User
 import com.barath.gceshostel.NavGraph
 import com.barath.gceshostel.R
 import com.barath.gceshostel.Screen
+import com.barath.gceshostel.ui.components.CompleteProfileDialog
 import com.barath.gceshostel.ui.viewmodel.MainViewModel
 
 val LocalInnerPadding = compositionLocalOf { PaddingValues(0.dp) }
@@ -57,6 +58,15 @@ fun MainApp(deepLinkDestination: String? = null) {
     val onBack: () -> Unit = remember(navController) {
         {
             navController.navigateUp()
+        }
+    }
+    
+    // Check if user needs to complete profile
+    var showProfileDialog by remember { mutableStateOf(false) }
+    LaunchedEffect(user) {
+        val currentUser = user
+        if (currentUser is Student && currentUser.isProfileComplete == false) {
+            showProfileDialog = true
         }
     }
     
@@ -100,6 +110,18 @@ fun MainApp(deepLinkDestination: String? = null) {
                 Modifier.fillMaxSize(0.45f)
             )
         }
+    }
+    
+    // Show profile completion dia log if needed
+    val currentUser = user
+    if (showProfileDialog && currentUser is Student) {
+        CompleteProfileDialog(
+            userId = currentUser.id,
+            onComplete = {
+                // Dialog will close automatically, user Flow will update
+                showProfileDialog = false
+            }
+        )
     }
 }
 

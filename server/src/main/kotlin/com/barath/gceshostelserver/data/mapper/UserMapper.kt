@@ -17,7 +17,8 @@ fun UserEntity.toDomain(): User {
             gender = Gender.valueOf(this.gender),
             admin_level = AdminLevel.valueOf(this.admin_level),
             active_tokens = this.activeTokens.map { it.id.toString() },
-            permanent_tokens = this.permanentTokens.toList()
+            permanent_tokens = this.permanentTokens.toList(),
+            isProfileComplete = this.isProfileComplete
         )
 
         is StaffEntity -> Staff(
@@ -40,7 +41,8 @@ fun StudentEntity.toDomain(): Student {
         gender = Gender.valueOf(this.gender),
         admin_level = AdminLevel.valueOf(this.admin_level),
         active_tokens = this.activeTokens.map { it.tokenName },
-        permanent_tokens = this.permanentTokens.toList()
+        permanent_tokens = this.permanentTokens.toList(),
+        isProfileComplete = this.isProfileComplete
     )
 }
 
@@ -49,6 +51,7 @@ fun User.toEntity(): UserEntity {
         is Student -> StudentEntity(
             id = this.id,
             name = this.name,
+            password = "",  // Password not stored in domain model, only used during creation
             dept = this.dept,
             year = this.year,
             gender = this.gender.name,

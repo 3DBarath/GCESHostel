@@ -1,0 +1,150 @@
+package com.barath.gceshostel.ui.components
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.barath.gceshostel.data.repository.AdminRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+@HiltViewModel
+class CompleteProfileViewModel @Inject constructor(
+    private val adminRepository: AdminRepository
+) : ViewModel() {
+    private val _isLoading = MutableStateFlow(false)
+    val isLoading: StateFlow<Boolean> = _isLoading
+
+    fun completeProfile(userId: String, name: String, onSuccess: () -> Unit, onError: (String) -> Unit) {
+        viewModelScope.launch {
+            _isLoading.value = true
+            adminRepository.completeProfile(userId, name)
+                .onSuccess {
+                    onSuccess()
+                }
+                .onFailure {
+                    onError(it.message ?: "Failed to update profile")
+                }
+            _isLoading.value = false
+        }
+    }
+}
+
+/**
+ * Non-dismissible dialog shown on first login for skeleton users to enter their name
+ */
+@Composable
+fun CompleteProfileDialog(
+    userId: String,
+    onComplete: () -> Unit,
+    viewModel: CompleteProfileViewModel = hiltViewModel()
+) {
+    var nameInput by remember { mutableStateOf("") }
+    var showError by remember { mutableStateOf(false) }
+    val isLoading by viewModel.isLoading.collectAsState()
+
+    Dialog(
+        onDismissRequest = { /* Non-dismissible */ },
+        properties = DialogProperties(
+            dismissOnBackPress = false,
+            dismissOnClickOutside = false
+        )
+    ) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surface
+            ),
+            elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Text(
+                    "Welcome!",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+
+                Text(
+                    "Please enter your full name to complete your profile and continue.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Spacer(Modifier.height(8.dp))
+
+                OutlinedTextField(
+                    value = nameInput,
+                    onValueChange = {
+                        nameInput = it
+                        showError = false
+                    },
+                    label = { Text("Full Name") },
+                    placeholder = { Text("Enter your full name") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    enabled = !isLoading,
+                    isError = showError,
+                    supportingText = if (showError) {
+                        { Text("Name cannot be empty", color = MaterialTheme.colorScheme.error) }
+                    } else null
+                )
+
+                Button(
+                    onClick = {
+                        val trimmedName = nameInput.trim()
+                        if (trimmedName.isNotBlank()) {
+                            viewModel.completeProfile(
+                                userId = userId,
+                                name = trimmedName,
+                                onSuccess = onComplete,
+                                onError = { showError = true }
+                            )
+                        } else {
+                            showError = true
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !isLoading,
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    if (isLoading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            color = MaterialTheme.colorScheme.onPrimary
+                        )
+                    } else {
+                        Text("Continue", style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+
+                Text(
+                    "You cannot dismiss this dialog until you complete your profile.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                )
+            }
+        }
+    }
+}

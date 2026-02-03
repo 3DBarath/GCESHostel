@@ -8,7 +8,7 @@ class LoginUseCase @Inject constructor(
     private val authRepository: AuthRepository,
     private val sessionManager: SessionManager
 ) {
-    suspend operator fun invoke(id: String, password: String): Result<String> {
+    suspend operator fun invoke(id: String, password: String, fcmToken: String?): Result<String> {
         if (id.isEmpty()) {
             return Result.failure(IllegalArgumentException("Please Enter RollNo"))
         }
@@ -16,7 +16,7 @@ class LoginUseCase @Inject constructor(
         if (password.isEmpty()) {
             return Result.failure(IllegalArgumentException("Please Enter Password"))
         }
-        val response = authRepository.login(id = id, password = password)
+        val response = authRepository.login(id = id, password = password, fcmToken = fcmToken)
         response.onSuccess { user ->
             sessionManager.saveUser(user)
             return Result.success("Login Successful")

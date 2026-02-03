@@ -53,7 +53,25 @@ class LoginViewModel @Inject constructor(
     fun onLoginClick() {
         viewModelScope.launch {
             _state.update { it.copy(isLoading = true, message = null) }
-            val result = loginUseCase(_state.value.rollNo, _state.value.password)
+            
+            // Fetch FCM Token
+            var fcmToken: String? = null
+            try {
+                com.google.firebase.messaging.FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
+                    fcmToken = token
+                    performLogin(fcmToken)  
+                }.addOnFailureListener {
+                    performLogin(null)
+                }
+            } catch (e: Exception) {
+               performLogin(null)
+            }
+        }
+    }
+
+    private fun performLogin(fcmToken: String?) {
+        viewModelScope.launch {
+            val result = loginUseCase(_state.value.rollNo, _state.value.password, fcmToken)
             result.onSuccess { message ->
                 onShowToast(message = message)
                 com.barath.gceshostel.utils.NotificationHelper.subscribeToTopic("announcements_all")

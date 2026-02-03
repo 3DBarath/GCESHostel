@@ -41,6 +41,10 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
 
     data object ViewCount : Screen("viewcount", "View Count", icon = Icons.Default.Timeline)
 
+    data object ManageUsers : Screen("manage_users/{userId}", "Manage Users") {
+        fun createRoute(userId: String) = "manage_users/$userId"
+    }
+
 
     // TODO FUTURE
 //    data object Complaint : Screen("complaint", "Complaint")
@@ -69,7 +73,8 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
                 Error,
                 MultiView,
                 Count,
-                ViewCount
+                ViewCount,
+                ManageUsers
                 // TODO FUTURE RELEASE
 //                Token,
 //                ViewToken,
@@ -119,7 +124,10 @@ fun NavGraph(
         }
         composable(Screen.Profile.route) {
             ProfileRoute(
-                onShowToast = onShowToast
+                onShowToast = onShowToast,
+                onNavigateToManageUsers = { userId ->
+                    navController.navigate(Screen.ManageUsers.createRoute(userId))
+                }
             )
         }
         composable(Screen.Review.route) {
@@ -152,6 +160,17 @@ fun NavGraph(
         }
         composable(Screen.ViewCount.route) {
             ViewCountRoute()
+        }
+        composable(
+            Screen.ManageUsers.route,
+            arguments = listOf(navArgument("userId") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val userId = backStackEntry.arguments?.getString("userId") ?: ""
+            ManageUsersScreen(
+                userId = userId,
+                onNavigateBack = { navController.popBackStack() },
+                onShowToast = onShowToast
+            )
         }
         //TODO FUTURE RELEASE
 //        composable(Screen.Complaint.route) {
