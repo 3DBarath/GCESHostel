@@ -11,13 +11,13 @@ class AuthRepositoryImpl(private val apiService: ApiService) : AuthRepository {
         id: String,
         password: String,
         fcmToken: String?
-    ): Result<User> {
+    ): Result<Pair<User, String?>> {
 
         try {
             val request = LoginRequest(id = id, password = password, fcmToken = fcmToken)
             val response = apiService.login(request = request)
             return if (response.success) {
-                Result.success(response.user!!)
+                Result.success(Pair(response.user!!, response.token))
             } else {
                 Result.failure(IllegalArgumentException(response.message ?: "Failed bro"))
             }

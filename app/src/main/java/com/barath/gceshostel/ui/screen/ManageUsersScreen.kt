@@ -34,12 +34,10 @@ fun ManageUsersScreen(
     var regnoInput by remember { mutableStateOf("") }
     var showDeleteDialog by remember { mutableStateOf<String?>(null) }
 
-    // Load students on first composition
     LaunchedEffect(userId) {
         viewModel.loadStudents(userId)
     }
 
-    // Show success/error messages
     LaunchedEffect(uiState.successMessage) {
         uiState.successMessage?.let {
             onShowToast(it)
@@ -86,7 +84,6 @@ fun ManageUsersScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Add Student Input
             Card(
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.primaryContainer
@@ -128,7 +125,6 @@ fun ManageUsersScreen(
                 }
             }
 
-            // Student List Header
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -144,7 +140,6 @@ fun ManageUsersScreen(
                 }
             }
 
-            // Student List
             if (uiState.students.isEmpty() && !uiState.isLoading) {
                 Box(
                     modifier = Modifier
@@ -178,7 +173,6 @@ fun ManageUsersScreen(
         }
     }
 
-    // Delete Confirmation Dialog
     showDeleteDialog?.let { regno ->
         AlertDialog(
             onDismissRequest = { showDeleteDialog = null },
@@ -231,7 +225,6 @@ private fun StudentItem(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.weight(1f)
             ) {
-                // Icon
                 Box(
                     modifier = Modifier
                         .size(40.dp)
@@ -249,7 +242,6 @@ private fun StudentItem(
                     )
                 }
 
-                // Student Info
                 Column {
                     Text(
                         student.id,

@@ -20,10 +20,17 @@ data class UserPermission(
     val tokenCap: TokenCap = TokenCap(),
     val menuPermission: MenuCap = MenuCap(),
     val countPermission: CountCapabilities = CountCapabilities(),
+    val userCapabilities: UserCapabilities = UserCapabilities()
 )
 
 @Serializable
 data class MenuCap(
+    val canView: Boolean = false,
+    val canEdit: Boolean = false
+)
+
+@Serializable
+data class UserCapabilities(
     val canView: Boolean = false,
     val canEdit: Boolean = false
 )

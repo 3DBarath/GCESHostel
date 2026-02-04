@@ -28,7 +28,8 @@ val baseStudentPermission = UserPermission(
     attendanceCap = AttendanceCap(canPost = true, viewLevel = AttendanceLevel.NONE),
     tokenCap = TokenCap(canPost = true),
     menuPermission = MenuCap(canView = true),
-    countPermission = CountCapabilities(canEnter = true)
+    countPermission = CountCapabilities(canEnter = true),
+    userCapabilities = UserCapabilities(canView = true)
 )
 
 @Serializable
@@ -44,7 +45,7 @@ data class Student(
 
     val active_tokens: List<String> = emptyList(),
     val permanent_tokens: List<String> = emptyList(),
-    val isProfileComplete: Boolean = true // For first-login name completion
+    val isProfileComplete: Boolean = false
 ) : User() {
     override val permission: UserPermission = when (admin_level) {
         AdminLevel.NONE -> baseStudentPermission
@@ -63,7 +64,8 @@ data class Student(
             ), tokenCap = baseStudentPermission.tokenCap.copy(canView = true),
             attendanceCap = baseStudentPermission.attendanceCap.copy(viewLevel = AttendanceLevel.FULL),
             menuPermission = baseStudentPermission.menuPermission.copy(canEdit = admin_level == AdminLevel.HEAD),
-            countPermission = baseStudentPermission.countPermission.copy(canView = true)
+            countPermission = baseStudentPermission.countPermission.copy(canView = true),
+            userCapabilities = baseStudentPermission.userCapabilities.copy(canEdit = true)
         )
     }
 }

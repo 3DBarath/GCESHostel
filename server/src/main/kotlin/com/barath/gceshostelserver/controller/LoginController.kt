@@ -12,7 +12,8 @@ import org.springframework.web.bind.annotation.*
 @RequestMapping("/api")
 class LoginController(
     private val repository: UserRepository,
-    private val passwordEncoder: PasswordEncoder
+    private val passwordEncoder: PasswordEncoder,
+    private val jwtUtils: com.barath.gceshostelserver.security.JwtUtils
 ) {
 
     @PostMapping("/login")
@@ -27,7 +28,11 @@ class LoginController(
                         userEntity.fcmToken = loginRequest.fcmToken
                         repository.save(userEntity)
                     }
-                    ResponseEntity.ok(AuthResponse(success = true, user = userEntity.toDomain()))
+                    
+                    // Generate JWT Token
+                    val token = jwtUtils.generateToken(userEntity.id, userEntity.admin_level)
+                    
+                    ResponseEntity.ok(AuthResponse(success = true, user = userEntity.toDomain(), token = token))
                 } else {
                     ResponseEntity.ok(AuthResponse(message = "Incorrect Password"))
                 }

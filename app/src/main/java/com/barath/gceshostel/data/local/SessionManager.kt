@@ -21,10 +21,22 @@ class SessionManager @Inject constructor(private val dataStore: DataStore<Prefer
 
     private val IS_LOGGED = booleanPreferencesKey("islogged")
     private val USER_DATA = stringPreferencesKey("user_data")
+    private val JWT_TOKEN = stringPreferencesKey("jwt_token")
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
         classDiscriminator = "type"
+    }
+
+    suspend fun saveToken(token: String) {
+        dataStore.edit {
+            it[JWT_TOKEN] = token
+        }
+    }
+    
+    suspend fun getToken(): String? {
+        val prefs = dataStore.data.firstOrNull() ?: return null
+        return prefs[JWT_TOKEN]
     }
 
     suspend fun saveUser(user: User) {

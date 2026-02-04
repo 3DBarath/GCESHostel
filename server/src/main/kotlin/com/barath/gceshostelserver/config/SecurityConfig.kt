@@ -1,5 +1,6 @@
 package com.barath.gceshostelserver.config
 
+import com.barath.gceshostelserver.security.JwtAuthenticationFilter
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
@@ -14,7 +15,9 @@ import org.springframework.security.web.SecurityFilterChain
  */
 @Configuration
 @EnableWebSecurity
-class SecurityConfig {
+class SecurityConfig(
+    private val jwtFilter: JwtAuthenticationFilter
+) {
 
     @Bean
     fun passwordEncoder(): PasswordEncoder {
@@ -26,8 +29,25 @@ class SecurityConfig {
      */
     @Bean
     fun securityFilterChain(http: HttpSecurity): SecurityFilterChain {
-        http.csrf { it.disable() }
-            .authorizeHttpRequests { it.anyRequest().permitAll() }
+        http
+            .csrf { it.disable() }
+            .sessionManagement { it.sessionCreationPolicy(org.springframework.security.config.http.SessionCreationPolicy.STATELESS) }
+            .authorizeHttpRequests { auth ->
+                // 1. PUBLIC ENDPOINTS
+                auth.requestMatchers("/api/login", "/api/register", "/api/user/fcm-token", "/api/debug/notify/1")
+                    .permitAll()
+
+                // 2. ADMIN ONLY
+                auth.requestMatchers("/api/admin/**").hasAnyAuthority("HEAD", "HEAD_DEPT", "MR")
+
+                // 3. AUTHENTICATED USERS
+                auth.anyRequest().authenticated()
+            }
+            .addFilterBefore(
+                jwtFilter,
+                org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter::class.java
+            )
+
         return http.build()
     }
 }

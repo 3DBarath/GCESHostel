@@ -18,11 +18,11 @@ object NetworkModule {
 
     @Singleton
     @Provides
-    fun provideRetrofit(): Retrofit {
+    fun provideRetrofit(authInterceptor: com.barath.gceshostel.data.cloud.AuthInterceptor): Retrofit {
 //        val baseUrl = "http://10.0.2.2:8080/"
 //        val baseUrl = "http://10.183.37.14:8080/"
-//        val baseUrl = "http://127.0.0.1:8080/"
-        val baseUrl = "https://gcesjar.onrender.com/"
+        val baseUrl = "http://127.0.0.1:8080/"
+//        val baseUrl = "https://gcesjar.onrender.com/"
         val contentType = "application/json".toMediaType()
         val json = Json {
             ignoreUnknownKeys = true
@@ -30,6 +30,7 @@ object NetworkModule {
         }
 
         val client = okhttp3.OkHttpClient.Builder()
+            .addInterceptor(authInterceptor)
             .connectTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
             .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
             .writeTimeout(30, java.util.concurrent.TimeUnit.SECONDS)

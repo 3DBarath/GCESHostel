@@ -17,12 +17,17 @@ class LoginUseCase @Inject constructor(
             return Result.failure(IllegalArgumentException("Please Enter Password"))
         }
         val response = authRepository.login(id = id, password = password, fcmToken = fcmToken)
-        response.onSuccess { user ->
+        response.onSuccess { data ->
+            val user = data.first
+            val token = data.second
             sessionManager.saveUser(user)
+            if (token != null) {
+                sessionManager.saveToken(token)
+            }
             return Result.success("Login Successful")
         }.onFailure { throwable ->
-            return Result.failure(throwable)
+            return Result.failure<String>(throwable)
         }
-        return Result.failure(IllegalArgumentException("Unknown error"))
+        return Result.failure<String>(IllegalArgumentException("Unknown error"))
     }
 }

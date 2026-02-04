@@ -110,9 +110,7 @@ fun ProfileScreen(
 
         Spacer(modifier = Modifier.weight(1f))
 
-        // Actions
-        // Show Manage Users button for HEAD_DEPT and higher
-        if (user is Student && user.admin_level != AdminLevel.NONE) {
+        if (user.permission.userCapabilities.canEdit) {
             Button(
                 onClick = { onNavigateToManageUsers(user.id) },
                 modifier = Modifier.fillMaxWidth(),
@@ -126,7 +124,7 @@ fun ProfileScreen(
                 Spacer(Modifier.width(8.dp))
                 Text("Manage Class", style = MaterialTheme.typography.labelLarge)
             }
-            
+
             Spacer(Modifier.height(12.dp))
         }
 
