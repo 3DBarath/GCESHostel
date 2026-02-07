@@ -13,7 +13,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -65,6 +64,7 @@ fun ViewStatusRoute(
                     error = uiState.attendanceError,
                     onRetry = { viewModel.loadAttendanceData(onShowToast) }
                 )
+
                 1 -> FoodCountTabContent(
                     stats = uiState.countStats,
                     isLoading = uiState.countLoading,
@@ -98,10 +98,11 @@ fun AttendanceTabContent(
                     Button(onClick = onRetry) { Text("Retry") }
                 }
             }
+
             else -> {
                 var selectedGender by remember { mutableStateOf("Both") }
                 val options = listOf("Male", "Female", "Both")
-                
+
                 val filteredData = remember(attendanceData, selectedGender) {
                     if (selectedGender == "Both") {
                         attendanceData
@@ -109,7 +110,7 @@ fun AttendanceTabContent(
                         attendanceData.filter { it.gender.equals(selectedGender, ignoreCase = true) }
                     }
                 }
-                
+
                 val stats = remember(filteredData) {
                     object {
                         val total = filteredData.sumOf { it.totalDeptWise }
@@ -119,7 +120,7 @@ fun AttendanceTabContent(
                             .mapValues { ye -> ye.value.associate { it.dept to it.totalDeptWise } }
                     }
                 }
-                
+
                 Column(modifier = Modifier.fillMaxSize()) {
                     // Gender Filter
                     SingleChoiceSegmentedButtonRow(
@@ -195,6 +196,7 @@ fun FoodCountTabContent(
                     Button(onClick = onRetry) { Text("Retry") }
                 }
             }
+
             stats != null -> StatsContent(stats)
             else -> Text("No data available")
         }
@@ -316,8 +318,16 @@ fun StatsCard(
                     )
                 }
                 Column(horizontalAlignment = Alignment.End) {
-                    Text("$mVer Verified", style = MaterialTheme.typography.labelMedium, color = Color(0xFF4CAF50))
-                    Text("$mAuto Auto", style = MaterialTheme.typography.labelMedium, color = Color(0xFFFF9800))
+                    Text(
+                        "$mVer Verified",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        "$mAuto Auto",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.tertiary
+                    )
                 }
             }
 
@@ -334,8 +344,16 @@ fun StatsCard(
                     )
                 }
                 Column(horizontalAlignment = Alignment.End) {
-                    Text("$fVer Verified", style = MaterialTheme.typography.labelMedium, color = Color(0xFF4CAF50))
-                    Text("$fAuto Auto", style = MaterialTheme.typography.labelMedium, color = Color(0xFFFF9800))
+                    Text(
+                        "$fVer Verified",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        "$fAuto Auto",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.tertiary
+                    )
                 }
             }
         }

@@ -57,11 +57,13 @@ fun ProfileScreen(
     onShowToast: (String) -> Unit,
     onNavigateToManageUsers: (String) -> Unit = {}
 ) {
+    val padding = LocalInnerPadding.current
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .padding(bottom = LocalInnerPadding.current.calculateBottomPadding())
+            .padding(bottom = padding.calculateBottomPadding())
+            .padding(top = padding.calculateTopPadding())
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(24.dp)

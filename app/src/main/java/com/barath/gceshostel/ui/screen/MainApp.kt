@@ -152,7 +152,7 @@ fun AppBottomBar(isVisible: Boolean, currentRoute: String, user: User?, onNav: (
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = MaterialTheme.colorScheme.tertiary,
                             selectedTextColor = MaterialTheme.colorScheme.tertiary,
-                            indicatorColor = Color.White.copy(alpha = 0f)
+                            indicatorColor = Color.Transparent
                         )
                     )
                 }

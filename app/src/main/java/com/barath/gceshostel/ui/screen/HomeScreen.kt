@@ -22,7 +22,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -110,8 +109,8 @@ fun AddReviewCard(stats: DailyReviewStats?, onNav: (List<String>) -> Unit) {
                 elevation = 8.dp,
                 shape = RoundedCornerShape(24.dp),
                 clip = true,
-                ambientColor = MaterialTheme.colorScheme.onBackground,
-                spotColor = MaterialTheme.colorScheme.onBackground
+                ambientColor = MaterialTheme.colorScheme.outline,
+                spotColor = MaterialTheme.colorScheme.outline
             ),
         colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
         shape = RoundedCornerShape(24.dp),
@@ -185,23 +184,13 @@ fun Review(value: Float) {
     Row {
         repeat(value.toInt()) {
             Icon(
-                Icons.Default.Star, contentDescription = "", tint = Color(
-                    red = 255,
-                    green = 193,
-                    blue = 7,
-                    alpha = 255
-                )
+                Icons.Default.Star, contentDescription = "", tint = MaterialTheme.colorScheme.tertiary
             )
         }
         var valu = value.toInt()
         while (valu < 5) {
             Icon(
-                Icons.Default.Star, contentDescription = "", tint = Color(
-                    red = 154,
-                    green = 154,
-                    blue = 151,
-                    alpha = 255
-                )
+                Icons.Default.Star, contentDescription = "", tint = MaterialTheme.colorScheme.outline
             )
             valu += 1
         }
@@ -289,8 +278,8 @@ fun DashboardCard(
                 elevation = 6.dp,
                 shape = RoundedCornerShape(24.dp),
                 clip = true,
-                ambientColor = MaterialTheme.colorScheme.onBackground,
-                spotColor = MaterialTheme.colorScheme.onBackground
+                ambientColor = MaterialTheme.colorScheme.outline,
+                spotColor = MaterialTheme.colorScheme.outline
             )
             .pointerInput(Unit) {
                 detectTapGestures(

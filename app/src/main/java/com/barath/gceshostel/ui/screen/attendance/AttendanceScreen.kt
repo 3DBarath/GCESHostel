@@ -20,7 +20,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -68,7 +67,7 @@ fun AttendanceScreen(
 ) {
     Scaffold(
         topBar = NavBackTopBar("Attendance", onNavBack = LocalOnBack.current)
-    ) { padding->
+    ) { padding ->
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
@@ -97,8 +96,8 @@ fun AttendanceScreen(
 @Composable
 fun Header(isPresent: Boolean) {
     val color by animateColorAsState(
-        if (isPresent) Color(0xFF4CAF50)
-        else Color(0xFFD85B5B)
+        if (isPresent) MaterialTheme.colorScheme.primary
+        else MaterialTheme.colorScheme.error
     )
     val icon = if (isPresent) Icons.Default.Apartment else Icons.Default.Home
     val text = if (isPresent) "YOU ARE AT HOSTEL" else "YOU ARE AT HOME"
@@ -128,10 +127,10 @@ fun SwipeToToggle(isPresent: Boolean, isLoading: Boolean, onToggle: (Boolean) ->
         offsetX = if (isPresent) endX else 0f
     }
     val trackColor by animateColorAsState(
-        if (isPresent) Color(0xFFE8F5E9) else Color(0xFFFFEBEE)
+        if (isPresent) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer
     )
     val thumbColor by animateColorAsState(
-        if (isPresent) Color(0xFF2E7D32) else Color(0xFFD32F2F)
+        if (isPresent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
     )
 
     Box(
@@ -176,15 +175,23 @@ fun SwipeToToggle(isPresent: Boolean, isLoading: Boolean, onToggle: (Boolean) ->
             AnimatedContent(isPresent) { checked ->
                 if (isLoading) {
                     CircularProgressIndicator(
-                        color = Color.White,
+                        color = MaterialTheme.colorScheme.onPrimary,
                         strokeWidth = 3.dp,
                         modifier = Modifier.size(32.dp)
                     )
                 } else {
                     if (checked) {
-                        Icon(Icons.Default.KeyboardDoubleArrowLeft, contentDescription = "", tint = Color.White)
+                        Icon(
+                            Icons.Default.KeyboardDoubleArrowLeft,
+                            contentDescription = "",
+                            tint = MaterialTheme.colorScheme.onPrimary
+                        )
                     } else {
-                        Icon(Icons.Default.KeyboardDoubleArrowRight, contentDescription = "", tint = Color.White)
+                        Icon(
+                            Icons.Default.KeyboardDoubleArrowRight,
+                            contentDescription = "",
+                            tint = MaterialTheme.colorScheme.onError
+                        )
 
                     }
                 }

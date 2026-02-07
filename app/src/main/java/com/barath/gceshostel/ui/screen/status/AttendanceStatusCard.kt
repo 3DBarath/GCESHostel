@@ -10,7 +10,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
@@ -22,7 +21,7 @@ fun AttendanceStatusCard(
     modifier: Modifier = Modifier
 ) {
     val color by animateColorAsState(
-        if (isPresent) Color(0xFF4CAF50) else Color(0xFFD85B5B),
+        if (isPresent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
         label = "attendanceColor"
     )
     val icon = if (isPresent) Icons.Default.Apartment else Icons.Default.Home
@@ -31,7 +30,7 @@ fun AttendanceStatusCard(
     Card(
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
-            containerColor = if (isPresent) Color(0xFFE8F5E9) else Color(0xFFFFEBEE)
+            containerColor = if (isPresent) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer
         )
     ) {
         Row(
@@ -72,12 +71,13 @@ fun AttendanceStatusCard(
                 Switch(
                     checked = isPresent,
                     onCheckedChange = onToggleAttendance,
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = Color(0xFF2E7D32),
-                        checkedTrackColor = Color(0xFFA5D6A7),
-                        uncheckedThumbColor = Color(0xFFD32F2F),
-                        uncheckedTrackColor = Color(0xFFEF9A9A)
-                    )
+//                    colors = SwitchDefaults.colors(
+//                        checkedThumbColor = MaterialTheme.colorScheme.primary,
+//                        checkedTrackColor = MaterialTheme.colorScheme.primaryContainer,
+//                        checkedBorderColor = MaterialTheme.colorScheme.background,
+//                        uncheckedThumbColor = MaterialTheme.colorScheme.error,
+//                        uncheckedTrackColor = MaterialTheme.colorScheme.errorContainer
+//                    )
                 )
             }
         }

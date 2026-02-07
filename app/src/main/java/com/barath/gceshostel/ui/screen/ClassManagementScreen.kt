@@ -10,7 +10,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -296,7 +295,9 @@ private fun StudentsTab(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = { viewModel.showPromoteDialog(true) },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF388E3C))
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.onPrimaryContainer) // Suggesting change, or stick to primary. Green was usually success. Primary is safe.
+                        // Actually original was Green. Primary is Blue/Pink. Maybe Secondary (Teal/Purple) is better?
+                        // Let's use Secondary for "Action".
                     ) {
                         Icon(Icons.Default.KeyboardArrowUp, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(4.dp))
@@ -304,7 +305,7 @@ private fun StudentsTab(
                     }
                     Button(
                         onClick = { viewModel.showBulkDeleteDialog(true) },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F))
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                     ) {
                         Icon(Icons.Default.Delete, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(4.dp))
@@ -386,7 +387,7 @@ private fun StudentsTab(
                     )
                     Button(
                         onClick = { viewModel.deleteSelected(userId) },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F))
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                     ) {
                         Icon(Icons.Default.Delete, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(4.dp))
@@ -423,9 +424,11 @@ private fun StudentItemWithCheckbox(
                 checked = isSelected,
                 onCheckedChange = { onToggleSelection() }
             )
-            Column(modifier = Modifier
-                .weight(1f)
-                .padding(start = 8.dp)) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 8.dp)
+            ) {
                 Text(
                     student.name,
                     style = MaterialTheme.typography.titleSmall,
@@ -444,7 +447,7 @@ private fun StudentItemWithCheckbox(
                     Text(
                         "Incomplete",
                         style = MaterialTheme.typography.labelSmall,
-                        color = Color(0xFFFF9800)
+                        color = MaterialTheme.colorScheme.error
                     )
                 }
             }
@@ -669,7 +672,7 @@ private fun BulkDeleteDialog(
         confirmButton = {
             Button(
                 onClick = onConfirm,
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F))
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
             ) {
                 Text("Delete All")
             }
