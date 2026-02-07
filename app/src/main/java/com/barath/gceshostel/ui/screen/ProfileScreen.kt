@@ -16,7 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.data.AdminLevel
 import com.barath.common.data.Staff
@@ -27,9 +26,9 @@ import com.barath.gceshostel.ui.viewmodel.ProfileViewmodel
 @Composable
 fun ProfileRoute(
     onShowToast: (String) -> Unit,
+    viewModel: ProfileViewmodel,
     onNavigateToManageUsers: (String) -> Unit = {}
 ) {
-    val viewModel = hiltViewModel<ProfileViewmodel>()
     val userUiState by viewModel.userUiState.collectAsStateWithLifecycle()
 
     if (userUiState.loading) {

@@ -77,6 +77,8 @@ dependencies {
     implementation("com.google.firebase:firebase-analytics")
     implementation("com.google.firebase:firebase-messaging")
 
+
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 
+    implementation(libs.coil.compose)
 }

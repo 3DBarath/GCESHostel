@@ -15,10 +15,26 @@ class AdminRepository @Inject constructor(
     private val adminApi: AdminApi
 ) {
 
+    // In-memory cache
+    private var cachedStudents: ManagedStudentsResponse? = null
+    private var lastFilterDept: String? = null
+    private var lastFilterYear: Int? = null
+    private var lastUserId: String? = null
+
     suspend fun getMyStudents(userId: String, filterDept: String? = null, filterYear: Int? = null): Result<ManagedStudentsResponse> {
+        // Return cache if available and params match
+        if (cachedStudents != null && lastUserId == userId && lastFilterDept == filterDept && lastFilterYear == filterYear) {
+            return Result.success(cachedStudents!!)
+        }
+
         return try {
             val response = adminApi.getMyStudents(userId, filterDept, filterYear)
             if (response.success && response.data != null) {
+                // Update cache
+                cachedStudents = response.data
+                lastUserId = userId
+                lastFilterDept = filterDept
+                lastFilterYear = filterYear
                 Result.success(response.data!!)
             } else {
                 Result.failure(Exception(response.message ?: "Failed to fetch students"))
@@ -28,6 +44,10 @@ class AdminRepository @Inject constructor(
         }
     }
 
+    private fun invalidateCache() {
+        cachedStudents = null
+    }
+
     suspend fun addSkeletonUser(headUserId: String, regno: String): Result<String> {
         return try {
             val response = adminApi.addSkeletonUser(
@@ -35,6 +55,7 @@ class AdminRepository @Inject constructor(
                 request = AddSkeletonUserRequest(regno = regno)
             )
             if (response.success) {
+                invalidateCache()
                 Result.success(response.message ?: "Student added successfully")
             } else {
                 Result.failure(Exception(response.message ?: "Failed to add student"))
@@ -56,6 +77,7 @@ class AdminRepository @Inject constructor(
             )
             val response = adminApi.addBundleUser(request)
             if (response.success) {
+                invalidateCache()
                 Result.success(response.message ?: "Students added successfully")
             } else {
                 Result.failure(Exception(response.message ?: "Failed to add students"))
@@ -69,6 +91,7 @@ class AdminRepository @Inject constructor(
         return try {
             val response = adminApi.removeStudent(regno, headUserId) // Fixed: regno first
             if (response.success) {
+                invalidateCache()
                 Result.success(response.message ?: "Student removed successfully")
             } else {
                 Result.failure(Exception(response.message ?: "Failed to remove student"))
@@ -116,6 +139,7 @@ class AdminRepository @Inject constructor(
             )
             val response = adminApi.promoteYear(request)
             if (response.success) {
+                invalidateCache()
                 Result.success(response.message ?: "Students promoted successfully")
             } else {
                 Result.failure(Exception(response.message ?: "Failed to promote students"))
@@ -135,6 +159,7 @@ class AdminRepository @Inject constructor(
             )
             val response = adminApi.bulkDelete(request)
             if (response.success) {
+                invalidateCache()
                 Result.success(response.message ?: "Students deleted successfully")
             } else {
                 Result.failure(Exception(response.message ?: "Failed to delete students"))

@@ -91,6 +91,7 @@ class ManageUsersViewModel @Inject constructor(
             _uiState.value = _uiState.value.copy(error = "RegNo cannot be empty")
             return
         }
+        if (_uiState.value.isLoading) return
 
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, error = null)
@@ -115,6 +116,7 @@ class ManageUsersViewModel @Inject constructor(
     }
     
     fun addBundleStudent(headUserId: String, startRegNo: String, endRegNo: String, dept: String, year: Int, gender: String) {
+        if (_uiState.value.isLoading) return
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, error = null)
             
@@ -138,6 +140,7 @@ class ManageUsersViewModel @Inject constructor(
     }
 
     fun removeStudent(headUserId: String, regno: String) {
+        if (_uiState.value.isLoading) return
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, error = null)
             
@@ -193,6 +196,7 @@ class ManageUsersViewModel @Inject constructor(
 
     // Bulk Operations
     fun promoteYear(headUserId: String, fromYear: Int, toYear: Int, dept: String? = null) {
+        if (_uiState.value.isLoading) return
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, error = null)
             
@@ -218,6 +222,7 @@ class ManageUsersViewModel @Inject constructor(
     }
 
     fun bulkDeleteByFilter(headUserId: String, year: Int? = null, dept: String? = null) {
+        if (_uiState.value.isLoading) return
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, error = null)
             
@@ -245,6 +250,7 @@ class ManageUsersViewModel @Inject constructor(
     fun deleteSelected(headUserId: String) {
         val selectedRegnos = _uiState.value.selectedStudents.toList()
         if (selectedRegnos.isEmpty()) return
+        if (_uiState.value.isLoading) return
 
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, error = null)

@@ -1,5 +1,7 @@
 package com.barath.gceshostel
 
+import androidx.compose.animation.*
+import androidx.compose.animation.core.tween
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.runtime.Composable
@@ -110,20 +112,39 @@ fun NavGraph(
     onShowToast: (String) -> Unit
 ) {
 
+    // Define standard transitions for smooth navigation
+    val enterTransition: EnterTransition = fadeIn(animationSpec = tween(300)) +
+            slideInHorizontally(animationSpec = tween(300)) { it / 4 }
+    val exitTransition: ExitTransition = fadeOut(animationSpec = tween(300)) +
+            slideOutHorizontally(animationSpec = tween(300)) { -it / 4 }
+
     NavHost(
         navController = navController,
         startDestination = startDestination,
+        enterTransition = { enterTransition },
+        exitTransition = { exitTransition },
+        popEnterTransition = { enterTransition },
+        popExitTransition = { exitTransition }
     ) {
-        composable(route = Screen.Home.route) {
-            HomeRoute(onShowToast = onShowToast, onNav = {
-                onMultiRoutes(
-                    routes = it,
-                    navController = navController
-                )
-            })
+        composable(route = Screen.Home.route) { backStackEntry ->
+            val viewModel: com.barath.gceshostel.ui.viewmodel.HomeViewModel =
+                androidx.hilt.navigation.compose.hiltViewModel(backStackEntry)
+            HomeRoute(
+                viewModel = viewModel,
+                onShowToast = onShowToast,
+                onNav = {
+                    onMultiRoutes(
+                        routes = it,
+                        navController = navController
+                    )
+                }
+            )
         }
-        composable(route = Screen.Login.route) {
+        composable(route = Screen.Login.route) { backStackEntry ->
+            val viewModel: com.barath.gceshostel.ui.viewmodel.LoginViewModel =
+                androidx.hilt.navigation.compose.hiltViewModel(backStackEntry)
             LoginRoute(
+                viewModel = viewModel,
                 onShowToast = onShowToast,
                 onNavHome = {
                     navController.navigate(Screen.Home.route)
@@ -133,9 +154,12 @@ fun NavGraph(
         composable(Screen.Error.route) {
             ErrorScreen("")
         }
-        composable(Screen.Profile.route) {
+        composable(Screen.Profile.route) { backStackEntry ->
+            val viewModel: com.barath.gceshostel.ui.viewmodel.ProfileViewmodel =
+                androidx.hilt.navigation.compose.hiltViewModel(backStackEntry)
             ProfileRoute(
                 onShowToast = onShowToast,
+                viewModel = viewModel,
                 onNavigateToManageUsers = { userId ->
                     navController.navigate(Screen.ManageUsers.createRoute(userId))
                 }
@@ -161,8 +185,13 @@ fun NavGraph(
 
 
         // New unified status screens
-        composable(Screen.MyStatus.route) {
-            MyStatusRoute(onShowToast = onShowToast)
+        composable(Screen.MyStatus.route) { backStackEntry ->
+            val viewModel: com.barath.gceshostel.ui.screen.status.MyStatusViewModel =
+                androidx.hilt.navigation.compose.hiltViewModel(backStackEntry)
+            MyStatusRoute(
+                viewModel = viewModel,
+                onShowToast = onShowToast
+            )
         }
         composable(Screen.ViewStatus.route) {
             ViewStatusRoute(onShowToast = onShowToast)
@@ -189,9 +218,10 @@ fun NavGraph(
             arguments = listOf(navArgument("userId") { type = NavType.StringType })
         ) { backStackEntry ->
             val userId = backStackEntry.arguments?.getString("userId") ?: ""
-            val viewModel: com.barath.gceshostel.ui.viewmodel.ManageUsersViewModel = androidx.hilt.navigation.compose.hiltViewModel()
+            val viewModel: com.barath.gceshostel.ui.viewmodel.ManageUsersViewModel =
+                androidx.hilt.navigation.compose.hiltViewModel()
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-            
+
             ClassManagementScreen(
                 userId = userId,
                 userRole = uiState.userRole,

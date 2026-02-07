@@ -66,12 +66,7 @@ fun HomeRoute(
         // Show loading/error states, or render HomeScreen on success
         when (statsState) {
             is UiState.Loading -> {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator()
-                }
+                SkeletonHomeScreen()
             }
 
             is UiState.Error -> {

@@ -13,6 +13,10 @@ class SmartFoodRepositoryImpl @Inject constructor(
     private val sessionManager: com.barath.gceshostel.data.local.SessionManager
 ) : SmartFoodRepository {
 
+    // In-memory cache
+    private var cachedNextDayStatus: DailyStatusResponse? = null
+    private var cachedTomorrowStats: com.barath.common.dto.DailyMessStatsDto? = null
+
     override suspend fun updateWeeklyPlan(request: WeeklyDietPlanRequest): Result<String> {
         return try {
             val response = apiService.updateWeeklyPlan(request)
@@ -49,8 +53,11 @@ class SmartFoodRepositoryImpl @Inject constructor(
     }
 
     override suspend fun getNextDayStatus(userId: String): Result<DailyStatusResponse> {
+        if (cachedNextDayStatus != null) return Result.success(cachedNextDayStatus!!)
+
         return try {
             val response = apiService.getNextDayStatus(userId)
+            cachedNextDayStatus = response
             Result.success(response)
         } catch (e: Exception) {
             Result.failure(e)
@@ -60,6 +67,7 @@ class SmartFoodRepositoryImpl @Inject constructor(
     override suspend fun updateNextDayStatus(request: DailyStatusRequest): Result<DailyStatusResponse> {
         return try {
             val response = apiService.updateNextDayStatus(request)
+            cachedNextDayStatus = response // Update cache with new status
             Result.success(response)
         } catch (e: Exception) {
             Result.failure(e)
@@ -67,8 +75,11 @@ class SmartFoodRepositoryImpl @Inject constructor(
     }
 
     override suspend fun getTomorrowStats(): Result<com.barath.common.dto.DailyMessStatsDto> {
+        if (cachedTomorrowStats != null) return Result.success(cachedTomorrowStats!!)
+
         return try {
             val response = apiService.getTomorrowStats()
+            cachedTomorrowStats = response
             Result.success(response)
         } catch (e: Exception) {
             Result.failure(e)

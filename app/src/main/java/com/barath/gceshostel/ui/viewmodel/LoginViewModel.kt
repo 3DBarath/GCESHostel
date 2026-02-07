@@ -44,6 +44,7 @@ class LoginViewModel @Inject constructor(
     }
 
     private fun onLoginClick() {
+        if (currentState() is com.barath.gceshostel.ui.common.UiState.Loading) return
         val currentForm = _formState.value
 
         // Validation

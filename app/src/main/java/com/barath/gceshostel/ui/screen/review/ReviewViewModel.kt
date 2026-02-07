@@ -70,6 +70,7 @@ class ReviewViewModel @Inject constructor(
     }
 
     fun submitReview(mealTime: String, onResult: (String) -> Unit) {
+        if (_uiState.value.isLoading) return
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null, submitSuccess = false) }
             val request = ReviewRequest(
