@@ -25,24 +25,25 @@ class AdminController(
      * @param userId The ID of the HEAD user
      * @return List of managed students with class info
      */
+    /**
+     * Get all students managed by a HEAD (same year, dept, gender).
+     * Only shows regular students (admin_level = NONE).
+     *
+     * @param userId The ID of the HEAD user
+     * @return List of managed students with class info
+     */
     @GetMapping("/students")
-    fun getMyStudents(@RequestParam userId: String): ResponseEntity<ApiResponse<ManagedStudentsResponse>> {
-        val response = adminService.getStudentsForHead(userId)
+    fun getMyStudents(
+        @RequestParam userId: String,
+        @RequestParam(required = false) filterDept: String?,
+        @RequestParam(required = false) filterYear: Int?
+    ): ResponseEntity<ApiResponse<ManagedStudentsResponse>> {
+        val response = adminService.getStudentsForHead(userId, filterDept, filterYear)
         return ResponseEntity.ok(ApiResponse(success = true, data = response))
     }
 
     /**
      * Add a skeleton student with profile inherited from HEAD.
-     * Creates user with:
-     * - ID = regno
-     * - Password = regno (default)
-     * - Name = "Student [regno]" (placeholder)
-     * - Year, Dept, Gender = copied from HEAD
-     * - isProfileComplete = false (triggers name dialog on first login)
-     *
-     * @param headUserId The ID of the HEAD user adding the student
-     * @param request The skeleton user creation request containing regno
-     * @return Success message with default password info
      */
     @PostMapping("/add")
     fun addSkeletonUser(
@@ -50,6 +51,24 @@ class AdminController(
         @RequestBody request: AddSkeletonUserRequest
     ): ResponseEntity<ApiResponse<String>> {
         val message = adminService.addSkeletonStudent(headUserId, request.regno)
+        return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
+    }
+
+    /**
+     * Bulk add students in a range.
+     */
+    @PostMapping("/add-bundle")
+    fun addBundleUser(
+        @RequestBody request: com.barath.common.dto.BundleAddRequest
+    ): ResponseEntity<ApiResponse<String>> {
+        val message = adminService.addBundleStudents(
+             headId = request.headId,
+             startRegNo = request.startRegNo,
+             endRegNo = request.endRegNo,
+             dept = request.dept,
+             year = request.year,
+             gender = request.gender
+        )
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
     }
 

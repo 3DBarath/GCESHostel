@@ -1,5 +1,6 @@
 package com.barath.gceshostel.ui.components
 
+import android.util.Log
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -35,6 +36,7 @@ class CompleteProfileViewModel @Inject constructor(
                     onSuccess()
                 }
                 .onFailure {
+                    it.message?.let { msg -> Log.d("error", msg) }
                     onError(it.message ?: "Failed to update profile")
                 }
             _isLoading.value = false
@@ -52,7 +54,7 @@ fun CompleteProfileDialog(
     viewModel: CompleteProfileViewModel = hiltViewModel()
 ) {
     var nameInput by remember { mutableStateOf("") }
-    var showError by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
     val isLoading by viewModel.isLoading.collectAsState()
 
     Dialog(
@@ -98,16 +100,16 @@ fun CompleteProfileDialog(
                     value = nameInput,
                     onValueChange = {
                         nameInput = it
-                        showError = false
+                        errorMessage = null
                     },
                     label = { Text("Full Name") },
                     placeholder = { Text("Enter your full name") },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     enabled = !isLoading,
-                    isError = showError,
-                    supportingText = if (showError) {
-                        { Text("Name cannot be empty", color = MaterialTheme.colorScheme.error) }
+                    isError = errorMessage != null,
+                    supportingText = if (errorMessage != null) {
+                        { Text(errorMessage!!, color = MaterialTheme.colorScheme.error) }
                     } else null
                 )
 
@@ -119,10 +121,12 @@ fun CompleteProfileDialog(
                                 userId = userId,
                                 name = trimmedName,
                                 onSuccess = onComplete,
-                                onError = { showError = true }
+                                onError = { errorMsg ->
+                                    errorMessage = errorMsg
+                                }
                             )
                         } else {
-                            showError = true
+                            errorMessage = "Name cannot be empty"
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),

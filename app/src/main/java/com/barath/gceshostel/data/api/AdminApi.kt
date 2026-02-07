@@ -13,13 +13,20 @@ interface AdminApi {
 
     @GET("api/admin/manage/students")
     suspend fun getMyStudents(
-        @Query("userId") userId: String
+        @Query("userId") userId: String,
+        @Query("filterDept") filterDept: String? = null,
+        @Query("filterYear") filterYear: Int? = null
     ): ApiResponse<ManagedStudentsResponse>
 
     @POST("api/admin/manage/add")
     suspend fun addSkeletonUser(
         @Query("headUserId") headUserId: String,
         @Body request: AddSkeletonUserRequest
+    ): ApiResponse<String>
+
+    @POST("api/admin/manage/add-bundle")
+    suspend fun addBundleUser(
+        @Body request: com.barath.common.dto.BundleAddRequest
     ): ApiResponse<String>
 
     @DELETE("api/admin/manage/remove/{regno}")

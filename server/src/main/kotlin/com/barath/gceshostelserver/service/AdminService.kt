@@ -24,21 +24,35 @@ class AdminService(
     /**
      * Get all students managed by a HEAD (same year, dept, gender)
      */
-    fun getStudentsForHead(headId: String): ManagedStudentsResponse {
+    /**
+     * Get students with optional filtering.
+     * Use filters to view students from other classes if HEAD.
+     */
+    fun getStudentsForHead(headId: String, filterDept: String? = null, filterYear: Int? = null): ManagedStudentsResponse {
         val head = userRepository.getStudentOrThrow(headId)
         
         // Verify HEAD has appropriate admin level
-        if (head.admin_level != "HEAD_DEPT" && head.admin_level != "HEAD_HOSTEL" && head.admin_level != "MR") {
+        if (head.admin_level != "HEAD_DEPT" && head.admin_level != "HEAD_HOSTEL" && head.admin_level != "MR" && head.admin_level != "HEAD") {
             throw PermissionDeniedException("Only HEAD_DEPT or higher can manage users")
         }
 
-        // Find all students in the same class
+        // Determine effective filters
+        // If regular HEAD_DEPT, force own class (unless they are HEAD_HOSTEL/MR/HEAD if we decide to give them god mode too)
+        // Requirement says: "HEAD also remove any individual he can view dept wise,year wise just raw full control"
+        // So we allow HEAD to view any if filters are provided. If no filters, default to own class? 
+        // Or if no filters and HEAD, show own class.
+        
+        val targetDept = if (head.admin_level == "HEAD" && filterDept != null) filterDept else head.dept
+        val targetYear = if (head.admin_level == "HEAD" && filterYear != null) filterYear else head.year
+        val targetGender = head.gender // Usually gender is fixed per hostel block, so probably keep this restricted or allow if needed. Keeping restricted for now unless asked.
+
+        // Find students
         val students = userRepository.findAllStudents()
             .filter { student ->
-                student.year == head.year &&
-                student.dept == head.dept &&
-                student.gender == head.gender &&
-                student.admin_level == "NONE"  // Only regular students, not other heads
+                student.year == targetYear &&
+                (targetDept == "ALL" || student.dept == targetDept) && // Allow "ALL" dept view if needed
+                student.gender == targetGender &&
+                student.admin_level == "NONE" 
             }
             .map { student ->
                 ManagedStudentDTO(
@@ -52,7 +66,11 @@ class AdminService(
             }
             .sortedBy { it.id }
 
-        val classInfo = "${head.dept} - Year ${head.year} - ${head.gender}"
+        val classInfo = if(head.admin_level == "HEAD" && (filterDept != null || filterYear != null)) {
+            "viewing: $targetDept - Year $targetYear"
+        } else {
+            "${head.dept} - Year ${head.year} - ${head.gender}"
+        }
         
         return ManagedStudentsResponse(
             students = students,
@@ -68,7 +86,7 @@ class AdminService(
         val head = userRepository.getStudentOrThrow(headId)
         
         // Verify HEAD has appropriate admin level
-        if (head.admin_level != "HEAD_DEPT" && head.admin_level != "HEAD_HOSTEL" && head.admin_level != "MR") {
+        if (head.admin_level != "HEAD_DEPT" && head.admin_level != "HEAD_HOSTEL" && head.admin_level != "MR" && head.admin_level != "HEAD") {
             throw PermissionDeniedException("Only HEAD_DEPT or higher can add users")
         }
 
@@ -91,12 +109,79 @@ class AdminService(
             year = head.year,
             gender = head.gender,
             admin_level = "NONE",
-            isProfileComplete = false  // Will trigger name dialog on first login
+            isProfileComplete = false  
         )
 
         userRepository.save(skeletonStudent)
         
         return "Student $regno added successfully. Default password: $regno"
+    }
+
+    /**
+     * Bulk add students in a range (e.g. 23cs501 to 23cs560)
+     */
+    @Transactional
+    fun addBundleStudents(
+        headId: String, 
+        startRegNo: String, 
+        endRegNo: String, 
+        dept: String, 
+        year: Int, 
+        gender: String
+    ): String {
+        val head = userRepository.getStudentOrThrow(headId)
+        
+        if (head.admin_level != "HEAD") {
+             throw PermissionDeniedException("Only HEAD can use bulk add")
+        }
+        
+        // Extract prefix and number
+        // Assuming format like "23cs501" -> prefix "23cs", number 501
+        // Simple regex to split alpha and numeric
+        val regex = Regex("([a-zA-Z0-9]*?)([0-9]+)$")
+        val startMatch = regex.find(startRegNo) ?: throw ValidationException("Invalid start RegNo format")
+        val endMatch = regex.find(endRegNo) ?: throw ValidationException("Invalid end RegNo format")
+        
+        val startPrefix = startMatch.groupValues[1]
+        val startNum = startMatch.groupValues[2].toLong()
+        
+        val endPrefix = endMatch.groupValues[1]
+        val endNum = endMatch.groupValues[2].toLong()
+        
+        if (startPrefix != endPrefix) {
+            throw ValidationException("Prefixes must match (e.g., 23cs...)")
+        }
+        
+        if (startNum > endNum) {
+             throw ValidationException("Start RegNo number must be less than End RegNo")
+        }
+        
+        var addedCount = 0
+        var skippedCount = 0
+        val createdIds = mutableListOf<String>()
+        
+        for (num in startNum..endNum) {
+            val currentRegNo = "$startPrefix$num"
+            if (!userRepository.existsById(currentRegNo)) {
+                val student = StudentEntity(
+                    id = currentRegNo,
+                    name = "Student $currentRegNo",
+                    password = passwordEncoder.encode(currentRegNo),
+                    dept = dept,
+                    year = year,
+                    gender = gender,
+                    admin_level = "NONE",
+                    isProfileComplete = false
+                )
+                userRepository.save(student)
+                addedCount++
+                createdIds.add(currentRegNo)
+            } else {
+                skippedCount++
+            }
+        }
+        
+        return "Added $addedCount students (${startPrefix}$startNum - ${startPrefix}$endNum). Skipped $skippedCount existing."
     }
 
     /**
@@ -107,8 +192,8 @@ class AdminService(
         val head = userRepository.getStudentOrThrow(headId)
         
         // Verify HEAD has appropriate admin level
-        if (head.admin_level != "HEAD_DEPT" && head.admin_level != "HEAD_HOSTEL" && head.admin_level != "MR") {
-            throw PermissionDeniedException("Only HEAD_DEPT or higher can remove users")
+        if (head.admin_level != "HEAD_DEPT" && head.admin_level != "HEAD_HOSTEL" && head.admin_level != "MR" && head.admin_level != "HEAD") {
+            throw PermissionDeniedException("Only HEAD admin levels can remove users")
         }
 
         // Get the target student
@@ -120,11 +205,15 @@ class AdminService(
             throw NotAStudentException(regno)
         }
 
-        // Security check: Verify student belongs to HEAD's class
-        if (student.year != head.year || 
-            student.dept != head.dept || 
-            student.gender != head.gender) {
-            throw PermissionDeniedException("Cannot remove student from another class")
+        // Security check: 
+        // If HEAD -> Full Control (can remove anyone)
+        // If HEAD_DEPT -> Class Restriction (must match year/dept/gender)
+        if (head.admin_level != "HEAD" && head.admin_level != "MR") {
+             if (student.year != head.year || 
+                student.dept != head.dept || 
+                student.gender != head.gender) {
+                throw PermissionDeniedException("Cannot remove student from another class")
+            }
         }
 
         // Additional check: Don't allow removing other HEADs

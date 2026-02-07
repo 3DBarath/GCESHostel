@@ -16,7 +16,9 @@ data class ManageUsersUiState(
     val classInfo: String = "",
     val isLoading: Boolean = false,
     val error: String? = null,
-    val successMessage: String? = null
+    val successMessage: String? = null,
+    val filterDept: String? = null,
+    val filterYear: Int? = null
 )
 
 @HiltViewModel
@@ -27,11 +29,16 @@ class ManageUsersViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(ManageUsersUiState())
     val uiState: StateFlow<ManageUsersUiState> = _uiState.asStateFlow()
 
-    fun loadStudents(headUserId: String) {
+    fun loadStudents(headUserId: String, filterDept: String? = null, filterYear: Int? = null) {
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true, error = null)
+            _uiState.value = _uiState.value.copy(
+                isLoading = true, 
+                error = null,
+                filterDept = filterDept,
+                filterYear = filterYear
+            )
             
-            adminRepository.getMyStudents(headUserId).fold(
+            adminRepository.getMyStudents(headUserId, filterDept, filterYear).fold(
                 onSuccess = { response ->
                     _uiState.value = _uiState.value.copy(
                         students = response.students,
@@ -47,6 +54,11 @@ class ManageUsersViewModel @Inject constructor(
                 }
             )
         }
+    }
+    
+    private fun reloadWithCurrentFilters(headUserId: String) {
+        val currentFilters = _uiState.value
+        loadStudents(headUserId, currentFilters.filterDept, currentFilters.filterYear)
     }
 
     fun addStudent(headUserId: String, regno: String) {
@@ -64,12 +76,35 @@ class ManageUsersViewModel @Inject constructor(
                         successMessage = message,
                         isLoading = false
                     )
-                    // Reload the list
-                    loadStudents(headUserId)
+                    // Reload with current filters
+                    reloadWithCurrentFilters(headUserId)
                 },
                 onFailure = { exception ->
                     _uiState.value = _uiState.value.copy(
                         error = exception.message ?: "Failed to add student",
+                        isLoading = false
+                    )
+                }
+            )
+        }
+    }
+    
+    fun addBundleStudent(headUserId: String, startRegNo: String, endRegNo: String, dept: String, year: Int, gender: String) {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoading = true, error = null)
+            
+            adminRepository.addBundleUser(headUserId, startRegNo, endRegNo, dept, year, gender).fold(
+                onSuccess = { message ->
+                    _uiState.value = _uiState.value.copy(
+                        successMessage = message,
+                        isLoading = false
+                    )
+                    // Reload with current filters
+                    reloadWithCurrentFilters(headUserId)
+                },
+                onFailure = { exception ->
+                    _uiState.value = _uiState.value.copy(
+                        error = exception.message ?: "Failed to bulk add students",
                         isLoading = false
                     )
                 }
@@ -87,8 +122,8 @@ class ManageUsersViewModel @Inject constructor(
                         successMessage = message,
                         isLoading = false
                     )
-                    // Reload the list
-                    loadStudents(headUserId)
+                    // Reload with current filters
+                    reloadWithCurrentFilters(headUserId)
                 },
                 onFailure = { exception ->
                     _uiState.value = _uiState.value.copy(

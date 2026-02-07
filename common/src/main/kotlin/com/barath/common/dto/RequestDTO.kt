@@ -31,3 +31,13 @@ data class ViewTokenRequest(
     val gender: String,
     val tokenName: String
 )
+
+@Serializable
+data class BundleAddRequest(
+    val headId: String,
+    val startRegNo: String,
+    val endRegNo: String,
+    val dept: String,
+    val year: Int,
+    val gender: String
+)

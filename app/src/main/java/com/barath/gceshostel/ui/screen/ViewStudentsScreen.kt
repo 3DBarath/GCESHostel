@@ -1,0 +1,327 @@
+package com.barath.gceshostel.ui.screen
+
+import android.util.Log
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.barath.common.dto.ManagedStudentDTO
+import com.barath.gceshostel.ui.viewmodel.ManageUsersViewModel
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ViewStudentsScreen(
+    userId: String,
+    onNavigateBack: () -> Unit,
+    onNavigateToAdd: () -> Unit,
+    onShowToast: (String) -> Unit,
+    viewModel: ManageUsersViewModel = hiltViewModel()
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    var showDeleteDialog by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(userId) {
+        viewModel.loadStudents(userId)
+    }
+
+    LaunchedEffect(uiState.successMessage) {
+        uiState.successMessage?.let {
+            onShowToast(it)
+            viewModel.clearMessages()
+        }
+    }
+
+    LaunchedEffect(uiState.error) {
+        uiState.error?.let {
+            onShowToast(it)
+            Log.d("Error", it)
+            viewModel.clearMessages()
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text("View Students", style = MaterialTheme.typography.titleLarge)
+                        Text(
+                            uiState.classInfo,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                },
+                navigationIcon = {
+                    IconButton(onClick = onNavigateBack) {
+                        Icon(Icons.Default.ArrowBack, "Back")
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface
+                )
+            )
+        },
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = onNavigateToAdd,
+                containerColor = MaterialTheme.colorScheme.primaryContainer
+            ) {
+                Icon(Icons.Default.Add, "Add Student")
+            }
+        }
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            // FILTERS
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                )
+            ) {
+                Column(modifier = Modifier.padding(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Filters (HEAD Only)", style = MaterialTheme.typography.labelSmall)
+                        if (uiState.filterDept != null || uiState.filterYear != null) {
+                            TextButton(
+                                onClick = { viewModel.loadStudents(userId, null, null) },
+                                contentPadding = PaddingValues(horizontal = 8.dp)
+                            ) {
+                                Text("Clear Filters", style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+
+                    var filterDeptInput by remember { mutableStateOf("") }
+                    var filterYearInput by remember { mutableStateOf("") }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = filterDeptInput,
+                            onValueChange = { filterDeptInput = it.uppercase() },
+                            label = { Text("Dept") },
+                            placeholder = { Text("CS") },
+                            modifier = Modifier.weight(1f),
+                            singleLine = true,
+                            enabled = !uiState.isLoading
+                        )
+                        OutlinedTextField(
+                            value = filterYearInput,
+                            onValueChange = { filterYearInput = it },
+                            label = { Text("Year") },
+                            placeholder = { Text("1") },
+                            modifier = Modifier.weight(1f),
+                            singleLine = true,
+                            enabled = !uiState.isLoading
+                        )
+                        Button(
+                            onClick = {
+                                val y = filterYearInput.toIntOrNull()
+                                val d = if (filterDeptInput.isBlank()) null else filterDeptInput
+                                viewModel.loadStudents(userId, d, y)
+                            },
+                            modifier = Modifier.align(Alignment.CenterVertically),
+                            enabled = !uiState.isLoading
+                        ) {
+                            Text("Apply")
+                        }
+                    }
+
+                    // Show active filters
+                    if (uiState.filterDept != null || uiState.filterYear != null) {
+                        Text(
+                            "Active: ${uiState.filterDept ?: "All"} - Year ${uiState.filterYear ?: "All"}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "Students (${uiState.students.size})",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            if (uiState.students.isEmpty() && !uiState.isLoading) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(32.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        "No students found. Use the + button to add students.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else {
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    items(
+                        items = uiState.students,
+                        key = { it.id }
+                    ) { student ->
+                        StudentItem(
+                            student = student,
+                            onDelete = { showDeleteDialog = student.id },
+                            enabled = !uiState.isLoading
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    showDeleteDialog?.let { regno ->
+        AlertDialog(
+            onDismissRequest = { showDeleteDialog = null },
+            title = { Text("Remove Student") },
+            text = { Text("Are you sure you want to remove student $regno? They will be logged out immediately.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.removeStudent(userId, regno)
+                        showDeleteDialog = null
+                    },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    )
+                ) {
+                    Text("Remove")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteDialog = null }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    // Loading overlay
+    if (uiState.isLoading) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.7f)),
+            contentAlignment = Alignment.Center
+        ) {
+            CircularProgressIndicator()
+        }
+    }
+}
+
+@Composable
+private fun StudentItem(
+    student: ManagedStudentDTO,
+    onDelete: () -> Unit,
+    enabled: Boolean
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant
+        ),
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .background(
+                            MaterialTheme.colorScheme.primaryContainer,
+                            RoundedCornerShape(8.dp)
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Default.Person,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+
+                Column {
+                    Text(
+                        student.id,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        if (student.isProfileComplete) student.name else "(Pending Name)",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (student.isProfileComplete)
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        else
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                        fontStyle = if (!student.isProfileComplete)
+                            androidx.compose.ui.text.font.FontStyle.Italic
+                        else
+                            androidx.compose.ui.text.font.FontStyle.Normal
+                    )
+                }
+            }
+
+            // Delete Button
+            IconButton(
+                onClick = onDelete,
+                enabled = enabled
+            ) {
+                Icon(
+                    Icons.Default.Delete,
+                    contentDescription = "Delete",
+                    tint = MaterialTheme.colorScheme.error
+                )
+            }
+        }
+    }
+}

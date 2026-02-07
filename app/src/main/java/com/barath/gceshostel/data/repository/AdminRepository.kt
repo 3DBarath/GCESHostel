@@ -15,9 +15,9 @@ class AdminRepository @Inject constructor(
     private val adminApi: AdminApi
 ) {
 
-    suspend fun getMyStudents(userId: String): Result<ManagedStudentsResponse> {
+    suspend fun getMyStudents(userId: String, filterDept: String? = null, filterYear: Int? = null): Result<ManagedStudentsResponse> {
         return try {
-            val response = adminApi.getMyStudents(userId)
+            val response = adminApi.getMyStudents(userId, filterDept, filterYear)
             if (response.success && response.data != null) {
                 Result.success(response.data!!)
             } else {
@@ -38,6 +38,27 @@ class AdminRepository @Inject constructor(
                 Result.success(response.message ?: "Student added successfully")
             } else {
                 Result.failure(Exception(response.message ?: "Failed to add student"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun addBundleUser(headUserId: String, startRegNo: String, endRegNo: String, dept: String, year: Int, gender: String): Result<String> {
+        return try {
+            val request = com.barath.common.dto.BundleAddRequest(
+                headId = headUserId,
+                startRegNo = startRegNo,
+                endRegNo = endRegNo,
+                dept = dept,
+                year = year,
+                gender = gender
+            )
+            val response = adminApi.addBundleUser(request)
+            if (response.success) {
+                Result.success(response.message ?: "Students added successfully")
+            } else {
+                Result.failure(Exception(response.message ?: "Failed to add students"))
             }
         } catch (e: Exception) {
             Result.failure(e)
