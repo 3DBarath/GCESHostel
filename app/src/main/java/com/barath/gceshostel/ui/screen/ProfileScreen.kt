@@ -110,7 +110,7 @@ fun ProfileScreen(
             InfoCard(label = "User ID", value = user.id, modifier = Modifier.fillMaxWidth())
         }
 
-        Spacer(modifier = Modifier.weight(1f))
+        Spacer(modifier = Modifier.weight(0.5f))
 
         if (user.permission.userCapabilities.canEdit) {
             Button(
@@ -127,7 +127,6 @@ fun ProfileScreen(
                 Text("Manage Class", style = MaterialTheme.typography.labelLarge)
             }
 
-            Spacer(Modifier.height(12.dp))
         }
 
         Button(

@@ -52,4 +52,19 @@ class AuthRepositoryImpl(private val apiService: ApiService) : AuthRepository {
 //        }
 //        return Resource.Failure("Invalid Username or Password")
     }
+
+    /**
+     * Sync FCM token with backend.
+     * Called on app startup to ensure the server has the latest token.
+     */
+    override suspend fun syncFcmToken(userId: String, fcmToken: String): Result<Unit> {
+        return try {
+            val request = com.barath.common.dto.FcmTokenRequest(userId, fcmToken)
+            apiService.updateFcmToken(request)
+            Result.success(Unit)
+        } catch (e: Exception) {
+            e("AuthRepository", "Failed to sync FCM token: ${e.message}")
+            Result.failure(e)
+        }
+    }
 }

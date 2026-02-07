@@ -1,46 +1,40 @@
 package com.barath.gceshostel.ui.viewmodel
 
-import android.util.Log
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.barath.common.dto.DailyReviewStats
 import com.barath.gceshostel.data.local.SessionManager
 import com.barath.gceshostel.domain.repository.ReviewRepository
+import com.barath.gceshostel.ui.common.BaseViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+/**
+ * Refactored HomeViewModel using BaseViewModel pattern.
+ * Fixes broken toast logic and uses UiState for review stats.
+ */
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     sessionManager: SessionManager,
     private val reviewRepository: ReviewRepository
-) : ViewModel() {
-    val user = sessionManager.getUser().stateIn(viewModelScope, started = SharingStarted.WhileSubscribed(5000), null)
+) : BaseViewModel<DailyReviewStats>() {
 
-    private val _reviewStats = kotlinx.coroutines.flow.MutableStateFlow<com.barath.common.dto.DailyReviewStats?>(null)
-    val reviewStats = _reviewStats.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+    val user = sessionManager.getUser()
+        .stateIn(viewModelScope, started = SharingStarted.WhileSubscribed(5000), null)
 
     init {
         fetchDailyStats()
     }
 
     private fun fetchDailyStats() {
-        viewModelScope.launch {
-            reviewRepository.getTodayReviewStats()
-                .onSuccess { stats ->
-                    onShowToast("Loaded stasts")
-                    _reviewStats.value = stats
-                }
-                .onFailure { exception ->
-                    onShowToast("Failed ${exception.message.toString()}")
-                    _reviewStats.value = null
-                }
+        launchWithState {
+            val result = reviewRepository.getTodayReviewStats()
+            result.getOrThrow() // Throws exception on failure, caught by BaseViewModel
         }
     }
 
-    private fun onShowToast(t: Any) {
-        Log.d("Tag", t as String)
+    fun refresh() {
+        fetchDailyStats()
     }
-
 }

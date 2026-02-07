@@ -189,8 +189,14 @@ private fun StudentView(uiState: com.barath.gceshostel.ui.viewmodel.ManageUsersU
         )
 
         // Simple list
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(items = uiState.students, key = { it.id }) { student ->
+        LazyColumn(
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(16.dp)
+        ) {
+            items(
+                items = uiState.students,
+                key = { it.id }  // Stable key for better performance
+            ) { student ->
                 StudentItemSimple(student)
             }
         }
@@ -354,7 +360,10 @@ private fun StudentsTab(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.weight(1f)
             ) {
-                items(items = filteredStudents, key = { it.id }) { student ->
+                items(
+                    items = filteredStudents,
+                    key = { it.id }  // Stable key
+                ) { student ->
                     StudentItemWithCheckbox(
                         student = student,
                         isSelected = uiState.selectedStudents.contains(student.id),

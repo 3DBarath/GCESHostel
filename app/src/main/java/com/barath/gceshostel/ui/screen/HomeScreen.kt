@@ -16,9 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.RestaurantMenu
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
@@ -34,8 +32,11 @@ import com.barath.common.data.AttendanceLevel
 import com.barath.common.data.User
 import com.barath.common.dto.DailyReviewStats
 import com.barath.gceshostel.Screen
+import com.barath.gceshostel.ui.common.UiEvent
+import com.barath.gceshostel.ui.common.UiState
 import com.barath.gceshostel.ui.viewmodel.HomeViewModel
 
+@Immutable
 data class DashboardItem(
     val label: String,
     val icon: ImageVector?,
@@ -49,8 +50,46 @@ fun HomeRoute(
     viewModel: HomeViewModel = hiltViewModel()
 ) {
     val user by viewModel.user.collectAsStateWithLifecycle()
-    val stats by viewModel.reviewStats.collectAsStateWithLifecycle()
-    user?.let { user -> HomeScreen(user = user, stats = stats, onNav = { onNav(it) }) }
+    val statsState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    // Handle events (toasts, etc.)
+    LaunchedEffect(Unit) {
+        viewModel.events.collect { event ->
+            when (event) {
+                is UiEvent.ShowToast -> onShowToast(event.message)
+                else -> {}
+            }
+        }
+    }
+
+    user?.let { currentUser ->
+        // Show loading/error states, or render HomeScreen on success
+        when (statsState) {
+            is UiState.Loading -> {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator()
+                }
+            }
+
+            is UiState.Error -> {
+                // Show HomeScreen with null stats (graceful degradation)
+                HomeScreen(user = currentUser, stats = null, onNav = onNav)
+            }
+
+            is UiState.Success -> {
+                val stats = (statsState as UiState.Success).data
+                HomeScreen(user = currentUser, stats = stats, onNav = onNav)
+            }
+
+            is UiState.Idle -> {
+                // Render with null stats during idle
+                HomeScreen(user = currentUser, stats = null, onNav = onNav)
+            }
+        }
+    }
 }
 
 @Composable
@@ -75,7 +114,10 @@ fun HomeScreen(user: User, stats: DailyReviewStats?, onNav: (List<String>) -> Un
         item(span = { GridItemSpan(2) }) {
             AddReviewCard(stats, onNav)
         }
-        itemsIndexed(menuItems) { index, item ->
+        itemsIndexed(
+            items = menuItems,
+            key = { _, item -> item.label } // Stable key based on unique label
+        ) { index, item ->
             Box(
                 modifier = Modifier.padding(
                     start = if (index % 2 == 0) 32.dp else 8.dp,

@@ -1,84 +1,108 @@
 package com.barath.gceshostel.ui.viewmodel
 
-import androidx.lifecycle.ViewModel
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.viewModelScope
 import com.barath.gceshostel.data.usecase.LoginUseCase
+import com.barath.gceshostel.ui.common.BaseViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-data class LoginUiState(
+@Immutable
+data class LoginFormState(
     val rollNo: String = "",
-    val password: String = "",
-    val isLoading: Boolean = false,
-    val message: String? = null,
-    val isLogged: Boolean? = null
+    val password: String = ""
 )
 
 sealed class LoginEvent {
-    data class onRollnoChange(val rollNo: String) : LoginEvent()
-    data class onPasswordChange(val password: String) : LoginEvent()
-    data class showToast(val message: String) : LoginEvent()
-    data object onLogin : LoginEvent()
+    data class OnRollnoChange(val rollNo: String) : LoginEvent()
+    data class OnPasswordChange(val password: String) : LoginEvent()
+    data object OnLogin : LoginEvent()
 }
 
+/**
+ * Refactored LoginViewModel using BaseViewModel pattern.
+ * Eliminates manual isLoading/error handling boilerplate.
+ */
 @HiltViewModel
 class LoginViewModel @Inject constructor(
     private val loginUseCase: LoginUseCase,
-) : ViewModel() {
-    private val _state = MutableStateFlow(LoginUiState())
-    val state = _state.asStateFlow()
+) : BaseViewModel<Boolean>() {
+
+    // Form state separate from UiState (form inputs don't need loading/error states)
+    private val _formState = MutableStateFlow(LoginFormState())
+    val formState = _formState.asStateFlow()
 
     fun onEvent(event: LoginEvent) {
         when (event) {
-            LoginEvent.onLogin -> onLoginClick()
-            is LoginEvent.onPasswordChange -> _state.update { it.copy(password = event.password) }
-            is LoginEvent.onRollnoChange -> _state.update { it.copy(rollNo = event.rollNo) }
-            is LoginEvent.showToast -> onShowToast(event.message)
+            LoginEvent.OnLogin -> onLoginClick()
+            is LoginEvent.OnPasswordChange -> _formState.value = _formState.value.copy(password = event.password)
+            is LoginEvent.OnRollnoChange -> _formState.value = _formState.value.copy(rollNo = event.rollNo)
         }
     }
 
-    fun onShowToast(message: String) {
-        viewModelScope.launch {
-            _state.update { it.copy(message = message) }
-            delay(1500)
-            _state.update { it.copy(message = null) }
-        }
-    }
+    private fun onLoginClick() {
+        val currentForm = _formState.value
 
-    fun onLoginClick() {
+        // Validation
+        if (currentForm.rollNo.isBlank()) {
+            showToast("Roll number cannot be empty")
+            return
+        }
+        if (currentForm.password.isBlank()) {
+            showToast("Password cannot be empty")
+            return
+        }
+
+        // Fetch FCM Token and perform login
         viewModelScope.launch {
-            _state.update { it.copy(isLoading = true, message = null) }
-            
-            // Fetch FCM Token
+            setState(com.barath.gceshostel.ui.common.UiState.Loading)
+
             var fcmToken: String? = null
             try {
-                com.google.firebase.messaging.FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
-                    fcmToken = token
-                    performLogin(fcmToken)  
-                }.addOnFailureListener {
-                    performLogin(null)
-                }
+                com.google.firebase.messaging.FirebaseMessaging.getInstance().token
+                    .addOnSuccessListener { token ->
+                        fcmToken = token
+                        performLogin(fcmToken)
+                    }
+                    .addOnFailureListener {
+                        performLogin(null)
+                    }
             } catch (e: Exception) {
-               performLogin(null)
+                performLogin(null)
             }
         }
     }
 
     private fun performLogin(fcmToken: String?) {
         viewModelScope.launch {
-            val result = loginUseCase(_state.value.rollNo, _state.value.password, fcmToken)
-            result.onSuccess { message ->
-                onShowToast(message = message)
-                com.barath.gceshostel.utils.NotificationHelper.subscribeToTopic("announcements_all")
-                _state.update { it.copy(isLoading = false) }
-            }.onFailure { throwable ->
-                onShowToast(throwable.message ?: "error")
-                _state.update { it.copy(isLoading = false, isLogged = false) }
+            try {
+                val form = _formState.value
+                val result = loginUseCase(form.rollNo, form.password, fcmToken)
+
+                result.onSuccess { message ->
+                    showToast(message)
+                    com.barath.gceshostel.utils.NotificationHelper.subscribeToTopic("announcements_all")
+                    setState(com.barath.gceshostel.ui.common.UiState.Success(true))
+                }.onFailure { throwable ->
+                    setState(
+                        com.barath.gceshostel.ui.common.UiState.Error(
+                            message = throwable.message ?: "Login failed",
+                            throwable = throwable
+                        )
+                    )
+                    showToast(throwable.message ?: "Login failed")
+                }
+            } catch (e: Exception) {
+                setState(
+                    com.barath.gceshostel.ui.common.UiState.Error(
+                        message = e.message ?: "An error occurred",
+                        throwable = e
+                    )
+                )
+                showToast(e.message ?: "An error occurred")
             }
         }
     }
