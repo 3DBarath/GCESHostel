@@ -25,8 +25,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.gceshostel.ui.screen.MainApp
 import com.barath.gceshostel.ui.theme.GCESHostelTheme
+import com.barath.gceshostel.ui.viewmodel.MainViewModel
 import com.google.firebase.messaging.FirebaseMessaging
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -51,7 +54,11 @@ class MainActivity : ComponentActivity() {
 
         enableEdgeToEdge()
         setContent {
-            GCESHostelTheme {
+            val viewModel: MainViewModel = hiltViewModel()
+            val user by viewModel.user.collectAsStateWithLifecycle()
+            val isFemale = (user as? com.barath.common.data.Student)?.gender == com.barath.common.data.Gender.FEMALE
+
+            GCESHostelTheme(isFemale = isFemale) {
                 if (hasNotificationPermission) {
                     val targetScreen = intent.getStringExtra("TARGET_SCREEN") ?: intent.getStringExtra("screen")
                     MainApp(deepLinkDestination = targetScreen)
