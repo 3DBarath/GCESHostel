@@ -15,19 +15,31 @@ import javax.inject.Inject
 data class AnalyticsUiState(
     val isLoading: Boolean = false,
     val analytics: List<FoodAnalyticsDTO> = emptyList(),
-    val error: String? = null
+    val error: String? = null,
+    
+    // Performance Analytics State
+    val performanceAnalytics: com.barath.common.dto.AdminAnalyticsDTO? = null,
+    val selectedStartDate: java.time.LocalDate = java.time.LocalDate.now().minusDays(7),
+    val selectedEndDate: java.time.LocalDate = java.time.LocalDate.now(),
+    val showDatePicker: DatePickerType? = null
 )
+
+enum class DatePickerType { START, END }
 
 @HiltViewModel
 class ReviewAnalyticsViewModel @Inject constructor(
-    private val repository: ReviewRepository
+    private val repository: ReviewRepository,
+    private val analyticsRepository: com.barath.gceshostel.domain.repository.ReviewAnalyticsRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AnalyticsUiState())
     val uiState: StateFlow<AnalyticsUiState> = _uiState.asStateFlow()
+    
+    private val apiDateFormatter = java.time.format.DateTimeFormatter.ISO_LOCAL_DATE
 
     init {
         fetchAnalytics()
+        loadPerformanceAnalytics()
     }
 
     fun fetchAnalytics() {
@@ -42,4 +54,83 @@ class ReviewAnalyticsViewModel @Inject constructor(
                 }
         }
     }
+    
+    fun loadPerformanceAnalytics() {
+        val startDate = _uiState.value.selectedStartDate.format(apiDateFormatter)
+        val endDate = _uiState.value.selectedEndDate.format(apiDateFormatter)
+
+        viewModelScope.launch {
+            // Don't set global isLoading to true here to avoid flickering the main tab if user is just switching dates
+            // Or maybe separate loading state? For now, re-use creates a simple experience.
+            _uiState.update { it.copy(isLoading = true, error = null) }
+            
+            analyticsRepository.getAdminAnalytics(startDate, endDate)
+                .onSuccess { data ->
+                    _uiState.update { 
+                        it.copy(
+                            performanceAnalytics = data,
+                            isLoading = false
+                        ) 
+                    }
+                }
+                .onFailure { e ->
+                    _uiState.update { 
+                        it.copy(
+                            error = e.message ?: "Failed to load performance analytics",
+                            isLoading = false
+                        ) 
+                    }
+                }
+        }
+    }
+
+    fun onStartDateSelected(date: java.time.LocalDate) {
+        val currentDate = _uiState.value.selectedEndDate
+        if (date.isAfter(currentDate)) {
+            _uiState.update { it.copy(selectedStartDate = date, selectedEndDate = date) }
+        } else {
+            _uiState.update { it.copy(selectedStartDate = date) }
+        }
+        loadPerformanceAnalytics()
+    }
+
+    fun onEndDateSelected(date: java.time.LocalDate) {
+        val startDate = _uiState.value.selectedStartDate
+        if (date.isBefore(startDate)) {
+            _uiState.update { it.copy(selectedStartDate = date, selectedEndDate = date) }
+        } else {
+            _uiState.update { it.copy(selectedEndDate = date) }
+        }
+        loadPerformanceAnalytics()
+    }
+    
+    fun showDatePicker(type: DatePickerType) {
+        _uiState.update { it.copy(showDatePicker = type) }
+    }
+    
+    fun hideDatePicker() {
+        _uiState.update { it.copy(showDatePicker = null) }
+    }
+    
+    fun setRangeLast7Days() {
+        val end = java.time.LocalDate.now()
+        val start = end.minusDays(6)
+        _uiState.update { it.copy(selectedStartDate = start, selectedEndDate = end) }
+        loadPerformanceAnalytics()
+    }
+    
+    fun setRangeLast30Days() {
+        val end = java.time.LocalDate.now()
+        val start = end.minusDays(29)
+        _uiState.update { it.copy(selectedStartDate = start, selectedEndDate = end) }
+        loadPerformanceAnalytics()
+    }
+    
+    fun setRangeThisMonth() {
+        val end = java.time.LocalDate.now()
+        val start = end.withDayOfMonth(1)
+        _uiState.update { it.copy(selectedStartDate = start, selectedEndDate = end) }
+        loadPerformanceAnalytics()
+    }
 }
+

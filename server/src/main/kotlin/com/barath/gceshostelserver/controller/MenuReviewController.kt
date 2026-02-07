@@ -11,7 +11,8 @@ import java.time.LocalDate
 @RestController
 @RequestMapping("/api/reviews")
 class MenuReviewController(
-    private val service: MenuReviewService
+    private val service: MenuReviewService,
+    private val analyticsService: com.barath.gceshostelserver.service.ReviewAnalyticsService
 ) {
 
     @PostMapping
@@ -41,4 +42,31 @@ class MenuReviewController(
         val stats = service.getDailyStats(LocalDate.now())
         return ResponseEntity.ok(ApiResponse(success = true, data = stats))
     }
+
+    // ===== NEW: Admin Analytics Endpoint =====
+
+    @PostMapping("/analytics/admin")
+    fun getAdminAnalytics(
+        @RequestBody request: com.barath.common.dto.DateRangeRequest
+    ): ResponseEntity<ApiResponse<com.barath.common.dto.AdminAnalyticsDTO>> {
+        return try {
+            val startDate = LocalDate.parse(request.startDate)
+            val endDate = LocalDate.parse(request.endDate)
+            
+            // Validate date range
+            if (endDate.isBefore(startDate)) {
+                return ResponseEntity.badRequest().body(
+                    ApiResponse(success = false, message = "End date must be after start date", data = null)
+                )
+            }
+            
+            val analytics = analyticsService.getAdminAnalytics(startDate, endDate)
+            ResponseEntity.ok(ApiResponse(success = true, data = analytics))
+        } catch (e: Exception) {
+            ResponseEntity.badRequest().body(
+                ApiResponse(success = false, message = "Invalid date format. Use YYYY-MM-DD", data = null)
+            )
+        }
+    }
 }
+

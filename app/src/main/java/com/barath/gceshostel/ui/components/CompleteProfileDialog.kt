@@ -14,16 +14,19 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.barath.gceshostel.data.local.SessionManager
 import com.barath.gceshostel.data.repository.AdminRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
 class CompleteProfileViewModel @Inject constructor(
-    private val adminRepository: AdminRepository
+    private val adminRepository: AdminRepository,
+    private val sessionManager: SessionManager
 ) : ViewModel() {
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading
@@ -33,6 +36,10 @@ class CompleteProfileViewModel @Inject constructor(
             _isLoading.value = true
             adminRepository.completeProfile(userId, name)
                 .onSuccess {
+                    val currentUser = sessionManager.getUser().firstOrNull()
+                    if (currentUser is com.barath.common.data.Student) {
+                        sessionManager.saveUser(currentUser.copy(name = name, isProfileComplete = true))
+                    }
                     onSuccess()
                 }
                 .onFailure {

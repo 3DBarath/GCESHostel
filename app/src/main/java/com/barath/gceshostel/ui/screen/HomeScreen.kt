@@ -13,10 +13,8 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.HistoryToggleOff
 import androidx.compose.material.icons.filled.RestaurantMenu
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -214,33 +212,26 @@ fun Review(value: Float) {
 fun getDashBoardItems(user: User): List<DashboardItem> {
     val items = mutableListOf<DashboardItem>()
 
-    if (user.permission.attendanceCap.canPost && user.permission.attendanceCap.viewLevel == AttendanceLevel.NONE) items.add(
-        DashboardItem(
-            "Attendance",
-            Screen.Attendance.icon,
-            listOf(Screen.Attendance.route)
-        )
-    ) else if (user.permission.attendanceCap.canPost && user.permission.attendanceCap.viewLevel == AttendanceLevel.FULL) {
+    // New unified "My Status" for students (combines attendance + daily count)
+    if (user.permission.attendanceCap.canPost || user.permission.countPermission.canEnter) {
         items.add(
             DashboardItem(
-                "Attendance",
-                Icons.Default.HistoryToggleOff,
-                listOf(Screen.Attendance.route, Screen.ViewAttendance.route)
+                "My Status",
+                Screen.MyStatus.icon,
+                listOf(Screen.MyStatus.route)
             )
         )
     }
-    if (user.permission.countPermission.canEnter) {
-        if (user.permission.countPermission.canView) {
-            items.add(
-                DashboardItem(
-                    "DailyCount",
-                    Icons.Default.Timeline,
-                    listOf(Screen.Count.route, Screen.ViewCount.route)
-                )
+
+    // New unified "View Status" for admins (combines view attendance + view count)
+    if (user.permission.attendanceCap.viewLevel == AttendanceLevel.FULL || user.permission.countPermission.canView) {
+        items.add(
+            DashboardItem(
+                "View Status",
+                Screen.ViewStatus.icon,
+                listOf(Screen.ViewStatus.route)
             )
-        } else {
-            items.add(DashboardItem("DailyCount", Icons.Default.Timeline, listOf(Screen.Count.route)))
-        }
+        )
     }
 
     if (user.permission.menuPermission.canView) {

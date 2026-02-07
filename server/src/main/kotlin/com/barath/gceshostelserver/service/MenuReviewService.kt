@@ -79,10 +79,10 @@ class MenuReviewService(
             } ?: "Not Set"
 
             val verdict = when {
-                avgRating >= 4.5 -> "Student Favorite 🏆"
-                avgRating >= 3.5 -> "Good Choice 👍"
-                avgRating >= 2.5 -> "Average 😐"
-                else -> "Needs Improvement ⚠️"
+                avgRating >= 4.5 -> "Student Favorite"
+                avgRating >= 3.5 -> "Good Choice"
+                avgRating >= 2.5 -> "Average"
+                else -> "Needs Improvement"
             }
 
             com.barath.common.dto.FoodAnalyticsDTO(

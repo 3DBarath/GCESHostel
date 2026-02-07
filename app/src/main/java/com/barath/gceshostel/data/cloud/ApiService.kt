@@ -81,6 +81,10 @@ interface ApiService {
     @GET("api/reviews/stats/today")
     suspend fun getTodayReviewStats(): ApiResponse<DailyReviewStats>
 
+    @POST("api/reviews/analytics/admin")
+    suspend fun getAdminAnalytics(@Body request: DateRangeRequest): ApiResponse<AdminAnalyticsDTO>
+
+
     @POST("api/user/fcm-token")
     suspend fun updateFcmToken(@Body request: FcmTokenRequest): ApiResponse<String>
 

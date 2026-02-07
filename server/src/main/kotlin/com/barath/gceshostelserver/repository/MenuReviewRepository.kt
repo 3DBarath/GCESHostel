@@ -31,4 +31,54 @@ interface MenuReviewRepository : JpaRepository<MenuReviewEntity, Long> {
     fun getAggregatedStats(): List<Array<Any>>
 
     fun findByReviewDate(reviewDate: LocalDate): List<MenuReviewEntity>
+
+    // ===== NEW: Range-Based Analytics Queries =====
+
+    @Query(
+        """
+        SELECT r FROM MenuReviewEntity r 
+        WHERE r.reviewDate BETWEEN :startDate AND :endDate
+    """
+    )
+    fun findByDateRange(startDate: LocalDate, endDate: LocalDate): List<MenuReviewEntity>
+
+    @Query(
+        """
+        SELECT AVG(r.rating), COUNT(r.id)
+        FROM MenuReviewEntity r 
+        WHERE r.reviewDate BETWEEN :startDate AND :endDate
+    """
+    )
+    fun getRangeStats(startDate: LocalDate, endDate: LocalDate): Array<Any>
+
+    @Query(
+        """
+        SELECT r.mealTime, AVG(r.rating), COUNT(r.id)
+        FROM MenuReviewEntity r 
+        WHERE r.reviewDate BETWEEN :startDate AND :endDate
+        GROUP BY r.mealTime
+    """
+    )
+    fun getMealStatsInRange(startDate: LocalDate, endDate: LocalDate): List<Array<Any>>
+
+    @Query(
+        """
+        SELECT r.reviewDate, AVG(r.rating), COUNT(r.id)
+        FROM MenuReviewEntity r
+        WHERE r.reviewDate BETWEEN :startDate AND :endDate
+        GROUP BY r.reviewDate
+        ORDER BY r.reviewDate
+    """
+    )
+    fun getDailyTrend(startDate: LocalDate, endDate: LocalDate): List<Array<Any>>
+
+    @Query(
+        """
+        SELECT COUNT(DISTINCT r.studentId)
+        FROM MenuReviewEntity r
+        WHERE r.reviewDate = :date
+    """
+    )
+    fun getParticipantCount(date: LocalDate): Long
 }
+

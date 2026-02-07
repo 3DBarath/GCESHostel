@@ -1,10 +1,7 @@
 package com.barath.gceshostel
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.HistoryToggleOff
-import androidx.compose.material.icons.filled.Receipt
-import androidx.compose.material.icons.filled.RestaurantMenu
-import androidx.compose.material.icons.filled.Timeline
+import androidx.compose.material.icons.filled.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation.NavHostController
@@ -19,6 +16,8 @@ import com.barath.gceshostel.ui.screen.daily_count.DailyCountRoute
 import com.barath.gceshostel.ui.screen.daily_count.ViewCountRoute
 import com.barath.gceshostel.ui.screen.menu.MenuRoute
 import com.barath.gceshostel.ui.screen.review.ReviewRoute
+import com.barath.gceshostel.ui.screen.status.MyStatusRoute
+import com.barath.gceshostel.ui.screen.status.ViewStatusRoute
 
 sealed class Screen(val route: String, val title: String, val icon: ImageVector? = null) {
     data object Home : Screen("home", "Home")
@@ -30,16 +29,28 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
 
     data object Analytics : Screen("analytics", "The Verdict")
 
+
+    // New unified status screens
+    data object MyStatus : Screen("myStatus", "My Status", icon = Icons.Default.CheckCircle)
+    data object ViewStatus : Screen("viewStatus", "View Status", icon = Icons.Default.Dashboard)
+
+    // Old screens - kept for backwards compatibility, will be removed
+    @Deprecated("Use MyStatus instead")
     data object Attendance : Screen("attendance", "Attendance", icon = Icons.Default.HistoryToggleOff)
+
+    @Deprecated("Use ViewStatus instead")
     data object ViewAttendance : Screen("viewAttendance", "View Attendance", icon = Icons.Default.Receipt)
+
+    @Deprecated("Use MyStatus instead")
+    data object Count : Screen("count", "Count", icon = Icons.Default.Timeline)
+
+    @Deprecated("Use ViewStatus instead")
+    data object ViewCount : Screen("viewcount", "View Count", icon = Icons.Default.Timeline)
 
     data object Login : Screen("login", "Login")
 
     data object Error : Screen("error", "Error")
     data object Menu : Screen("menu", "Menu", icon = Icons.Default.RestaurantMenu)
-    data object Count : Screen("count", "Count", icon = Icons.Default.Timeline)
-
-    data object ViewCount : Screen("viewcount", "View Count", icon = Icons.Default.Timeline)
 
     data object ManageUsers : Screen("manage_users/{userId}", "Manage Users") {
         fun createRoute(userId: String) = "manage_users/$userId"
@@ -66,14 +77,12 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
                 Profile,
                 Review,
                 AddReview,
-                Attendance,
-                ViewAttendance,
+                MyStatus,  // New unified student screen
+                ViewStatus,  // New unified admin screen
                 Menu,
                 Login,
                 Error,
                 MultiView,
-                Count,
-                ViewCount,
                 ManageUsers
                 // TODO FUTURE RELEASE
 //                Token,
@@ -130,6 +139,7 @@ fun NavGraph(
                 }
             )
         }
+
         composable(Screen.Review.route) {
             ReviewScreen()
         }
@@ -146,6 +156,17 @@ fun NavGraph(
         composable(Screen.Analytics.route) {
             com.barath.gceshostel.ui.screen.review.ReviewAnalyticsRoute()
         }
+
+
+        // New unified status screens
+        composable(Screen.MyStatus.route) {
+            MyStatusRoute(onShowToast = onShowToast)
+        }
+        composable(Screen.ViewStatus.route) {
+            ViewStatusRoute(onShowToast = onShowToast)
+        }
+
+        // Old routes - kept for backwards compatibility, will be removed later
         composable(Screen.Attendance.route) {
             AttendanceRoute(onShowToast = onShowToast)
         }
