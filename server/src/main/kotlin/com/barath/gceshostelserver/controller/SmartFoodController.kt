@@ -3,21 +3,26 @@ package com.barath.gceshostelserver.controller
 import com.barath.common.dto.DailyStatusRequest
 import com.barath.common.dto.DailyStatusResponse
 import com.barath.common.dto.WeeklyDietPlanRequest
+import com.barath.gceshostelserver.data.entity.DailyConfirmationTrackerEntity
 import com.barath.gceshostelserver.data.entity.StudentDailyStatusEntity
 import com.barath.gceshostelserver.data.entity.StudentEntity
 import com.barath.gceshostelserver.data.entity.WeeklyDietPlanEntity
+import com.barath.gceshostelserver.repository.DailyConfirmationRepository
 import com.barath.gceshostelserver.repository.StudentDailyStatusRepository
 import com.barath.gceshostelserver.repository.UserRepository
 import com.barath.gceshostelserver.repository.WeeklyDietPlanRepository
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.*
+import java.time.Instant
+import java.time.LocalDate
 
 @RestController
 @RequestMapping("/api/smart")
 class SmartFoodController(
     private val weeklyDietPlanRepository: WeeklyDietPlanRepository,
     private val studentDailyStatusRepository: StudentDailyStatusRepository,
-    private val userRepository: UserRepository
+    private val userRepository: UserRepository,
+    private val dailyConfirmationRepository: DailyConfirmationRepository
 ) {
 
     @PostMapping("/weekly")
@@ -81,11 +86,17 @@ class SmartFoodController(
             StudentDailyStatusEntity(student.id, student)
         )
 
+        // Get confirmation status
+        val today = LocalDate.now()
+        val tracker = dailyConfirmationRepository.findByUserIdAndConfirmationDate(student.id, today)
+
         return ResponseEntity.ok(
             DailyStatusResponse(
                 next_day_bf = status.next_day_bf,
                 next_day_ln = status.next_day_ln,
-                next_day_dn = status.next_day_dn
+                next_day_dn = status.next_day_dn,
+                confirmationCount = tracker?.confirmationCount ?: 0,
+                hasConfirmedToday = tracker != null
             )
         )
     }
@@ -98,6 +109,35 @@ class SmartFoodController(
         if (userOpt.isEmpty) return ResponseEntity.status(404).build()
 
         val student = userOpt.get() as? StudentEntity ?: return ResponseEntity.status(403).build()
+
+        // Rate limit check
+        val today = LocalDate.now()
+        var tracker = dailyConfirmationRepository.findByUserIdAndConfirmationDate(student.id, today)
+
+        if (tracker != null && tracker!!.confirmationCount >= 5) {
+            return ResponseEntity.badRequest().body(
+                DailyStatusResponse(
+                    next_day_bf = false,
+                    next_day_ln = false,
+                    next_day_dn = false,
+                    confirmationCount = 5,
+                    hasConfirmedToday = true
+                )
+            ) // Signal limit reached, frontend should handle this but just in case
+        }
+
+        if (tracker == null) {
+            tracker = DailyConfirmationTrackerEntity(
+                userId = student.id,
+                confirmationDate = today,
+                confirmationCount = 0
+            )
+        }
+
+        // Update counts
+        tracker!!.confirmationCount += 1
+        tracker!!.lastConfirmedAt = Instant.now()
+        dailyConfirmationRepository.save(tracker!!)
 
         val status = studentDailyStatusRepository.findByStudent(student).orElse(
             StudentDailyStatusEntity(student.id, student)
@@ -114,10 +154,13 @@ class SmartFoodController(
             DailyStatusResponse(
                 next_day_bf = status.next_day_bf,
                 next_day_ln = status.next_day_ln,
-                next_day_dn = status.next_day_dn
+                next_day_dn = status.next_day_dn,
+                confirmationCount = tracker!!.confirmationCount,
+                hasConfirmedToday = true
             )
         )
     }
+
     @GetMapping("/stats/tomorrow")
     fun getTomorrowStats(): ResponseEntity<com.barath.common.dto.DailyMessStatsDto> {
         val bf = studentDailyStatusRepository.countNextDayBreakfast().toLong()

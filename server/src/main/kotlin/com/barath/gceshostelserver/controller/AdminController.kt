@@ -118,4 +118,40 @@ class AdminController(
 
         return ResponseEntity.ok(ApiResponse(success = true, data = isComplete))
     }
+
+    /**
+     * Promote students to next academic year.
+     * SECURITY: Only HEAD can use this endpoint.
+     *
+     * @param request PromoteYearRequest with headId, fromYear, toYear, optional dept
+     * @return Success message with count of promoted students
+     */
+    @PutMapping("/students/promote-year")
+    fun promoteYear(@RequestBody request: com.barath.common.dto.PromoteYearRequest): ResponseEntity<ApiResponse<String>> {
+        val message = adminService.promoteStudentsYear(
+            headId = request.headId,
+            fromYear = request.fromYear,
+            toYear = request.toYear,
+            dept = request.dept
+        )
+        return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
+    }
+
+    /**
+     * Bulk delete students by filters or selected list.
+     * SECURITY: Only HEAD can use this endpoint.
+     *
+     * @param request BulkDeleteRequest with filters or specific student IDs
+     * @return Success message with count of deleted students
+     */
+    @DeleteMapping("/students/bulk")
+    fun bulkDelete(@RequestBody request: com.barath.common.dto.BulkDeleteRequest): ResponseEntity<ApiResponse<String>> {
+        val message = adminService.bulkDeleteStudents(
+            headId = request.headId,
+            year = request.year,
+            dept = request.dept,
+            regnos = request.regnos
+        )
+        return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
+    }
 }

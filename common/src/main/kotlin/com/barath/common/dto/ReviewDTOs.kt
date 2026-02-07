@@ -106,6 +106,8 @@ data class AdminAnalyticsDTO(
     val worstItems: List<ItemPerformanceDTO>,
     val mealBreakdown: List<MealPerformanceDTO>,
     val participationTrend: List<ParticipationPoint>,
+    val dailyTrend: List<DailyRating> = emptyList(), // Added daily trend for graph
     val confidenceScore: Double // 0-100 based on vote counts
 )
+
 

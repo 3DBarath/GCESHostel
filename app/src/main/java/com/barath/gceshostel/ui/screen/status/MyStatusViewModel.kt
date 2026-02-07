@@ -37,6 +37,11 @@ data class MyStatusUiState(
     val tomorrowMenu: List<MenuResponse> = emptyList(),
     val planLoading: Boolean = false,
     
+    // Confirmation State
+    val confirmationCount: Int = 0,
+    val hasConfirmedToday: Boolean = false,
+    val canEdit: Boolean = true,
+    
     // General
     val error: String? = null,
     val user: User? = null
@@ -86,6 +91,9 @@ class MyStatusViewModel @Inject constructor(
         val tomorrowMenu = flows[5] as List<MenuResponse>
         val error = flows[6] as? String
         
+        val confirmCount = dailyStatus?.confirmationCount ?: 0
+        val isConfirmed = dailyStatus?.hasConfirmedToday ?: false
+        
         MyStatusUiState(
             user = user,
             attendanceState = (user as? Student)?.attendance ?: true,
@@ -94,6 +102,9 @@ class MyStatusViewModel @Inject constructor(
             dailyStatus = dailyStatus,
             weeklyPlan = weeklyPlan,
             tomorrowMenu = tomorrowMenu,
+            confirmationCount = confirmCount,
+            hasConfirmedToday = isConfirmed,
+            canEdit = confirmCount < 5,
             error = error
         )
     }.stateIn(

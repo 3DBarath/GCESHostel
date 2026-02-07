@@ -3,7 +3,9 @@ package com.barath.gceshostel
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -187,10 +189,15 @@ fun NavGraph(
             arguments = listOf(navArgument("userId") { type = NavType.StringType })
         ) { backStackEntry ->
             val userId = backStackEntry.arguments?.getString("userId") ?: ""
-            ManageUsersScreen(
+            val viewModel: com.barath.gceshostel.ui.viewmodel.ManageUsersViewModel = androidx.hilt.navigation.compose.hiltViewModel()
+            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+            
+            ClassManagementScreen(
                 userId = userId,
+                userRole = uiState.userRole,
                 onNavigateBack = { navController.popBackStack() },
-                onShowToast = onShowToast
+                onShowToast = onShowToast,
+                viewModel = viewModel
             )
         }
         //TODO FUTURE RELEASE

@@ -1,28 +1,33 @@
 package com.barath.gceshostel.ui.screen.review
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.dto.FoodAnalyticsDTO
+import com.barath.gceshostel.ui.screen.LocalInnerPadding
 import kotlinx.coroutines.launch
 
 
@@ -81,7 +86,9 @@ fun ReviewAnalyticsRoute(
         onDateClick = { viewModel.showDatePicker(it) },
         onRange7Days = { viewModel.setRangeLast7Days() },
         onRange30Days = { viewModel.setRangeLast30Days() },
-        onRangeThisMonth = { viewModel.setRangeThisMonth() }
+        onRangeThisMonth = { viewModel.setRangeThisMonth() },
+        onRangePreviousWeek = { viewModel.setRangePreviousWeek() },
+        onRangePreviousMonth = { viewModel.setRangePreviousMonth() }
     )
 }
 
@@ -92,46 +99,111 @@ fun ReviewAnalyticsScreen(
     onDateClick: (DatePickerType) -> Unit = {},
     onRange7Days: () -> Unit = {},
     onRange30Days: () -> Unit = {},
-    onRangeThisMonth: () -> Unit = {}
+    onRangeThisMonth: () -> Unit = {},
+    onRangePreviousWeek: () -> Unit = {},
+    onRangePreviousMonth: () -> Unit = {}
 ) {
-    val tabTitles = listOf("Weekly Plan", "Performance")
-    val tabPagerState = rememberPagerState(pageCount = { tabTitles.size })
-    val scope = rememberCoroutineScope()
+    var selectedTab by remember { mutableIntStateOf(0) } // 0: Weekly, 1: Performance
+    val tabs = listOf("Weekly View", "Performance")
 
-    Scaffold { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
-                .padding(innerPadding)
-                .padding(top = 10.dp)
-        ) {
-            Text(
-                "The Verdict",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                color = MaterialTheme.colorScheme.onBackground
-            )
+    Scaffold(
+        topBar = {
+            Column(
+                modifier = Modifier
+                    .background(MaterialTheme.colorScheme.background)
+                    .padding(top = LocalInnerPadding.current.calculateTopPadding())
+                    .padding(horizontal = 20.dp, vertical = 16.dp) // Improved Padding
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(
+                            "Mess Verdict",
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        if (selectedTab == 1) {
+                            val formatter = java.time.format.DateTimeFormatter.ofPattern("MMM dd")
+                            val dateRangeText = "${uiState.selectedStartDate.format(formatter)} - ${
+                                uiState.selectedEndDate.format(formatter)
+                            }"
+                            Text(
+                                dateRangeText,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(top = 4.dp)
+                            )
+                        }
+                    }
 
-            TabRow(selectedTabIndex = tabPagerState.currentPage) {
-                tabTitles.forEachIndexed { index, title ->
-                    Tab(
-                        selected = tabPagerState.currentPage == index,
-                        onClick = { scope.launch { tabPagerState.animateScrollToPage(index) } },
-                        text = { Text(title) }
-                    )
+                    if (selectedTab == 1) {
+                        IconButton(
+                            onClick = { onDateClick(DatePickerType.START) },
+                            colors = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.primary)
+                        ) {
+                            Icon(Icons.Default.DateRange, contentDescription = "Select Date Range")
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(24.dp))
+
+                // Segmented Switch
+                TabRow(
+                    selectedTabIndex = selectedTab,
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f), // Softer background
+                    indicator = { tabPositions ->
+                        if (selectedTab < tabPositions.size) {
+                            TabRowDefaults.Indicator(
+                                Modifier
+                                    .tabIndicatorOffset(tabPositions[selectedTab])
+                                    .padding(horizontal = 24.dp), // Tighter indicator
+                                color = MaterialTheme.colorScheme.primary,
+                                height = 4.dp // Thicker indicator
+                            )
+                        }
+                    },
+                    divider = {}
+                ) {
+                    tabs.forEachIndexed { index, title ->
+                        Tab(
+                            selected = selectedTab == index,
+                            onClick = { selectedTab = index },
+                            text = {
+                                Text(
+                                    title,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = if (selectedTab == index) FontWeight.Bold else FontWeight.Medium
+                                )
+                            },
+                            selectedContentColor = MaterialTheme.colorScheme.primary,
+                            unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                        )
+                    }
                 }
             }
-
-            HorizontalPager(
-                state = tabPagerState,
-                userScrollEnabled = false
-            ) { page ->
-                when (page) {
-                    0 -> WeeklyPlanView(uiState)
-                    1 -> PerformanceView(uiState, onDateClick, onRange7Days, onRange30Days, onRangeThisMonth)
-                }
+        }
+    ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .padding(innerPadding)
+                .padding(bottom = LocalInnerPadding.current.calculateBottomPadding())
+        ) {
+            when (selectedTab) {
+                0 -> WeeklyPlanView(uiState)
+                1 -> PerformanceDashboard(
+                    uiState = uiState,
+                    onDateClick = onDateClick,
+                    onRange7Days = onRange7Days,
+                    onRange30Days = onRange30Days,
+                    onRangeThisMonth = onRangeThisMonth,
+                    onRangePreviousWeek = onRangePreviousWeek,
+                    onRangePreviousMonth = onRangePreviousMonth
+                )
             }
         }
     }
@@ -152,29 +224,10 @@ fun WeeklyPlanView(uiState: AnalyticsUiState) {
     val scope = rememberCoroutineScope()
 
     Column(Modifier.fillMaxSize()) {
-        // Highlights
-        if (uiState.analytics.isNotEmpty()) {
-            val topRated = uiState.analytics.maxByOrNull { it.averageRating }
-            val lowRated = uiState.analytics.filter { it.totalReviews > 0 }.minByOrNull { it.averageRating }
-
-            Spacer(Modifier.height(16.dp))
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                topRated?.let { HighlightCard(it, "Top Rated", Color(0xFF4CAF50), Modifier.weight(1f)) }
-                lowRated?.let { HighlightCard(it, "Needs Work", Color(0xFFF44336), Modifier.weight(1f)) }
-            }
-        }
-
-        Spacer(Modifier.height(16.dp))
-
         ScrollableTabRow(
             selectedTabIndex = dayPagerState.currentPage,
             edgePadding = 0.dp,
-            containerColor = MaterialTheme.colorScheme.surface,
+            containerColor = MaterialTheme.colorScheme.background,
             contentColor = MaterialTheme.colorScheme.primary,
             indicator = { tabPositions ->
                 TabRowDefaults.Indicator(
@@ -215,98 +268,239 @@ fun WeeklyPlanView(uiState: AnalyticsUiState) {
 }
 
 @Composable
-fun PerformanceView(
+fun PerformanceDashboard(
     uiState: AnalyticsUiState,
     onDateClick: (DatePickerType) -> Unit,
     onRange7Days: () -> Unit,
     onRange30Days: () -> Unit,
-    onRangeThisMonth: () -> Unit
+    onRangeThisMonth: () -> Unit,
+    onRangePreviousWeek: () -> Unit,
+    onRangePreviousMonth: () -> Unit
 ) {
     if (uiState.isLoading && uiState.performanceAnalytics == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             CircularProgressIndicator()
         }
-        return
+        return // Still return for initial load to avoid empty screen flash before data arrives
     }
 
     val analytics = uiState.performanceAnalytics
 
+    // State must be outside LazyColumn
+    var sortOption by remember { mutableStateOf(AnalyticsSortOption.WORST) }
+
+    // Calculate active chip
+    val today = java.time.LocalDate.now()
+    val isLast7Days = uiState.selectedStartDate == today.minusDays(6) && uiState.selectedEndDate == today
+    val isLast30Days = uiState.selectedStartDate == today.minusDays(29) && uiState.selectedEndDate == today
+    val isThisMonth = uiState.selectedStartDate == today.withDayOfMonth(1) && uiState.selectedEndDate == today
+
+    val lastSunday = today.minusDays(today.dayOfWeek.value.toLong())
+    val lastMonday = lastSunday.minusDays(6)
+    val isPreviousWeek = uiState.selectedStartDate == lastMonday && uiState.selectedEndDate == lastSunday
+
+    val endPrevMonth = today.withDayOfMonth(1).minusDays(1)
+    val startPrevMonth = endPrevMonth.withDayOfMonth(1)
+    val isPreviousMonth = uiState.selectedStartDate == startPrevMonth && uiState.selectedEndDate == endPrevMonth
+
+    // Move calculation OUTSIDE LazyColumn and handle null safety
+    val allItems = remember(analytics, sortOption) {
+        if (analytics != null) {
+            (analytics.worstItems + analytics.bestItems).distinctBy { it.itemName }
+                .let { list ->
+                    when (sortOption) {
+                        AnalyticsSortOption.WORST -> list.sortedBy { it.avgRating }
+                        AnalyticsSortOption.BEST -> list.sortedByDescending { it.avgRating }
+                        AnalyticsSortOption.VOTES -> list.sortedByDescending { it.totalVotes }
+                    }
+                }
+        } else {
+            emptyList()
+        }
+    }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 16.dp)
+        contentPadding = PaddingValues(bottom = 40.dp), // Bottom padding for scroll
+        verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
+        // Date Range Chips (Always Visible)
         item {
-            DateRangeHeader(
-                startDate = uiState.selectedStartDate,
-                endDate = uiState.selectedEndDate,
-                onDateClick = onDateClick
-            )
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                item {
+                    FilterChip(
+                        selected = isLast7Days,
+                        onClick = onRange7Days,
+                        label = { Text("Last 7 Days") },
+                        leadingIcon = if (isLast7Days) {
+                            { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                        } else null
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = isPreviousWeek,
+                        onClick = onRangePreviousWeek,
+                        label = { Text("Previous Week") },
+                        leadingIcon = if (isPreviousWeek) {
+                            { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                        } else null
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = isThisMonth,
+                        onClick = onRangeThisMonth,
+                        label = { Text("This Month") },
+                        leadingIcon = if (isThisMonth) {
+                            { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                        } else null
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = isLast30Days,
+                        onClick = onRange30Days,
+                        label = { Text("Last 30 Days") },
+                        leadingIcon = if (isLast30Days) {
+                            { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                        } else null
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = isPreviousMonth,
+                        onClick = onRangePreviousMonth,
+                        label = { Text("Previous Month") },
+                        leadingIcon = if (isPreviousMonth) {
+                            { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                        } else null
+                    )
+                }
+            }
         }
 
-        item {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                FilterChip(selected = false, onClick = onRange7Days, label = { Text("7d") })
-                FilterChip(selected = false, onClick = onRange30Days, label = { Text("30d") })
-                FilterChip(selected = false, onClick = onRangeThisMonth, label = { Text("Month") })
+        // Loading Indicator
+        if (uiState.isLoading) {
+            item {
+                LinearProgressIndicator(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp)
+                )
             }
         }
 
         if (analytics != null) {
+            // Section 1: Hero Metric Card
             item {
                 PaddingWrapper {
-                    GlobalStatsCard(analytics.overallStats)
+                    HeroMetricCard(analytics.overallStats, analytics.confidenceScore)
+                }
+            }
+
+            // Section 2: Alerts
+            item {
+                PaddingWrapper {
+                    AlertSection(analytics.worstItems)
+                }
+            }
+
+            // Section 3: Quick Stats
+            item {
+                PaddingWrapper {
+                    QuickStatsRow(analytics.bestItems, analytics.worstItems)
+                }
+            }
+
+            // Section 4: Trend Graph
+            item {
+                PaddingWrapper {
+                    TrendGraphSection(analytics.dailyTrend)
+                }
+            }
+
+            // Section 5: Item Performance List
+            item {
+                PaddingWrapper {
+                    Column {
+                        Text(
+                            "Detailed Breakdown",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(Modifier.height(8.dp))
+                    }
                 }
             }
 
             item {
                 PaddingWrapper {
-                    Text(
-                        "Top Performers 🏆",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(vertical = 8.dp)
-                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AnalyticsSortOption.entries.forEach { option ->
+                            FilterChip(
+                                selected = sortOption == option,
+                                onClick = { sortOption = option },
+                                label = { Text(option.label) },
+                                leadingIcon = if (sortOption == option) {
+                                    {
+                                        Icon(
+                                            Icons.Default.CheckCircle,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                } else null
+                            )
+                        }
+                    }
                 }
             }
-            items(analytics.bestItems) { item ->
-                PaddingWrapper { ItemPerformanceCard(item, isPositive = true) }
+
+            items(allItems) { item ->
+                PaddingWrapper {
+                    Column {
+                        ItemPerformanceRow(item)
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    }
+                }
             }
 
+            // Section 6: Participation Insight
             item {
                 PaddingWrapper {
-                    Text(
-                        "Needs Improvement ⚠️",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(vertical = 8.dp)
-                    )
+                    ParticipationInsight(analytics.overallStats.participationRate)
                 }
             }
-            items(analytics.worstItems) { item ->
-                PaddingWrapper { ItemPerformanceCard(item, isPositive = false) }
-            }
-
-            item {
-                PaddingWrapper { ConfidenceCard(analytics.confidenceScore) }
-            }
-        } else if (uiState.error != null) {
+        } else if (!uiState.isLoading) {
             item {
                 Box(
                     Modifier
                         .fillMaxWidth()
                         .height(200.dp), contentAlignment = Alignment.Center
                 ) {
-                    Text("Error: ${uiState.error}", color = MaterialTheme.colorScheme.error)
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("No data available for this range", style = MaterialTheme.typography.bodyLarge)
+                        if (uiState.error != null) {
+                            Text("Error: ${uiState.error}", color = MaterialTheme.colorScheme.error)
+                        }
+                    }
                 }
             }
         }
     }
 }
+
+
+enum class AnalyticsSortOption(val label: String) {
+    WORST("Worst Rated"),
+    BEST("Best Rated"),
+    VOTES("Most Votes")
+}
+
 
 @Composable
 fun PaddingWrapper(content: @Composable () -> Unit) {
@@ -338,7 +532,7 @@ fun HighlightCard(item: FoodAnalyticsDTO, title: String, color: Color, modifier:
 @Composable
 fun AnalyticsCard(item: FoodAnalyticsDTO) {
     Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(2.dp)
     ) {
         Row(
@@ -361,7 +555,11 @@ fun AnalyticsCard(item: FoodAnalyticsDTO) {
                     String.format("%.1f", item.averageRating),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFFFFC107)
+                    color = when {
+                        item.averageRating >= 4.0 -> Color(0xFF2E7D32)
+                        item.averageRating < 3.0 -> Color(0xFFC62828)
+                        else -> Color(0xFFF9A825)
+                    }
                 )
                 Text("${item.totalReviews} votes", style = MaterialTheme.typography.labelSmall)
             }
@@ -492,3 +690,311 @@ fun ConfidenceCard(score: Double) {
     }
 }
 
+@Composable
+fun HeroMetricCard(stats: com.barath.common.dto.RangeSummaryDTO, confidence: Double) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+        elevation = CardDefaults.cardElevation(4.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                "OVERALL HEALTH",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 2.sp,
+                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    String.format("%.1f", stats.avgRating),
+                    style = MaterialTheme.typography.displayLarge,
+                    fontWeight = FontWeight.Black,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+                Spacer(Modifier.width(16.dp))
+                Column {
+                    Text(
+                        stats.verdict.uppercase(),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    Text(
+                        "${stats.totalVotes} votes analyzed",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                    )
+                }
+            }
+            Spacer(Modifier.height(24.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                MetricStat("Confidence", "${confidence.toInt()}%")
+                MetricStat("Participation", "${stats.participationRate.toInt()}%")
+                MetricStat("Trend", stats.trend.name)
+            }
+        }
+    }
+}
+
+@Composable
+fun MetricStat(label: String, value: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+fun AlertSection(worstItems: List<com.barath.common.dto.ItemPerformanceDTO>) {
+    val criticalItems = worstItems.filter { it.avgRating < 2.8 }
+
+    if (criticalItems.isNotEmpty()) {
+        Card(
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        "ATTENTION REQUIRED",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                criticalItems.take(3).forEach { item ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            "• ${item.itemName}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Text(
+                            String.format("%.1f", item.avgRating),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+            }
+        }
+    } else {
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFE8F5E9)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                Modifier.padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF2E7D32))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "All items performing well",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF2E7D32)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun QuickStatsRow(
+    bestItems: List<com.barath.common.dto.ItemPerformanceDTO>,
+    worstItems: List<com.barath.common.dto.ItemPerformanceDTO>
+) {
+    val best = bestItems.maxByOrNull { it.avgRating }
+    val worst = worstItems.minByOrNull { it.avgRating }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        if (best != null) {
+            QuickStatCard(
+                title = "BEST",
+                item = best,
+                color = Color(0xFF2E7D32),
+                modifier = Modifier.weight(1f)
+            )
+        }
+        if (worst != null) {
+            QuickStatCard(
+                title = "WORST",
+                item = worst,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
+fun QuickStatCard(title: String, item: com.barath.common.dto.ItemPerformanceDTO, color: Color, modifier: Modifier) {
+    Card(
+        modifier = modifier,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(Modifier.padding(12.dp)) {
+            Text(title, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = color)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                item.itemName,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                String.format("%.1f ★", item.avgRating),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}
+
+@Composable
+fun TrendGraphSection(dailyTrend: List<com.barath.common.dto.DailyRating>) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(200.dp)
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text("TREND (Last 7 Days)", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(16.dp))
+            if (dailyTrend.isEmpty()) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("No trend data available", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                }
+            } else {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val points = dailyTrend.map { it.avgRating.toFloat() }
+                    val max = 5f
+                    val min = 1f
+                    val width = size.width
+                    val height = size.height
+                    val stepX = width / (points.size - 1).coerceAtLeast(1)
+
+                    val path = Path()
+                    points.forEachIndexed { index, rating ->
+                        val x = index * stepX
+                        val y = height - ((rating - min) / (max - min) * height)
+                        if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+
+                        drawCircle(
+                            color = if (rating >= 3.5) Color(0xFF2E7D32) else if (rating < 2.5) Color(0xFFC62828) else Color(
+                                0xFFF9A825
+                            ),
+                            radius = 4.dp.toPx(),
+                            center = androidx.compose.ui.geometry.Offset(x, y)
+                        )
+                    }
+
+                    drawPath(
+                        path = path,
+                        color = Color.Gray,
+                        style = Stroke(width = 2.dp.toPx())
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ItemPerformanceRow(item: com.barath.common.dto.ItemPerformanceDTO) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(item.itemName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(
+                "${item.mealType} • ${item.totalVotes} votes",
+                style = MaterialTheme.typography.bodySmall,
+                color = Color.Gray
+            )
+        }
+
+        Column(horizontalAlignment = Alignment.End) {
+            Text(
+                String.format("%.1f", item.avgRating),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = when {
+                    item.avgRating >= 4.0 -> Color(0xFF2E7D32)
+                    item.avgRating < 3.0 -> Color(0xFFC62828)
+                    else -> Color(0xFFF9A825)
+                }
+            )
+            Icon(
+                imageVector = when (item.trend) {
+                    com.barath.common.dto.TrendDirection.UP -> Icons.Default.TrendingUp
+                    com.barath.common.dto.TrendDirection.DOWN -> Icons.Default.TrendingDown
+                    else -> Icons.Default.Remove
+                },
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+                tint = Color.Gray
+            )
+        }
+    }
+}
+
+@Composable
+fun ParticipationInsight(rate: Double) {
+    val color = when {
+        rate >= 70 -> Color(0xFF2E7D32)
+        rate >= 40 -> Color(0xFFF9A825)
+        else -> Color(0xFFC62828)
+    }
+
+    Card(
+        colors = CardDefaults.cardColors(containerColor = color.copy(alpha = 0.1f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(Icons.Default.People, contentDescription = null, tint = color)
+            Spacer(Modifier.width(16.dp))
+            Column {
+                Text(
+                    "Particpation Alert",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = color
+                )
+                Text(
+                    "Only ${rate.toInt()}% of students voted",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+        }
+    }
+}

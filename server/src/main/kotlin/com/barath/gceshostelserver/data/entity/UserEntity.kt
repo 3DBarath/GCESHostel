@@ -34,11 +34,11 @@ open class StudentEntity(
     id: String,
     name: String,
     var password: String,  // Added for authentication
-    val dept: String,
-    val year: Int,
+    var dept: String,  // Changed to var for bulk operations
+    var year: Int,  // Changed to var for year promotion
     val gender: String,
     var attendance: Boolean = true,
-    val admin_level: String,
+    var admin_level: String,  // Changed to var for privilege changes
     isProfileComplete: Boolean = true,  // Pass through to parent
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(

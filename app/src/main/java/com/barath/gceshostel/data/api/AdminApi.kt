@@ -44,4 +44,14 @@ interface AdminApi {
     suspend fun getProfileStatus(
         @Path("userId") userId: String
     ): ApiResponse<Boolean>
+
+    @PUT("api/admin/manage/students/promote-year")
+    suspend fun promoteYear(
+        @Body request: com.barath.common.dto.PromoteYearRequest
+    ): ApiResponse<String>
+
+    @DELETE("api/admin/manage/students/bulk")
+    suspend fun bulkDelete(
+        @Body request: com.barath.common.dto.BulkDeleteRequest
+    ): ApiResponse<String>
 }

@@ -44,3 +44,27 @@ data class CompleteProfileRequest(
     val userId: String,
     val name: String
 )
+
+/**
+ * Request to promote students to next academic year
+ * Security: Only HEAD can use this
+ */
+@Serializable
+data class PromoteYearRequest(
+    val headId: String,
+    val fromYear: Int,
+    val toYear: Int,
+    val dept: String? = null  // null = all departments the HEAD can manage
+)
+
+/**
+ * Request for bulk delete operations
+ * Security: Only HEAD can use this
+ */
+@Serializable
+data class BulkDeleteRequest(
+    val headId: String,
+    val year: Int? = null,
+    val dept: String? = null,
+    val regnos: List<String>? = null  // For deleting specific students
+)

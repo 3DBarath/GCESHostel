@@ -269,5 +269,123 @@ class AdminService(
         
         return "Profile completed successfully"
     }
+
+    /**
+     * Promote students to next academic year
+     * Security: Only HEAD can use this
+     */
+    @Transactional
+    fun promoteStudentsYear(headId: String, fromYear: Int, toYear: Int, dept: String? = null): String {
+        val head = userRepository.getStudentOrThrow(headId)
+        
+        // SECURITY: Only HEAD can promote years
+        if (head.admin_level != "HEAD") {
+            throw PermissionDeniedException("Only HEAD can promote students to next year")
+        }
+        
+        // Validation
+        if (fromYear < 1 || fromYear > 4 || toYear < 1 || toYear > 4) {
+            throw ValidationException("Year must be between 1 and 4")
+        }
+        
+        if (toYear <= fromYear) {
+            throw ValidationException("Target year must be greater than current year")
+        }
+        
+        // Find students to promote
+        val studentsToPromote = userRepository.findAllStudents()
+            .filter { student ->
+                student.year == fromYear &&
+                student.gender == head.gender &&  // Same gender hostel block
+                (dept == null || student.dept == dept) &&  // Dept filter if provided
+                student.admin_level == "NONE"  // Only promote regular students
+            }
+        
+        if (studentsToPromote.isEmpty()) {
+            return "No students found matching criteria (Year $fromYear${dept?.let { ", $it" } ?: ""})"
+        }
+        
+        // Promote students
+        var promotedCount = 0
+        studentsToPromote.forEach { student ->
+            student.year = toYear
+            userRepository.save(student)
+            promotedCount++
+        }
+        
+        return "Promoted $promotedCount students from Year $fromYear to Year $toYear${dept?.let { " ($it)" } ?: ""}"
+    }
+
+    /**
+     * Bulk delete students by filters or selected list
+     * Security: Only HEAD can use this
+     */
+    @Transactional
+    fun bulkDeleteStudents(headId: String, year: Int? = null, dept: String? = null, regnos: List<String>? = null): String {
+        val head = userRepository.getStudentOrThrow(headId)
+        
+        // SECURITY: Only HEAD can bulk delete
+        if (head.admin_level != "HEAD") {
+            throw PermissionDeniedException("Only HEAD can perform bulk delete operations")
+        }
+        
+        // Validation: Must provide either filters OR specific regnos
+        if (year == null && dept == null && regnos.isNullOrEmpty()) {
+            throw ValidationException("Must provide either year/dept filters or specific student IDs")
+        }
+        
+        val studentsToDelete = if (!regnos.isNullOrEmpty()) {
+            // Delete specific students by regnos
+            regnos.mapNotNull { regno ->
+                val user = userRepository.findById(regno).orElse(null)
+                if (user is StudentEntity && user.admin_level == "NONE") user else null
+            }
+        } else {
+            // Delete by filters
+            userRepository.findAllStudents()
+                .filter { student ->
+                    (year == null || student.year == year) &&
+                    (dept == null || student.dept == dept) &&
+                    student.gender == head.gender &&  // Restrict to same hostel block
+                    student.admin_level == "NONE"  // Never delete admin users
+                }
+        }
+        
+        if (studentsToDelete.isEmpty()) {
+            return "No students found matching deletion criteria"
+        }
+        
+        // Send logout notifications
+        studentsToDelete.forEach { student ->
+            try {
+                if (student.fcmToken != null) {
+                    fcmService.sendDataNotification(
+                        targetUserId = student.id,
+                        data = mapOf(
+                            "action" to "FORCE_LOGOUT",
+                            "reason" to "Account deleted by admin"
+                        )
+                    )
+                }
+            } catch (e: Exception) {
+                // Log but don't fail deletion
+                println("Failed to send logout notification to ${student.id}: ${e.message}")
+            }
+        }
+        
+        // Delete students
+        userRepository.deleteAll(studentsToDelete)
+        
+        val filterDesc = buildString {
+            if (year != null) append("Year $year")
+            if (dept != null) {
+                if (isNotEmpty()) append(", ")
+                append("Dept $dept")
+            }
+            if (regnos != null) append("${regnos.size} selected students")
+        }
+        
+        return "Deleted ${studentsToDelete.size} students ($filterDesc)"
+    }
 }
 

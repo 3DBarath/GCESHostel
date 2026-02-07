@@ -105,4 +105,42 @@ class AdminRepository @Inject constructor(
             Result.failure(e)
         }
     }
+
+    suspend fun promoteStudents(headId: String, fromYear: Int, toYear: Int, dept: String? = null): Result<String> {
+        return try {
+            val request = com.barath.common.dto.PromoteYearRequest(
+                headId = headId,
+                fromYear = fromYear,
+                toYear = toYear,
+                dept = dept
+            )
+            val response = adminApi.promoteYear(request)
+            if (response.success) {
+                Result.success(response.message ?: "Students promoted successfully")
+            } else {
+                Result.failure(Exception(response.message ?: "Failed to promote students"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun bulkDeleteStudents(headId: String, year: Int? = null, dept: String? = null, regnos: List<String>? = null): Result<String> {
+        return try {
+            val request = com.barath.common.dto.BulkDeleteRequest(
+                headId = headId,
+                year = year,
+                dept = dept,
+                regnos = regnos
+            )
+            val response = adminApi.bulkDelete(request)
+            if (response.success) {
+                Result.success(response.message ?: "Students deleted successfully")
+            } else {
+                Result.failure(Exception(response.message ?: "Failed to delete students"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
 }

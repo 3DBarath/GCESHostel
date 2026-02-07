@@ -132,5 +132,24 @@ class ReviewAnalyticsViewModel @Inject constructor(
         _uiState.update { it.copy(selectedStartDate = start, selectedEndDate = end) }
         loadPerformanceAnalytics()
     }
+    
+    fun setRangePreviousWeek() {
+        val today = java.time.LocalDate.now()
+        // Previous week definition: The 7-day period ending 7 days ago?
+        // Or Monday-Sunday of last week?
+        // Let's do Last Week (Mon-Sun).
+        val lastSunday = today.minusDays(today.dayOfWeek.value.toLong())
+        val lastMonday = lastSunday.minusDays(6)
+        _uiState.update { it.copy(selectedStartDate = lastMonday, selectedEndDate = lastSunday) }
+        loadPerformanceAnalytics()
+    }
+
+    fun setRangePreviousMonth() {
+        val today = java.time.LocalDate.now()
+        val end = today.withDayOfMonth(1).minusDays(1)
+        val start = end.withDayOfMonth(1)
+        _uiState.update { it.copy(selectedStartDate = start, selectedEndDate = end) }
+        loadPerformanceAnalytics()
+    }
 }
 

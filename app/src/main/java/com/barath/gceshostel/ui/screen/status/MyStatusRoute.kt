@@ -2,6 +2,9 @@ package com.barath.gceshostel.ui.screen.status
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -13,6 +16,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.dto.WeeklyDietPlanRequest
 import com.barath.gceshostel.ui.screen.LocalOnBack
 import com.barath.gceshostel.ui.screen.NavBackTopBar
+import com.barath.gceshostel.ui.screen.daily_count.DayRow
+import com.barath.gceshostel.ui.screen.daily_count.WeeklyPlanDialog
 
 @Composable
 fun MyStatusRoute(
@@ -47,6 +52,9 @@ fun MyStatusScreen(
     onUpdateWeekly: (WeeklyDietPlanRequest) -> Unit
 ) {
     var showWeeklyDialog by remember { mutableStateOf(false) }
+
+    // Edit mode state - reset when daily status changes (e.g. after successful update)
+    var isEditing by remember(uiState.dailyStatus) { mutableStateOf(false) }
 
     Scaffold(
         topBar = NavBackTopBar("My Status", LocalOnBack.current)
@@ -96,9 +104,11 @@ fun MyStatusScreen(
                                 CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
                             } else {
                                 val status = uiState.dailyStatus
-                                val bf = status?.next_day_bf ?: false
-                                val ln = status?.next_day_ln ?: false
-                                val dn = status?.next_day_dn ?: false
+
+                                // Local state for pending changes - initialized from DB status
+                                var bf by remember(status) { mutableStateOf(status?.next_day_bf ?: false) }
+                                var ln by remember(status) { mutableStateOf(status?.next_day_ln ?: false) }
+                                var dn by remember(status) { mutableStateOf(status?.next_day_dn ?: false) }
 
                                 val menus = uiState.tomorrowMenu
                                 val bfItem = menus.find { it.mealTime.name == "BREAKFAST" }?.items?.firstOrNull()
@@ -108,31 +118,94 @@ fun MyStatusScreen(
                                 val dnItem = menus.find { it.mealTime.name == "DINNER" }?.items?.firstOrNull()
                                     ?: "Not Decided Yet"
 
-                                MealToggle("Breakfast", bfItem, bf) { onUpdateDaily(it, ln, dn) }
-                                MealToggle("Lunch", lnItem, ln) { onUpdateDaily(bf, it, dn) }
-                                MealToggle("Dinner", dnItem, dn) { onUpdateDaily(bf, ln, it) }
+                                // Enable toggles only if not confirmed OR (confirmed AND editing)
+                                val areTogglesEnabled = !uiState.hasConfirmedToday || isEditing
+
+                                MealToggle("Breakfast", bfItem, bf, areTogglesEnabled) { bf = it }
+                                MealToggle("Lunch", lnItem, ln, areTogglesEnabled) { ln = it }
+                                MealToggle("Dinner", dnItem, dn, areTogglesEnabled) { dn = it }
+
+                                Spacer(Modifier.height(16.dp))
+
+                                // Confirm / Edit Buttons
+                                val hasConfirmed = uiState.hasConfirmedToday
+                                val canEdit = uiState.canEdit
+
+                                if (!hasConfirmed || isEditing) {
+                                    // Show Confirm Button (Initial or Editing state)
+                                    Button(
+                                        onClick = {
+                                            onUpdateDaily(bf, ln, dn)
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(if (isEditing) "Update Plan" else "Confirm Plan")
+                                    }
+                                } else {
+                                    // Confirmed State
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Button(
+                                                onClick = {},
+                                                modifier = Modifier.weight(1f),
+                                                enabled = false,
+                                                colors = ButtonDefaults.buttonColors(
+                                                    disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                                    disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            ) {
+                                                Icon(
+                                                    Icons.Default.CheckCircle,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                                Spacer(Modifier.width(8.dp))
+                                                Text("Confirmed")
+                                            }
+
+                                            if (canEdit) {
+                                                OutlinedButton(
+                                                    onClick = { isEditing = true },
+                                                    modifier = Modifier.weight(1f)
+                                                ) {
+                                                    Icon(
+                                                        Icons.Default.Edit,
+                                                        contentDescription = null,
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                    Spacer(Modifier.width(8.dp))
+                                                    Text("Edit")
+                                                }
+                                            }
+                                        }
+
+                                        // Confirmation count display
+                                        Text(
+                                            text = "Daily updates used: ${uiState.confirmationCount}/5",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (!canEdit) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.align(Alignment.CenterHorizontally)
+                                        )
+
+                                        if (!canEdit) {
+                                            Text(
+                                                text = "Daily limit reached. Try again tomorrow.",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.error,
+                                                modifier = Modifier.align(Alignment.CenterHorizontally)
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
                 }
-
-                // Confirm Button
-                item {
-                    Button(
-                        onClick = {
-                            val status = uiState.dailyStatus
-                            if (status != null) {
-                                onUpdateDaily(status.next_day_bf, status.next_day_ln, status.next_day_dn)
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = uiState.dailyStatus != null
-                    ) {
-                        Text("Confirm Plan")
-                    }
-                }
             } else {
-                // Optional: Message when absent (User didn't explicitly ask for this, but it's good UX to show empty space filling or nothing as requested. User said "just not avail". I will add a spacer mostly)
+                // Optional: Message when absent
                 item {
                     Text(
                         text = "Enable attendance to plan your meals for tomorrow.",
@@ -178,6 +251,7 @@ fun MealToggle(
     label: String,
     foodName: String,
     checked: Boolean,
+    enabled: Boolean = true,
     onCheckedChange: (Boolean) -> Unit
 ) {
     Row(
@@ -198,7 +272,7 @@ fun MealToggle(
                     MaterialTheme.colorScheme.primary
             )
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
     }
 }
 

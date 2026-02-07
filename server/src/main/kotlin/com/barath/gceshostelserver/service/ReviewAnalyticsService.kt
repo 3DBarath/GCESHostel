@@ -188,12 +188,12 @@ class ReviewAnalyticsService(
 
         val bestItems = itemPerformances
             .sortedByDescending { it.weightedScore }
-            .take(5)
+            .take(50)
 
         val worstItems = itemPerformances
             .filter { it.totalVotes > 0 }
             .sortedBy { it.avgRating }
-            .take(5)
+            .take(50)
 
         // Meal breakdown
         val mealBreakdown = MealTime.entries.map { mealType ->
@@ -206,6 +206,16 @@ class ReviewAnalyticsService(
         // Confidence score (0-100) based on total votes and consistency
         val confidenceScore = calculateConfidenceScore(reviews, startDate, endDate)
 
+        // Trend graph data
+        val dailyTrendRaw = reviewRepository.getDailyTrend(startDate, endDate)
+        val dailyTrend = dailyTrendRaw.map { row ->
+            DailyRating(
+                date = (row[0] as LocalDate).format(dateFormatter),
+                avgRating = (row[1] as Number).toDouble(),
+                voteCount = (row[2] as Number).toLong()
+            )
+        }
+
         return AdminAnalyticsDTO(
             dateRange = "${startDate.format(dateFormatter)} to ${endDate.format(dateFormatter)}",
             overallStats = overallStats,
@@ -213,8 +223,10 @@ class ReviewAnalyticsService(
             worstItems = worstItems,
             mealBreakdown = mealBreakdown,
             participationTrend = participationTrend,
+            dailyTrend = dailyTrend,
             confidenceScore = confidenceScore
         )
+
     }
 
     // ===== HELPER METHODS =====
