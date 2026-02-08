@@ -40,7 +40,7 @@ class FCMService(
                     .setBody(body)
                     .build()
             )
-            .putData("click_action", "") // Optional
+            .putData("click_action", "")
             .build()
 
         try {
@@ -75,8 +75,6 @@ class FCMService(
             logger.info("Successfully sent topic message to $topic: $response")
         } catch (e: Exception) {
             logger.error("Error sending FCM topic message", e)
-            // Functionality is optional to the main flow, so we log but don't rethrow blocking errors if needed.
-            // But usually, we want to know if it failed.
         }
     }
 

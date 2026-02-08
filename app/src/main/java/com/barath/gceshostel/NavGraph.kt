@@ -5,14 +5,17 @@ import androidx.compose.animation.core.tween
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
+import com.barath.gceshostel.ui.common.UiState
 import com.barath.gceshostel.ui.screen.*
 import com.barath.gceshostel.ui.screen.attendance.AttendanceRoute
 import com.barath.gceshostel.ui.screen.attendance.ViewAttendanceRoute
@@ -22,6 +25,7 @@ import com.barath.gceshostel.ui.screen.menu.MenuRoute
 import com.barath.gceshostel.ui.screen.review.ReviewRoute
 import com.barath.gceshostel.ui.screen.status.MyStatusRoute
 import com.barath.gceshostel.ui.screen.status.ViewStatusRoute
+import com.barath.gceshostel.ui.viewmodel.OnboardingViewModel
 
 sealed class Screen(val route: String, val title: String, val icon: ImageVector? = null) {
     data object Home : Screen("home", "Home")
@@ -60,6 +64,8 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
         fun createRoute(userId: String) = "manage_users/$userId"
     }
 
+    data object Onboarding : Screen("onboarding", "Onboarding")
+
 
     // TODO FUTURE
 //    data object Complaint : Screen("complaint", "Complaint")
@@ -88,6 +94,7 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
                 Error,
                 MultiView,
                 ManageUsers,
+                Onboarding,
                 // TODO FUTURE RELEASE
 //                Token,
 //                ViewToken,
@@ -147,8 +154,40 @@ fun NavGraph(
                 viewModel = viewModel,
                 onShowToast = onShowToast,
                 onNavHome = {
-                    navController.navigate(Screen.Home.route)
+                    navController.navigate(Screen.Home.route) {
+                        popUpTo(Screen.Login.route) { inclusive = true }
+                    }
                 },
+                onNavOnboarding = { token ->
+                    // Token is already saved in SessionManager by ViewModel
+                    navController.navigate(Screen.Onboarding.route) {
+                        popUpTo(Screen.Login.route) { inclusive = true }
+                    }
+                }
+            )
+        }
+        composable(route = Screen.Onboarding.route) { backStackEntry ->
+            val viewModel = hiltViewModel<OnboardingViewModel>(backStackEntry)
+            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+            // 1. Handle Navigation Side-Effect
+            LaunchedEffect(uiState) {
+                if (uiState is UiState.Success) {
+                    // Success! The token is saved, proceed to Home
+                    onShowToast("Profile Completed!")
+                    navController.navigate(Screen.Home.route) {
+                        // Clear Onboarding from backstack so they can't go back
+                        popUpTo(Screen.Onboarding.route) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
+            }
+
+            // 2. Render Screen
+            // Remove the 'isLoading' parameter here if the screen reads it from VM,
+            // OR pass the correct value:
+            OnboardingScreen(
+                viewModel = viewModel
             )
         }
         composable(Screen.Error.route) {

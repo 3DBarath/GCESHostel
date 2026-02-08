@@ -22,14 +22,16 @@ sealed class LoginEvent {
     data object OnLogin : LoginEvent()
 }
 
-/**
- * Refactored LoginViewModel using BaseViewModel pattern.
- * Eliminates manual isLoading/error handling boilerplate.
- */
+sealed class LoginResult {
+    data object Success : LoginResult()
+    data class OnboardingRequired(val token: String) : LoginResult()
+}
+
 @HiltViewModel
 class LoginViewModel @Inject constructor(
     private val loginUseCase: LoginUseCase,
-) : BaseViewModel<Boolean>() {
+    private val sessionManager: com.barath.gceshostel.data.local.SessionManager
+) : BaseViewModel<LoginResult>() {
 
     // Form state separate from UiState (form inputs don't need loading/error states)
     private val _formState = MutableStateFlow(LoginFormState())
@@ -83,18 +85,29 @@ class LoginViewModel @Inject constructor(
                 val form = _formState.value
                 val result = loginUseCase(form.rollNo, form.password, fcmToken)
 
-                result.onSuccess { message ->
-                    showToast(message)
-                    com.barath.gceshostel.utils.NotificationHelper.subscribeToTopic("announcements_all")
-                    setState(com.barath.gceshostel.ui.common.UiState.Success(true))
-                }.onFailure { throwable ->
-                    setState(
-                        com.barath.gceshostel.ui.common.UiState.Error(
-                            message = throwable.message ?: "Login failed",
-                            throwable = throwable
+                when (result) {
+                    is com.barath.gceshostel.data.usecase.LoginUseCaseResult.Success -> {
+                        showToast("Login Successful")
+                        com.barath.gceshostel.utils.NotificationHelper.subscribeToTopic("announcements_all")
+                        setState(com.barath.gceshostel.ui.common.UiState.Success(LoginResult.Success))
+                    }
+
+                    is com.barath.gceshostel.data.usecase.LoginUseCaseResult.OnboardingRequired -> {
+                        showToast("Please complete your profile")
+                        sessionManager.saveOnboardingToken(result.token)
+
+                        setState(com.barath.gceshostel.ui.common.UiState.Success(LoginResult.OnboardingRequired(result.token))) // Token still passed but navigation uses stored one or empty
+                    }
+
+                    is com.barath.gceshostel.data.usecase.LoginUseCaseResult.Error -> {
+                        setState(
+                            com.barath.gceshostel.ui.common.UiState.Error(
+                                message = result.message,
+                                throwable = Exception(result.message)
+                            )
                         )
-                    )
-                    showToast(throwable.message ?: "Login failed")
+                        showToast(result.message)
+                    }
                 }
             } catch (e: Exception) {
                 setState(
@@ -106,5 +119,9 @@ class LoginViewModel @Inject constructor(
                 showToast(e.message ?: "An error occurred")
             }
         }
+    }
+
+    fun resetState() {
+        setState(com.barath.gceshostel.ui.common.UiState.Idle)
     }
 }

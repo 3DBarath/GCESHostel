@@ -10,6 +10,12 @@ interface ApiService {
         @Body request: LoginRequest
     ): AuthResponse
 
+    @POST("api/auth/onboarding/complete")
+    suspend fun completeOnboarding(
+        @Header("Authorization") token: String,
+        @Body request: OnboardingRequest
+    ): AuthResponse
+
     @POST("api/update_attendance")
     suspend fun updateAttendance(
         @Body request: AttendanceRequest

@@ -2,17 +2,13 @@ package com.barath.gceshostel.data.local
 
 import android.util.Log
 import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.booleanPreferencesKey
-import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.*
 import com.barath.common.data.Student
 import com.barath.common.data.User
 import com.barath.common.dto.WeeklyMenuDto
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.firstOrNull
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.*
 import kotlinx.serialization.json.Json
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -33,10 +29,40 @@ class SessionManager @Inject constructor(private val dataStore: DataStore<Prefer
             it[JWT_TOKEN] = token
         }
     }
-    
+
     suspend fun getToken(): String? {
         val prefs = dataStore.data.firstOrNull() ?: return null
         return prefs[JWT_TOKEN]
+    }
+
+    private val ONBOARDING_TOKEN = stringPreferencesKey("onboarding_token")
+    suspend fun saveOnboardingToken(token: String) {
+        Log.d("SESSION_DEBUG", "Saving Token: '$token'") // <--- CHECK THIS LOG
+        try {
+            dataStore.edit { prefs ->
+                prefs[ONBOARDING_TOKEN] = token
+            }
+            Log.d("SESSION_DEBUG", "Token Saved Successfully")
+        } catch (e: Exception) {
+            Log.e("SESSION_DEBUG", "Failed to save token", e)
+        }
+    }
+
+    suspend fun getOnboardingToken(): String? {
+        val token = dataStore.data
+            .catch { exception ->
+                if (exception is IOException) {
+                    Log.e("SESSION_DEBUG", "DataStore read error", exception)
+                    emit(emptyPreferences())
+                } else {
+                    throw exception
+                }
+            }
+            .map { prefs -> prefs[ONBOARDING_TOKEN] }
+            .first()
+
+        Log.d("SESSION_DEBUG", "Retrieved Token: '$token'") // <--- CHECK THIS LOG
+        return token
     }
 
     suspend fun saveUser(user: User) {
@@ -156,7 +182,7 @@ class SessionManager @Inject constructor(private val dataStore: DataStore<Prefer
     private val ANALYTICS_DATA = stringPreferencesKey("analytics_data")
 
     suspend fun saveAnalytics(analytics: List<com.barath.common.dto.FoodAnalyticsDTO>) {
-         try {
+        try {
             val jsonString = json.encodeToString(analytics)
             dataStore.edit {
                 it[ANALYTICS_DATA] = jsonString
@@ -215,6 +241,7 @@ class SessionManager @Inject constructor(private val dataStore: DataStore<Prefer
     suspend fun logout() {
         dataStore.edit { it.clear() }
     }
+
     suspend fun getUserId(): String? {
         val prefs = dataStore.data.firstOrNull() ?: return null
         val jsonString = prefs[USER_DATA] ?: return null

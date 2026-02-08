@@ -33,7 +33,7 @@ val DarkColorScheme = darkColorScheme(
 
     background = Color(0xFF0E131A),
     onBackground = Color(0xFFE1E2E1),
-    surface = Color(0xFF1E1E1E),
+    surface = Color(0xFF0E131A),
     onSurface = Color(0xFFE1E2E1),
     surfaceVariant = Color(0xFF40484C), // Neutral variant for cards
     onSurfaceVariant = Color(0xFFC0C8CC),
@@ -88,7 +88,6 @@ val LightColorScheme = lightColorScheme(
     secondaryContainer = Color(0xFFC4E7E3), // Fresh Mint (Perfected)
     onSecondaryContainer = Color(0xFF00201C),
 
-// In LightColorScheme
     tertiary = Color(0xFFFD9517),
     onTertiary = Color(0xFF321200),
     tertiaryContainer = Color(0xFFFFDCC1),
@@ -97,7 +96,7 @@ val LightColorScheme = lightColorScheme(
     // Background & Surface
     background = Color(0xFFF0F9FF),
     onBackground = Color(0xFF1C1B1F),
-    surface = Color(0xFFFFFFFF),
+    surface = Color(0xFFF0F9FF),
     onSurface = Color(0xFF1C1B1F),
     surfaceVariant = Color(0xFFDCE4E8), // Neutral variant for cards
     onSurfaceVariant = Color(0xFF40484C),
@@ -154,7 +153,7 @@ val FemaleDarkColorScheme = darkColorScheme(
 
     // Secondary (Purple)
     secondary = FemaleDarkSecondary, // e.g., Color(0xFFD0BCFF)
-    onSecondary = Color(0xFF381E72),
+    onSecondary = Color(0xFF6F1E72),
     // FIX 1: Darkened the container to match Male's "Deep Pine" logic
     secondaryContainer = Color(0xFF4F378B), // Deep Velvet Purple
     onSecondaryContainer = Color(0xFFEADDFF), // Soft Lavender
@@ -252,7 +251,7 @@ val FemaleLightColorScheme = lightColorScheme(
     // Error
     error = Color(0xFFBA1A1A),
     onError = Color.White,
-    errorContainer = Color(0xFFFFDAD6),
+    errorContainer = Color(0xFFFFCCC6),
     onErrorContainer = Color(0xFF410002),
 
     // Outline

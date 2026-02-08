@@ -27,6 +27,7 @@ import com.barath.gceshostel.ui.viewmodel.LoginViewModel
 fun LoginRoute(
     onShowToast: (String) -> Unit,
     onNavHome: () -> Unit,
+    onNavOnboarding: (String) -> Unit,
     viewModel: LoginViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -37,16 +38,45 @@ fun LoginRoute(
         viewModel.events.collect { event ->
             when (event) {
                 is UiEvent.ShowToast -> onShowToast(event.message)
-                is UiEvent.Navigate -> onNavHome()
                 else -> {}
             }
         }
     }
 
-    // Navigate on successful login
+    // Navigate on successful login or onboarding required
+    // Navigate on successful login or onboarding required (Success OR Error with specific message)
+    // Navigate on successful login or onboarding required (Success OR Error with specific message)
     LaunchedEffect(uiState) {
-        if (uiState is UiState.Success) {
-            onNavHome()
+        val currentUiState = uiState
+        when (currentUiState) {
+            is UiState.Success -> {
+                val result = currentUiState.data
+                android.util.Log.d("LoginScreen", "UiState Success: $result")
+                when (result) {
+                    is com.barath.gceshostel.ui.viewmodel.LoginResult.Success -> {
+                        android.util.Log.d("LoginScreen", "Navigating Home")
+                        onNavHome()
+                        viewModel.resetState()
+                    }
+                    is com.barath.gceshostel.ui.viewmodel.LoginResult.OnboardingRequired -> {
+                        android.util.Log.d("LoginScreen", "Navigating Onboarding from Success state")
+                        onNavOnboarding(result.token)
+                        viewModel.resetState()
+                    }
+                }
+            }
+            is UiState.Error -> {
+                val errorMsg = currentUiState.message
+                android.util.Log.d("LoginScreen", "UiState Error: $errorMsg")
+                if (errorMsg.contains("ONBOARDING_REQUIRED", ignoreCase = true)) {
+                    android.util.Log.d("LoginScreen", "Navigating Onboarding from Error state")
+                    onNavOnboarding("") 
+                    viewModel.resetState()
+                }
+            }
+            else -> {
+                 android.util.Log.d("LoginScreen", "UiState: $uiState")
+            }
         }
     }
 

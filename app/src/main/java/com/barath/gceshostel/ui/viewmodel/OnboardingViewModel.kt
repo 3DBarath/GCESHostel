@@ -1,0 +1,87 @@
+package com.barath.gceshostel.ui.viewmodel
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.viewModelScope
+import com.barath.common.dto.OnboardingRequest
+import com.barath.gceshostel.data.local.SessionManager
+import com.barath.gceshostel.domain.repository.AuthRepository
+import com.barath.gceshostel.ui.common.BaseViewModel
+import com.barath.gceshostel.ui.common.UiState
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+sealed class OnboardingResult {
+    data object Success : OnboardingResult()
+}
+
+@HiltViewModel
+class OnboardingViewModel @Inject constructor(
+    private val authRepository: AuthRepository,
+    private val sessionManager: SessionManager
+) : BaseViewModel<OnboardingResult>() {
+
+    // These state variables are correctly defined for Compose
+    var name by mutableStateOf("")
+    var gender by mutableStateOf<String?>(null)
+    var password by mutableStateOf("")
+    var confirmPassword by mutableStateOf("")
+    var isLoading by mutableStateOf(false)
+    var errorMessage by mutableStateOf<String?>(null)
+
+    fun submitOnboarding() {
+        // 1. Validation
+        if (name.isBlank()) {
+            errorMessage = "Please enter your name"
+            return
+        }
+        if (gender == null) {
+            errorMessage = "Please select your gender"
+            return
+        }
+        if (password.length < 6) {
+            errorMessage = "Password must be at least 6 characters"
+            return
+        }
+        if (password != confirmPassword) {
+            errorMessage = "Passwords do not match"
+            return
+        }
+        errorMessage = null
+
+        viewModelScope.launch {
+            isLoading = true
+            try {
+                val token = sessionManager.getOnboardingToken()
+                if (token == null) {
+                    setState(UiState.Error("Session expired. Please login again.", null))
+                    isLoading = false
+                    return@launch
+                }
+
+                val request = OnboardingRequest(
+                    name = name,
+                    gender = gender!!,
+                    newPassword = password,
+                    confirmPassword = password
+                )
+
+                val result = authRepository.completeOnboarding(token, request)
+
+                result.onSuccess {
+                    setState(UiState.Success(OnboardingResult.Success))
+                }.onFailure { e ->
+                    setState(UiState.Error(e.message ?: "Onboarding failed", e))
+                    errorMessage = e.message
+                }
+            } catch (e: Exception) {
+                setState(UiState.Error(e.message ?: "Unknown error", e))
+                errorMessage = e.message
+            } finally {
+                isLoading = false
+            }
+        }
+    }
+}

@@ -1,11 +1,14 @@
 package com.barath.gceshostel.di
 
+import android.content.Context
+import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import com.barath.gceshostel.data.api.AdminApi
 import com.barath.gceshostel.data.cloud.ApiService
 import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import jakarta.inject.Singleton
 import kotlinx.serialization.json.Json
@@ -53,5 +56,13 @@ object NetworkModule {
     @Provides
     fun provideAdminApi(retrofit: Retrofit): AdminApi {
         return retrofit.create(AdminApi::class.java)
+    }
+
+    @Singleton
+    @Provides
+    fun provideLocalBroadcastManager(
+        @ApplicationContext context: Context
+    ): LocalBroadcastManager {
+        return LocalBroadcastManager.getInstance(context)
     }
 }

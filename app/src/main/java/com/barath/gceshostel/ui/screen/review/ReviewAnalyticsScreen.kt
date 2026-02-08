@@ -158,12 +158,12 @@ fun ReviewAnalyticsScreen(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f), // Softer background
                     indicator = { tabPositions ->
                         if (selectedTab < tabPositions.size) {
-                            TabRowDefaults.Indicator(
+                            TabRowDefaults.SecondaryIndicator(
                                 Modifier
                                     .tabIndicatorOffset(tabPositions[selectedTab])
-                                    .padding(horizontal = 24.dp), // Tighter indicator
-                                color = MaterialTheme.colorScheme.primary,
-                                height = 4.dp // Thicker indicator
+                                    .padding(horizontal = 24.dp),
+                                height = 4.dp,
+                                color = MaterialTheme.colorScheme.primary
                             )
                         }
                     },
@@ -227,7 +227,7 @@ fun WeeklyPlanView(uiState: AnalyticsUiState) {
         ScrollableTabRow(
             selectedTabIndex = dayPagerState.currentPage,
             edgePadding = 0.dp,
-            containerColor = MaterialTheme.colorScheme.background,
+            containerColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.primary,
             indicator = { tabPositions ->
                 TabRowDefaults.Indicator(
@@ -311,7 +311,7 @@ fun PerformanceDashboard(
                     when (sortOption) {
                         AnalyticsSortOption.WORST -> list.sortedBy { it.avgRating }
                         AnalyticsSortOption.BEST -> list.sortedByDescending { it.avgRating }
-                        AnalyticsSortOption.VOTES -> list.sortedByDescending { it.totalVotes }
+//                  TODO FUTURE      AnalyticsSortOption.VOTES -> list.sortedByDescending { it.totalVotes }
                     }
                 }
         } else {
@@ -416,14 +416,14 @@ fun PerformanceDashboard(
                 }
             }
 
-            // Section 4: Trend Graph
-            item {
-                PaddingWrapper {
-                    TrendGraphSection(analytics.dailyTrend)
-                }
-            }
+//            // Section 4: Trend Graph
+//            item {
+//                PaddingWrapper {
+//                    TrendGraphSection(analytics.dailyTrend)
+//                }
+//            }
 
-            // Section 5: Item Performance List
+//             Section 5: Item Performance List
             item {
                 PaddingWrapper {
                     Column {
@@ -498,7 +498,7 @@ fun PerformanceDashboard(
 enum class AnalyticsSortOption(val label: String) {
     WORST("Worst Rated"),
     BEST("Best Rated"),
-    VOTES("Most Votes")
+//  TODO FUTURE  VOTES("Most Votes")
 }
 
 

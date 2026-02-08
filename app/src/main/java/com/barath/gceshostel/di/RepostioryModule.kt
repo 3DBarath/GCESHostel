@@ -17,8 +17,11 @@ object RepostioryModule {
 
     @Singleton
     @Provides
-    fun provideAuthRepository(apiService: ApiService): AuthRepository {
-        return AuthRepositoryImpl(apiService)
+    fun provideAuthRepository(
+        apiService: ApiService,
+        sessionManager: com.barath.gceshostel.data.local.SessionManager
+    ): AuthRepository {
+        return AuthRepositoryImpl(apiService, sessionManager)
     }
 
     @Singleton

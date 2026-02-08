@@ -19,12 +19,31 @@ class JwtUtils {
     // Token validity: 15 days (as per requirements)
     private val jwtExpirationMs = 15 * 24 * 60 * 60 * 1000L
 
-    fun generateToken(userId: String, role: String): String {
+    // Temporary token for onboarding (30 minutes)
+    private val tempTokenExpirationMs = 30 * 60 * 1000L
+
+    fun generateToken(userId: String, role: String, sessionId: String? = null): String {
+        val now = System.currentTimeMillis()
+
         return Jwts.builder()
             .setSubject(userId)
             .claim("role", role)
+            .apply {
+                // Only add sessionId if it's not null
+                sessionId?.let { claim("sessionId", it) }
+            }
+            .setIssuedAt(Date(now))
+            .setExpiration(Date(now + jwtExpirationMs))
+            .signWith(secretKey, SignatureAlgorithm.HS256)
+            .compact()
+    }
+
+    fun generateTempToken(userId: String): String {
+        return Jwts.builder()
+            .setSubject(userId)
+            .claim("temp", true)
             .setIssuedAt(Date())
-            .setExpiration(Date(System.currentTimeMillis() + jwtExpirationMs))
+            .setExpiration(Date(System.currentTimeMillis() + tempTokenExpirationMs))
             .signWith(secretKey, SignatureAlgorithm.HS256)
             .compact()
     }
@@ -39,11 +58,43 @@ class JwtUtils {
     }
 
     fun getRoleFromToken(token: String): String {
-        return Jwts.parserBuilder()
-            .setSigningKey(secretKey)
-            .build()
-            .parseClaimsJws(token)
-            .body["role"] as String
+        return try {
+            val claims = Jwts.parserBuilder()
+                .setSigningKey(secretKey)
+                .build()
+                .parseClaimsJws(token)
+                .body
+
+            // Use safe casting and provide a fallback
+            (claims["role"] as? String) ?: "STUDENT"
+        } catch (e: Exception) {
+            // Log the error if necessary and return a safe default
+            "STUDENT"
+        }
+    }
+
+    fun getSessionIdFromToken(token: String): String? {
+        return try {
+            Jwts.parserBuilder()
+                .setSigningKey(secretKey)
+                .build()
+                .parseClaimsJws(token)
+                .body["sessionId"] as? String
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    fun isTempToken(token: String): Boolean {
+        return try {
+            Jwts.parserBuilder()
+                .setSigningKey(secretKey)
+                .build()
+                .parseClaimsJws(token)
+                .body["temp"] as? Boolean ?: false
+        } catch (e: Exception) {
+            false
+        }
     }
 
     fun validateToken(token: String): Boolean {

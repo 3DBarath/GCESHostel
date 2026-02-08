@@ -24,7 +24,9 @@ abstract class UserEntity(
     @Column(name = "fcm_token")
     var fcmToken: String? = null,
     @Column(name = "is_profile_complete")
-    var isProfileComplete: Boolean = true  // Default true for existing users, false for skeleton users
+    var isProfileComplete: Boolean = true,  // Default true for existing users, false for skeleton users
+    @Column(name = "token_version")
+    var tokenVersion: Int = 0  // Incremented to invalidate all sessions
 )
 
 @Entity
@@ -33,13 +35,13 @@ abstract class UserEntity(
 open class StudentEntity(
     id: String,
     name: String,
-    var password: String,  // Added for authentication
-    var dept: String,  // Changed to var for bulk operations
-    var year: Int,  // Changed to var for year promotion
-    val gender: String,
+    var password: String,
+    var dept: String,
+    var year: Int,
+    var gender: String,
     var attendance: Boolean = true,
-    var admin_level: String,  // Changed to var for privilege changes
-    isProfileComplete: Boolean = true,  // Pass through to parent
+    var admin_level: String,
+    isProfileComplete: Boolean = true,
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(
         name = "student_active_tokens",

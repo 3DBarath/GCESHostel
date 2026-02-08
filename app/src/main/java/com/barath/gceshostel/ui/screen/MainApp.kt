@@ -10,9 +10,9 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBackIosNew
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Reviews
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Reviews
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -33,7 +33,6 @@ import com.barath.common.data.User
 import com.barath.gceshostel.NavGraph
 import com.barath.gceshostel.R
 import com.barath.gceshostel.Screen
-import com.barath.gceshostel.ui.components.CompleteProfileDialog
 import com.barath.gceshostel.ui.viewmodel.MainViewModel
 
 val LocalInnerPadding = compositionLocalOf { PaddingValues(0.dp) }
@@ -111,18 +110,6 @@ fun MainApp(deepLinkDestination: String? = null) {
             )
         }
     }
-
-    // Show profile completion dia log if needed
-    val currentUser = user
-    if (showProfileDialog && currentUser is Student) {
-        CompleteProfileDialog(
-            userId = currentUser.id,
-            onComplete = {
-                // Dialog will close automatically, user Flow will update
-                showProfileDialog = false
-            }
-        )
-    }
 }
 
 
@@ -133,9 +120,9 @@ fun AppBottomBar(isVisible: Boolean, currentRoute: String, user: User?, onNav: (
             containerColor = MaterialTheme.colorScheme.background
         ) {
             val items = listOf(
-                Triple(Screen.Home.route, "Home", Icons.Default.Home),
-                Triple(Screen.Analytics.route, "Verdict", Icons.Default.Reviews),
-                Triple(Screen.Profile.route, "Profile", Icons.Default.Person)
+                Triple(Screen.Home.route, "Home", Icons.Rounded.Home),
+                Triple(Screen.Analytics.route, "Verdict", Icons.Rounded.Reviews),
+                Triple(Screen.Profile.route, "Profile", Icons.Rounded.Person)
             )
             user.let {
                 when (it) {

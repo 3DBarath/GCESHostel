@@ -6,7 +6,8 @@ import kotlinx.serialization.Serializable
 data class LoginRequest(
     val id: String,
     val password: String,
-    val fcmToken: String? = null
+    val fcmToken: String? = null,
+    val deviceId: String? = null  // Unique device identifier
 )
 
 @Serializable
