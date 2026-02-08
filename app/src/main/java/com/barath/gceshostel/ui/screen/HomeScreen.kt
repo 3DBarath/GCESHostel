@@ -205,7 +205,6 @@ fun HomeScreen(user: User, stats: DailyReviewStats?, onNav: (List<String>) -> Un
                                 MaterialTheme.colorScheme.primary,
                                 shape = androidx.compose.foundation.shape.RoundedCornerShape(30.dp)
                             )
-                        // TODO: Use ExpressiveTokens.ShapeHero when we have a Shape implementation wrapper
                     )
                 }
             }
