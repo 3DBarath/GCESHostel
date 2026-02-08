@@ -35,7 +35,7 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
 
 
     // New unified status screens
-    data object MyStatus : Screen("myStatus", "My Status", icon = Icons.Default.CheckCircle)
+    data object MyStatus : Screen("myStatus", "Attendance", icon = Icons.Default.HistoryToggleOff)
     data object ViewStatus : Screen("viewStatus", "View Status", icon = Icons.Default.Dashboard)
 
     // Old screens - kept for backwards compatibility, will be removed
@@ -87,7 +87,7 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
                 Login,
                 Error,
                 MultiView,
-                ManageUsers
+                ManageUsers,
                 // TODO FUTURE RELEASE
 //                Token,
 //                ViewToken,
@@ -240,7 +240,7 @@ fun NavGraph(
 //        composable(Screen.ViewToken.route) {
 //            ViewTokenRoute(onShowToast = onShowToast)
 //        }
-
+//
 //        composable(Screen.Announcement.route) {
 //            AnnouncementScreen(onShowToast = onShowToast)
 //        }

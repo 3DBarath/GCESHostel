@@ -1,18 +1,17 @@
 package com.barath.gceshostel.ui.screen
 
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.barath.gceshostel.Screen
+import com.barath.gceshostel.ui.components.ExpressiveHeroCard
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -31,15 +30,24 @@ fun MultiScreen(ids: List<String>, onNav: (List<String>) -> Unit) {
                 .padding(top = 64.dp)
         ) {
             items(screens) { screen ->
-
-                DashboardCard(
-                    menuItem = DashboardItem(label = screen.title, icon = screen.icon, route = listOf(screen.route)),
-                    onNav = onNav, aspecRatio = 1.5f,
-                    modifier = Modifier.padding(start = 32.dp, end = 32.dp)
+                ExpressiveHeroCard(
+                    title = screen.title,
+                    icon = screen.icon?.let {
+                        {
+                            Icon(
+                                it,
+                                contentDescription = null,
+                                modifier = Modifier.size(32.dp)
+                            )
+                        }
+                    },
+                    onClick = { onNav(listOf(screen.route)) },
+                    modifier = Modifier
+                        .padding(start = 32.dp, end = 32.dp)
+                        .height(160.dp) // Fixed height to replace aspect ratio
                 )
                 Spacer(Modifier.height(32.dp))
             }
         }
     }
-
 }

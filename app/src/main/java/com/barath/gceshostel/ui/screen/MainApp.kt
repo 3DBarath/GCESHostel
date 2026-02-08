@@ -60,7 +60,7 @@ fun MainApp(deepLinkDestination: String? = null) {
             navController.navigateUp()
         }
     }
-    
+
     // Check if user needs to complete profile
     var showProfileDialog by remember { mutableStateOf(false) }
     LaunchedEffect(user) {
@@ -69,13 +69,13 @@ fun MainApp(deepLinkDestination: String? = null) {
             showProfileDialog = true
         }
     }
-    
+
     LaunchedEffect(deepLinkDestination) {
         if (deepLinkDestination == "daily_count") {
-             navController.navigate(Screen.Count.route)
+            navController.navigate(Screen.Count.route)
         }
     }
-    
+
     if (startDestination != null) {
         Scaffold(
             bottomBar = {
@@ -111,7 +111,7 @@ fun MainApp(deepLinkDestination: String? = null) {
             )
         }
     }
-    
+
     // Show profile completion dia log if needed
     val currentUser = user
     if (showProfileDialog && currentUser is Student) {
@@ -130,7 +130,7 @@ fun MainApp(deepLinkDestination: String? = null) {
 fun AppBottomBar(isVisible: Boolean, currentRoute: String, user: User?, onNav: (String) -> Unit) {
     AnimatedVisibility(visible = isVisible) {
         NavigationBar(
-            containerColor = MaterialTheme.colorScheme.surface
+            containerColor = MaterialTheme.colorScheme.background
         ) {
             val items = listOf(
                 Triple(Screen.Home.route, "Home", Icons.Default.Home),
@@ -150,8 +150,8 @@ fun AppBottomBar(isVisible: Boolean, currentRoute: String, user: User?, onNav: (
                         icon = { Icon(icon, name) },
                         label = { Text(name, style = MaterialTheme.typography.labelMedium) },
                         colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = MaterialTheme.colorScheme.tertiary,
-                            selectedTextColor = MaterialTheme.colorScheme.tertiary,
+                            selectedIconColor = MaterialTheme.colorScheme.primary,
+                            selectedTextColor = MaterialTheme.colorScheme.primary,
                             indicatorColor = Color.Transparent
                         )
                     )

@@ -32,6 +32,7 @@ dependencies {
 //    testImplementation("org.springframework.boot:spring-boot-starter-data-jpa-test")
 //    testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
     testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
+    testImplementation("org.springframework.boot:spring-boot-starter-test")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")  // For PasswordEncoder
     implementation("org.apache.commons:commons-compress:1.25.0")
     implementation("com.google.firebase:firebase-admin:9.2.0")

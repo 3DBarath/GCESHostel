@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.barath.gceshostel.ui.components.PolygonLoader
 import com.barath.gceshostel.ui.viewmodel.ManageUsersViewModel
 
 /**
@@ -125,7 +126,9 @@ fun ClassManagementScreen(
                 .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.7f)),
             contentAlignment = Alignment.Center
         ) {
-            CircularProgressIndicator()
+            PolygonLoader(
+                color = MaterialTheme.colorScheme.primary
+            )
         }
     }
 }

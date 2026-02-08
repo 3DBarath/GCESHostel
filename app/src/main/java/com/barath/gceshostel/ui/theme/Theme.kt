@@ -1,3 +1,8 @@
+@file:OptIn(
+    androidx.compose.material3.ExperimentalMaterial3Api::class,
+    androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class
+)
+
 package com.barath.gceshostel.ui.theme
 
 // --- General Theme (Blue/Teal/Orange) ---
@@ -16,20 +21,17 @@ val DarkColorScheme = darkColorScheme(
     onPrimaryContainer = Color(0xFFC3E7FF),
     inversePrimary = Color(0xFF0277BD), // Matches Light Primary
 
-    // Secondary (Teal)
     secondary = Color(0xFF80CBC4),
     onSecondary = Color(0xFF003734),
     secondaryContainer = Color(0xFF004F45), // Deep Pine Green (Perfected)
     onSecondaryContainer = Color(0xFF9DECE1), // Soft Mint
 
-    // Tertiary (Orange)
     tertiary = Color(0xFFFFCC80),
     onTertiary = Color(0xFF4B2C00),
     tertiaryContainer = Color(0xFF6C4000),
     onTertiaryContainer = Color(0xFFFFDCC1),
 
-    // Background & Surface
-    background = Color(0xFF121212),
+    background = Color(0xFF0E131A),
     onBackground = Color(0xFFE1E2E1),
     surface = Color(0xFF1E1E1E),
     onSurface = Color(0xFFE1E2E1),
@@ -39,18 +41,15 @@ val DarkColorScheme = darkColorScheme(
     inverseSurface = Color(0xFFE1E2E1),
     inverseOnSurface = Color(0xFF2E3132),
 
-    // Error
     error = Color(0xFFFFB4AB),
     onError = Color(0xFF690005),
     errorContainer = Color(0xFF93000A),
     onErrorContainer = Color(0xFFFFDAD6),
 
-    // Outline & Scrim
     outline = Color(0xFF8A9296),
     outlineVariant = Color(0xFF40484C),
     scrim = Color.Black,
 
-    // Surface Containers (High to Low for depth)
     surfaceBright = Color(0xFF37393A),
     surfaceDim = Color(0xFF111415),
     surfaceContainer = Color(0xFF1E1E1E), // Default Surface
@@ -59,7 +58,6 @@ val DarkColorScheme = darkColorScheme(
     surfaceContainerLow = Color(0xFF1A1C1D),
     surfaceContainerLowest = Color(0xFF0C0F10),
 
-    // Fixed Colors (Consistent across Light/Dark)
     primaryFixed = Color(0xFFC3E7FF),
     onPrimaryFixed = Color(0xFF001E2D),
     primaryFixedDim = Color(0xFF81D4FA),
@@ -90,14 +88,14 @@ val LightColorScheme = lightColorScheme(
     secondaryContainer = Color(0xFFC4E7E3), // Fresh Mint (Perfected)
     onSecondaryContainer = Color(0xFF00201C),
 
-    // Tertiary (Orange)
-    tertiary = Color(0xFFEF6C00), // Adjusted to match generic logic
-    onTertiary = Color.White,
+// In LightColorScheme
+    tertiary = Color(0xFFFD9517),
+    onTertiary = Color(0xFF321200),
     tertiaryContainer = Color(0xFFFFDCC1),
     onTertiaryContainer = Color(0xFF321200),
 
     // Background & Surface
-    background = Color(0xFFF5F5F5),
+    background = Color(0xFFF0F9FF),
     onBackground = Color(0xFF1C1B1F),
     surface = Color(0xFFFFFFFF),
     onSurface = Color(0xFF1C1B1F),
@@ -143,34 +141,38 @@ val LightColorScheme = lightColorScheme(
     tertiaryFixedDim = Color(0xFFFFCC80),
     onTertiaryFixedVariant = Color(0xFF6C4000),
 )
+// --- Female Theme (Perfected) ---
 
-// --- Female Theme (Inferred Pink/Purple) ---
 val FemaleDarkColorScheme = darkColorScheme(
     // Primary (Pink)
-    primary = FemaleDarkPrimary,
-    onPrimary = Color(0xFF441022),
-    primaryContainer = Color(0xFF8A205A),
-    onPrimaryContainer = Color(0xFFF7D8FF),
-    inversePrimary = FemaleLightPrimary, // Links to light theme
+    primary = FemaleDarkPrimary, // e.g., Color(0xFFFFB7CF)
+    onPrimary = Color(0xFF5D0033), // Dark Maroon for text on Primary
+    primaryContainer = Color(0xFF8A205A), // Deep Raspberry
+    onPrimaryContainer = Color(0xFFFFD9E3), // Soft Pink text
+
+    inversePrimary = FemaleLightPrimary,
 
     // Secondary (Purple)
-    secondary = FemaleDarkSecondary,
-    onSecondary = Color(0xFF380D45),
-    secondaryContainer = Color(0xFF4F378B), // Rich Mid-Purple (Perfected)
-    onSecondaryContainer = Color(0xFFEADDFF), // Light Lavender
+    secondary = FemaleDarkSecondary, // e.g., Color(0xFFD0BCFF)
+    onSecondary = Color(0xFF381E72),
+    // FIX 1: Darkened the container to match Male's "Deep Pine" logic
+    secondaryContainer = Color(0xFF4F378B), // Deep Velvet Purple
+    onSecondaryContainer = Color(0xFFEADDFF), // Soft Lavender
 
-    // Tertiary (Yellow/Gold)
-    tertiary = FemaleDarkTertiary,
-    onTertiary = Color(0xFF463C00),
-    tertiaryContainer = Color(0xFF635500),
+    // Tertiary (Gold/Yellow)
+    tertiary = FemaleDarkTertiary, // e.g., Color(0xFFE5C16C)
+    onTertiary = Color(0xFF3E2E00),
+    tertiaryContainer = Color(0xFF584400),
     onTertiaryContainer = Color(0xFFFFEE9D),
 
     // Background & Surface
-    background = FemaleDarkBackground,
+    background = Color(0xFF181215), // Very Dark Rose-Grey (Matches Male depth)
     onBackground = Color(0xFFECE0E4),
-    surface = Color(0xFF201A1D), // Dark Rose-Grey
+    surface = Color(0xFF181215),
     onSurface = Color(0xFFECE0E4),
-    surfaceVariant = Color(0xFF4E444B), // Pinkish-Grey Variant
+
+    // Cards & Elements
+    surfaceVariant = Color(0xFF4E444B),
     onSurfaceVariant = Color(0xFFD0C3CC),
     surfaceTint = FemaleDarkPrimary,
     inverseSurface = Color(0xFFECE0E4),
@@ -187,16 +189,16 @@ val FemaleDarkColorScheme = darkColorScheme(
     outlineVariant = Color(0xFF4E444B),
     scrim = Color.Black,
 
-    // Surface Containers
+    // Surfaces
     surfaceBright = Color(0xFF42373C),
     surfaceDim = Color(0xFF181215),
-    surfaceContainer = Color(0xFF251F22),
+    surfaceContainer = Color(0xFF251F22), // Balanced Dark Rose
     surfaceContainerHigh = Color(0xFF2F292D),
     surfaceContainerHighest = Color(0xFF3A3438),
     surfaceContainerLow = Color(0xFF201A1D),
     surfaceContainerLowest = Color(0xFF120D10),
 
-    // Fixed Colors (Pink/Purple/Yellow bases)
+    // Fixed Colors (Kept your logic, ensured contrast)
     primaryFixed = Color(0xFFFFD8EC),
     onPrimaryFixed = Color(0xFF37072A),
     primaryFixedDim = Color(0xFFFFAFD6),
@@ -215,31 +217,34 @@ val FemaleDarkColorScheme = darkColorScheme(
 
 val FemaleLightColorScheme = lightColorScheme(
     // Primary (Pink)
-    primary = FemaleLightPrimary,
+    primary = FemaleLightPrimary, // e.g., Color(0xFF984061)
     onPrimary = Color.White,
-    primaryContainer = Color(0xFF522A94), // As per your snippet
-    onPrimaryContainer = Color(0xFFF0DBFF),
+    primaryContainer = Color(0xFFFFD9E3), // Pastel Pink
+    // FIX 2: Dark text on Light Container (Crucial fix)
+    onPrimaryContainer = Color(0xFF3E001D), // Dark Maroon (Visible!)
     inversePrimary = FemaleDarkPrimary,
 
     // Secondary (Purple)
-    secondary = FemaleLightSecondary,
+    secondary = FemaleLightSecondary, // e.g., Color(0xFF6750A4)
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFE8DEF8), // Soft Lavender (Perfected)
-    onSecondaryContainer = Color(0xFF1D192B),
+    secondaryContainer = Color(0xFFEADDFF), // Soft Lavender
+    onSecondaryContainer = Color(0xFF21005D), // Dark Indigo
 
-    // Tertiary (Yellow)
-    tertiary = FemaleLightTertiary,
-    onTertiary = Color.Black,
-    tertiaryContainer = Color(0xFFFFDDAF),
-    onTertiaryContainer = Color(0xFF281800),
+    // Tertiary (Gold)
+    tertiary = FemaleLightTertiary, // e.g., Color(0xFF745B00)
+    onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFFFDF9E),
+    onTertiaryContainer = Color(0xFF251A00),
 
     // Background & Surface
-    background = FemaleLightBackground,
-    onBackground = Color(0xFF251A1D),
-    surface = Color(0xFFFFF8FA), // Rose White
-    onSurface = Color(0xFF251A1D),
-    surfaceVariant = Color(0xFFF4DDDD),
-    onSurfaceVariant = Color(0xFF524347),
+    background = Color(0xFFFFF8FA), // Rose White (Matches Male's F0F9FF)
+    onBackground = Color(0xFF201A1D),
+    surface = Color(0xFFFFF8FA),
+    onSurface = Color(0xFF201A1D),
+
+    // Cards
+    surfaceVariant = Color(0xFFF4DDDD), // Soft Pinkish Grey
+    onSurfaceVariant = Color(0xFF524347), // Muted Brown-Grey
     surfaceTint = FemaleLightPrimary,
     inverseSurface = Color(0xFF362F32),
     inverseOnSurface = Color(0xFFFAEEEF),
@@ -255,10 +260,10 @@ val FemaleLightColorScheme = lightColorScheme(
     outlineVariant = Color(0xFFD7C1C6),
     scrim = Color.Black,
 
-    // Surface Containers
+    // Surfaces
     surfaceBright = Color(0xFFFFF8F9),
     surfaceDim = Color(0xFFE4D7D9),
-    surfaceContainer = Color(0xFFF8EBED),
+    surfaceContainer = Color(0xFFF8EBED), // Warm light background
     surfaceContainerHigh = Color(0xFFF2E5E7),
     surfaceContainerHighest = Color(0xFFECE0E2),
     surfaceContainerLow = Color(0xFFFEF1F3),
@@ -281,6 +286,7 @@ val FemaleLightColorScheme = lightColorScheme(
     onTertiaryFixedVariant = Color(0xFF635500),
 )
 
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun GCESHostelTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -306,6 +312,8 @@ fun GCESHostelTheme(
     MaterialTheme(
         colorScheme = colorScheme,
         typography = Typography,
+        shapes = AppShapes, // Inject Expressive Shapes
+        // motionScheme = MotionScheme.expressive(), // System Motion (Experimental usage causing build issues)
         content = content
     )
 }

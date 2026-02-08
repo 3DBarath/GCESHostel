@@ -8,6 +8,7 @@ import com.barath.gceshostelserver.data.entity.WeeklyMenuEntity
 import com.barath.gceshostelserver.repository.WeeklyMenuRepository
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDate
 
 @Service
@@ -17,6 +18,7 @@ class MenuService(
     private val fcmService: FCMService
 ) {
 
+    @Transactional(readOnly = true)
     fun getWeeklyMenu(): List<WeeklyMenuDto> {
         val entities = weeklyMenuRepository.findAll()
         // If empty, return default empty template for 3 meal types

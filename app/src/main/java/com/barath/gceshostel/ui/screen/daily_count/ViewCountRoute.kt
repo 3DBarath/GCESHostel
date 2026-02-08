@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.dto.DailyMessStatsDto
+import com.barath.gceshostel.ui.components.PolygonLoader
 import com.barath.gceshostel.ui.screen.LocalOnBack
 import com.barath.gceshostel.ui.screen.NavBackTopBar
 
@@ -54,7 +55,7 @@ fun ViewCountRoute(
             contentAlignment = Alignment.Center
         ) {
             if (uiState.loading) {
-                CircularProgressIndicator()
+                PolygonLoader()
             } else if (uiState.error != null) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("Error loading stats", color = MaterialTheme.colorScheme.error)

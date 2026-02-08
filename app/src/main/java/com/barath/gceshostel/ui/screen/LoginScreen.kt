@@ -18,6 +18,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.gceshostel.R
 import com.barath.gceshostel.ui.common.UiEvent
 import com.barath.gceshostel.ui.common.UiState
+import com.barath.gceshostel.ui.components.PolygonLoader
 import com.barath.gceshostel.ui.viewmodel.LoginEvent
 import com.barath.gceshostel.ui.viewmodel.LoginFormState
 import com.barath.gceshostel.ui.viewmodel.LoginViewModel
@@ -83,7 +84,10 @@ fun LoginScreen(
 
         Spacer(Modifier.height(80.dp))
         if (isLoading) {
-            CircularProgressIndicator()
+            PolygonLoader(
+                modifier = Modifier.padding(top = 16.dp),
+                color = MaterialTheme.colorScheme.primary
+            )
         } else {
             Button(onClick = {
                 onEvent(LoginEvent.OnLogin)

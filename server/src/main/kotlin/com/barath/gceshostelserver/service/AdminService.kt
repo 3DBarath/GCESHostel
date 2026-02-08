@@ -28,6 +28,7 @@ class AdminService(
      * Get students with optional filtering.
      * Use filters to view students from other classes if HEAD.
      */
+    @Transactional(readOnly = true)
     fun getStudentsForHead(headId: String, filterDept: String? = null, filterYear: Int? = null): ManagedStudentsResponse {
         val head = userRepository.getStudentOrThrow(headId)
         

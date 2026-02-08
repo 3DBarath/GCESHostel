@@ -12,6 +12,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.dto.WeeklyMenuDto
+import com.barath.gceshostel.ui.screen.LocalOnBack
+import com.barath.gceshostel.ui.screen.NavBackTopBar
 
 @Composable
 fun MenuRoute(onShowToast: (String) -> Unit) {
@@ -58,6 +60,7 @@ fun MenuScreen(
                 }
             }
         },
+        topBar = NavBackTopBar("Menu", onNavBack = LocalOnBack.current),
         bottomBar = {
             if (isEditing) {
                 BottomAppBar(

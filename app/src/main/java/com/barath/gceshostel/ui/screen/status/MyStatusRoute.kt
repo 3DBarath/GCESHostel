@@ -57,7 +57,7 @@ fun MyStatusScreen(
     var isEditing by remember(uiState.dailyStatus) { mutableStateOf(false) }
 
     Scaffold(
-        topBar = NavBackTopBar("My Status", LocalOnBack.current)
+        topBar = NavBackTopBar("Attendance", LocalOnBack.current)
     ) { padding ->
         LazyColumn(
             modifier = Modifier

@@ -324,11 +324,19 @@ class ReviewAnalyticsService(
 
     private fun getParticipationTrend(startDate: LocalDate, endDate: LocalDate): List<ParticipationPoint> {
         val eligibleStudents = userRepository.count()
-        var currentDate = startDate
+        val rangeStats = reviewRepository.getParticipantCountByRange(startDate, endDate)
+        
+        // Convert DB result to map for easy lookup
+        val statsMap = rangeStats.associate { row ->
+            (row[0] as LocalDate) to (row[1] as Number).toLong()
+        }
 
         val points = mutableListOf<ParticipationPoint>()
+        var currentDate = startDate
+
+        // Fill in all dates in range, using 0 for missing data
         while (!currentDate.isAfter(endDate)) {
-            val participantCount = reviewRepository.getParticipantCount(currentDate)
+            val participantCount = statsMap[currentDate] ?: 0L
             val rate = if (eligibleStudents > 0) {
                 (participantCount.toDouble() / eligibleStudents.toDouble()) * 100
             } else 0.0

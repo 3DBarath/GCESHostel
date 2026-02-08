@@ -80,5 +80,16 @@ interface MenuReviewRepository : JpaRepository<MenuReviewEntity, Long> {
     """
     )
     fun getParticipantCount(date: LocalDate): Long
+
+    @Query(
+        """
+        SELECT r.reviewDate, COUNT(DISTINCT r.studentId)
+        FROM MenuReviewEntity r
+        WHERE r.reviewDate BETWEEN :startDate AND :endDate
+        GROUP BY r.reviewDate
+        ORDER BY r.reviewDate ASC
+    """
+    )
+    fun getParticipantCountByRange(startDate: LocalDate, endDate: LocalDate): List<Array<Any>>
 }
 

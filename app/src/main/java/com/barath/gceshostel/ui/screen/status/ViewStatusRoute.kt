@@ -43,7 +43,7 @@ fun ViewStatusRoute(
                 .fillMaxSize()
         ) {
             // Tab Row
-            TabRow(selectedTabIndex = uiState.selectedTab) {
+            SecondaryTabRow(selectedTabIndex = uiState.selectedTab) {
                 Tab(
                     selected = uiState.selectedTab == 0,
                     onClick = { viewModel.onTabChanged(0) },
@@ -76,8 +76,8 @@ fun ViewStatusRoute(
     }
 }
 
-// ===== ATTENDANCE TAB CONTENT (from ViewAttendance.kt) =====
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AttendanceTabContent(
     attendanceData: List<SQLAttendance>,

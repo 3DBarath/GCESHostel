@@ -73,6 +73,7 @@ dependencies {
     implementation(libs.retrofit)
     implementation(libs.okhttp)
     implementation(libs.retrofit.serializer)
+    implementation("androidx.graphics:graphics-shapes:1.1.0")
     implementation(platform("com.google.firebase:firebase-bom:34.8.0"))
     implementation("com.google.firebase:firebase-analytics")
     implementation("com.google.firebase:firebase-messaging")
@@ -81,4 +82,6 @@ dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 
     implementation(libs.coil.compose)
+    implementation(libs.androidx.graphics.shapes)
+    implementation(libs.androidx.ui.text.google.fonts)
 }
