@@ -15,6 +15,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -296,18 +297,49 @@ private fun StudentItem(
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Text(
-                        if (student.isProfileComplete) student.name else "(Pending Name)",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (student.isProfileComplete)
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        else
-                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                        fontStyle = if (!student.isProfileComplete)
-                            androidx.compose.ui.text.font.FontStyle.Italic
-                        else
-                            androidx.compose.ui.text.font.FontStyle.Normal
-                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            if (student.isProfileComplete) student.name else "(Pending Name)",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (student.isProfileComplete)
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            else
+                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                            fontStyle = if (!student.isProfileComplete)
+                                androidx.compose.ui.text.font.FontStyle.Italic
+                            else
+                                androidx.compose.ui.text.font.FontStyle.Normal
+                        )
+
+                        // Admin badge
+                        if (student.adminLevel != null && student.adminLevel != "NONE") {
+                            Surface(
+                                shape = RoundedCornerShape(4.dp),
+                                color = when (student.adminLevel) {
+                                    "HEAD" -> Color(0xFFFFD700).copy(alpha = 0.3f)
+                                    "HEAD_DEPT" -> Color(0xFF2196F3).copy(alpha = 0.3f)
+                                    "NORMAL" -> Color(0xFF009688).copy(alpha = 0.3f)
+                                    else -> Color.Gray.copy(alpha = 0.3f)
+                                }
+                            ) {
+                                Text(
+                                    text = student.adminLevel ?: "",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = when (student.adminLevel) {
+                                        "HEAD" -> Color(0xFFB8860B)
+                                        "HEAD_DEPT" -> Color(0xFF1976D2)
+                                        "NORMAL" -> Color(0xFF00796B)
+                                        else -> Color.DarkGray
+                                    },
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                    }
                 }
             }
 

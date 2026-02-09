@@ -115,7 +115,8 @@ fun ProfileScreen(
             if (u.gender == Gender.MALE) {
                 routes.add(Screen.PromotionScreen.route)
             }
-            
+            routes.add(Screen.PassAdminAccess.route)
+
             Button(
                 onClick = { onNavigateToManageUsers(routes) },
                 modifier = Modifier.fillMaxWidth(),

@@ -207,4 +207,22 @@ class AdminRepositoryImpl @Inject constructor(
             Result.failure(e)
         }
     }
+
+    override suspend fun transferAdminAccess(targetUserId: String, confirmation: String): Result<String> {
+        return try {
+            val request = com.barath.common.dto.TransferAdminAccessRequest(
+                currentHeadId = "IGNORED",
+                targetUserId = targetUserId,
+                confirmation = confirmation
+            )
+            val response = apiService.transferAdminAccess(request)
+            if (response.success) {
+                Result.success(response.message ?: "Transfer successful")
+            } else {
+                Result.failure(Exception(response.message))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
 }

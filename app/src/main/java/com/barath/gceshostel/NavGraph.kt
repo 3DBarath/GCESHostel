@@ -69,6 +69,9 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
 
     data object PromotionScreen : Screen("promotion_screen", "Promotion", icon = Icons.Default.TrendingUp)
 
+    data object PassAdminAccess :
+        Screen("pass_admin_access", "Pass Admin Access", icon = Icons.Default.AdminPanelSettings)
+
 
     // TODO FUTURE
 //    data object Complaint : Screen("complaint", "Complaint")
@@ -104,6 +107,7 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
 //                Announcement,
 //                Complaint,
                 PromotionScreen,
+                PassAdminAccess,
                 AddStudent,
                 EditStudent
             )
@@ -155,7 +159,7 @@ fun NavGraph(
         }
         composable(route = Screen.Login.route) { backStackEntry ->
             val viewModel: com.barath.gceshostel.ui.viewmodel.LoginViewModel =
-                androidx.hilt.navigation.compose.hiltViewModel(backStackEntry)
+                hiltViewModel(backStackEntry)
             LoginRoute(
                 viewModel = viewModel,
                 onShowToast = onShowToast,
@@ -305,6 +309,18 @@ fun NavGraph(
             PromotionScreen(
                 onNavigateBack = { navController.popBackStack() },
                 viewModel = viewModel
+            )
+        }
+
+        composable(Screen.PassAdminAccess.route) {
+            PassAdminAccessScreen(
+                onNavigateBack = { navController.popBackStack() },
+                onTransferComplete = {
+                    // Transfer complete - force logout and return to login
+                    navController.navigate(Screen.Login.route) {
+                        popUpTo(0) { inclusive = true }
+                    }
+                }
             )
         }
 

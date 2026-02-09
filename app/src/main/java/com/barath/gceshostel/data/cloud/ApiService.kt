@@ -181,4 +181,9 @@ interface ApiService {
     suspend fun getProfileStatus(
         @Path("userId") userId: String
     ): ApiResponse<Boolean>
+
+    @POST("api/admin/manage/transfer-access")
+    suspend fun transferAdminAccess(
+        @Body request: com.barath.common.dto.TransferAdminAccessRequest
+    ): ApiResponse<String>
 }

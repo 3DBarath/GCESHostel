@@ -43,4 +43,6 @@ interface AdminRepository {
     
     suspend fun completeProfile(userId: String, name: String): Result<String>
     suspend fun getProfileStatus(userId: String): Result<Boolean>
+    
+    suspend fun transferAdminAccess(targetUserId: String, confirmation: String): Result<String>
 }

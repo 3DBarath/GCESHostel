@@ -339,10 +339,8 @@ class AdminService(
             .filter { student ->
                 student.year == fromYear &&
                 student.gender == targetGender && 
-                (head.admin_level == "HEAD" && dept == null || student.dept == targetDept) && // Valid logic?
-                // If HEAD and dept=null: promote all depts.
-                // If HEAD_DEPT: targetDept is set.
-                student.admin_level == "NONE"
+                (head.admin_level == "HEAD" && dept == null || student.dept == targetDept)
+                // Admins are now promoted too - they keep their admin role, just change year
             }
         
         if (studentsToPromote.isEmpty()) {
@@ -383,7 +381,7 @@ class AdminService(
             // Delete specific students by regnos
             regnos.mapNotNull { regno ->
                 val user = userRepository.findById(regno).orElse(null)
-                if (user is StudentEntity && user.admin_level == "NONE") user else null
+                if (user is StudentEntity) user else null
             }
         } else {
             // Delete by filters
@@ -391,8 +389,7 @@ class AdminService(
                 .filter { student ->
                     (year == null || student.year == year) &&
                     (dept == null || student.dept == dept) &&
-                    student.gender == head.gender &&  // Restrict to same hostel block
-                    student.admin_level == "NONE"  // Never delete admin users
+                    student.gender == head.gender  // Restrict to same hostel block
                 }
         }
         
@@ -686,19 +683,19 @@ class AdminService(
         // But since we query specific years, it's fine.
         
         val year3 = userRepository.findAllStudents().filter { 
-            it.year == 3 && it.gender == targetGender && (dept == null || it.dept == dept) && it.admin_level == "NONE" 
+            it.year == 3 && it.gender == targetGender && (dept == null || it.dept == dept)
         }
         year3.forEach { it.year = 4 }
         userRepository.saveAll(year3)
         
         val year2 = userRepository.findAllStudents().filter { 
-            it.year == 2 && it.gender == targetGender && (dept == null || it.dept == dept) && it.admin_level == "NONE" 
+            it.year == 2 && it.gender == targetGender && (dept == null || it.dept == dept)
         }
         year2.forEach { it.year = 3 }
         userRepository.saveAll(year2)
 
         val year1 = userRepository.findAllStudents().filter { 
-            it.year == 1 && it.gender == targetGender && (dept == null || it.dept == dept) && it.admin_level == "NONE" 
+            it.year == 1 && it.gender == targetGender && (dept == null || it.dept == dept)
         }
         year1.forEach { it.year = 2 }
         userRepository.saveAll(year1)

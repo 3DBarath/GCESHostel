@@ -3,6 +3,7 @@ package com.barath.gceshostel.ui.screen
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -12,6 +13,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.barath.common.dto.ManagedStudentDTO
@@ -95,7 +97,7 @@ fun StudentsTab(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = { viewModel.showPromoteDialog(true) },
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary) 
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)
                     ) {
                         Icon(Icons.Default.KeyboardArrowUp, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(4.dp))
@@ -135,14 +137,14 @@ fun StudentsTab(
                         )
                         Switch(
                             checked = uiState.viewScope == ViewScope.GLOBAL,
-                            onCheckedChange = { isGlobal -> 
-                                viewModel.setScope(if (isGlobal) ViewScope.GLOBAL else ViewScope.MY_CLASS) 
+                            onCheckedChange = { isGlobal ->
+                                viewModel.setScope(if (isGlobal) ViewScope.GLOBAL else ViewScope.MY_CLASS)
                             },
                             modifier = Modifier.padding(start = 8.dp)
                         )
                     }
                 }
-                
+
                 if (uiState.students.isNotEmpty() && isHead) { // Selection allowed only for HEAD (for delete)
                     TextButton(onClick = {
                         if (uiState.isSelectionMode) {
@@ -168,7 +170,7 @@ fun StudentsTab(
             // If we use Backend Search, then `uiState.students` already contains matched results.
             // If we keep local filtering, it might be redundant or conflicting.
             // I'll rely on `uiState.students` directly.
-            
+
             // Edit Dialog removed, using navigation instead
 
             LazyColumn(
@@ -176,16 +178,18 @@ fun StudentsTab(
                 modifier = Modifier.weight(1f)
             ) {
                 items(
-                    items = uiState.students, 
-                    key = { it.id } 
+                    items = uiState.students,
+                    key = { it.id }
                 ) { student ->
                     StudentItemWithCheckbox(
                         student = student,
                         isSelected = uiState.selectedStudents.contains(student.id),
-                        onToggleSelection = { 
-                            if (isHead) viewModel.toggleStudentSelection(student.id) 
+                        onToggleSelection = {
+                            if (isHead) viewModel.toggleStudentSelection(student.id)
                         },
-                        onEdit = if (isHead) { { onEditStudent(student.id) } } else null
+                        onEdit = if (isHead) {
+                            { onEditStudent(student.id) }
+                        } else null
                     )
                 }
             }
@@ -271,6 +275,34 @@ private fun StudentItemWithCheckbox(
             Column(horizontalAlignment = Alignment.End) {
                 Text(student.dept, style = MaterialTheme.typography.labelSmall)
                 Text("Year ${student.year}", style = MaterialTheme.typography.labelSmall)
+
+                // Admin badge
+                if (student.adminLevel != null && student.adminLevel != "NONE") {
+                    Surface(
+                        shape = RoundedCornerShape(4.dp),
+                        color = when (student.adminLevel) {
+                            "HEAD" -> Color(0xFFFFD700).copy(alpha = 0.3f) // Gold
+                            "HEAD_DEPT" -> Color(0xFF2196F3).copy(alpha = 0.3f) // Blue
+                            "NORMAL" -> Color(0xFF009688).copy(alpha = 0.3f) // Teal
+                            else -> Color.Gray.copy(alpha = 0.3f)
+                        },
+                        modifier = Modifier.padding(vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = student.adminLevel ?: "",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = when (student.adminLevel) {
+                                "HEAD" -> Color(0xFFB8860B) // Dark gold
+                                "HEAD_DEPT" -> Color(0xFF1976D2) // Dark blue
+                                "NORMAL" -> Color(0xFF00796B) // Dark teal
+                                else -> Color.DarkGray
+                            },
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+
                 if (!student.isProfileComplete) {
                     Text(
                         "Incomplete",
@@ -280,7 +312,7 @@ private fun StudentItemWithCheckbox(
                 }
                 if (onEdit != null) {
                     IconButton(onClick = onEdit, modifier = Modifier.size(24.dp)) {
-                         Icon(Icons.Filled.Edit, "Edit", tint = MaterialTheme.colorScheme.primary)
+                        Icon(Icons.Filled.Edit, "Edit", tint = MaterialTheme.colorScheme.primary)
                     }
                 }
             }
