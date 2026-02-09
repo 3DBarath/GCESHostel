@@ -57,9 +57,6 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
     data object Error : Screen("error", "Error")
     data object Menu : Screen("menu", "Menu", icon = Icons.Default.RestaurantMenu)
 
-    data object ManageUsers : Screen("manage_users/{userId}", "Manage Users") {
-        fun createRoute(userId: String) = "manage_users/$userId"
-    }
 
     data object Onboarding : Screen("onboarding", "Onboarding")
 
@@ -99,7 +96,6 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
                 Login,
                 Error,
                 MultiView,
-                ManageUsers,
                 Onboarding,
                 StudentList,
                 // TODO FUTURE RELEASE
@@ -209,8 +205,8 @@ fun NavGraph(
             ProfileRoute(
                 onShowToast = onShowToast,
                 viewModel = viewModel,
-                onNavigateToManageUsers = { userId ->
-                    navController.navigate(Screen.ManageUsers.createRoute(userId))
+                onNavigateToManageUsers = { routes ->
+                    onMultiRoutes(routes, navController = navController)
                 }
             )
         }
@@ -262,18 +258,6 @@ fun NavGraph(
 //        composable(Screen.ViewCount.route) {
 //            ViewCountRoute()
 //        }
-        composable(
-            Screen.ManageUsers.route,
-            arguments = listOf(navArgument("userId") { type = NavType.StringType })
-        ) { backStackEntry ->
-            MultiScreen(
-                title = "Manage Users",
-                ids = listOf(Screen.AddStudent.route, Screen.PromotionScreen.route),
-                onNav = { routes ->
-                    if (routes.isNotEmpty()) navController.navigate(routes[0])
-                }
-            )
-        }
 
         composable(Screen.StudentList.route) {
             val viewModel: ManageUsersViewModel =
@@ -281,8 +265,8 @@ fun NavGraph(
 
             StudentDirectoryScreen(
                 onNavigateBack = { navController.popBackStack() },
-                onNavigateToAdd = { navController.navigate(Screen.AddStudent.route) },
                 onNavigateToEdit = { studentId -> navController.navigate(Screen.EditStudent.createRoute(studentId)) },
+                onShowToast = onShowToast,
                 viewModel = viewModel
             )
         }

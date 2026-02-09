@@ -69,3 +69,40 @@ data class BulkDeleteRequest(
     val dept: String? = null,
     val regnos: List<String>? = null  // For deleting specific students
 )
+
+/**
+ * Response containing student counts grouped by year
+ */
+@Serializable
+data class YearCountDTO(
+    val year: Int,
+    val count: Int
+)
+
+@Serializable
+data class StudentCountResponse(
+    val counts: List<YearCountDTO>,
+    val totalCount: Int,
+    val scope: String  // Description like "CSE - Male" or "All Departments - Male"
+)
+
+/**
+ * Request to delete final year students (year 4)
+ * Requires confirmation string "DELETE YEAR 4"
+ */
+@Serializable
+data class DeleteFinalYearRequest(
+    val headId: String,
+    val dept: String? = null, // null = all departments the HEAD can manage
+    val confirmation: String // Must match "DELETE YEAR 4"
+)
+
+/**
+ * Request to perform cascade promotion (Delete 4, 3->4, 2->3, 1->2)
+ */
+@Serializable
+data class CascadePromoteRequest(
+    val headId: String,
+    val dept: String? = null,
+    val confirmation: String // Must match "DELETE YEAR 4"
+)

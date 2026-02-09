@@ -7,7 +7,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -68,7 +67,6 @@ fun AddStudentScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // TABS for Add Mode
             val tabs = listOf("Single Add", "Bulk Add")
 
             TabRow(selectedTabIndex = selectedTab) {
@@ -82,7 +80,6 @@ fun AddStudentScreen(
             }
 
             if (selectedTab == 0) {
-                // SINGLE ADD
                 Card(
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.primaryContainer
@@ -111,15 +108,15 @@ fun AddStudentScreen(
                                 unfocusedContainerColor = MaterialTheme.colorScheme.surface
                             )
                         )
-                        
+
                         // HEAD-Only Fields
                         var deptInput by remember { mutableStateOf("") }
                         var yearInput by remember { mutableStateOf("") }
                         var genderInput by remember { mutableStateOf("MALE") }
-                        
+
                         // Check if HEAD
                         val isHead = uiState.userRole == "HEAD"
-                        
+
                         if (isHead) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedTextField(
@@ -138,26 +135,8 @@ fun AddStudentScreen(
                                     placeholder = { Text("1-4") }
                                 )
                             }
-                            
-                             Row(
-                                 Modifier.fillMaxWidth(), 
-                                 verticalAlignment = Alignment.CenterVertically, 
-                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                               listOf("MALE", "FEMALE").forEach { option ->
-                                   val selected = genderInput == option
-                                   FilterChip(
-                                       selected = selected,
-                                       onClick = { genderInput = option },
-                                       label = { Text(option) },
-                                       leadingIcon = {
-                                           if (selected) Icon(Icons.Default.VerifiedUser, null, Modifier.size(16.dp))
-                                       }
-                                   )
-                               }
-                            }
+
                         } else {
-                            // Non-HEAD context info
                             Text(
                                 "Adding to your class: ${uiState.classInfo}",
                                 style = MaterialTheme.typography.bodySmall,
@@ -169,10 +148,15 @@ fun AddStudentScreen(
                             onClick = {
                                 if (regnoInput.isNotBlank()) {
                                     if (isHead) {
-                                         val y = yearInput.toIntOrNull() ?: 1
-                                         viewModel.addSingleStudentWithDetails(regnoInput.trim(), deptInput.trim(), y, genderInput)
+                                        val y = yearInput.toIntOrNull() ?: 1
+                                        viewModel.addSingleStudentWithDetails(
+                                            regnoInput.trim(),
+                                            deptInput.trim(),
+                                            y,
+                                            genderInput
+                                        )
                                     } else {
-                                         viewModel.addStudent(regnoInput.trim())
+                                        viewModel.addStudent(regnoInput.trim())
                                     }
                                     regnoInput = ""
                                 }
@@ -187,7 +171,6 @@ fun AddStudentScreen(
                     }
                 }
             } else {
-                // BULK ADD
                 AddStudentBulkSection(
                     isLoading = uiState.isLoading,
                     onBulkAdd = { start: String, end: String, dept: String, year: Int, gender: String ->
@@ -220,7 +203,6 @@ private fun AddStudentBulkSection(
     var endReg by remember { mutableStateOf("") }
     var dept by remember { mutableStateOf("") }
     var year by remember { mutableStateOf("") }
-    var gender by remember { mutableStateOf("MALE") } // Default
 
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
@@ -272,37 +254,13 @@ private fun AddStudentBulkSection(
                 )
             }
 
-            // Simple Gender Toggle for now
-            Row(
-                 Modifier.fillMaxWidth().height(48.dp), 
-                 verticalAlignment = Alignment.CenterVertically, 
-                 horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-               val genders = listOf("MALE", "FEMALE")
-               genders.forEach { option ->
-                   val selected = gender == option
-                   FilterChip(
-                       selected = selected,
-                       onClick = { gender = option },
-                       label = { Text(option.lowercase().replaceFirstChar { it.uppercase() }) },
-                       leadingIcon = {
-                           if (selected) {
-                               Icon(Icons.Default.VerifiedUser, null, Modifier.size(16.dp))
-                           }
-                       },
-                       modifier = Modifier.weight(1f)
-                   )
-               }
-            }
-            
-            // Validation
-            val isYearValid = year.toIntOrNull() in 1..4 // Usually freshers 1-4
+            val isYearValid = year.toIntOrNull() in 1..4
             val isDeptValid = dept.isNotBlank() && dept.length >= 2
 
             Button(
                 onClick = {
                     val safeYear = year.toIntOrNull() ?: 1
-                    onBulkAdd(startReg.trim(), endReg.trim(), dept.trim(), safeYear, gender)
+                    onBulkAdd(startReg.trim(), endReg.trim(), dept.trim(), safeYear, "MALE")
                 },
                 modifier = Modifier.fillMaxWidth(),
                 enabled = !isLoading && startReg.isNotBlank() && endReg.isNotBlank() && isDeptValid && isYearValid

@@ -140,6 +140,21 @@ interface ApiService {
         @Body request: com.barath.common.dto.BulkDeleteRequest
     ): ApiResponse<String>
 
+    @GET("api/admin/manage/students/counts")
+    suspend fun getStudentCounts(
+        @Query("dept") dept: String?
+    ): ApiResponse<StudentCountResponse>
+
+    @HTTP(method = "DELETE", path = "api/admin/manage/students/final-year", hasBody = true)
+    suspend fun deleteFinalYearStudents(
+        @Body request: DeleteFinalYearRequest
+    ): ApiResponse<String>
+
+    @POST("api/admin/manage/students/promote-cascade")
+    suspend fun promoteCascade(
+        @Body request: CascadePromoteRequest
+    ): ApiResponse<String>
+
     @GET("api/admin/manage/search")
     suspend fun searchStudents(
         @Query("query") query: String
@@ -156,4 +171,14 @@ interface ApiService {
         @Header("Authorization") token: String,
         @Body request: com.barath.gceshostel.data.model.RoleUpdateRequest
     ): ApiResponse<String>
+    
+    @POST("api/admin/profile/complete")
+    suspend fun completeProfile(
+        @Body request: com.barath.common.dto.CompleteProfileRequest
+    ): ApiResponse<String>
+    
+    @GET("api/admin/profile/status/{userId}")
+    suspend fun getProfileStatus(
+        @Path("userId") userId: String
+    ): ApiResponse<Boolean>
 }

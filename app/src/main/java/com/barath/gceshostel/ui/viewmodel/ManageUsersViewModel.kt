@@ -40,7 +40,14 @@ data class ManageUsersUiState(
 
     // Dialogs
     val showPromoteDialog: Boolean = false,
-    val showBulkDeleteDialog: Boolean = false
+    val showBulkDeleteDialog: Boolean = false,
+
+    // New Feature State
+    val studentCounts: List<com.barath.common.dto.YearCountDTO> = emptyList(),
+    val totalStudentCount: Int = 0,
+    val countScope: String = "",
+    val showDeleteFinalYearDialog: Boolean = false,
+    val showCascadePromoteDialog: Boolean = false
 )
 
 @HiltViewModel
@@ -59,6 +66,21 @@ class ManageUsersViewModel @Inject constructor(
     private val _rawStudents = MutableStateFlow<List<ManagedStudentDTO>>(emptyList())
 
     init {
+        // Observe current user role from SessionManager
+        viewModelScope.launch {
+            sessionManager.getUser().collect { user ->
+                if (user is com.barath.common.data.Student) {
+                    _currentUserRole.value = user.admin_level
+                    val isAdmin = user.admin_level == AdminLevel.HEAD || user.admin_level == AdminLevel.HEAD_DEPT
+                    _uiState.value = _uiState.value.copy(
+                        userRole = user.admin_level.name,
+                        isAdminMode = isAdmin,
+                        userGender = user.gender.name
+                    )
+                }
+            }
+        }
+
         checkCurrentUserRole()
 
         // Observe search query and view scope to trigger reloads or filtering
@@ -145,23 +167,12 @@ class ManageUsersViewModel @Inject constructor(
 
             adminRepository.getMyStudents(scopeStr, filterDept, filterYear).fold(
                 onSuccess = { response ->
-                    val inferredRole = determineUserRole(response.classInfo)
-                    val isAdmin = inferredRole != "NONE" && inferredRole != "NORMAL"
-
                     _rawStudents.value = response.students // Update source
 
                     _uiState.value = _uiState.value.copy(
                         classInfo = response.classInfo,
-                        userRole = inferredRole,
-                        isAdminMode = isAdmin,
                         isLoading = false
                     )
-
-                    _currentUserRole.value = try {
-                        AdminLevel.fromString(inferredRole)
-                    } catch (e: Exception) {
-                        AdminLevel.NONE
-                    }
                 },
                 onFailure = { exception ->
                     _uiState.value = _uiState.value.copy(
@@ -183,9 +194,6 @@ class ManageUsersViewModel @Inject constructor(
             _uiState.value = _uiState.value.copy(isLoading = true, error = null)
             adminRepository.searchStudents(query).fold(
                 onSuccess = { response ->
-                    val inferredRole = determineUserRole(response.classInfo)
-                    val isAdmin = inferredRole != "NONE" && inferredRole != "NORMAL"
-
                     // If we are in MY_CLASS scope, we probably shouldn't use Global Search API 
                     // unless we filter it.
                     // But if backend 'searchStudents' is global only, we must filter.
@@ -204,8 +212,6 @@ class ManageUsersViewModel @Inject constructor(
 
                     _uiState.value = _uiState.value.copy(
                         classInfo = response.classInfo,
-                        userRole = inferredRole,
-                        isAdminMode = isAdmin,
                         isLoading = false
                     )
                 },
@@ -471,5 +477,87 @@ class ManageUsersViewModel @Inject constructor(
                 }
             )
         }
+    }
+
+
+    // New Feature Functions
+
+    fun loadStudentCounts(dept: String? = null) {
+        viewModelScope.launch {
+            // Don't set global loading as this might be background or part of init
+            // but for now, let's just update counts
+            adminRepository.getStudentCounts(dept).fold(
+                onSuccess = { response ->
+                    _uiState.value = _uiState.value.copy(
+                        studentCounts = response.counts,
+                        totalStudentCount = response.totalCount,
+                        countScope = response.scope
+                    )
+                },
+                onFailure = { e: Throwable ->
+                    // Silent fail or minimal error?
+                    // _uiState.value = _uiState.value.copy(error = e.message)
+                    // Let's log or show transient error?
+                    println("Failed to load counts: ${e.message}")
+                }
+            )
+        }
+    }
+
+    fun deleteFinalYear(dept: String? = null, confirmation: String) {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoading = true)
+            adminRepository.deleteFinalYearStudents(dept, confirmation).fold(
+                onSuccess = { message ->
+                    _uiState.value = _uiState.value.copy(
+                        isLoading = false,
+                        successMessage = message,
+                        showDeleteFinalYearDialog = false
+                    )
+                    // Reload counts
+                    loadStudentCounts(dept)
+                    reloadWithCurrentFilters()
+                },
+                onFailure = { e: Throwable ->
+                    _uiState.value = _uiState.value.copy(
+                        isLoading = false,
+                        error = e.message ?: "Failed to delete final year students",
+                        showDeleteFinalYearDialog = false
+                    )
+                }
+            )
+        }
+    }
+
+    fun promoteCascade(dept: String? = null, confirmation: String) {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoading = true)
+            adminRepository.promoteCascade(dept, confirmation).fold(
+                onSuccess = { message ->
+                    _uiState.value = _uiState.value.copy(
+                        isLoading = false,
+                        successMessage = message,
+                        showCascadePromoteDialog = false
+                    )
+                    loadStudentCounts(dept)
+                    reloadWithCurrentFilters()
+                },
+                onFailure = { e: Throwable ->
+                    _uiState.value = _uiState.value.copy(
+                        isLoading = false,
+                        error = e.message ?: "Failed to cascade promote",
+                        showCascadePromoteDialog = false
+                    )
+                }
+            )
+        }
+    }
+
+    fun toggleDeleteFinalYearDialog(show: Boolean) {
+        _uiState.value = _uiState.value.copy(showDeleteFinalYearDialog = show)
+    }
+
+    fun toggleCascadePromoteDialog(show: Boolean) {
+        _uiState.value = _uiState.value.copy(showCascadePromoteDialog = show)
     }
 }

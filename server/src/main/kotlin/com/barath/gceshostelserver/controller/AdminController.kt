@@ -215,4 +215,34 @@ class AdminController(
         val message = adminService.updateUserRole(requesterId, targetId, newRole)
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
     }
+
+    @GetMapping("/students/counts")
+    fun getStudentCounts(
+        @RequestHeader("Authorization") authHeader: String,
+        @RequestParam(required = false) dept: String?
+    ): ResponseEntity<ApiResponse<com.barath.common.dto.StudentCountResponse>> {
+        val requesterId = getUserIdFromHeader(authHeader)
+        val response = adminService.getStudentCounts(requesterId, dept)
+        return ResponseEntity.ok(ApiResponse(success = true, data = response))
+    }
+
+    @DeleteMapping("/students/final-year")
+    fun deleteFinalYear(
+        @RequestHeader("Authorization") authHeader: String,
+        @RequestBody request: com.barath.common.dto.DeleteFinalYearRequest
+    ): ResponseEntity<ApiResponse<String>> {
+        val requesterId = getUserIdFromHeader(authHeader)
+        val message = adminService.deleteFinalYearStudents(requesterId, request.dept, request.confirmation)
+        return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
+    }
+
+    @PostMapping("/students/promote-cascade")
+    fun promoteCascade(
+        @RequestHeader("Authorization") authHeader: String,
+        @RequestBody request: com.barath.common.dto.CascadePromoteRequest
+    ): ResponseEntity<ApiResponse<String>> {
+        val requesterId = getUserIdFromHeader(authHeader)
+        val message = adminService.cascadePromotion(requesterId, request.dept, request.confirmation)
+        return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
+    }
 }

@@ -18,7 +18,8 @@ import org.springframework.transaction.annotation.Transactional
 class AdminService(
     private val userRepository: UserRepository,
     private val passwordEncoder: PasswordEncoder,
-    private val fcmService: FCMService
+    private val fcmService: FCMService,
+    private val studentRepository: com.barath.gceshostelserver.repository.StudentRepository
 ) {
 
     /**
@@ -298,29 +299,38 @@ class AdminService(
         // Permission & Scoping
         val targetDept: String
         val targetGender: String = head.gender // Always restricted to block
+
+        // NEW: Check if target year is empty before promoting
+        // This validation must happen AFTER resolving targetDept, so moved slight down logic to resolve dept first
         
         if (head.admin_level == "HEAD") {
-            targetDept = dept ?: head.dept // If default needed, or allow null for all depts?
-            // If HEAD passes dept, usage it. If null, maybe promote ALL depts? Dangerous.
-            // Let's require dept for now to be safe, or if null, it promotes ALL depts matches year?
-            // "Promote Class" usually implies one class.
-            // If dept is null, we might promote entire batch. HEAD power.
+            targetDept = dept ?: head.dept 
         } else if (head.admin_level == "HEAD_DEPT") {
             // Strict Scope
             if (dept != null && dept != head.dept) {
                 throw PermissionDeniedException("Cannot promote students from another department")
             }
             if (fromYear != head.year) {
-                 // Actually, a 3rd year HEAD_DEPT might promote 2nd years? 
-                 // Or they only manage "their" class (current logic: managed students are same year).
-                 // "HEAD_DEPT ... Scope: Same Dept AND Same Year".
-                 // So they can only promote THEIR OWN year? 
-                 // If I am Year 3 Rep, I promote Year 3 to Year 4? Yes.
                  throw PermissionDeniedException("Cannot promote students from other years")
             }
             targetDept = head.dept
         } else {
              throw PermissionDeniedException("Insufficient permissions to promote students")
+        }
+
+        // Validate Validation: Prevent promoting if target year is not empty
+        val targetYearCount = if (head.admin_level == "HEAD" && dept == null) {
+            studentRepository.countStudentsInYearGlobal(toYear, targetGender)
+        } else {
+            studentRepository.countStudentsInYear(toYear, targetDept, targetGender)
+        }
+
+        if (targetYearCount > 0) {
+            val scopeDesc = if (head.admin_level == "HEAD" && dept == null) "All Departments" else targetDept
+            throw ValidationException(
+                "Cannot promote Year $fromYear to Year $toYear. Year $toYear already contains $targetYearCount students ($scopeDesc - $targetGender). " +
+                "Please delete or promote existing Year $toYear students first."
+            )
         }
         
         // Find students to promote
@@ -441,11 +451,15 @@ class AdminService(
         
         val allMatches = userRepository.findAllStudents() // Optimization: Use custom query in repo if possible
             .filter { student ->
-                (targetDept == null || student.dept == targetDept) &&
-                (targetYear == null || student.year == targetYear) &&
-                student.gender == targetGender &&
-                student.admin_level == "NONE" &&
-                (student.name.contains(query, ignoreCase = true) || student.id.contains(query, ignoreCase = true))
+                // HEAD: Global search (within gender block), can see Admins
+                // HEAD_DEPT: Strict Class search, can see Admins in their class
+                val isScopeMatch = (targetDept == null || student.dept == targetDept) &&
+                                   (targetYear == null || student.year == targetYear) &&
+                                   student.gender == targetGender
+                
+                // Allow searching for any admin level (removed check for "NONE")
+                
+                isScopeMatch && (student.name.contains(query, ignoreCase = true) || student.id.contains(query, ignoreCase = true))
             }
             
         val dtos = allMatches.map { student ->
@@ -521,5 +535,178 @@ class AdminService(
         return "User role updated to $newRole"
     }
 
+    /**
+     * Get student counts grouped by year
+     */
+    @Transactional(readOnly = true)
+    fun getStudentCounts(headId: String, dept: String? = null): com.barath.common.dto.StudentCountResponse {
+        val head = userRepository.getStudentOrThrow(headId)
+        
+        if (head.admin_level !in listOf("HEAD", "HEAD_DEPT")) {
+            throw PermissionDeniedException("Insufficient permissions")
+        }
+        
+        val targetDept: String?
+        val targetGender: String = head.gender
+        
+        if (head.admin_level == "HEAD") {
+            targetDept = dept  // null = all departments
+        } else {
+            // HEAD_DEPT restricted to own dept
+            if (dept != null && dept != head.dept) {
+                throw PermissionDeniedException("Cannot view counts for another department")
+            }
+            targetDept = head.dept
+        }
+        
+        val results = if (targetDept != null) {
+            studentRepository.countByYearDeptGender(targetDept, targetGender)
+        } else {
+            studentRepository.countByYearGender(targetGender)
+        }
+        
+        val counts = results.map { row ->
+            com.barath.common.dto.YearCountDTO(
+                year = row[0] as Int,
+                count = (row[1] as Long).toInt()
+            )
+        }
+        
+        val totalCount = counts.sumOf { it.count }
+        val scope = if (targetDept != null) "$targetDept - $targetGender" else "All Departments - $targetGender"
+        
+        return com.barath.common.dto.StudentCountResponse(
+            counts = counts,
+            totalCount = totalCount,
+            scope = scope
+        )
+    }
+
+    /**
+     * Delete final year (year 4) students
+     */
+    @Transactional
+    fun deleteFinalYearStudents(headId: String, dept: String? = null, confirmation: String): String {
+        val head = userRepository.getStudentOrThrow(headId)
+        
+        if (head.admin_level != "HEAD") {
+            throw PermissionDeniedException("Only HEAD can delete final year students")
+        }
+
+        if (confirmation != "DELETE YEAR 4") {
+            throw ValidationException("Incorrect confirmation text. Please type 'DELETE YEAR 4'")
+        }
+        
+        val targetGender = head.gender
+        
+        // Find year 4 students
+        val studentsToDelete = userRepository.findAllStudents()
+            .filter { student ->
+                student.year == 4 &&
+                student.gender == targetGender &&
+                (dept == null || student.dept == dept) &&
+                student.admin_level == "NONE"
+            }
+        
+        if (studentsToDelete.isEmpty()) {
+            return "No final year students found for deletion"
+        }
+        
+        // Send notifications
+        studentsToDelete.forEach { student ->
+            try {
+                if (student.fcmToken != null) {
+                    fcmService.sendDataNotification(
+                        targetUserId = student.id,
+                        data = mapOf(
+                            "action" to "FORCE_LOGOUT",
+                            "reason" to "Graduated - Account removed by admin"
+                        )
+                    )
+                }
+            } catch (e: Exception) {
+                println("Failed to send logout notification: ${e.message}")
+            }
+        }
+        
+        userRepository.deleteAll(studentsToDelete)
+        
+        val deptDesc = dept ?: "All Departments"
+        return "Deleted ${studentsToDelete.size} final year students ($deptDesc)"
+    }
+
+    /**
+     * Cascade Promotion: Delete Year 4 -> Promote 3to4 -> 2to3 -> 1to2
+     */
+    @Transactional
+    fun cascadePromotion(headId: String, dept: String? = null, confirmation: String): String {
+        val head = userRepository.getStudentOrThrow(headId)
+        
+        if (head.admin_level != "HEAD") {
+            throw PermissionDeniedException("Only HEAD can perform cascade promotion")
+        }
+        
+        if (confirmation != "DELETE YEAR 4") {
+            throw ValidationException("Incorrect confirmation text. Please type 'DELETE YEAR 4'")
+        }
+
+        val targetGender = head.gender
+
+        // 1. Delete Year 4
+        val year4Students = userRepository.findAllStudents().filter { 
+            it.year == 4 && it.gender == targetGender && (dept == null || it.dept == dept) && it.admin_level == "NONE"
+        }
+        
+        // Send logout notifications for Y4
+        year4Students.forEach { student ->
+            try {
+                if (student.fcmToken != null) {
+                    fcmService.sendDataNotification(
+                        targetUserId = student.id,
+                        data = mapOf(
+                            "action" to "FORCE_LOGOUT",
+                            "reason" to "Graduated - Account removed by admin"
+                        )
+                    )
+                }
+            } catch (e: Exception) {
+                println("Failed to send logout notification: ${e.message}")
+            }
+        }
+
+        userRepository.deleteAll(year4Students)
+        val deletedCount = year4Students.size
+        
+        // 2. Promote 3 -> 4
+        // Logic: Filter, update object, saveAll.
+        // NOTE: We must fetch fresh lists or handle careful filtering if we fetched all at once.
+        // Fetching all students once and processing in memory might be safer for transaction consistency?
+        // Let's query by year to be simple.
+        
+        // Note: We need to handle them in order 3->4, 2->3, 1->2 so we don't double promote if we iterate wildly.
+        // But since we query specific years, it's fine.
+        
+        val year3 = userRepository.findAllStudents().filter { 
+            it.year == 3 && it.gender == targetGender && (dept == null || it.dept == dept) && it.admin_level == "NONE" 
+        }
+        year3.forEach { it.year = 4 }
+        userRepository.saveAll(year3)
+        
+        val year2 = userRepository.findAllStudents().filter { 
+            it.year == 2 && it.gender == targetGender && (dept == null || it.dept == dept) && it.admin_level == "NONE" 
+        }
+        year2.forEach { it.year = 3 }
+        userRepository.saveAll(year2)
+
+        val year1 = userRepository.findAllStudents().filter { 
+            it.year == 1 && it.gender == targetGender && (dept == null || it.dept == dept) && it.admin_level == "NONE" 
+        }
+        year1.forEach { it.year = 2 }
+        userRepository.saveAll(year1)
+        
+        val deptDesc = dept ?: "All Departments"
+        return "Cascade Complete ($deptDesc): Deleted $deletedCount Year 4s. Promoted: Y3->Y4 (${year3.size}), Y2->Y3 (${year2.size}), Y1->Y2 (${year1.size})"
+    }
 }
+
 

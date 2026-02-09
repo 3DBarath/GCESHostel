@@ -28,7 +28,6 @@ val MaleDarkPrimary = Blue80
 val MaleDarkSecondary = Teal80
 val MaleDarkTertiary = Orange80
 
-// Female
 val FemaleLightPrimary = Color(0xFFF5357B)
 val FemaleLightSecondary = Color(0xFFFF19F6)
 val FemaleLightTertiary = Color(0xFFEF6C00)
@@ -37,6 +36,5 @@ val FemaleDarkPrimary = Pink80
 val FemaleDarkSecondary = Pink40
 val FemaleDarkTertiary = Yellow80
 
-// Surfaces (Semantic)
 val FemaleLightBackground = Color(0xFFFFF0F5) // Lavender Blush
 val FemaleDarkBackground = Color(0xFF1A0E13)  // Very Dark Pinkish Grey

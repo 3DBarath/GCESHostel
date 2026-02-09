@@ -21,13 +21,14 @@ import com.barath.common.data.AdminLevel
 import com.barath.common.data.Staff
 import com.barath.common.data.Student
 import com.barath.common.data.User
+import com.barath.gceshostel.Screen
 import com.barath.gceshostel.ui.viewmodel.ProfileViewmodel
 
 @Composable
 fun ProfileRoute(
     onShowToast: (String) -> Unit,
     viewModel: ProfileViewmodel,
-    onNavigateToManageUsers: (String) -> Unit = {}
+    onNavigateToManageUsers: (List<String>) -> Unit = {}
 ) {
     val userUiState by viewModel.userUiState.collectAsStateWithLifecycle()
 
@@ -54,7 +55,7 @@ fun ProfileScreen(
     user: User,
     onLogout: () -> Unit,
     onShowToast: (String) -> Unit,
-    onNavigateToManageUsers: (String) -> Unit = {}
+    onNavigateToManageUsers: (List<String>) -> Unit = {}
 ) {
     val padding = LocalInnerPadding.current
     Column(
@@ -111,9 +112,12 @@ fun ProfileScreen(
 
         Spacer(modifier = Modifier.weight(0.5f))
         val u = user as Student
-        if (u.admin_level == AdminLevel.HEAD || u.admin_level == AdminLevel.HEAD_DEPT) {
+        if (u.admin_level == AdminLevel.HEAD) {
+            val routes = mutableListOf<String>()
+            routes.add(Screen.AddStudent.route)
+            routes.add(Screen.PromotionScreen.route)
             Button(
-                onClick = { onNavigateToManageUsers(user.id) },
+                onClick = { onNavigateToManageUsers(routes) },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
@@ -123,7 +127,7 @@ fun ProfileScreen(
             ) {
                 Icon(Icons.Default.VerifiedUser, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Manage Class", style = MaterialTheme.typography.labelLarge)
+                Text("Manage Students", style = MaterialTheme.typography.labelLarge)
             }
 
         }

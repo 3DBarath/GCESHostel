@@ -30,6 +30,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.gceshostel.ui.screen.MainApp
 import com.barath.gceshostel.ui.theme.GCESHostelTheme
 import com.barath.gceshostel.ui.viewmodel.MainViewModel
+import com.barath.gceshostel.utils.NotificationHelper
 import com.google.firebase.messaging.FirebaseMessaging
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -48,7 +49,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        com.barath.gceshostel.utils.NotificationHelper.createNotificationChannel(this) // Create channel on startup
+        NotificationHelper.createNotificationChannel(this)
         notifiationSubscribe()
         checkPermissionStatus()
 

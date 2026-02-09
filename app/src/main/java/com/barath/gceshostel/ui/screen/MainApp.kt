@@ -70,8 +70,8 @@ fun MainApp(deepLinkDestination: String? = null) {
     }
 
     LaunchedEffect(deepLinkDestination) {
-        if (deepLinkDestination == "myStatus") {
-            navController.navigate(Screen.MyStatus.route)
+        if (deepLinkDestination != null) {
+            navController.navigate(deepLinkDestination)
         }
     }
 

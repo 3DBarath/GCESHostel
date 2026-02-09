@@ -56,18 +56,17 @@ class GcesMessagingService : FirebaseMessagingService() {
 
         // Check for Menu Updates
         if (message.from?.endsWith("/topics/menu_updates") == true || title.contains("Menu", ignoreCase = true)) {
-             CoroutineScope(Dispatchers.IO).launch {
-                 try {
-                     sessionManager.setMenuUpdateNeeded(true)
-                     sessionManager.invalidateAnalytics() // Invalidate analytics as menu items might have changed
-                     Log.d("FCM", "Menu update flag set to true and analytics invalidated")
-                 } catch (e: Exception) {
-                     Log.e("FCM", "Failed to set menu update flag", e)
-                 }
-             }
+            CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    sessionManager.setMenuUpdateNeeded(true)
+                    sessionManager.invalidateAnalytics() // Invalidate analytics as menu items might have changed
+                    Log.d("FCM", "Menu update flag set to true and analytics invalidated")
+                } catch (e: Exception) {
+                    Log.e("FCM", "Failed to set menu update flag", e)
+                }
+            }
         }
 
-        // Show local notification using NotificationManager
         val screen = message.data["screen"]
         com.barath.gceshostel.utils.NotificationHelper.showNotification(applicationContext, title, body, screen)
     }
@@ -78,28 +77,28 @@ class GcesMessagingService : FirebaseMessagingService() {
      */
     private fun handleForceLogout(reason: String) {
         Log.d("FCM", "Handling force logout: $reason")
-        
+
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                // Clear all session data
                 sessionManager.logout()
                 Log.d("FCM", "Session data cleared successfully")
-                
-                // Show notification about account removal
+
                 com.barath.gceshostel.utils.NotificationHelper.showNotification(
                     applicationContext,
                     "Account Removed",
                     reason,
                     "login"
                 )
-                
-                // Navigate to login screen with clear task flags
-                val intent = android.content.Intent(this@GcesMessagingService, com.barath.gceshostel.MainActivity::class.java).apply {
-                    flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK
-                    putExtra("TARGET_SCREEN", "login")
-                }
+
+                val intent =
+                    android.content.Intent(this@GcesMessagingService, com.barath.gceshostel.MainActivity::class.java)
+                        .apply {
+                            flags =
+                                android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK
+                            putExtra("TARGET_SCREEN", "login")
+                        }
                 startActivity(intent)
-                
+
             } catch (e: Exception) {
                 Log.e("FCM", "Error during force logout", e)
             }

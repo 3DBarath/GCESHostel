@@ -144,4 +144,17 @@ interface StudentRepository : JpaRepository<StudentEntity, String> {
     """)
     fun countUnverifiedDefaultsSunday(): List<Array<Any>>
 
+    // Student Counts for Promotion Feature
+    @Query("SELECT s.year, COUNT(s) FROM StudentEntity s WHERE s.dept = :dept AND s.gender = :gender AND s.admin_level = 'NONE' GROUP BY s.year")
+    fun countByYearDeptGender(dept: String, gender: String): List<Array<Any>>
+
+    @Query("SELECT s.year, COUNT(s) FROM StudentEntity s WHERE s.gender = :gender AND s.admin_level = 'NONE' GROUP BY s.year")
+    fun countByYearGender(gender: String): List<Array<Any>>
+
+    @Query("SELECT COUNT(s) FROM StudentEntity s WHERE s.year = :year AND s.dept = :dept AND s.gender = :gender AND s.admin_level = 'NONE'")
+    fun countStudentsInYear(year: Int, dept: String, gender: String): Long
+
+    @Query("SELECT COUNT(s) FROM StudentEntity s WHERE s.year = :year AND s.gender = :gender AND s.admin_level = 'NONE'")
+    fun countStudentsInYearGlobal(year: Int, gender: String): Long
+
 }

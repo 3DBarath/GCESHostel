@@ -2,6 +2,7 @@ package com.barath.gceshostel.domain.repository
 
 import com.barath.common.data.AdminLevel
 import com.barath.common.dto.ManagedStudentsResponse
+import com.barath.common.dto.StudentCountResponse
 
 interface AdminRepository {
     suspend fun getMyStudents(
@@ -35,4 +36,11 @@ interface AdminRepository {
         newDept: String? = null,
         newGender: String? = null
     ): Result<String>
+
+    suspend fun getStudentCounts(dept: String? = null): Result<StudentCountResponse>
+    suspend fun deleteFinalYearStudents(dept: String? = null, confirmation: String): Result<String>
+    suspend fun promoteCascade(dept: String? = null, confirmation: String): Result<String>
+    
+    suspend fun completeProfile(userId: String, name: String): Result<String>
+    suspend fun getProfileStatus(userId: String): Result<Boolean>
 }
