@@ -17,10 +17,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.barath.common.data.AdminLevel
-import com.barath.common.data.Staff
-import com.barath.common.data.Student
-import com.barath.common.data.User
+import com.barath.common.data.*
 import com.barath.gceshostel.Screen
 import com.barath.gceshostel.ui.viewmodel.ProfileViewmodel
 
@@ -115,7 +112,10 @@ fun ProfileScreen(
         if (u.admin_level == AdminLevel.HEAD) {
             val routes = mutableListOf<String>()
             routes.add(Screen.AddStudent.route)
-            routes.add(Screen.PromotionScreen.route)
+            if (u.gender == Gender.MALE) {
+                routes.add(Screen.PromotionScreen.route)
+            }
+            
             Button(
                 onClick = { onNavigateToManageUsers(routes) },
                 modifier = Modifier.fillMaxWidth(),

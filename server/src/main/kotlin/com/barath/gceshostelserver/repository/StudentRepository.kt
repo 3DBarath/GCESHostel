@@ -157,4 +157,8 @@ interface StudentRepository : JpaRepository<StudentEntity, String> {
     @Query("SELECT COUNT(s) FROM StudentEntity s WHERE s.year = :year AND s.gender = :gender AND s.admin_level = 'NONE'")
     fun countStudentsInYearGlobal(year: Int, gender: String): Long
 
+    // Admin Transfer
+    @Query("SELECT s FROM StudentEntity s WHERE s.id = :id AND s.gender = :gender")
+    fun findByIdAndGender(id: String, gender: String): StudentEntity?
+
 }

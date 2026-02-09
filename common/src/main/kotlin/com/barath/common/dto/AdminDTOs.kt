@@ -106,3 +106,13 @@ data class CascadePromoteRequest(
     val dept: String? = null,
     val confirmation: String // Must match "DELETE YEAR 4"
 )
+
+/**
+ * Request to transfer admin access from current HEAD to target user
+ */
+@Serializable
+data class TransferAdminAccessRequest(
+    val currentHeadId: String,
+    val targetUserId: String,
+    val confirmation: String  // Must be "TRANSFER ADMIN ACCESS"
+)

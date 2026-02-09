@@ -245,4 +245,14 @@ class AdminController(
         val message = adminService.cascadePromotion(requesterId, request.dept, request.confirmation)
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
     }
+
+    @PostMapping("/transfer-access")
+    fun transferAdminAccess(
+        @RequestHeader("Authorization") authHeader: String,
+        @RequestBody request: com.barath.common.dto.TransferAdminAccessRequest
+    ): ResponseEntity<ApiResponse<String>> {
+        val requesterId = getUserIdFromHeader(authHeader)
+        val message = adminService.transferAdminAccess(requesterId, request.targetUserId, request.confirmation)
+        return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
+    }
 }

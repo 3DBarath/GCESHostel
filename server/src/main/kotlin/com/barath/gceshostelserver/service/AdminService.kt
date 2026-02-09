@@ -599,13 +599,12 @@ class AdminService(
         
         val targetGender = head.gender
         
-        // Find year 4 students
+        // Find year 4 students (ALL accounts, including admins)
         val studentsToDelete = userRepository.findAllStudents()
             .filter { student ->
                 student.year == 4 &&
                 student.gender == targetGender &&
-                (dept == null || student.dept == dept) &&
-                student.admin_level == "NONE"
+                (dept == null || student.dept == dept)
             }
         
         if (studentsToDelete.isEmpty()) {
@@ -652,9 +651,9 @@ class AdminService(
 
         val targetGender = head.gender
 
-        // 1. Delete Year 4
+        // 1. Delete Year 4 (ALL accounts, including admins)
         val year4Students = userRepository.findAllStudents().filter { 
-            it.year == 4 && it.gender == targetGender && (dept == null || it.dept == dept) && it.admin_level == "NONE"
+            it.year == 4 && it.gender == targetGender && (dept == null || it.dept == dept)
         }
         
         // Send logout notifications for Y4
@@ -706,6 +705,74 @@ class AdminService(
         
         val deptDesc = dept ?: "All Departments"
         return "Cascade Complete ($deptDesc): Deleted $deletedCount Year 4s. Promoted: Y3->Y4 (${year3.size}), Y2->Y3 (${year2.size}), Y1->Y2 (${year1.size})"
+    }
+
+    /**
+     * Transfer admin access from current HEAD to target user
+     */
+    @Transactional
+    fun transferAdminAccess(currentHeadId: String, targetUserId: String, confirmation: String): String {
+        // 1. Validate current user is HEAD
+        val currentHead = userRepository.getStudentOrThrow(currentHeadId)
+        
+        if (currentHead.admin_level != "HEAD") {
+            throw PermissionDeniedException("Only HEAD can transfer admin access")
+        }
+
+        // 2. Validate confirmation string
+        if (confirmation != "TRANSFER ADMIN ACCESS") {
+            throw ValidationException("Incorrect confirmation text. Please type 'TRANSFER ADMIN ACCESS'")
+        }
+
+        // 3. Validate self-transfer
+        if (currentHeadId == targetUserId) {
+            throw ValidationException("Cannot transfer admin access to yourself")
+        }
+
+        // 4. Validate target user exists and is in same gender group
+        val targetUser = studentRepository.findById(targetUserId).orElse(null)
+            ?: throw ValidationException("Target user not found")
+        
+        if (targetUser.gender != currentHead.gender) {
+            throw ValidationException("Target user is not in the same gender group (${currentHead.gender})")
+        }
+
+        // 5. Validate target is not already HEAD
+        if (targetUser.admin_level == "HEAD") {
+            throw ValidationException("Target user is already a HEAD. Cannot transfer to existing HEAD.")
+        }
+
+        // 6. Perform the transfer
+        currentHead.admin_level = "NONE"
+        targetUser.admin_level = "HEAD"
+        
+        studentRepository.save(currentHead)
+        studentRepository.save(targetUser)
+
+        // 7. Send logout notifications to both users
+        listOf<StudentEntity>(currentHead, targetUser).forEach { user ->
+            try {
+                if (user.fcmToken != null) {
+                    val reason = if (user.id == currentHeadId) {
+                        "Admin access transferred to ${targetUser.name ?: targetUser.id}"
+                    } else {
+                        "You have been promoted to HEAD by ${currentHead.name ?: currentHead.id}"
+                    }
+                    
+                    fcmService.sendDataNotification(
+                        targetUserId = user.id,
+                        data = mapOf(
+                            "action" to "FORCE_LOGOUT",
+                            "reason" to reason
+                        )
+                    )
+                }
+            } catch (e: Exception) {
+                println("Failed to send logout notification to ${user.id}: ${e.message}")
+            }
+        }
+
+        return "Admin access transferred successfully from ${currentHead.name ?: currentHeadId} to ${targetUser.name ?: targetUserId}. Both users have been logged out."
     }
 }
 

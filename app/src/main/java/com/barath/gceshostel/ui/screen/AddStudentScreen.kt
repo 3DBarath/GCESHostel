@@ -27,13 +27,14 @@ fun AddStudentScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var regnoInput by remember { mutableStateOf("") }
     var selectedTab by remember { mutableStateOf(0) }
+    val isMale = uiState.userGender == "MALE"
 
     LaunchedEffect(uiState.successMessage) {
         uiState.successMessage?.let {
             onShowToast(it)
             viewModel.clearMessages()
             // Navigate back after successful add
-            onNavigateBack()
+//            onNavigateBack()
         }
     }
 
@@ -67,15 +68,18 @@ fun AddStudentScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            val tabs = listOf("Single Add", "Bulk Add")
+            if (isMale) {
 
-            TabRow(selectedTabIndex = selectedTab) {
-                tabs.forEachIndexed { index, title ->
-                    Tab(
-                        selected = selectedTab == index,
-                        onClick = { selectedTab = index },
-                        text = { Text(title) }
-                    )
+                val tabs = listOf("Single Add", "Bulk Add")
+
+                TabRow(selectedTabIndex = selectedTab) {
+                    tabs.forEachIndexed { index, title ->
+                        Tab(
+                            selected = selectedTab == index,
+                            onClick = { selectedTab = index },
+                            text = { Text(title) }
+                        )
+                    }
                 }
             }
 
@@ -116,7 +120,6 @@ fun AddStudentScreen(
 
                         // Check if HEAD
                         val isHead = uiState.userRole == "HEAD"
-
                         if (isHead) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedTextField(

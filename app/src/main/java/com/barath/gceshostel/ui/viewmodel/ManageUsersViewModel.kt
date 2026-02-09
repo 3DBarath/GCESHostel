@@ -59,10 +59,9 @@ class ManageUsersViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(ManageUsersUiState())
     val uiState: StateFlow<ManageUsersUiState> = _uiState.asStateFlow()
 
-    private val _currentUserRole = MutableStateFlow<AdminLevel>(AdminLevel.NONE)
+    private val _currentUserRole = MutableStateFlow(AdminLevel.NONE)
     val currentUserRole: StateFlow<AdminLevel> = _currentUserRole.asStateFlow()
 
-    // Raw data source to support local filtering
     private val _rawStudents = MutableStateFlow<List<ManagedStudentDTO>>(emptyList())
 
     init {
