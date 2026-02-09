@@ -19,7 +19,6 @@ val Purple80 = Color(0xFFCE93D8)
 val Yellow40 = Color(0xFFFFCC80)
 val Yellow80 = Color(0xFFFFCC80)
 
-// --- Semantic Aliases (For Backward Compatibility + New System) ---
 
 // Male
 val MaleLightPrimary = Blue40
@@ -31,7 +30,7 @@ val MaleDarkTertiary = Orange80
 
 // Female
 val FemaleLightPrimary = Color(0xFFF5357B)
-val FemaleLightSecondary = Color(0xFF8C0489)
+val FemaleLightSecondary = Color(0xFFFF19F6)
 val FemaleLightTertiary = Color(0xFFEF6C00)
 
 val FemaleDarkPrimary = Pink80

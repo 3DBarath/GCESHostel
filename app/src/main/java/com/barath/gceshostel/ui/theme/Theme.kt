@@ -41,9 +41,9 @@ val DarkColorScheme = darkColorScheme(
     inverseSurface = Color(0xFFE1E2E1),
     inverseOnSurface = Color(0xFF2E3132),
 
-    error = Color(0xFFFFB4AB),
-    onError = Color(0xFF690005),
-    errorContainer = Color(0xFF93000A),
+    error = Color(0xFFBA1A1A),
+    onError = Color.White,
+    errorContainer = Color(0xFFF89288),
     onErrorContainer = Color(0xFFFFDAD6),
 
     outline = Color(0xFF8A9296),
@@ -178,9 +178,9 @@ val FemaleDarkColorScheme = darkColorScheme(
     inverseOnSurface = Color(0xFF362F32),
 
     // Error
-    error = Color(0xFFFFB4AB),
+    error = Color(0xFFCE1D29),
     onError = Color(0xFF690005),
-    errorContainer = Color(0xFF93000A),
+    errorContainer = Color(0xFFFFB4AB),
     onErrorContainer = Color(0xFFFFDAD6),
 
     // Outline
@@ -251,7 +251,7 @@ val FemaleLightColorScheme = lightColorScheme(
     // Error
     error = Color(0xFFBA1A1A),
     onError = Color.White,
-    errorContainer = Color(0xFFFFCCC6),
+    errorContainer = Color(0xFFF89288),
     onErrorContainer = Color(0xFF410002),
 
     // Outline

@@ -48,13 +48,7 @@ fun OnboardingScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
-//            Text(
-//                text = "Welcome! Please complete your profile to continue.",
-//                style = MaterialTheme.typography.bodyLarge,
-//                color = MaterialTheme.colorScheme.onSurfaceVariant
-//            )
 
-            // Personal Details (Name)
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(
@@ -73,7 +67,7 @@ fun OnboardingScreen(
                     OutlinedTextField(
                         value = viewModel.name,
                         onValueChange = {
-                            viewModel.name = it
+                            viewModel.name = it.uppercase()
                             viewModel.errorMessage = null
                         },
                         label = { Text("Full Name") },

@@ -27,7 +27,7 @@ fun MyStatusRoute(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val onBack = LocalOnBack.current
 
-    // Handle UI events (toasts)
+
     LaunchedEffect(key1 = true) {
         viewModel.uiEvent.collect { event ->
             when (event) {

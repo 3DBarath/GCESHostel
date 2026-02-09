@@ -430,9 +430,9 @@ fun getDashBoardItems(user: User): List<DashboardItem> {
     if (user is com.barath.common.data.Student && (user.admin_level == com.barath.common.data.AdminLevel.HEAD || user.admin_level == com.barath.common.data.AdminLevel.HEAD_DEPT)) {
         items.add(
             DashboardItem(
-                "Manage Classmates",
+                "Student List",
                 Icons.Default.ManageAccounts,
-                listOf(Screen.ManageUsers.createRoute(user.id))
+                listOf(Screen.StudentList.route)
             )
         )
     }

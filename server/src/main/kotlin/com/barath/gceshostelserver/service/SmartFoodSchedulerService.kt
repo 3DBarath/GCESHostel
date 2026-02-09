@@ -67,7 +67,7 @@ class SmartFoodSchedulerService(
      * Usually stats are 'for a specific date'. If I want to know how many ate on Tuesday, I check Tuesday's record.
      * So I should save this with date = Tomorrow.
      */
-    @Scheduled(cron = "0 0 21 * * *")
+    @Scheduled(cron = "0 0 11 * * *")
     fun takeSnapshot() {
         val nextDayDate = LocalDate.now().plusDays(1)
         val targetDay = nextDayDate.dayOfWeek
@@ -173,7 +173,7 @@ class SmartFoodSchedulerService(
         }
     }
 
-    @Scheduled(cron = "0 0 18 * * *")
+    @Scheduled(cron = "0 0 8 * * *")
     fun sendEveningReminder() {
         val tomorrow = LocalDate.now().plusDays(1)
         val dayOfWeek = tomorrow.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
@@ -190,13 +190,13 @@ class SmartFoodSchedulerService(
         }
     }
 
-    @Scheduled(cron = "0 0 19 * * *")
+    @Scheduled(cron = "0 0 9 * * *")
     fun sendUnverifiedReminder() {
         logger.info("Sending Unverified Reminder (19:00)")
         sendReminderToUnverified()
     }
 
-    @Scheduled(cron = "0 0 20 * * *")
+    @Scheduled(cron = "0 0 10 * * *")
     fun sendReminderToUnverified() {
         val tokens = studentRepository.findUnverifiedPresentTokens()
         if (tokens.isNotEmpty()) {

@@ -393,7 +393,7 @@ fun BulkAddSection(
     var endReg by remember { mutableStateOf("") }
     var dept by remember { mutableStateOf("") }
     var year by remember { mutableStateOf("") }
-    var gender by remember { mutableStateOf("MALE") } // Default
+    val gender = "MALE"
 
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
@@ -426,7 +426,7 @@ fun BulkAddSection(
                 OutlinedTextField(
                     value = dept,
                     onValueChange = { dept = it.uppercase() },
-                    label = { Text("Dept (CS)") },
+                    label = { Text("Dept (CSE)") },
                     modifier = Modifier.weight(1f),
                     singleLine = true
                 )
@@ -438,15 +438,7 @@ fun BulkAddSection(
                     singleLine = true
                 )
             }
-            
-             // Simple Gender Toggle for now
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Gender: ")
-                RadioButton(selected = gender == "MALE", onClick = { gender = "MALE" })
-                Text("Male")
-                RadioButton(selected = gender == "FEMALE", onClick = { gender = "FEMALE" })
-                Text("Female")
-            }
+
 
             Button(
                 onClick = {

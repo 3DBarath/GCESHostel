@@ -1,16 +1,13 @@
 package com.barath.gceshostel.ui.screen.review
 
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -531,43 +528,103 @@ fun HighlightCard(item: FoodAnalyticsDTO, title: String, color: Color, modifier:
 
 @Composable
 fun AnalyticsCard(item: FoodAnalyticsDTO) {
+    val (ratingColor, containerColor) = when {
+        item.averageRating >= 4.0 -> Color(0xFF2E7D32) to Color(0xFF2E7D32).copy(alpha = 0.1f)
+        item.averageRating < 3.0 -> MaterialTheme.colorScheme.error to MaterialTheme.colorScheme.error.copy(
+            alpha = 0.1f
+        )
+
+        else -> Color(0xFFF9A825) to Color(0xFFF9A825).copy(alpha = 0.1f)
+    }
+
     Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(2.dp)
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp, vertical = 6.dp),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface,
+        ),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Row(
-            Modifier
+            modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Column(Modifier.weight(1f)) {
-                Text(item.mealType, style = MaterialTheme.typography.labelSmall, color = Color.Gray)
-                Text(item.foodName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    modifier = Modifier.padding(bottom = 2.dp)
+                ) {
+                    Text(
+                        text = item.mealType.uppercase(),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+
                 Text(
-                    item.verdict,
+                    text = item.foodName,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2
+                )
+
+                Text(
+                    text = item.verdict,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary
+                    color = MaterialTheme.colorScheme.secondary,
+                    fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
                 )
             }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    String.format("%.1f", item.averageRating),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = when {
-                        item.averageRating >= 4.0 -> Color(0xFF2E7D32)
-                        item.averageRating < 3.0 -> Color(0xFFC62828)
-                        else -> Color(0xFFF9A825)
+
+            Spacer(modifier = Modifier.width(16.dp))
+
+            // --- RIGHT SIDE: Rating Box ---
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                // The Rating "Badge"
+                Surface(
+                    color = containerColor,
+                    shape = RoundedCornerShape(12.dp),
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                    ) {
+                        Text(
+                            text = String.format("%.1f", item.averageRating),
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = ratingColor
+                        )
                     }
+                }
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                Text(
+                    text = "${item.totalReviews} votes",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.outline
                 )
-                Text("${item.totalReviews} votes", style = MaterialTheme.typography.labelSmall)
             }
         }
     }
 }
-
-// Copy components from ReviewAdminAnalyticsScreen
 
 @Composable
 fun DateRangeHeader(

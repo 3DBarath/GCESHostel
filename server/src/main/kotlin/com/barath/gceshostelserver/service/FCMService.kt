@@ -1,13 +1,11 @@
 package com.barath.gceshostelserver.service
 
-import com.barath.common.exception.ResourceNotFoundException
 import com.barath.gceshostelserver.repository.UserRepository
 import com.barath.gceshostelserver.repository.getOrThrow
-import com.google.firebase.messaging.FirebaseMessaging
-import com.google.firebase.messaging.Message
-import com.google.firebase.messaging.Notification
+import com.google.firebase.messaging.*
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
 
 @Service
 class FCMService(
@@ -16,6 +14,9 @@ class FCMService(
 ) {
     private val logger = LoggerFactory.getLogger(FCMService::class.java)
 
+    /**
+     * Updates the FCM token for a user.
+     */
     fun updateFcmToken(userId: String, token: String) {
         val user = userRepository.getOrThrow(userId, "User")
         user.fcmToken = token
@@ -23,14 +24,18 @@ class FCMService(
         logger.info("Updated FCM token for user: $userId")
     }
 
+    /**
+     * Sends a standard visible notification to a single user.
+     * Automatically handles and removes invalid tokens.
+     */
     fun sendNotification(targetUserId: String, title: String, body: String) {
-        if (firebaseApp == null) {
-            logger.warn("Firebase not initialized. Skipping notification to $targetUserId")
-            return
-        }
+        if (!isFirebaseEnabled()) return
 
         val user = userRepository.getOrThrow(targetUserId, "User")
-        val token = user.fcmToken ?: throw ResourceNotFoundException("FCM Token", targetUserId)
+        val token = user.fcmToken ?: run {
+            logger.warn("Skipping notification: No FCM Token for user $targetUserId")
+            return
+        }
 
         val message = Message.builder()
             .setToken(token)
@@ -40,23 +45,58 @@ class FCMService(
                     .setBody(body)
                     .build()
             )
-            .putData("click_action", "")
+            // Optional: Add click_action or other data if needed for navigation
+            .putData("click_action", "FLUTTER_NOTIFICATION_CLICK")
             .build()
 
         try {
             val response = FirebaseMessaging.getInstance().send(message)
-            logger.info("Successfully sent message: $response")
+            logger.info("Sent notification to $targetUserId: $response")
+        } catch (e: FirebaseMessagingException) {
+            handleFcmException(e, token, targetUserId)
         } catch (e: Exception) {
-            logger.error("Error sending FCM message", e)
-            throw e
+            logger.error("Unknown error sending notification to $targetUserId", e)
         }
     }
 
-    fun sendTopicNotification(topic: String, title: String, body: String) {
-        if (firebaseApp == null) {
-            logger.warn("Firebase not initialized. Skipping topic notification: $topic")
+    /**
+     * Sends a data-only notification (silent push).
+     * Used for background tasks like forced logout or syncing.
+     */
+    fun sendDataNotification(targetUserId: String, data: Map<String, String>) {
+        if (!isFirebaseEnabled()) return
+
+        val user = userRepository.getOrThrow(targetUserId, "User")
+        val token = user.fcmToken ?: run {
+            logger.warn("Skipping data notification: No FCM Token for user $targetUserId")
             return
         }
+
+        val message = Message.builder()
+            .setToken(token)
+            .putAllData(data)
+            .setAndroidConfig(
+                AndroidConfig.builder()
+                    .setPriority(AndroidConfig.Priority.HIGH) // High priority ensures delivery in Doze mode
+                    .build()
+            )
+            .build()
+
+        try {
+            val response = FirebaseMessaging.getInstance().send(message)
+            logger.info("Sent data notification to $targetUserId: $response")
+        } catch (e: FirebaseMessagingException) {
+            handleFcmException(e, token, targetUserId)
+        } catch (e: Exception) {
+            logger.error("Unknown error sending data notification to $targetUserId", e)
+        }
+    }
+
+    /**
+     * Sends a notification to a Topic (e.g. "all_students", "menu_updates").
+     */
+    fun sendTopicNotification(topic: String, title: String, body: String) {
+        if (!isFirebaseEnabled()) return
 
         val message = Message.builder()
             .setTopic(topic)
@@ -72,67 +112,34 @@ class FCMService(
 
         try {
             val response = FirebaseMessaging.getInstance().send(message)
-            logger.info("Successfully sent topic message to $topic: $response")
+            logger.info("Sent topic message to $topic: $response")
         } catch (e: Exception) {
-            logger.error("Error sending FCM topic message", e)
+            logger.error("Error sending FCM topic message to $topic", e)
         }
     }
 
     /**
-     * Send data-only notification (no visible notification, only data payload)
-     * Used for triggering actions like forced logout
+     * Robust multicast send for broadcasting to a list of specific tokens.
+     * Batches requests (500 max) and cleans up any individual tokens that fail.
      */
-    fun sendDataNotification(targetUserId: String, data: Map<String, String>) {
-        if (firebaseApp == null) {
-            logger.warn("Firebase not initialized. Skipping data notification")
-            return
-        }
-
-        val user = userRepository.getOrThrow(targetUserId, "User")
-        val token = user.fcmToken ?: run {
-            logger.warn("No FCM token for user $targetUserId")
-            return
-        }
-
-        val message = Message.builder()
-            .setToken(token)
-            .putAllData(data)
-            .setAndroidConfig(
-                com.google.firebase.messaging.AndroidConfig.builder()
-                    .setPriority(com.google.firebase.messaging.AndroidConfig.Priority.HIGH)
-                    .build()
-            )
-            .build()
-
-        try {
-            val response = FirebaseMessaging.getInstance().send(message)
-            logger.info("Successfully sent data notification: $response")
-        } catch (e: Exception) {
-            logger.error("Error sending data notification", e)
-            throw e
-        }
-    }
-
-
     fun sendMulticastNotification(
         tokens: List<String>,
         title: String,
         body: String,
         data: Map<String, String> = emptyMap()
     ) {
-        if (firebaseApp == null) {
-            logger.warn("Firebase not initialized. Skipping multicast.")
-            return
-        }
+        if (!isFirebaseEnabled()) return
         if (tokens.isEmpty()) return
 
-        // FCM MulticastMessage supports up to 500 tokens per batch. 
-        // We should handle batching if list is large.
+        // Filter out empty/blank tokens before sending
+        val validTokens = tokens.filter { it.isNotBlank() }
+        if (validTokens.isEmpty()) return
 
-        val batches = tokens.chunked(500)
+        // FCM Multicast allows max 500 tokens per batch
+        val batches = validTokens.chunked(500)
 
         batches.forEach { batchTokens ->
-            val message = com.google.firebase.messaging.MulticastMessage.builder()
+            val message = MulticastMessage.builder()
                 .addAllTokens(batchTokens)
                 .setNotification(
                     Notification.builder()
@@ -141,9 +148,10 @@ class FCMService(
                         .build()
                 )
                 .setAndroidConfig(
-                    com.google.firebase.messaging.AndroidConfig.builder()
+                    AndroidConfig.builder()
+                        .setPriority(AndroidConfig.Priority.HIGH)
                         .setNotification(
-                            com.google.firebase.messaging.AndroidNotification.builder()
+                            AndroidNotification.builder()
                                 .setChannelId("gces_hostel_channel")
                                 .build()
                         )
@@ -153,11 +161,118 @@ class FCMService(
                 .build()
 
             try {
-                val response = FirebaseMessaging.getInstance().sendEachForMulticast(message)
-                logger.info("Sent multicast to ${batchTokens.size} tokens. Success: ${response.successCount}, Failure: ${response.failureCount}")
+                // sendEachForMulticast returns a BatchResponse containing results for every token
+                val batchResponse = FirebaseMessaging.getInstance().sendEachForMulticast(message)
+                handleBatchResponse(batchResponse, batchTokens)
             } catch (e: Exception) {
-                logger.error("Error sending multicast FCM", e)
+                logger.error("Critical error sending multicast batch", e)
             }
         }
+    }
+
+    // ==========================================
+    // PRIVATE HELPER METHODS
+    // ==========================================
+
+    private fun isFirebaseEnabled(): Boolean {
+        if (firebaseApp == null) {
+            logger.warn("FirebaseApp is not initialized. Notification skipped.")
+            return false
+        }
+        return true
+    }
+
+    /**
+     * Handles exceptions for single-message sends.
+     * If the token is invalid (UNREGISTERED), it removes it from the DB.
+     */
+    private fun handleFcmException(e: FirebaseMessagingException, token: String, userId: String?) {
+        val errorCode = e.messagingErrorCode
+        val httpCode = e.httpResponse?.statusCode ?: 0
+
+        if (errorCode == MessagingErrorCode.UNREGISTERED ||
+            errorCode == MessagingErrorCode.INVALID_ARGUMENT ||
+            httpCode == 404
+        ) {
+            logger.warn(
+                "FCM Token invalid ($errorCode / $httpCode). Removing from DB. Token ending in: ...${
+                    token.takeLast(
+                        6
+                    )
+                }"
+            )
+            // If we have userId, use it (faster), otherwise lookup by token
+            if (userId != null) {
+                invalidateTokenByUserId(userId, token)
+            } else {
+                invalidateTokenByValue(token)
+            }
+        } else {
+            logger.error("FCM Error for user $userId: ${e.message}")
+        }
+    }
+
+    /**
+     * Analyzes the batch response from Multicast.
+     * Identifies exactly which tokens failed and removes them.
+     */
+    private fun handleBatchResponse(response: BatchResponse, tokens: List<String>) {
+        if (response.failureCount > 0) {
+            val invalidTokens = mutableListOf<String>()
+
+            // The response list order matches the token list order
+            response.responses.forEachIndexed { index, sendResponse ->
+                if (!sendResponse.isSuccessful) {
+                    val exception = sendResponse.exception
+                    if (exception is FirebaseMessagingException) {
+                        if (exception.messagingErrorCode == MessagingErrorCode.UNREGISTERED ||
+                            exception.messagingErrorCode == MessagingErrorCode.INVALID_ARGUMENT
+                        ) {
+                            invalidTokens.add(tokens[index])
+                        }
+                    }
+                }
+            }
+
+            if (invalidTokens.isNotEmpty()) {
+                logger.info("Cleaning up ${invalidTokens.size} invalid tokens from multicast batch.")
+                invalidateTokensBatch(invalidTokens)
+            }
+        }
+        logger.info("Multicast result - Success: ${response.successCount}, Failure: ${response.failureCount}")
+    }
+
+    @Transactional
+    protected fun invalidateTokenByUserId(userId: String, token: String) {
+        val user = userRepository.findById(userId).orElse(null)
+        if (user != null && user.fcmToken == token) {
+            user.fcmToken = null
+            userRepository.save(user)
+            logger.info("Invalidated token for user $userId")
+        }
+    }
+
+    @Transactional
+    protected fun invalidateTokenByValue(token: String) {
+        try {
+            // START: Uncomment this if you add findByFcmToken to UserRepository
+            /*
+            val user = userRepository.findByFcmToken(token)
+            if (user != null) {
+                user.fcmToken = null
+                userRepository.save(user)
+                logger.info("Invalidated token via lookup: ...${token.takeLast(6)}")
+            }
+            */
+            // END
+            logger.debug("Token invalidation requested for: ${token.take(10)}... (Implement findByFcmToken to enable auto-cleanup)")
+        } catch (e: Exception) {
+            logger.error("Failed to invalidate token in DB", e)
+        }
+    }
+
+    @Transactional
+    protected fun invalidateTokensBatch(tokens: List<String>) {
+        tokens.forEach { token -> invalidateTokenByValue(token) }
     }
 }

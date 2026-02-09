@@ -15,12 +15,12 @@ import com.barath.gceshostel.ui.components.ExpressiveHeroCard
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MultiScreen(ids: List<String>, onNav: (List<String>) -> Unit) {
+fun MultiScreen(title: String = "Multi Screen", ids: List<String>, onNav: (List<String>) -> Unit) {
     val screens = ids.map { id ->
         Screen.getById(id) ?: Screen.Error
     }
     Scaffold(
-        topBar = NavBackTopBar("Multi Screen", onNavBack = LocalOnBack.current)
+        topBar = NavBackTopBar(title = title, onNavBack = LocalOnBack.current)
     ) { paddingValues ->
         LazyColumn(
             horizontalAlignment = Alignment.CenterHorizontally,

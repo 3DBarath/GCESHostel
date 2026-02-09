@@ -111,7 +111,7 @@ fun ProfileScreen(
 
         Spacer(modifier = Modifier.weight(0.5f))
         val u = user as Student
-        if (u.admin_level == AdminLevel.HEAD) {
+        if (u.admin_level == AdminLevel.HEAD || u.admin_level == AdminLevel.HEAD_DEPT) {
             Button(
                 onClick = { onNavigateToManageUsers(user.id) },
                 modifier = Modifier.fillMaxWidth(),
@@ -135,7 +135,7 @@ fun ProfileScreen(
             },
             colors = ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.errorContainer,
-                contentColor = MaterialTheme.colorScheme.onErrorContainer
+                contentColor = MaterialTheme.colorScheme.error
             ),
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(12.dp)

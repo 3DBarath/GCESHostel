@@ -4,6 +4,7 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.rounded.GroupAdd
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -17,14 +18,11 @@ import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.barath.gceshostel.ui.common.UiState
 import com.barath.gceshostel.ui.screen.*
-import com.barath.gceshostel.ui.screen.attendance.AttendanceRoute
-import com.barath.gceshostel.ui.screen.attendance.ViewAttendanceRoute
-import com.barath.gceshostel.ui.screen.daily_count.DailyCountRoute
-import com.barath.gceshostel.ui.screen.daily_count.ViewCountRoute
 import com.barath.gceshostel.ui.screen.menu.MenuRoute
 import com.barath.gceshostel.ui.screen.review.ReviewRoute
 import com.barath.gceshostel.ui.screen.status.MyStatusRoute
 import com.barath.gceshostel.ui.screen.status.ViewStatusRoute
+import com.barath.gceshostel.ui.viewmodel.ManageUsersViewModel
 import com.barath.gceshostel.ui.viewmodel.OnboardingViewModel
 
 sealed class Screen(val route: String, val title: String, val icon: ImageVector? = null) {
@@ -38,22 +36,21 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
     data object Analytics : Screen("analytics", "The Verdict")
 
 
-    // New unified status screens
     data object MyStatus : Screen("myStatus", "Attendance", icon = Icons.Default.HistoryToggleOff)
     data object ViewStatus : Screen("viewStatus", "View Status", icon = Icons.Default.Dashboard)
 
     // Old screens - kept for backwards compatibility, will be removed
-    @Deprecated("Use MyStatus instead")
-    data object Attendance : Screen("attendance", "Attendance", icon = Icons.Default.HistoryToggleOff)
-
-    @Deprecated("Use ViewStatus instead")
-    data object ViewAttendance : Screen("viewAttendance", "View Attendance", icon = Icons.Default.Receipt)
-
-    @Deprecated("Use MyStatus instead")
-    data object Count : Screen("count", "Count", icon = Icons.Default.Timeline)
-
-    @Deprecated("Use ViewStatus instead")
-    data object ViewCount : Screen("viewcount", "View Count", icon = Icons.Default.Timeline)
+//    @Deprecated("Use MyStatus instead")
+//    data object Attendance : Screen("attendance", "Attendance", icon = Icons.Default.HistoryToggleOff)
+//
+//    @Deprecated("Use ViewStatus instead")
+//    data object ViewAttendance : Screen("viewAttendance", "View Attendance", icon = Icons.Default.Receipt)
+//
+//    @Deprecated("Use MyStatus instead")
+//    data object Count : Screen("count", "Count", icon = Icons.Default.Timeline)
+//
+//    @Deprecated("Use ViewStatus instead")
+//    data object ViewCount : Screen("viewcount", "View Count", icon = Icons.Default.Timeline)
 
     data object Login : Screen("login", "Login")
 
@@ -66,7 +63,7 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
 
     data object Onboarding : Screen("onboarding", "Onboarding")
 
-    data object AddStudent : Screen("add_student", "Add Student")
+    data object AddStudent : Screen("add_student", "Add Student", icon = Icons.Rounded.GroupAdd)
     data object EditStudent : Screen("edit_student/{studentId}", "Edit Student") {
         fun createRoute(studentId: String) = "edit_student/$studentId"
     }
@@ -110,7 +107,9 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
 //                ViewToken,
 //                Announcement,
 //                Complaint,
-                PromotionScreen
+                PromotionScreen,
+                AddStudent,
+                EditStudent
             )
         }
 
@@ -237,7 +236,7 @@ fun NavGraph(
         // New unified status screens
         composable(Screen.MyStatus.route) { backStackEntry ->
             val viewModel: com.barath.gceshostel.ui.screen.status.MyStatusViewModel =
-                androidx.hilt.navigation.compose.hiltViewModel(backStackEntry)
+                hiltViewModel(backStackEntry)
             MyStatusRoute(
                 viewModel = viewModel,
                 onShowToast = onShowToast
@@ -248,27 +247,28 @@ fun NavGraph(
         }
 
         // Old routes - kept for backwards compatibility, will be removed later
-        composable(Screen.Attendance.route) {
-            AttendanceRoute(onShowToast = onShowToast)
-        }
-        composable(Screen.ViewAttendance.route) {
-            ViewAttendanceRoute(onShowToast = onShowToast)
-        }
+//        composable(Screen.Attendance.route) {
+//            AttendanceRoute(onShowToast = onShowToast)
+//        }
+//        composable(Screen.ViewAttendance.route) {
+//            ViewAttendanceRoute(onShowToast = onShowToast)
+//        }
         composable(Screen.Menu.route) {
             MenuRoute(onShowToast = onShowToast)
         }
-        composable(Screen.Count.route) {
-            DailyCountRoute(onShowToast = onShowToast)
-        }
-        composable(Screen.ViewCount.route) {
-            ViewCountRoute()
-        }
+//        composable(Screen.Count.route) {
+//            DailyCountRoute(onShowToast = onShowToast)
+//        }
+//        composable(Screen.ViewCount.route) {
+//            ViewCountRoute()
+//        }
         composable(
             Screen.ManageUsers.route,
             arguments = listOf(navArgument("userId") { type = NavType.StringType })
         ) { backStackEntry ->
             MultiScreen(
-                ids = listOf(Screen.StudentList.route, Screen.PromotionScreen.route, Screen.ViewStatus.route),
+                title = "Manage Users",
+                ids = listOf(Screen.AddStudent.route, Screen.PromotionScreen.route),
                 onNav = { routes ->
                     if (routes.isNotEmpty()) navController.navigate(routes[0])
                 }
@@ -276,9 +276,8 @@ fun NavGraph(
         }
 
         composable(Screen.StudentList.route) {
-            val viewModel: com.barath.gceshostel.ui.viewmodel.ManageUsersViewModel =
+            val viewModel: ManageUsersViewModel =
                 hiltViewModel()
-            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
             StudentDirectoryScreen(
                 onNavigateBack = { navController.popBackStack() },
@@ -289,9 +288,7 @@ fun NavGraph(
         }
 
         composable(Screen.AddStudent.route) {
-            val viewModel: com.barath.gceshostel.ui.viewmodel.ManageUsersViewModel =
-                hiltViewModel()
-            // val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+            val viewModel: ManageUsersViewModel = hiltViewModel()
 
             AddStudentScreen(
                 userId = "",
@@ -306,8 +303,8 @@ fun NavGraph(
             arguments = listOf(navArgument("studentId") { type = NavType.StringType })
         ) { backStackEntry ->
             val studentId = backStackEntry.arguments?.getString("studentId") ?: ""
-            val viewModel: com.barath.gceshostel.ui.viewmodel.ManageUsersViewModel =
-                androidx.hilt.navigation.compose.hiltViewModel()
+            val viewModel: ManageUsersViewModel =
+                hiltViewModel()
 
             EditStudentScreen(
                 studentId = studentId,
@@ -318,7 +315,7 @@ fun NavGraph(
         }
 
         composable(Screen.PromotionScreen.route) {
-            val viewModel: com.barath.gceshostel.ui.viewmodel.ManageUsersViewModel =
+            val viewModel: ManageUsersViewModel =
                 hiltViewModel()
 
             PromotionScreen(

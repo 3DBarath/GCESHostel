@@ -42,10 +42,6 @@ fun LoginRoute(
             }
         }
     }
-
-    // Navigate on successful login or onboarding required
-    // Navigate on successful login or onboarding required (Success OR Error with specific message)
-    // Navigate on successful login or onboarding required (Success OR Error with specific message)
     LaunchedEffect(uiState) {
         val currentUiState = uiState
         when (currentUiState) {
@@ -58,6 +54,7 @@ fun LoginRoute(
                         onNavHome()
                         viewModel.resetState()
                     }
+
                     is com.barath.gceshostel.ui.viewmodel.LoginResult.OnboardingRequired -> {
                         android.util.Log.d("LoginScreen", "Navigating Onboarding from Success state")
                         onNavOnboarding(result.token)
@@ -65,17 +62,19 @@ fun LoginRoute(
                     }
                 }
             }
+
             is UiState.Error -> {
                 val errorMsg = currentUiState.message
                 android.util.Log.d("LoginScreen", "UiState Error: $errorMsg")
                 if (errorMsg.contains("ONBOARDING_REQUIRED", ignoreCase = true)) {
                     android.util.Log.d("LoginScreen", "Navigating Onboarding from Error state")
-                    onNavOnboarding("") 
+                    onNavOnboarding("")
                     viewModel.resetState()
                 }
             }
+
             else -> {
-                 android.util.Log.d("LoginScreen", "UiState: $uiState")
+                android.util.Log.d("LoginScreen", "UiState: $uiState")
             }
         }
     }
@@ -104,7 +103,7 @@ fun LoginScreen(
         Spacer(Modifier.height(80.dp))
         TextField(
             value = formState.rollNo,
-            onValueChange = { onEvent(LoginEvent.OnRollnoChange(it)) },
+            onValueChange = { onEvent(LoginEvent.OnRollnoChange(it.replace(" ", "").uppercase())) },
             placeholder = { Text("Enter RollNo") })
         Spacer(Modifier.height(40.dp))
         TextField(

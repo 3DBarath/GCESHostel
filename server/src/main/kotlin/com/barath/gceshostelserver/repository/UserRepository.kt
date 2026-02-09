@@ -13,25 +13,29 @@ interface UserRepository : JpaRepository<UserEntity, String> {
     @Query("SELECT s FROM StudentEntity s")
     fun findAllStudents(): List<StudentEntity>
 
-    @Query("""
+    @Query(
+        """
         SELECT s FROM StudentEntity s 
         WHERE (:dept IS NULL OR s.dept = :dept)
         AND (:year IS NULL OR s.year = :year)
         AND (:gender IS NULL OR s.gender = :gender)
         AND s.admin_level = 'NONE'
         ORDER BY s.id ASC
-    """)
+    """
+    )
     fun findManagedStudents(
         @Param("dept") dept: String?,
         @Param("year") year: Int?,
         @Param("gender") gender: String?
     ): List<StudentEntity>
 
-    @Query("""
+    @Query(
+        """
         SELECT s FROM StudentEntity s 
         WHERE (LOWER(s.name) LIKE LOWER(CONCAT('%', :query, '%')) 
         OR LOWER(s.id) LIKE LOWER(CONCAT('%', :query, '%')))
-    """)
+    """
+    )
     fun searchUsers(@Param("query") query: String): List<StudentEntity>
 
     @Query(
@@ -91,7 +95,8 @@ interface UserRepository : JpaRepository<UserEntity, String> {
         @Param("tokenName") tokenName: String
     ): List<String>
 
-    @Query("""
+    @Query(
+        """
         SELECT u.fcmToken 
         FROM UserEntity u 
         JOIN StudentEntity s ON u.id = s.id 
@@ -99,14 +104,18 @@ interface UserRepository : JpaRepository<UserEntity, String> {
         AND (:year IS NULL OR s.year = :year)
         AND (:gender IS NULL OR s.gender = :gender)
         AND u.fcmToken IS NOT NULL
-    """)
+    """
+    )
     fun findFcmTokensByCriteria(
         @Param("dept") dept: String?,
         @Param("year") year: Int?,
         @Param("gender") gender: String?
     ): List<String>
 
-    @Query("""
+    fun findByFcmToken(fcmToken: String): UserEntity?
+
+    @Query(
+        """
         SELECT u.fcmToken 
         FROM UserEntity u 
         JOIN StudentEntity s ON u.id = s.id 
@@ -114,7 +123,8 @@ interface UserRepository : JpaRepository<UserEntity, String> {
         AND (COALESCE(:depts, NULL) IS NULL OR s.dept IN :depts)
         AND (COALESCE(:genders, NULL) IS NULL OR s.gender IN :genders)
         AND u.fcmToken IS NOT NULL
-    """)
+    """
+    )
     fun findTokensByListCriteria(
         @Param("years") years: List<Int>?,
         @Param("depts") depts: List<String>?,
