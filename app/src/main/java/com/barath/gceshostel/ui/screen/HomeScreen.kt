@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ManageAccounts
 import androidx.compose.material.icons.filled.RestaurantMenu
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
@@ -426,6 +427,15 @@ fun getDashBoardItems(user: User): List<DashboardItem> {
 //        )
 //
 //    }
+    if (user is com.barath.common.data.Student && (user.admin_level == com.barath.common.data.AdminLevel.HEAD || user.admin_level == com.barath.common.data.AdminLevel.HEAD_DEPT)) {
+        items.add(
+            DashboardItem(
+                "Manage Classmates",
+                Icons.Default.ManageAccounts,
+                listOf(Screen.ManageUsers.createRoute(user.id))
+            )
+        )
+    }
     return items
 }
 

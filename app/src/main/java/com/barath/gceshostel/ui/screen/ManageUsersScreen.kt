@@ -129,7 +129,7 @@ fun ManageUsersScreen(
                         Button(
                             onClick = {
                                 if (regnoInput.isNotBlank()) {
-                                    viewModel.addStudent(userId, regnoInput.trim())
+                                    viewModel.addStudent(regnoInput.trim())
                                     regnoInput = ""
                                 }
                             },
@@ -145,7 +145,7 @@ fun ManageUsersScreen(
                 BulkAddSection(
                     isLoading = uiState.isLoading,
                     onBulkAdd = { start, end, dept, year, gender ->
-                        viewModel.addBundleStudent(userId, start, end, dept, year, gender)
+                        viewModel.addBundleStudent(start, end, dept, year, gender)
                     }
                 )
             }
@@ -166,7 +166,7 @@ fun ManageUsersScreen(
                          Text("Filters (HEAD Only)", style = MaterialTheme.typography.labelSmall)
                          if (uiState.filterDept != null || uiState.filterYear != null) {
                              TextButton(
-                                 onClick = { viewModel.loadStudents(userId, null, null) },
+                                 onClick = { viewModel.loadStudents(null, null) },
                                  contentPadding = PaddingValues(horizontal = 8.dp)
                              ) {
                                  Text("Clear Filters", style = MaterialTheme.typography.labelSmall)
@@ -200,7 +200,7 @@ fun ManageUsersScreen(
                              onClick = { 
                                  val y = filterYearInput.toIntOrNull()
                                  val d = if (filterDeptInput.isBlank()) null else filterDeptInput
-                                 viewModel.loadStudents(userId, d, y)
+                                 viewModel.loadStudents(d, y)
                              },
                              modifier = Modifier.align(Alignment.CenterVertically),
                              enabled = !uiState.isLoading
@@ -274,7 +274,7 @@ fun ManageUsersScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        viewModel.removeStudent(userId, regno)
+                        viewModel.removeStudent(regno)
                         showDeleteDialog = null
                     },
                     colors = ButtonDefaults.textButtonColors(

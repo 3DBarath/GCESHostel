@@ -13,6 +13,27 @@ interface UserRepository : JpaRepository<UserEntity, String> {
     @Query("SELECT s FROM StudentEntity s")
     fun findAllStudents(): List<StudentEntity>
 
+    @Query("""
+        SELECT s FROM StudentEntity s 
+        WHERE (:dept IS NULL OR s.dept = :dept)
+        AND (:year IS NULL OR s.year = :year)
+        AND (:gender IS NULL OR s.gender = :gender)
+        AND s.admin_level = 'NONE'
+        ORDER BY s.id ASC
+    """)
+    fun findManagedStudents(
+        @Param("dept") dept: String?,
+        @Param("year") year: Int?,
+        @Param("gender") gender: String?
+    ): List<StudentEntity>
+
+    @Query("""
+        SELECT s FROM StudentEntity s 
+        WHERE (LOWER(s.name) LIKE LOWER(CONCAT('%', :query, '%')) 
+        OR LOWER(s.id) LIKE LOWER(CONCAT('%', :query, '%')))
+    """)
+    fun searchUsers(@Param("query") query: String): List<StudentEntity>
+
     @Query(
         value = """
         SELECT 

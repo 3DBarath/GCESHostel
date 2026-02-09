@@ -15,8 +15,15 @@ import org.springframework.web.bind.annotation.*
 @RestController
 @RequestMapping("/api/admin/manage")
 class AdminController(
-    private val adminService: AdminService
+    private val adminService: AdminService,
+    private val jwtUtils: com.barath.gceshostelserver.security.JwtUtils
 ) {
+
+    private fun getUserIdFromHeader(authHeader: String): String {
+        val token = authHeader.replace("Bearer ", "")
+        if (!jwtUtils.validateToken(token)) throw com.barath.common.exception.PermissionDeniedException("Invalid Token")
+        return jwtUtils.getUserIdFromToken(token)
+    }
 
     /**
      * Get all students managed by a HEAD (same year, dept, gender).
@@ -34,23 +41,29 @@ class AdminController(
      */
     @GetMapping("/students")
     fun getMyStudents(
-        @RequestParam userId: String,
+        @RequestHeader("Authorization") authHeader: String,
+        @RequestParam(required = false) scope: String?,
         @RequestParam(required = false) filterDept: String?,
         @RequestParam(required = false) filterYear: Int?
     ): ResponseEntity<ApiResponse<ManagedStudentsResponse>> {
-        val response = adminService.getStudentsForHead(userId, filterDept, filterYear)
+        val requesterId = getUserIdFromHeader(authHeader)
+        val response = adminService.getStudentsForHead(requesterId, scope, filterDept, filterYear)
         return ResponseEntity.ok(ApiResponse(success = true, data = response))
     }
 
     /**
      * Add a skeleton student with profile inherited from HEAD.
      */
+    /**
+     * Add a skeleton student with profile inherited from HEAD.
+     */
     @PostMapping("/add")
     fun addSkeletonUser(
-        @RequestParam headUserId: String,
+        @RequestHeader("Authorization") authHeader: String,
         @RequestBody request: AddSkeletonUserRequest
     ): ResponseEntity<ApiResponse<String>> {
-        val message = adminService.addSkeletonStudent(headUserId, request.regno)
+        val requesterId = getUserIdFromHeader(authHeader)
+        val message = adminService.addSkeletonStudent(requesterId, request.regno)
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
     }
 
@@ -59,10 +72,12 @@ class AdminController(
      */
     @PostMapping("/add-bundle")
     fun addBundleUser(
+        @RequestHeader("Authorization") authHeader: String,
         @RequestBody request: com.barath.common.dto.BundleAddRequest
     ): ResponseEntity<ApiResponse<String>> {
+        val requesterId = getUserIdFromHeader(authHeader)
         val message = adminService.addBundleStudents(
-             headId = request.headId,
+             headId = requesterId,
              startRegNo = request.startRegNo,
              endRegNo = request.endRegNo,
              dept = request.dept,
@@ -83,10 +98,11 @@ class AdminController(
      */
     @DeleteMapping("/remove/{regno}")
     fun removeStudent(
-        @RequestParam headUserId: String,
+        @RequestHeader("Authorization") authHeader: String,
         @PathVariable regno: String
     ): ResponseEntity<ApiResponse<String>> {
-        val message = adminService.removeStudent(headUserId, regno)
+        val requesterId = getUserIdFromHeader(authHeader)
+        val message = adminService.removeStudent(requesterId, regno)
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
     }
 
@@ -127,9 +143,13 @@ class AdminController(
      * @return Success message with count of promoted students
      */
     @PutMapping("/students/promote-year")
-    fun promoteYear(@RequestBody request: com.barath.common.dto.PromoteYearRequest): ResponseEntity<ApiResponse<String>> {
+    fun promoteYear(
+        @RequestHeader("Authorization") authHeader: String,
+        @RequestBody request: com.barath.common.dto.PromoteYearRequest
+    ): ResponseEntity<ApiResponse<String>> {
+        val requesterId = getUserIdFromHeader(authHeader)
         val message = adminService.promoteStudentsYear(
-            headId = request.headId,
+            headId = requesterId,
             fromYear = request.fromYear,
             toYear = request.toYear,
             dept = request.dept
@@ -145,13 +165,54 @@ class AdminController(
      * @return Success message with count of deleted students
      */
     @DeleteMapping("/students/bulk")
-    fun bulkDelete(@RequestBody request: com.barath.common.dto.BulkDeleteRequest): ResponseEntity<ApiResponse<String>> {
+    fun bulkDelete(
+        @RequestHeader("Authorization") authHeader: String,
+        @RequestBody request: com.barath.common.dto.BulkDeleteRequest
+    ): ResponseEntity<ApiResponse<String>> {
+        val requesterId = getUserIdFromHeader(authHeader)
         val message = adminService.bulkDeleteStudents(
-            headId = request.headId,
+            headId = requesterId,
             year = request.year,
             dept = request.dept,
             regnos = request.regnos
         )
+        return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
+    }
+
+    @GetMapping("/search")
+    fun searchStudents(
+        @RequestHeader("Authorization") authHeader: String,
+        @RequestParam query: String
+    ): ResponseEntity<ApiResponse<ManagedStudentsResponse>> {
+        val requesterId = getUserIdFromHeader(authHeader)
+        val response = adminService.searchStudents(requesterId, query)
+        return ResponseEntity.ok(ApiResponse(success = true, data = response))
+    }
+
+    @PutMapping("/student/update")
+    fun updateStudent(
+        @RequestHeader("Authorization") authHeader: String,
+        @RequestBody request: com.barath.common.dto.UpdateStudentRequest
+    ): ResponseEntity<ApiResponse<String>> {
+        val requesterId = getUserIdFromHeader(authHeader)
+        val message = adminService.updateStudentDetails(
+            headId = requesterId,
+            targetId = request.targetId,
+            newYear = request.newYear,
+            newDept = request.newDept,
+            newGender = request.newGender
+        )
+        return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
+    }
+
+    @PutMapping("/student/role")
+    fun updateUserRole(
+        @RequestHeader("Authorization") authHeader: String,
+        @RequestParam targetId: String,
+        @RequestParam newRole: String
+    ): ResponseEntity<ApiResponse<String>> {
+        val requesterId = getUserIdFromHeader(authHeader)
+        val message = adminService.updateUserRole(requesterId, targetId, newRole)
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
     }
 }

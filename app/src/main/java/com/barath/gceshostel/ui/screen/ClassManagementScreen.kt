@@ -27,13 +27,15 @@ fun ClassManagementScreen(
     userRole: String, // "HEAD", "HEAD_DEPT", or "NONE"
     onNavigateBack: () -> Unit,
     onShowToast: (String) -> Unit,
+    onNavigateToAdd: () -> Unit,
+    onNavigateToEdit: (String) -> Unit,
     viewModel: ManageUsersViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val isAdmin = userRole in listOf("HEAD", "HEAD_DEPT", "HEAD_HOSTEL", "MR")
+    val isAdmin = userRole in listOf("HEAD", "HEAD_DEPT")
 
-    LaunchedEffect(userId) {
-        viewModel.loadStudents(userId)
+    LaunchedEffect(Unit) {
+        viewModel.loadStudents()
     }
 
     LaunchedEffect(uiState.successMessage) {
@@ -50,17 +52,27 @@ fun ClassManagementScreen(
         }
     }
 
+    // Search State
+    // Search is now handled entirely within StudentsTab
+    
+    // HEAD Detection
+    val isHead = uiState.userRole == "HEAD"
+
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {
-                    Column {
-                        Text("Class Management", style = MaterialTheme.typography.titleLarge)
-                        Text(
-                            uiState.classInfo,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                    if (isHead) {
+                         Text("Class Management (HEAD)")
+                    } else {
+                        Column {
+                            Text("Class Management", style = MaterialTheme.typography.titleLarge)
+                            Text(
+                                uiState.classInfo,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 },
                 navigationIcon = {
@@ -71,9 +83,9 @@ fun ClassManagementScreen(
             )
         },
         floatingActionButton = {
-            if (isAdmin && uiState.selectedTab == 1 && !uiState.isSelectionMode) {
+            if (isAdmin && !uiState.isSelectionMode) {
                 FloatingActionButton(
-                    onClick = { viewModel.setTab(0) },
+                    onClick = onNavigateToAdd,
                     containerColor = MaterialTheme.colorScheme.primary
                 ) {
                     Icon(Icons.Default.Add, "Add Students")
@@ -86,7 +98,8 @@ fun ClassManagementScreen(
                 AdminView(
                     userId = userId,
                     uiState = uiState,
-                    viewModel = viewModel
+                    viewModel = viewModel,
+                    onEditStudent = onNavigateToEdit
                 )
             } else {
                 StudentView(uiState = uiState)
@@ -99,8 +112,9 @@ fun ClassManagementScreen(
         PromoteYearDialog(
             onDismiss = { viewModel.showPromoteDialog(false) },
             onConfirm = { fromYear, toYear, dept ->
-                viewModel.promoteYear(userId, fromYear, toYear, dept)
-            }
+                viewModel.promoteYear(fromYear, toYear, dept)
+            },
+            isHead = isHead
         )
     }
 
@@ -110,7 +124,6 @@ fun ClassManagementScreen(
             onDismiss = { viewModel.showBulkDeleteDialog(false) },
             onConfirm = {
                 viewModel.bulkDeleteByFilter(
-                    userId,
                     uiState.filterYear,
                     uiState.filterDept
                 )
@@ -136,7 +149,8 @@ fun ClassManagementScreen(
 @Composable
 private fun PromoteYearDialog(
     onDismiss: () -> Unit,
-    onConfirm: (fromYear: Int, toYear: Int, dept: String?) -> Unit
+    onConfirm: (fromYear: Int, toYear: Int, dept: String?) -> Unit,
+    isHead: Boolean
 ) {
     var fromYear by remember { mutableStateOf("") }
     var toYear by remember { mutableStateOf("") }
@@ -159,12 +173,15 @@ private fun PromoteYearDialog(
                     label = { Text("To Year") },
                     singleLine = true
                 )
-                OutlinedTextField(
-                    value = dept,
-                    onValueChange = { dept = it.uppercase() },
-                    label = { Text("Dept (optional)") },
-                    singleLine = true
-                )
+                if (isHead) {
+                    OutlinedTextField(
+                        value = dept,
+                        onValueChange = { dept = it.uppercase() },
+                        label = { Text("Dept (optional)") },
+                        singleLine = true,
+                        placeholder = { Text("Leave empty for ALL") }
+                    )
+                }
             }
         },
         confirmButton = {

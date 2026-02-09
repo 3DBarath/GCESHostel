@@ -13,28 +13,29 @@ import javax.inject.Singleton
 @Singleton
 class AdminRepository @Inject constructor(
     private val adminApi: AdminApi
-) {
+) : com.barath.gceshostel.domain.repository.AdminRepository { // Explicitly implement interface
 
     // In-memory cache
     private var cachedStudents: ManagedStudentsResponse? = null
     private var lastFilterDept: String? = null
     private var lastFilterYear: Int? = null
-    private var lastUserId: String? = null
+    private var lastScope: String? = null
+    // Removed lastUserId as it's no longer a dependency
 
-    suspend fun getMyStudents(userId: String, filterDept: String? = null, filterYear: Int? = null): Result<ManagedStudentsResponse> {
+    override suspend fun getMyStudents(scope: String?, filterDept: String?, filterYear: Int?): Result<ManagedStudentsResponse> {
         // Return cache if available and params match
-        if (cachedStudents != null && lastUserId == userId && lastFilterDept == filterDept && lastFilterYear == filterYear) {
+        if (cachedStudents != null && lastFilterDept == filterDept && lastFilterYear == filterYear && lastScope == scope) {
             return Result.success(cachedStudents!!)
         }
 
         return try {
-            val response = adminApi.getMyStudents(userId, filterDept, filterYear)
+            val response = adminApi.getMyStudents(scope, filterDept, filterYear)
             if (response.success && response.data != null) {
                 // Update cache
                 cachedStudents = response.data
-                lastUserId = userId
                 lastFilterDept = filterDept
                 lastFilterYear = filterYear
+                lastScope = scope
                 Result.success(response.data!!)
             } else {
                 Result.failure(Exception(response.message ?: "Failed to fetch students"))
@@ -48,12 +49,9 @@ class AdminRepository @Inject constructor(
         cachedStudents = null
     }
 
-    suspend fun addSkeletonUser(headUserId: String, regno: String): Result<String> {
+    override suspend fun addSkeletonUser(regno: String): Result<String> {
         return try {
-            val response = adminApi.addSkeletonUser(
-                headUserId = headUserId,
-                request = AddSkeletonUserRequest(regno = regno)
-            )
+            val response = adminApi.addSkeletonUser(request = AddSkeletonUserRequest(regno = regno))
             if (response.success) {
                 invalidateCache()
                 Result.success(response.message ?: "Student added successfully")
@@ -65,10 +63,13 @@ class AdminRepository @Inject constructor(
         }
     }
 
-    suspend fun addBundleUser(headUserId: String, startRegNo: String, endRegNo: String, dept: String, year: Int, gender: String): Result<String> {
+    override suspend fun addBundleUser(startRegNo: String, endRegNo: String, dept: String, year: Int, gender: String): Result<String> {
         return try {
+            // Note: Api still might expect headId in body if DTO has it, but controller ignores it.
+            // We can pass empty string for headId if forced by DTO, or construct DTO properly.
+            // Assuming we pass dummy headId as backend uses token.
             val request = com.barath.common.dto.BundleAddRequest(
-                headId = headUserId,
+                headId = "token_user", // Backend ignores this
                 startRegNo = startRegNo,
                 endRegNo = endRegNo,
                 dept = dept,
@@ -87,9 +88,9 @@ class AdminRepository @Inject constructor(
         }
     }
 
-    suspend fun removeStudent(headUserId: String, regno: String): Result<String> {
+    override suspend fun removeStudent(regno: String): Result<String> {
         return try {
-            val response = adminApi.removeStudent(regno, headUserId) // Fixed: regno first
+            val response = adminApi.removeStudent(regno)
             if (response.success) {
                 invalidateCache()
                 Result.success(response.message ?: "Student removed successfully")
@@ -129,10 +130,10 @@ class AdminRepository @Inject constructor(
         }
     }
 
-    suspend fun promoteStudents(headId: String, fromYear: Int, toYear: Int, dept: String? = null): Result<String> {
+    override suspend fun promoteStudents(fromYear: Int, toYear: Int, dept: String?): Result<String> {
         return try {
-            val request = com.barath.common.dto.PromoteYearRequest(
-                headId = headId,
+             val request = com.barath.common.dto.PromoteYearRequest(
+                headId = "token_user",
                 fromYear = fromYear,
                 toYear = toYear,
                 dept = dept
@@ -149,10 +150,10 @@ class AdminRepository @Inject constructor(
         }
     }
 
-    suspend fun bulkDeleteStudents(headId: String, year: Int? = null, dept: String? = null, regnos: List<String>? = null): Result<String> {
+    override suspend fun bulkDeleteStudents(year: Int?, dept: String?, regnos: List<String>?): Result<String> {
         return try {
             val request = com.barath.common.dto.BulkDeleteRequest(
-                headId = headId,
+                headId = "token_user",
                 year = year,
                 dept = dept,
                 regnos = regnos
@@ -165,6 +166,53 @@ class AdminRepository @Inject constructor(
                 Result.failure(Exception(response.message ?: "Failed to delete students"))
             }
         } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+    
+    override suspend fun updateUserRole(targetUserId: String, newRole: com.barath.common.data.AdminLevel): Result<Unit> {
+        return try {
+            val response = adminApi.updateUserRole(targetUserId, newRole.name)
+            if (response.success) {
+                invalidateCache()
+                Result.success(Unit)
+            } else {
+                Result.failure(Exception(response.message ?: "Failed to update role"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+    
+    override suspend fun searchStudents(query: String): Result<ManagedStudentsResponse> {
+        return try {
+            val response = adminApi.searchStudents(query)
+            if (response.success && response.data != null) {
+                Result.success(response.data!!)
+            } else {
+                Result.failure(Exception(response.message ?: "Search failed"))
+            }
+        } catch(e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun updateStudent(targetId: String, newYear: Int?, newDept: String?, newGender: String?): Result<String> {
+        return try {
+            val request = com.barath.common.dto.UpdateStudentRequest(
+                targetId = targetId,
+                newYear = newYear,
+                newDept = newDept,
+                newGender = newGender
+            )
+            val response = adminApi.updateStudent(request)
+            if (response.success) {
+                invalidateCache()
+                Result.success(response.message ?: "Student updated")
+            } else {
+                Result.failure(Exception(response.message ?: "Update failed"))
+            }
+        } catch(e: Exception) {
             Result.failure(e)
         }
     }

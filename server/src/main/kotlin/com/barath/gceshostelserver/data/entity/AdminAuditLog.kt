@@ -1,0 +1,30 @@
+package com.barath.gceshostelserver.data.entity
+
+import jakarta.persistence.*
+import java.time.LocalDateTime
+
+@Entity
+@Table(name = "admin_audit_log")
+class AdminAuditLog(
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    val id: Long = 0,
+
+    @Column(name = "actor_id")
+    val actorId: String,
+
+    @Column(name = "target_id")
+    val targetId: String,
+
+    @Column(name = "previous_role")
+    val previousRole: String,
+
+    @Column(name = "new_role")
+    val newRole: String,
+
+    @Column(name = "timestamp")
+    val timestamp: LocalDateTime = LocalDateTime.now(),
+
+    @Column(name = "ip_address")
+    val ipAddress: String? = null
+)

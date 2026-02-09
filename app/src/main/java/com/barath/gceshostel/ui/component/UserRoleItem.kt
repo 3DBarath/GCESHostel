@@ -1,0 +1,115 @@
+package com.barath.gceshostel.ui.component
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import com.barath.common.data.AdminLevel
+
+@Composable
+fun UserRoleItem(
+    userId: String,
+    userName: String,
+    userRole: AdminLevel,
+    currentUserRole: AdminLevel,
+    onRoleChange: (AdminLevel) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    var showConfirmDialog by remember { mutableStateOf<AdminLevel?>(null) }
+
+    // Visual Hierarchy Colors
+    val roleColor = when (userRole) {
+        AdminLevel.HEAD -> Color(0xFFFFD700) // Gold
+        AdminLevel.HEAD_DEPT -> MaterialTheme.colorScheme.primary
+        AdminLevel.NORMAL -> MaterialTheme.colorScheme.secondary
+        AdminLevel.NONE -> MaterialTheme.colorScheme.surfaceVariant
+    }
+
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Row(
+            modifier = Modifier
+                .padding(16.dp)
+                .fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column {
+                Text(text = userName, style = MaterialTheme.typography.titleMedium)
+                Text(text = "ID: ${userId}", style = MaterialTheme.typography.bodySmall)
+            }
+
+            Box {
+                AssistChip(
+                    onClick = {
+                        if (currentUserRole == AdminLevel.HEAD) {
+                            expanded = true
+                        }
+                    },
+                    label = { Text("Role") }, // Should be dynamic
+                    leadingIcon = {
+                        Box(modifier = Modifier
+                            .size(12.dp)
+                            .background(roleColor, CircleShape))
+                    },
+                    colors = AssistChipDefaults.assistChipColors(
+                        containerColor = if (currentUserRole == AdminLevel.HEAD) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent
+                    )
+                )
+
+                DropdownMenu(
+                    expanded = expanded,
+                    onDismissRequest = { expanded = false }
+                ) {
+                    AdminLevel.values().forEach { level ->
+                        DropdownMenuItem(
+                            text = { Text(level.name) },
+                            onClick = {
+                                expanded = false
+                                if (level != AdminLevel.HEAD) { // Prevent Creating more HEADs if needed, or allow
+                                    showConfirmDialog = level
+                                } else {
+                                    // Special warning for HEAD promotion?
+                                    showConfirmDialog = level
+                                }
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (showConfirmDialog != null) {
+        AlertDialog(
+            onDismissRequest = { showConfirmDialog = null },
+            title = { Text("Confirm Role Change") },
+            text = { Text("Are you sure you want to change ${userName}'s role to ${showConfirmDialog?.name}? This ensures administrative access.") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onRoleChange(showConfirmDialog!!)
+                        showConfirmDialog = null
+                    }
+                ) {
+                    Text("Confirm")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showConfirmDialog = null }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+}

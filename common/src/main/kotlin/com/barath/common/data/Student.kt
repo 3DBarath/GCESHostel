@@ -42,7 +42,6 @@ data class Student(
     val year: Int,
     val attendance: Boolean,
     val admin_level: AdminLevel = AdminLevel.NONE,
-
     val active_tokens: List<String> = emptyList(),
     val permanent_tokens: List<String> = emptyList(),
     val isProfileComplete: Boolean = false
@@ -77,9 +76,19 @@ enum class Gender {
 }
 
 @Serializable
-enum class AdminLevel {
-    HEAD,
-    HEAD_DEPT,
-    NORMAL,
-    NONE
+enum class AdminLevel(val priority: Int) {
+    HEAD(3),
+    HEAD_DEPT(2),
+    NORMAL(1),
+    NONE(0);
+
+    companion object {
+        fun fromString(value: String): AdminLevel {
+            return try {
+                valueOf(value)
+            } catch (e: IllegalArgumentException) {
+                NONE
+            }
+        }
+    }
 }

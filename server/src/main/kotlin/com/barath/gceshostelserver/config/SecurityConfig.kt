@@ -41,7 +41,7 @@ class SecurityConfig(
                 // Exception: Allow authenticated users to complete their profile
                 auth.requestMatchers("/api/admin/manage/complete-profile", "/api/admin/manage/profile-status/**").authenticated()
                 
-                auth.requestMatchers("/api/admin/**").hasAnyAuthority("HEAD", "HEAD_DEPT", "MR")
+                auth.requestMatchers("/api/admin/**").hasAnyAuthority("HEAD", "HEAD_DEPT")
 
                 // 3. AUTHENTICATED USERS
                 auth.anyRequest().authenticated()

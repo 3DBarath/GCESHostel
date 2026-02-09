@@ -41,6 +41,13 @@ interface ApiService {
     @POST("api/get_token_by_year_dept")
     suspend fun getTokenByYearDept(@Body viewTokenRequest: ViewTokenRequest): ViewTokenResponse
 
+    @GET("api/admin/manage/students")
+    suspend fun getMyStudents(
+        @Query("scope") scope: String?,
+        @Query("filterDept") filterDept: String?,
+        @Query("filterYear") filterYear: Int?
+    ): ApiResponse<ManagedStudentsResponse>
+
     @POST("api/menu/weekly")
     suspend fun updateWeeklyMenu(@Body request: WeeklyMenuUpdateRequest): ApiResponse<String>
 
@@ -105,4 +112,48 @@ interface ApiService {
 
     @GET("api/announcement")
     suspend fun getAnnouncements(): ApiResponse<List<com.barath.common.dto.AnnouncementResponse>>
+
+    // Admin Endpoints
+    @POST("api/admin/manage/add")
+    suspend fun addSkeletonUser(
+        @Body request: com.barath.common.dto.AddSkeletonUserRequest
+    ): ApiResponse<String>
+
+    @POST("api/admin/manage/add-bundle")
+    suspend fun addBundleUser(
+        @Body request: com.barath.common.dto.BundleAddRequest
+    ): ApiResponse<String>
+
+    @DELETE("api/admin/manage/remove/{regno}")
+    suspend fun removeStudent(
+        @Path("regno") regno: String
+    ): ApiResponse<String>
+
+    @PUT("api/admin/manage/students/promote-year")
+    suspend fun promoteStudents(
+        @Body request: com.barath.common.dto.PromoteYearRequest
+    ): ApiResponse<String>
+
+    // Standard Retrofit @DELETE does not support Body. usage of @HTTP(method = "DELETE", path = "...", hasBody = true) is needed.
+    @HTTP(method = "DELETE", path = "api/admin/manage/students/bulk", hasBody = true)
+    suspend fun bulkDeleteStudents(
+        @Body request: com.barath.common.dto.BulkDeleteRequest
+    ): ApiResponse<String>
+
+    @GET("api/admin/manage/search")
+    suspend fun searchStudents(
+        @Query("query") query: String
+    ): ApiResponse<ManagedStudentsResponse>
+
+    @PUT("api/admin/manage/student/update")
+    suspend fun updateStudentDetails(
+        @Body request: com.barath.common.dto.UpdateStudentRequest
+    ): ApiResponse<String>
+
+
+    @PUT("api/admin/roles/update")
+    suspend fun updateRole(
+        @Header("Authorization") token: String,
+        @Body request: com.barath.gceshostel.data.model.RoleUpdateRequest
+    ): ApiResponse<String>
 }

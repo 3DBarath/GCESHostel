@@ -66,6 +66,15 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
 
     data object Onboarding : Screen("onboarding", "Onboarding")
 
+    data object AddStudent : Screen("add_student", "Add Student")
+    data object EditStudent : Screen("edit_student/{studentId}", "Edit Student") {
+        fun createRoute(studentId: String) = "edit_student/$studentId"
+    }
+
+    data object StudentList : Screen("student_list", "Student List", icon = Icons.Default.List)
+
+    data object PromotionScreen : Screen("promotion_screen", "Promotion", icon = Icons.Default.TrendingUp)
+
 
     // TODO FUTURE
 //    data object Complaint : Screen("complaint", "Complaint")
@@ -95,11 +104,13 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
                 MultiView,
                 ManageUsers,
                 Onboarding,
+                StudentList,
                 // TODO FUTURE RELEASE
 //                Token,
 //                ViewToken,
 //                Announcement,
 //                Complaint,
+                PromotionScreen
             )
         }
 
@@ -158,7 +169,7 @@ fun NavGraph(
                         popUpTo(Screen.Login.route) { inclusive = true }
                     }
                 },
-                onNavOnboarding = { token ->
+                onNavOnboarding = {
                     // Token is already saved in SessionManager by ViewModel
                     navController.navigate(Screen.Onboarding.route) {
                         popUpTo(Screen.Login.route) { inclusive = true }
@@ -195,7 +206,7 @@ fun NavGraph(
         }
         composable(Screen.Profile.route) { backStackEntry ->
             val viewModel: com.barath.gceshostel.ui.viewmodel.ProfileViewmodel =
-                androidx.hilt.navigation.compose.hiltViewModel(backStackEntry)
+                hiltViewModel(backStackEntry)
             ProfileRoute(
                 onShowToast = onShowToast,
                 viewModel = viewModel,
@@ -256,19 +267,66 @@ fun NavGraph(
             Screen.ManageUsers.route,
             arguments = listOf(navArgument("userId") { type = NavType.StringType })
         ) { backStackEntry ->
-            val userId = backStackEntry.arguments?.getString("userId") ?: ""
+            MultiScreen(
+                ids = listOf(Screen.StudentList.route, Screen.PromotionScreen.route, Screen.ViewStatus.route),
+                onNav = { routes ->
+                    if (routes.isNotEmpty()) navController.navigate(routes[0])
+                }
+            )
+        }
+
+        composable(Screen.StudentList.route) {
             val viewModel: com.barath.gceshostel.ui.viewmodel.ManageUsersViewModel =
-                androidx.hilt.navigation.compose.hiltViewModel()
+                hiltViewModel()
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-            ClassManagementScreen(
-                userId = userId,
-                userRole = uiState.userRole,
+            StudentDirectoryScreen(
+                onNavigateBack = { navController.popBackStack() },
+                onNavigateToAdd = { navController.navigate(Screen.AddStudent.route) },
+                onNavigateToEdit = { studentId -> navController.navigate(Screen.EditStudent.createRoute(studentId)) },
+                viewModel = viewModel
+            )
+        }
+
+        composable(Screen.AddStudent.route) {
+            val viewModel: com.barath.gceshostel.ui.viewmodel.ManageUsersViewModel =
+                hiltViewModel()
+            // val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+            AddStudentScreen(
+                userId = "",
                 onNavigateBack = { navController.popBackStack() },
                 onShowToast = onShowToast,
                 viewModel = viewModel
             )
         }
+
+        composable(
+            Screen.EditStudent.route,
+            arguments = listOf(navArgument("studentId") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val studentId = backStackEntry.arguments?.getString("studentId") ?: ""
+            val viewModel: com.barath.gceshostel.ui.viewmodel.ManageUsersViewModel =
+                androidx.hilt.navigation.compose.hiltViewModel()
+
+            EditStudentScreen(
+                studentId = studentId,
+                onNavigateBack = { navController.popBackStack() },
+                onShowToast = onShowToast,
+                viewModel = viewModel
+            )
+        }
+
+        composable(Screen.PromotionScreen.route) {
+            val viewModel: com.barath.gceshostel.ui.viewmodel.ManageUsersViewModel =
+                hiltViewModel()
+
+            PromotionScreen(
+                onNavigateBack = { navController.popBackStack() },
+                viewModel = viewModel
+            )
+        }
+
         //TODO FUTURE RELEASE
 //        composable(Screen.Complaint.route) {
 //            ComplaintScreen()

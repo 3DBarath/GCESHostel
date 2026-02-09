@@ -110,8 +110,8 @@ fun ProfileScreen(
         }
 
         Spacer(modifier = Modifier.weight(0.5f))
-
-        if (user.permission.userCapabilities.canEdit) {
+        val u = user as Student
+        if (u.admin_level == AdminLevel.HEAD) {
             Button(
                 onClick = { onNavigateToManageUsers(user.id) },
                 modifier = Modifier.fillMaxWidth(),

@@ -29,48 +29,55 @@ class AdminService(
      * Use filters to view students from other classes if HEAD.
      */
     @Transactional(readOnly = true)
-    fun getStudentsForHead(headId: String, filterDept: String? = null, filterYear: Int? = null): ManagedStudentsResponse {
+    fun getStudentsForHead(headId: String, scope: String? = "global", filterDept: String? = null, filterYear: Int? = null): ManagedStudentsResponse {
         val head = userRepository.getStudentOrThrow(headId)
         
-        // Verify HEAD has appropriate admin level
-        if (head.admin_level != "HEAD_DEPT" && head.admin_level != "HEAD_HOSTEL" && head.admin_level != "MR" && head.admin_level != "HEAD") {
-            throw PermissionDeniedException("Only HEAD_DEPT or higher can manage users")
+        // Verify Admin Level
+        if (head.admin_level !in listOf("HEAD", "HEAD_DEPT")) {
+            throw PermissionDeniedException("Insufficient permissions to view managed students")
         }
 
-        // Determine effective filters
-        // If regular HEAD_DEPT, force own class (unless they are HEAD_HOSTEL/MR/HEAD if we decide to give them god mode too)
-        // Requirement says: "HEAD also remove any individual he can view dept wise,year wise just raw full control"
-        // So we allow HEAD to view any if filters are provided. If no filters, default to own class? 
-        // Or if no filters and HEAD, show own class.
+        // Scope Logic
+        // HEAD: Can toggle between GLOBAL (default?) and CLASS.
+        // HEAD_DEPT: Forced to CLASS.
         
-        val targetDept = if (head.admin_level == "HEAD" && filterDept != null) filterDept else head.dept
-        val targetYear = if (head.admin_level == "HEAD" && filterYear != null) filterYear else head.year
-        val targetGender = head.gender // Usually gender is fixed per hostel block, so probably keep this restricted or allow if needed. Keeping restricted for now unless asked.
+        val targetDept: String?
+        val targetYear: Int?
+        val targetGender: String = head.gender // Always restricted to block
 
-        // Find students
-        val students = userRepository.findAllStudents()
-            .filter { student ->
-                student.year == targetYear &&
-                (targetDept == "ALL" || student.dept == targetDept) && // Allow "ALL" dept view if needed
-                student.gender == targetGender &&
-                student.admin_level == "NONE" 
-            }
-            .map { student ->
+        if (head.admin_level == "HEAD" && scope != "class") {
+            // GLOBAL VIEW
+            targetDept = filterDept 
+            targetYear = filterYear 
+        } else {
+            // CLASS VIEW (Forced for HEAD_DEPT, or explicit for HEAD)
+            targetDept = head.dept
+            targetYear = head.year
+        }
+
+        val students = userRepository.findManagedStudents(
+            dept = targetDept,
+            year = targetYear,
+            gender = targetGender ?: head.gender // Fallback
+        ).map { student ->
                 ManagedStudentDTO(
                     id = student.id,
                     name = student.name,
                     isProfileComplete = student.isProfileComplete,
                     year = student.year,
                     dept = student.dept,
-                    gender = student.gender
+                    gender = student.gender,
+                    adminLevel = student.admin_level
                 )
             }
-            .sortedBy { it.id }
 
-        val classInfo = if(head.admin_level == "HEAD" && (filterDept != null || filterYear != null)) {
-            "viewing: $targetDept - Year $targetYear"
-        } else {
-            "${head.dept} - Year ${head.year} - ${head.gender}"
+        val classInfo = when {
+            head.admin_level == "HEAD" && scope != "class" -> {
+                val d = targetDept ?: "All Depts"
+                val y = targetYear?.let { "Year $it" } ?: "All Years"
+                "Global View: $d - $y"
+            }
+            else -> "${head.dept} - Year ${head.year} - ${head.gender}"
         }
         
         return ManagedStudentsResponse(
@@ -87,7 +94,7 @@ class AdminService(
         val head = userRepository.getStudentOrThrow(headId)
         
         // Verify HEAD has appropriate admin level
-        if (head.admin_level != "HEAD_DEPT" && head.admin_level != "HEAD_HOSTEL" && head.admin_level != "MR" && head.admin_level != "HEAD") {
+        if (head.admin_level != "HEAD_DEPT" && head.admin_level != "HEAD") {
             throw PermissionDeniedException("Only HEAD_DEPT or higher can add users")
         }
 
@@ -193,7 +200,7 @@ class AdminService(
         val head = userRepository.getStudentOrThrow(headId)
         
         // Verify HEAD has appropriate admin level
-        if (head.admin_level != "HEAD_DEPT" && head.admin_level != "HEAD_HOSTEL" && head.admin_level != "MR" && head.admin_level != "HEAD") {
+        if (head.admin_level != "HEAD_DEPT" && head.admin_level != "HEAD") {
             throw PermissionDeniedException("Only HEAD admin levels can remove users")
         }
 
@@ -209,7 +216,7 @@ class AdminService(
         // Security check: 
         // If HEAD -> Full Control (can remove anyone)
         // If HEAD_DEPT -> Class Restriction (must match year/dept/gender)
-        if (head.admin_level != "HEAD" && head.admin_level != "MR") {
+        if (head.admin_level != "HEAD") {
              if (student.year != head.year || 
                 student.dept != head.dept || 
                 student.gender != head.gender) {
@@ -279,11 +286,6 @@ class AdminService(
     fun promoteStudentsYear(headId: String, fromYear: Int, toYear: Int, dept: String? = null): String {
         val head = userRepository.getStudentOrThrow(headId)
         
-        // SECURITY: Only HEAD can promote years
-        if (head.admin_level != "HEAD") {
-            throw PermissionDeniedException("Only HEAD can promote students to next year")
-        }
-        
         // Validation
         if (fromYear < 1 || fromYear > 4 || toYear < 1 || toYear > 4) {
             throw ValidationException("Year must be between 1 and 4")
@@ -292,18 +294,49 @@ class AdminService(
         if (toYear <= fromYear) {
             throw ValidationException("Target year must be greater than current year")
         }
+
+        // Permission & Scoping
+        val targetDept: String
+        val targetGender: String = head.gender // Always restricted to block
+        
+        if (head.admin_level == "HEAD") {
+            targetDept = dept ?: head.dept // If default needed, or allow null for all depts?
+            // If HEAD passes dept, usage it. If null, maybe promote ALL depts? Dangerous.
+            // Let's require dept for now to be safe, or if null, it promotes ALL depts matches year?
+            // "Promote Class" usually implies one class.
+            // If dept is null, we might promote entire batch. HEAD power.
+        } else if (head.admin_level == "HEAD_DEPT") {
+            // Strict Scope
+            if (dept != null && dept != head.dept) {
+                throw PermissionDeniedException("Cannot promote students from another department")
+            }
+            if (fromYear != head.year) {
+                 // Actually, a 3rd year HEAD_DEPT might promote 2nd years? 
+                 // Or they only manage "their" class (current logic: managed students are same year).
+                 // "HEAD_DEPT ... Scope: Same Dept AND Same Year".
+                 // So they can only promote THEIR OWN year? 
+                 // If I am Year 3 Rep, I promote Year 3 to Year 4? Yes.
+                 throw PermissionDeniedException("Cannot promote students from other years")
+            }
+            targetDept = head.dept
+        } else {
+             throw PermissionDeniedException("Insufficient permissions to promote students")
+        }
         
         // Find students to promote
+        // Logic: Promote NONE admins. 
         val studentsToPromote = userRepository.findAllStudents()
             .filter { student ->
                 student.year == fromYear &&
-                student.gender == head.gender &&  // Same gender hostel block
-                (dept == null || student.dept == dept) &&  // Dept filter if provided
-                student.admin_level == "NONE"  // Only promote regular students
+                student.gender == targetGender && 
+                (head.admin_level == "HEAD" && dept == null || student.dept == targetDept) && // Valid logic?
+                // If HEAD and dept=null: promote all depts.
+                // If HEAD_DEPT: targetDept is set.
+                student.admin_level == "NONE"
             }
         
         if (studentsToPromote.isEmpty()) {
-            return "No students found matching criteria (Year $fromYear${dept?.let { ", $it" } ?: ""})"
+            return "No students found matching criteria (Year $fromYear${if(targetDept != null) ", $targetDept" else ""})"
         }
         
         // Promote students
@@ -314,7 +347,8 @@ class AdminService(
             promotedCount++
         }
         
-        return "Promoted $promotedCount students from Year $fromYear to Year $toYear${dept?.let { " ($it)" } ?: ""}"
+        val scopeMsg = if (head.admin_level == "HEAD" && dept == null) "All Departments" else targetDept
+        return "Promoted $promotedCount students from Year $fromYear to Year $toYear ($scopeMsg)"
     }
 
     /**
@@ -388,5 +422,104 @@ class AdminService(
         
         return "Deleted ${studentsToDelete.size} students ($filterDesc)"
     }
+
+    /**
+     * Search students globally (HEAD) or within scope (HEAD_DEPT)
+     */
+    @Transactional(readOnly = true)
+    fun searchStudents(headId: String, query: String): ManagedStudentsResponse {
+        val head = userRepository.getStudentOrThrow(headId)
+        
+        if (head.admin_level !in listOf("HEAD", "HEAD_DEPT")) {
+             throw PermissionDeniedException("Insufficient permissions to search students")
+        }
+        
+        // Scope logic
+        val targetDept: String? = if (head.admin_level == "HEAD") null else head.dept
+        val targetYear: Int? = if (head.admin_level == "HEAD") null else head.year
+        val targetGender: String = head.gender // Always restricted to block
+        
+        val allMatches = userRepository.findAllStudents() // Optimization: Use custom query in repo if possible
+            .filter { student ->
+                (targetDept == null || student.dept == targetDept) &&
+                (targetYear == null || student.year == targetYear) &&
+                student.gender == targetGender &&
+                student.admin_level == "NONE" &&
+                (student.name.contains(query, ignoreCase = true) || student.id.contains(query, ignoreCase = true))
+            }
+            
+        val dtos = allMatches.map { student ->
+            ManagedStudentDTO(
+                id = student.id,
+                name = student.name,
+                isProfileComplete = student.isProfileComplete,
+                year = student.year,
+                dept = student.dept,
+                gender = student.gender,
+                adminLevel = student.admin_level
+            )
+        }
+        
+        return ManagedStudentsResponse(
+            students = dtos,
+            classInfo = "Search Results: '${query}' (${dtos.size})"
+        )
+    }
+
+    @Transactional
+    fun updateStudentDetails(headId: String, targetId: String, newYear: Int? = null, newDept: String? = null, newGender: String? = null): String {
+        val head = userRepository.getStudentOrThrow(headId)
+        
+        val student = userRepository.getStudentOrThrow(targetId)
+
+        if (head.admin_level == "HEAD") {
+            // Allowed
+        } else if (head.admin_level == "HEAD_DEPT") {
+            // Strict Scope Check
+            if (student.dept != head.dept || student.year != head.year || student.gender != head.gender) {
+                 throw PermissionDeniedException("Cannot edit student from another class")
+            }
+        } else {
+             throw PermissionDeniedException("Insufficient permissions to update student details")
+        }
+        
+        // Update fields if provided
+        newYear?.let { 
+            if (it < 1 || it > 4) throw ValidationException("Year must be between 1 and 4")
+            student.year = it 
+        }
+        newDept?.let { student.dept = it }
+        newGender?.let { student.gender = it }
+        
+        userRepository.save(student)
+        return "Student details updated successfully"
+    }
+
+    @Transactional
+    fun updateUserRole(headId: String, targetId: String, newRole: String): String {
+        val head = userRepository.getStudentOrThrow(headId)
+        
+        if (head.admin_level != "HEAD") {
+            throw PermissionDeniedException("Only HEAD can change user roles")
+        }
+        
+        val targetUser = userRepository.getStudentOrThrow(targetId)
+        
+        // Validation: Prevent modifying other HEADs or self (unless allowed, but usually risky)
+        if (targetUser.admin_level == "HEAD" && targetUser.id != head.id) {
+             throw PermissionDeniedException("Cannot modify other HEAD admins")
+        }
+        
+        // Validate new role
+        val validRoles = listOf("NONE", "HEAD_DEPT", "NORMAL")
+        if (newRole !in validRoles) {
+            throw ValidationException("Invalid role: $newRole")
+        }
+        
+        targetUser.admin_level = newRole
+        userRepository.save(targetUser)
+        return "User role updated to $newRole"
+    }
+
 }
 

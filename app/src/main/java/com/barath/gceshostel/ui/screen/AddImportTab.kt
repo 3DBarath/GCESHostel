@@ -15,7 +15,8 @@ import com.barath.gceshostel.ui.viewmodel.ManageUsersViewModel
 fun AddImportTab(
     userId: String,
     isLoading: Boolean,
-    viewModel: ManageUsersViewModel
+    viewModel: ManageUsersViewModel,
+    isHead: Boolean
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -54,7 +55,7 @@ fun AddImportTab(
                     )
                     Button(
                         onClick = {
-                            viewModel.addStudent(userId, regnoInput.trim())
+                            viewModel.addStudent(regnoInput.trim()) // Removed userId
                             regnoInput = ""
                         },
                         modifier = Modifier.fillMaxWidth(),
@@ -66,90 +67,91 @@ fun AddImportTab(
             }
         }
 
-        // Bulk add
-        item {
-            var startReg by remember { mutableStateOf("") }
-            var endReg by remember { mutableStateOf("") }
-            var dept by remember { mutableStateOf("") }
-            var year by remember { mutableStateOf("") }
+        // Bulk add - HEAD ONLY
+        if (isHead) {
+            item {
+                var startReg by remember { mutableStateOf("") }
+                var endReg by remember { mutableStateOf("") }
+                var dept by remember { mutableStateOf("") }
+                var year by remember { mutableStateOf("") }
 
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
-            ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Bulk Add Range", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Bulk Add Range", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = startReg,
-                            onValueChange = { startReg = it },
-                            label = { Text("Start RegNo") },
-                            modifier = Modifier.weight(1f),
-                            singleLine = true
-                        )
-                        OutlinedTextField(
-                            value = endReg,
-                            onValueChange = { endReg = it },
-                            label = { Text("End RegNo") },
-                            modifier = Modifier.weight(1f),
-                            singleLine = true
-                        )
-                    }
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = dept,
-                            onValueChange = { dept = it.uppercase() },
-                            label = { Text("Dept") },
-                            modifier = Modifier.weight(1f),
-                            singleLine = true
-                        )
-                        OutlinedTextField(
-                            value = year,
-                            onValueChange = { year = it },
-                            label = { Text("Year (1-4)") },
-                            modifier = Modifier.weight(1f),
-                            singleLine = true
-                        )
-                    }
-
-                    // Gender info display (read-only)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            "Gender: ${if (uiState.userGender == "MALE") "Male" else "Female"}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            "(from your profile)",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-
-                    Button(
-                        onClick = {
-                            viewModel.addBundleStudent(
-                                userId,
-                                startReg.trim(),
-                                endReg.trim(),
-                                dept.trim(),
-                                year.toIntOrNull() ?: 1,
-                                uiState.userGender // Use gender from user profile
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                value = startReg,
+                                onValueChange = { startReg = it },
+                                label = { Text("Start RegNo") },
+                                modifier = Modifier.weight(1f),
+                                singleLine = true
                             )
-                            startReg = ""
-                            endReg = ""
-                            dept = ""
-                            year = ""
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = !isLoading && startReg.isNotBlank() && endReg.isNotBlank() && dept.isNotBlank() && year.isNotBlank()
-                    ) {
-                        Text("Add Bulk")
+                            OutlinedTextField(
+                                value = endReg,
+                                onValueChange = { endReg = it },
+                                label = { Text("End RegNo") },
+                                modifier = Modifier.weight(1f),
+                                singleLine = true
+                            )
+                        }
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                value = dept,
+                                onValueChange = { dept = it.uppercase() },
+                                label = { Text("Dept") },
+                                modifier = Modifier.weight(1f),
+                                singleLine = true
+                            )
+                            OutlinedTextField(
+                                value = year,
+                                onValueChange = { year = it },
+                                label = { Text("Year (1-4)") },
+                                modifier = Modifier.weight(1f),
+                                singleLine = true
+                            )
+                        }
+
+                        // Gender info display (read-only)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "Gender: ${if (uiState.userGender == "MALE") "Male" else "Female"}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                "(from your profile)",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        Button(
+                            onClick = {
+                                viewModel.addBundleStudent(
+                                    startReg.trim(), // Removed userId
+                                    endReg.trim(),
+                                    dept.trim(),
+                                    year.toIntOrNull() ?: 1,
+                                    uiState.userGender // Use gender from user profile
+                                )
+                                startReg = ""
+                                endReg = ""
+                                dept = ""
+                                year = ""
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !isLoading && startReg.isNotBlank() && endReg.isNotBlank() && dept.isNotBlank() && year.isNotBlank()
+                        ) {
+                            Text("Add Bulk")
+                        }
                     }
                 }
             }

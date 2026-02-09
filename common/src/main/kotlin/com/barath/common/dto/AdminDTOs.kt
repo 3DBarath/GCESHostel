@@ -24,7 +24,8 @@ data class ManagedStudentDTO(
     val isProfileComplete: Boolean,
     val year: Int,
     val dept: String,
-    val gender: String
+    val gender: String,
+    val adminLevel: String? = "NONE"
 )
 
 /**

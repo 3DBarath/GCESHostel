@@ -58,4 +58,13 @@ object RepostioryModule {
     ): com.barath.gceshostel.domain.repository.ReviewAnalyticsRepository {
         return com.barath.gceshostel.data.repository.ReviewAnalyticsRepositoryImpl(apiService)
     }
+
+    @Singleton
+    @Provides
+    fun provideAdminRepository(
+        apiService: ApiService,
+        sessionManager: com.barath.gceshostel.data.local.SessionManager
+    ): com.barath.gceshostel.domain.repository.AdminRepository {
+        return com.barath.gceshostel.data.repository.AdminRepositoryImpl(apiService, sessionManager)
+    }
 }
