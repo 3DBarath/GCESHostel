@@ -215,9 +215,7 @@ fun NavGraph(
             )
         }
 
-        composable(Screen.Review.route) {
-            ReviewScreen()
-        }
+
         composable(
             route = Screen.AddReview.route,
             arguments = listOf(navArgument("mealTime") { type = NavType.StringType })

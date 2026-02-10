@@ -47,7 +47,11 @@ data class ManageUsersUiState(
     val totalStudentCount: Int = 0,
     val countScope: String = "",
     val showDeleteFinalYearDialog: Boolean = false,
-    val showCascadePromoteDialog: Boolean = false
+    val showCascadePromoteDialog: Boolean = false,
+    
+    // Student Details for Edit Screen
+    val selectedStudent: com.barath.common.dto.StudentDetailsDTO? = null,
+    val studentDetailsLoading: Boolean = false
 )
 
 @HiltViewModel
@@ -558,5 +562,87 @@ class ManageUsersViewModel @Inject constructor(
 
     fun toggleCascadePromoteDialog(show: Boolean) {
         _uiState.value = _uiState.value.copy(showCascadePromoteDialog = show)
+    }
+    
+    // New methods for student details and admin edits
+    fun loadStudentDetails(studentId: String) {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(studentDetailsLoading = true)
+            adminRepository.getStudentDetails(studentId).fold(
+                onSuccess = { details ->
+                    _uiState.value = _uiState.value.copy(
+                        selectedStudent = details,
+                        studentDetailsLoading = false
+                    )
+                },
+                onFailure = { e ->
+                    _uiState.value = _uiState.value.copy(
+                        studentDetailsLoading = false,
+                        error = e.message ?: "Failed to load student details"
+                    )
+                }
+            )
+        }
+    }
+    
+    fun updateStudentAttendance(studentId: String, attendance: Boolean) {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoading = true)
+            adminRepository.updateStudentAttendance(studentId, attendance).fold(
+                onSuccess = { message ->
+                    _uiState.value = _uiState.value.copy(
+                        isLoading = false,
+                        successMessage = message
+                    )
+                },
+                onFailure = { e ->
+                    _uiState.value = _uiState.value.copy(
+                        isLoading = false,
+                        error = e.message ?: "Failed to update attendance"
+                    )
+                }
+            )
+        }
+    }
+    
+    fun updateStudentWeeklyPlan(studentId: String, weeklyPlan: com.barath.common.dto.WeeklyDietPlanRequest) {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoading = true)
+            adminRepository.updateStudentWeeklyPlan(studentId, weeklyPlan).fold(
+                onSuccess = { message ->
+                    _uiState.value = _uiState.value.copy(
+                        isLoading = false,
+                        successMessage = message
+                    )
+                },
+                onFailure = { e ->
+                    _uiState.value = _uiState.value.copy(
+                        isLoading = false,
+                        error = e.message ?: "Failed to update weekly plan"
+                    )
+                }
+            )
+        }
+    }
+
+    fun updateStudentNextDayMeals(studentId: String, nextDayMeals: com.barath.common.dto.DailyStatusRequest) {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoading = true)
+            adminRepository.updateStudentNextDayMeals(studentId, nextDayMeals).fold(
+                onSuccess = { message ->
+                    _uiState.value = _uiState.value.copy(
+                        isLoading = false,
+                        successMessage = message
+                    )
+                    loadStudentDetails(studentId)
+                },
+                onFailure = { e ->
+                    _uiState.value = _uiState.value.copy(
+                        isLoading = false,
+                        error = e.message ?: "Failed to update tomorrow's plan"
+                    )
+                }
+            )
+        }
     }
 }

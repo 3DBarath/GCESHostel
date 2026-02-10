@@ -80,8 +80,11 @@ class LoginController(
                     // Update FCM token if provided
                     if (!loginRequest.fcmToken.isNullOrBlank()) {
                         userEntity.fcmToken = loginRequest.fcmToken
-                        repository.save(userEntity)
                     }
+                    
+                    // Update last login timestamp
+                    userEntity.lastLogin = java.time.LocalDateTime.now()
+                    repository.save(userEntity)
 
                     // Generate JWT Token with sessionId
                     val token = jwtUtils.generateToken(
@@ -99,7 +102,6 @@ class LoginController(
                     return ResponseEntity.ok(AuthResponse(message = "Incorrect Password"))
                 }
             } else {
-                // Staff login - currently not supported in this endpoint
                 return ResponseEntity.ok(AuthResponse(message = "Staff login not supported"))
             }
         } else {

@@ -19,7 +19,10 @@ class AdminService(
     private val userRepository: UserRepository,
     private val passwordEncoder: PasswordEncoder,
     private val fcmService: FCMService,
-    private val studentRepository: com.barath.gceshostelserver.repository.StudentRepository
+    private val studentRepository: com.barath.gceshostelserver.repository.StudentRepository,
+    private val dailyStatusRepository: com.barath.gceshostelserver.repository.StudentDailyStatusRepository,
+    private val weeklyPlanRepository: com.barath.gceshostelserver.repository.WeeklyDietPlanRepository,
+    private val auditLogRepository: com.barath.gceshostelserver.repository.AdminAuditLogRepository
 ) {
 
     /**
@@ -770,6 +773,212 @@ class AdminService(
         }
 
         return "Admin access transferred successfully from ${currentHead.name ?: currentHeadId} to ${targetUser.name ?: targetUserId}. Both users have been logged out."
+    }
+
+    /**
+     * Get detailed student information for admin editing screen
+     */
+    @Transactional(readOnly = true)
+    fun getStudentDetails(studentId: String): com.barath.common.dto.StudentDetailsDTO {
+        val student = userRepository.getStudentOrThrow(studentId)
+        val dailyStatus = dailyStatusRepository.findByStudent(student).orElse(null)
+        val weeklyPlan = weeklyPlanRepository.findById(student.id).orElse(null)
+        
+        // Calculate weekly food count
+        val weeklyFoodCount = weeklyPlan?.let {
+            listOf(
+                it.mon_bf, it.mon_ln, it.mon_dn,
+                it.tue_bf, it.tue_ln, it.tue_dn,
+                it.wed_bf, it.wed_ln, it.wed_dn,
+                it.thu_bf, it.thu_ln, it.thu_dn,
+                it.fri_bf, it.fri_ln, it.fri_dn,
+                it.sat_bf, it.sat_ln, it.sat_dn,
+                it.sun_bf, it.sun_ln, it.sun_dn
+            ).count { meal -> meal }
+        } ?: 0
+        
+        return com.barath.common.dto.StudentDetailsDTO(
+            id = student.id,
+            name = student.name,
+            year = student.year,
+            dept = student.dept,
+            gender = student.gender,
+            attendance = student.attendance,
+            next_day_bf = dailyStatus?.next_day_bf ?: false,
+            next_day_ln = dailyStatus?.next_day_ln ?: false,
+            next_day_dn = dailyStatus?.next_day_dn ?: false,
+            weeklyFoodCount = weeklyFoodCount,
+            hasConfirmedToday = dailyStatus?.isVerified ?: false,
+            lastLoginTime = student.lastLogin?.toString(),
+            adminLevel = student.admin_level
+        )
+    }
+
+    /**
+     * Update student fields (attendance or weekly plan) with audit logging
+     */
+    @Transactional
+    fun updateStudentField(adminId: String, request: com.barath.common.dto.AdminEditRequest): String {
+        val admin = userRepository.getStudentOrThrow(adminId)
+        val student = userRepository.getStudentOrThrow(request.targetUserId)
+        
+        // Permission check
+        if (admin.admin_level !in listOf("HEAD", "HEAD_DEPT")) {
+            throw PermissionDeniedException("Insufficient permissions to edit students")
+        }
+        
+        // HEAD_DEPT scope check
+        if (admin.admin_level == "HEAD_DEPT") {
+            if (student.dept != admin.dept || student.year != admin.year || student.gender != admin.gender) {
+                throw PermissionDeniedException("Cannot edit student from another class")
+            }
+        }
+        
+        when (request.field) {
+            com.barath.common.dto.EditField.ATTENDANCE -> {
+                val previousValue = student.attendance.toString()
+                val newValue = request.attendance.toString()
+                
+                student.attendance = request.attendance ?: student.attendance
+                userRepository.save(student)
+                
+                // Log the action
+                val logEntry = com.barath.gceshostelserver.data.entity.AdminAuditLog(
+                    actorId = adminId,
+                    targetId = student.id,
+                    actionType = "ATTENDANCE_EDIT",
+                    previousValue = previousValue,
+                    newValue = newValue
+                )
+                auditLogRepository.save(logEntry)
+                
+                return "Attendance updated successfully"
+            }
+            
+            com.barath.common.dto.EditField.WEEKLY_PLAN -> {
+                val weeklyPlan = request.weeklyPlan ?: throw ValidationException("Weekly plan data required")
+                val existingPlan: com.barath.gceshostelserver.data.entity.WeeklyDietPlanEntity? = weeklyPlanRepository.findById(student.id).orElse(null)
+                
+                val previousValue = existingPlan?.let { existing ->
+                    "BF:${listOf(existing.mon_bf, existing.tue_bf, existing.wed_bf, existing.thu_bf, existing.fri_bf, existing.sat_bf, existing.sun_bf).count { it }}, " +
+                    "LN:${listOf(existing.mon_ln, existing.tue_ln, existing.wed_ln, existing.thu_ln, existing.fri_ln, existing.sat_ln, existing.sun_ln).count { it }}, " +
+                    "DN:${listOf(existing.mon_dn, existing.tue_dn, existing.wed_dn, existing.thu_dn, existing.fri_dn, existing.sat_dn, existing.sun_dn).count { it }}"
+                } ?: "None"
+                
+                val plan = existingPlan ?: com.barath.gceshostelserver.data.entity.WeeklyDietPlanEntity(
+                    id = student.id,
+                    student = student
+                )
+                
+                // Update fields
+                plan.mon_bf = weeklyPlan.mon_bf
+                plan.mon_ln = weeklyPlan.mon_ln
+                plan.mon_dn = weeklyPlan.mon_dn
+                plan.tue_bf = weeklyPlan.tue_bf
+                plan.tue_ln = weeklyPlan.tue_ln
+                plan.tue_dn = weeklyPlan.tue_dn
+                plan.wed_bf = weeklyPlan.wed_bf
+                plan.wed_ln = weeklyPlan.wed_ln
+                plan.wed_dn = weeklyPlan.wed_dn
+                plan.thu_bf = weeklyPlan.thu_bf
+                plan.thu_ln = weeklyPlan.thu_ln
+                plan.thu_dn = weeklyPlan.thu_dn
+                plan.fri_bf = weeklyPlan.fri_bf
+                plan.fri_ln = weeklyPlan.fri_ln
+                plan.fri_dn = weeklyPlan.fri_dn
+                plan.sat_bf = weeklyPlan.sat_bf
+                plan.sat_ln = weeklyPlan.sat_ln
+                plan.sat_dn = weeklyPlan.sat_dn
+                plan.sun_bf = weeklyPlan.sun_bf
+                plan.sun_ln = weeklyPlan.sun_ln
+                plan.sun_dn = weeklyPlan.sun_dn
+                
+                weeklyPlanRepository.save(plan)
+                
+                val newValue = "BF:${listOf(plan.mon_bf, plan.tue_bf, plan.wed_bf, plan.thu_bf, plan.fri_bf, plan.sat_bf, plan.sun_bf).count { it }}, " +
+                    "LN:${listOf(plan.mon_ln, plan.tue_ln, plan.wed_ln, plan.thu_ln, plan.fri_ln, plan.sat_ln, plan.sun_ln).count { it }}, " +
+                    "DN:${listOf(plan.mon_dn, plan.tue_dn, plan.wed_dn, plan.thu_dn, plan.fri_dn, plan.sat_dn, plan.sun_dn).count { it }}"
+                
+                // Log the action
+                val logEntry = com.barath.gceshostelserver.data.entity.AdminAuditLog(
+                    actorId = adminId,
+                    targetId = student.id,
+                    actionType = "WEEKLY_PLAN_EDIT",
+                    previousValue = previousValue,
+                    newValue = newValue
+                )
+                auditLogRepository.save(logEntry)
+                
+                return "Weekly plan updated successfully"
+            }
+
+            com.barath.common.dto.EditField.NEXT_DAY_MEALS -> {
+                val nextDayMeals = request.nextDayMeals ?: throw ValidationException("Next day meals data required")
+                val existingStatus = dailyStatusRepository.findByStudent(student).orElse(null)
+                    ?: com.barath.gceshostelserver.data.entity.StudentDailyStatusEntity(
+                        id = student.id,
+                        student = student
+                    )
+                
+                val previousValue = "BF:${existingStatus.next_day_bf}, LN:${existingStatus.next_day_ln}, DN:${existingStatus.next_day_dn}"
+                
+                existingStatus.next_day_bf = nextDayMeals.next_day_bf
+                existingStatus.next_day_ln = nextDayMeals.next_day_ln
+                existingStatus.next_day_dn = nextDayMeals.next_day_dn
+                
+                dailyStatusRepository.save(existingStatus)
+                
+                val newValue = "BF:${existingStatus.next_day_bf}, LN:${existingStatus.next_day_ln}, DN:${existingStatus.next_day_dn}"
+                
+                // Log the action
+                val logEntry = com.barath.gceshostelserver.data.entity.AdminAuditLog(
+                    actorId = adminId,
+                    targetId = student.id,
+                    actionType = "NEXT_DAY_MEALS_EDIT",
+                    previousValue = previousValue,
+                    newValue = newValue
+                )
+                auditLogRepository.save(logEntry)
+                
+                return "Tomorrow's plan updated successfully"
+            }
+        }
+    }
+
+    /**
+     * Get admin log entries for a student
+     */
+    @Transactional(readOnly = true)
+    fun getAdminLogs(studentId: String): List<com.barath.common.dto.AdminLogEntryDTO> {
+        val logs = auditLogRepository.findByTargetIdAndAcknowledgedFalseOrderByTimestampDesc(studentId)
+        return logs.map { log ->
+            com.barath.common.dto.AdminLogEntryDTO(
+                id = log.id,
+                message = "Admin logged in to your profile",
+                timestamp = log.timestamp.toString(),
+                canClear = true
+            )
+        }
+    }
+
+    /**
+     * Clear/acknowledge an admin log entry
+     */
+    @Transactional
+    fun clearAdminLog(logId: Long, studentId: String): String {
+        val log = auditLogRepository.findById(logId).orElseThrow {
+            ResourceNotFoundException("Log Entry", logId.toString())
+        }
+        
+        // Verify the log belongs to this student
+        if (log.targetId != studentId) {
+            throw PermissionDeniedException("Cannot clear log entry for another user")
+        }
+        
+        log.acknowledged = true
+        auditLogRepository.save(log)
+        
+        return "Log entry cleared"
     }
 }
 

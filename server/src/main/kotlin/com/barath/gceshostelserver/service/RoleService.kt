@@ -56,8 +56,9 @@ class RoleService(
         val auditLog = AdminAuditLog(
             actorId = requester.id,
             targetId = target.id,
-            previousRole = oldRoleStr,
-            newRole = newRole.name,
+            actionType = "ROLE_CHANGE",
+            previousValue = oldRoleStr,
+            newValue = newRole.name,
             ipAddress = ipAddress
         )
         auditRepository.save(auditLog)

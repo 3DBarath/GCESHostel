@@ -1,7 +1,14 @@
 package com.barath.gceshostel.ui.screen.review
 
+import androidx.compose.animation.*
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarBorder
@@ -11,13 +18,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.gceshostel.ui.screen.LocalOnBack
 import com.barath.gceshostel.ui.screen.NavBackTopBar
+import com.barath.gceshostel.ui.theme.AppShapes
 
 @Composable
 fun ReviewRoute(
@@ -46,6 +55,16 @@ fun ReviewRoute(
     )
 }
 
+// Preset comments based on star rating
+private val presetComments = mapOf(
+    1 to listOf("Terrible", "Salty", "Bad Quality", "Inedible", "Too Spicy", "Undercooked"),
+    2 to listOf("Below Average", "Needs Improvement", "Not Fresh", "Bland", "Could Be Better", "Disappointing"),
+    3 to listOf("Average", "Okay", "Acceptable", "Decent", "Fine", "Nothing Special"),
+    4 to listOf("Good", "Tasty", "Well Prepared", "Satisfying", "Nice", "Enjoyable"),
+    5 to listOf("Excellent", "Delicious", "Perfect", "Amazing", "Best Ever", "Outstanding")
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReviewScreen(
     mealTime: String,
@@ -55,95 +74,298 @@ fun ReviewScreen(
     onSubmit: () -> Unit
 ) {
     Scaffold(
-        topBar = NavBackTopBar("Place your Review", onNavBack = LocalOnBack.current)
+        topBar = NavBackTopBar("Review $mealTime", onNavBack = LocalOnBack.current),
+        containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
-
-
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
+            // Header
             Text(
                 text = "Rate Today's $mealTime",
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
+                color = MaterialTheme.colorScheme.primary,
+                textAlign = TextAlign.Center
             )
-
-            Spacer(modifier = Modifier.height(24.dp))
 
             // Live Stats Card
             Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer
+                ),
+                shape = AppShapes.extraLarge,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
-                    modifier = Modifier.padding(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     if (uiState.stats != null) {
-                        Text("Community Rating", style = MaterialTheme.typography.labelLarge)
                         Text(
-                            text = String.format("%.1f ★", uiState.stats.averageRating),
-                            style = MaterialTheme.typography.displayMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFFFFC107)
+                            "Community Rating",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                         )
-                        Text("${uiState.stats.totalReviews} votes", style = MaterialTheme.typography.bodyMedium)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = String.format("%.1f", uiState.stats.averageRating),
+                                style = MaterialTheme.typography.displayLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Icon(
+                                imageVector = Icons.Filled.Star,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.tertiary,
+                                modifier = Modifier.size(48.dp)
+                            )
+                        }
+                        Text(
+                            "${uiState.stats.totalReviews} reviews",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
+                        )
                     } else if (uiState.isLoading) {
-                        CircularProgressIndicator()
+                        CircularProgressIndicator(
+                            modifier = Modifier.padding(16.dp),
+                            color = MaterialTheme.colorScheme.primary
+                        )
                     } else {
-                        Text("No ratings yet. Be the first!", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            "No ratings yet.\nBe the first!",
+                            style = MaterialTheme.typography.bodyLarge,
+                            textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(32.dp))
-
-            // Rating Bar
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center
+            // Your Rating Section
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer
+                ),
+                shape = AppShapes.extraLarge,
+                modifier = Modifier.fillMaxWidth()
             ) {
-                for (i in 1..5) {
-                    Icon(
-                        imageVector = if (i <= uiState.rating) Icons.Filled.Star else Icons.Outlined.StarBorder,
-                        contentDescription = "Star $i",
-                        tint = if (i <= uiState.rating) Color(0xFFFFC107) else Color.Gray,
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Text(
+                        "Your Rating",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+
+                    // Animated Star Rating
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        for (i in 1..5) {
+                            val isSelected = i <= uiState.rating
+                            val scale by animateFloatAsState(
+                                targetValue = if (isSelected) 1.1f else 1f,
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                                    stiffness = Spring.StiffnessLow
+                                ),
+                                label = "star_scale_$i"
+                            )
+
+                            val color by animateColorAsState(
+                                targetValue = if (isSelected)
+                                    MaterialTheme.colorScheme.tertiary
+                                else
+                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
+                                label = "star_color_$i"
+                            )
+
+                            Icon(
+                                imageVector = if (isSelected) Icons.Filled.Star else Icons.Outlined.StarBorder,
+                                contentDescription = "Star $i",
+                                tint = color,
+                                modifier = Modifier
+                                    .size(56.dp)
+                                    .scale(scale)
+                                    .clickable { onRatingChanged(i) }
+                                    .padding(4.dp)
+                            )
+                        }
+                    }
+
+                    // Rating description
+                    AnimatedVisibility(
+                        visible = uiState.rating > 0,
+                        enter = fadeIn() + expandVertically(),
+                        exit = fadeOut() + shrinkVertically()
+                    ) {
+                        val ratingText = when (uiState.rating) {
+                            1 -> "Poor"
+                            2 -> "Fair"
+                            3 -> "Average"
+                            4 -> "Good"
+                            5 -> "Excellent"
+                            else -> ""
+                        }
+
+                        Surface(
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text(
+                                text = ratingText,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Preset Comment Chips
+            AnimatedVisibility(
+                visible = uiState.rating > 0,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically()
+            ) {
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer
+                    ),
+                    shape = AppShapes.extraLarge,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
                         modifier = Modifier
-                            .size(48.dp)
-                            .clickable { onRatingChanged(i) }
+                            .fillMaxWidth()
+                            .padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(
+                            "Quick Comments",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+
+                        // Chip flow layout
+                        val chips = presetComments[uiState.rating] ?: emptyList()
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            chips.forEach { chipText ->
+                                val isSelected = uiState.comment.contains(chipText)
+                                FilterChip(
+                                    selected = isSelected,
+                                    onClick = {
+                                        val newComment = if (isSelected) {
+                                            uiState.comment.replace(chipText, "").trim()
+                                                .replace("  ", " ")
+                                        } else {
+                                            if (uiState.comment.isBlank()) chipText
+                                            else "${uiState.comment} $chipText"
+                                        }
+                                        onCommentChanged(newComment)
+                                    },
+                                    label = {
+                                        Text(
+                                            chipText,
+                                            style = MaterialTheme.typography.labelLarge
+                                        )
+                                    },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        containerColor = MaterialTheme.colorScheme.surface,
+                                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        labelColor = MaterialTheme.colorScheme.onSurface,
+                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Custom Comment Field
+            OutlinedTextField(
+                value = uiState.comment,
+                onValueChange = onCommentChanged,
+                label = { Text("Additional Comments (Optional)") },
+                placeholder = { Text("Share more details about your experience...") },
+                modifier = Modifier.fillMaxWidth(),
+                minLines = 3,
+                maxLines = 5,
+                shape = AppShapes.large,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = MaterialTheme.colorScheme.primary,
+                    focusedLabelColor = MaterialTheme.colorScheme.primary,
+                    cursorColor = MaterialTheme.colorScheme.primary
+                )
+            )
+
+            Spacer(Modifier.height(8.dp))
+
+            // Submit Button
+            Button(
+                onClick = onSubmit,
+                enabled = !uiState.isLoading && uiState.rating > 0,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp),
+                shape = AppShapes.large,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (uiState.rating > 0)
+                        MaterialTheme.colorScheme.primary
+                    else
+                        MaterialTheme.colorScheme.surfaceVariant,
+                    contentColor = if (uiState.rating > 0)
+                        MaterialTheme.colorScheme.onPrimary
+                    else
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            ) {
+                if (uiState.isLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(24.dp),
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        strokeWidth = 2.dp
+                    )
+                } else {
+                    Text(
+                        "Submit Review",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
-
-            OutlinedTextField(
-                value = uiState.comment,
-                onValueChange = onCommentChanged,
-                label = { Text("Comment (Optional)") },
-                modifier = Modifier.fillMaxWidth(),
-                minLines = 3
-            )
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            Button(
-                onClick = onSubmit,
-                enabled = !uiState.isLoading && uiState.rating > 0,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                if (uiState.isLoading) {
-                    CircularProgressIndicator(modifier = Modifier.size(24.dp), color = Color.White)
-                } else {
-                    Text("Submit Review")
-                }
-            }
+            Spacer(Modifier.height(16.dp))
         }
     }
-
 }

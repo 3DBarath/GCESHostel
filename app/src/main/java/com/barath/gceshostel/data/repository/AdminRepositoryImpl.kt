@@ -68,7 +68,6 @@ class AdminRepositoryImpl @Inject constructor(
         gender: String
     ): Result<String> {
         return try {
-            // Pass strict "true" for headUserId as it's ignored but probably required by DTO constructor
             val request = com.barath.common.dto.BundleAddRequest("IGNORED", startRegNo, endRegNo, dept, year, gender)
             val response = apiService.addBundleUser(request)
             if (response.success) Result.success(
@@ -218,6 +217,107 @@ class AdminRepositoryImpl @Inject constructor(
             val response = apiService.transferAdminAccess(request)
             if (response.success) {
                 Result.success(response.message ?: "Transfer successful")
+            } else {
+                Result.failure(Exception(response.message))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun getStudentDetails(studentId: String): Result<com.barath.common.dto.StudentDetailsDTO> {
+        return try {
+            val response = apiService.getStudentDetails(studentId)
+            if (response.success && response.data != null) {
+                Result.success(response.data!!)
+            } else {
+                Result.failure(Exception(response.message ?: "Failed to fetch student details"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun updateStudentAttendance(targetUserId: String, attendance: Boolean): Result<String> {
+        return try {
+            val request = com.barath.common.dto.AdminEditRequest(
+                targetUserId = targetUserId,
+                field = com.barath.common.dto.EditField.ATTENDANCE,
+                attendance = attendance,
+                weeklyPlan = null
+            )
+            val response = apiService.updateStudentField(request)
+            if (response.success) {
+                Result.success(response.message ?: "Attendance updated")
+            } else {
+                Result.failure(Exception(response.message))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun updateStudentWeeklyPlan(
+        targetUserId: String,
+        weeklyPlan: com.barath.common.dto.WeeklyDietPlanRequest
+    ): Result<String> {
+        return try {
+            val request = com.barath.common.dto.AdminEditRequest(
+                targetUserId = targetUserId,
+                field = com.barath.common.dto.EditField.WEEKLY_PLAN,
+                attendance = null,
+                weeklyPlan = weeklyPlan
+            )
+            val response = apiService.updateStudentField(request)
+            if (response.success) {
+                Result.success(response.message ?: "Weekly plan updated")
+            } else {
+                Result.failure(Exception(response.message))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun updateStudentNextDayMeals(
+        targetUserId: String,
+        nextDayMeals: com.barath.common.dto.DailyStatusRequest
+    ): Result<String> {
+        return try {
+            val request = com.barath.common.dto.AdminEditRequest(
+                targetUserId = targetUserId,
+                field = com.barath.common.dto.EditField.NEXT_DAY_MEALS,
+                nextDayMeals = nextDayMeals
+            )
+            val response = apiService.updateStudentField(request)
+            if (response.success) {
+                Result.success(response.message ?: "Tomorrow's plan updated")
+            } else {
+                Result.failure(Exception(response.message))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun getAdminLogs(studentId: String): Result<List<com.barath.common.dto.AdminLogEntryDTO>> {
+        return try {
+            val response = apiService.getAdminLogs(studentId)
+            if (response.success && response.data != null) {
+                Result.success(response.data!!)
+            } else {
+                Result.failure(Exception(response.message ?: "Failed to fetch admin logs"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun clearAdminLog(logId: Long): Result<String> {
+        return try {
+            val response = apiService.clearAdminLog(logId)
+            if (response.success) {
+                Result.success(response.message ?: "Log cleared")
             } else {
                 Result.failure(Exception(response.message))
             }

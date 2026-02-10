@@ -26,7 +26,9 @@ abstract class UserEntity(
     @Column(name = "is_profile_complete")
     var isProfileComplete: Boolean = true,  // Default true for existing users, false for skeleton users
     @Column(name = "token_version")
-    var tokenVersion: Int = 0  // Incremented to invalidate all sessions
+    var tokenVersion: Int = 0,  // Incremented to invalidate all sessions
+    @Column(name = "last_login")
+    var lastLogin: java.time.LocalDateTime? = null
 )
 
 @Entity
@@ -39,7 +41,7 @@ open class StudentEntity(
     var dept: String,
     var year: Int,
     var gender: String,
-    var attendance: Boolean = true,
+    var attendance: Boolean = false,
     var admin_level: String,
     isProfileComplete: Boolean = true,
     @ManyToMany(fetch = FetchType.LAZY)

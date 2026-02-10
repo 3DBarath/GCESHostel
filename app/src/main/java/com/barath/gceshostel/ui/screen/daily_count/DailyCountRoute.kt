@@ -1,180 +1,20 @@
 package com.barath.gceshostel.ui.screen.daily_count
 
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.*
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.dto.WeeklyDietPlanRequest
-import com.barath.gceshostel.ui.screen.LocalOnBack
-import com.barath.gceshostel.ui.screen.NavBackTopBar
-
-@Composable
-fun DailyCountRoute(onShowToast: (String) -> Unit) {
-    val viewModel: CountViewModel = hiltViewModel()
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val onBack = LocalOnBack.current
-
-    if (!uiState.isPresent && !uiState.isOverrideMode) {
-        val openDialog = remember { mutableStateOf(true) }
-
-        if (openDialog.value) {
-            AlertDialog(
-                onDismissRequest = {
-                    onBack()
-                },
-                title = { Text(text = "Marked as Absent") },
-                text = { Text("You are currently marked as Absent. Are you returning to the hostel tomorrow?") },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            viewModel.overrideAbsence()
-                        }
-                    ) {
-                        Text("Yes, I'm Returning")
-                    }
-                },
-                dismissButton = {
-                    TextButton(
-                        onClick = {
-                            onBack()
-                        }
-                    ) {
-                        Text("No, Stay Absent")
-                    }
-                }
-            )
-        }
-    } else {
-        CountScreen(
-            uiState = uiState,
-            onUpdateDaily = { bf, ln, dn -> viewModel.updateNextDayStatus(bf, ln, dn) { onShowToast(it) } },
-            onUpdateWeekly = { plan -> viewModel.updateWeeklyPlan(plan) { onShowToast(it) } }
-        )
-    }
-}
-
-@Composable
-fun CountScreen(
-    uiState: CountUiState,
-    onUpdateDaily: (Boolean, Boolean, Boolean) -> Unit,
-    onUpdateWeekly: (WeeklyDietPlanRequest) -> Unit
-) {
-    var showWeeklyDialog by remember { mutableStateOf(false) }
-
-    Scaffold(
-        topBar = NavBackTopBar("Daily Count", LocalOnBack.current)
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .padding(padding)
-                .fillMaxSize()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp)
-        ) {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(Modifier.padding(16.dp)) {
-                    Text(
-                        "Tomorrow's Plan",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        "This is auto-filled from your weekly routine. Change it only if you want to skip/add tomorrow.",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    Spacer(Modifier.height(16.dp))
-
-                    if (uiState.loading && uiState.dailyStatus == null) {
-                        CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
-                    } else {
-                        val status = uiState.dailyStatus
-                        val bf = status?.next_day_bf ?: false
-                        val ln = status?.next_day_ln ?: false
-                        val dn = status?.next_day_dn ?: false
-
-                        val menus = uiState.tomorrowMenu
-                        val bfItem =
-                            menus.find { it.mealTime.name == "BREAKFAST" }?.items?.firstOrNull() ?: "Not Decided Yet"
-                        val lnItem =
-                            menus.find { it.mealTime.name == "LUNCH" }?.items?.firstOrNull() ?: "Not Decided Yet"
-                        val dnItem =
-                            menus.find { it.mealTime.name == "DINNER" }?.items?.firstOrNull() ?: "Not Decided Yet"
-
-                        MealToggle("Breakfast", bfItem, bf) { onUpdateDaily(it, ln, dn) }
-                        MealToggle("Lunch", lnItem, ln) { onUpdateDaily(bf, it, dn) }
-                        MealToggle("Dinner", dnItem, dn) { onUpdateDaily(bf, ln, it) }
-                    }
-                }
-            }
-
-            // Confirm Button
-            Button(
-                onClick = {
-                    val status = uiState.dailyStatus
-                    if (status != null) {
-                        onUpdateDaily(status.next_day_bf, status.next_day_ln, status.next_day_dn)
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-                enabled = uiState.dailyStatus != null
-            ) {
-                Text("Confirm Plan")
-            }
-
-            // Weekly Routine Button
-            OutlinedButton(
-                onClick = { showWeeklyDialog = true },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-//                Icon(Icons.Default.Edit, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text("Edit Weekly Routine")
-            }
-        }
-    }
-
-    if (showWeeklyDialog) {
-        WeeklyPlanDialog(
-            initialPlan = uiState.weeklyPlan,
-            onDismiss = { showWeeklyDialog = false },
-            onSubmit = {
-                onUpdateWeekly(it)
-                showWeeklyDialog = false
-            }
-        )
-    }
-}
-
-@Composable
-fun MealToggle(label: String, foodName: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text(
-                text = foodName,
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (foodName == "Not Decided Yet") MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
-            )
-        }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
-    }
-}
 
 @Composable
 fun WeeklyPlanDialog(
@@ -182,7 +22,6 @@ fun WeeklyPlanDialog(
     onDismiss: () -> Unit,
     onSubmit: (WeeklyDietPlanRequest) -> Unit
 ) {
-    // State for all 7 days * 3 meals, initialized from initialPlan
     var monBf by remember(initialPlan) { mutableStateOf(initialPlan?.mon_bf ?: false) }
     var monLn by remember(initialPlan) { mutableStateOf(initialPlan?.mon_ln ?: false) }
     var monDn by remember(initialPlan) { mutableStateOf(initialPlan?.mon_dn ?: false) }

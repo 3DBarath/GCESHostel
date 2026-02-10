@@ -15,6 +15,18 @@ data class AddSkeletonUserRequest(
 )
 
 /**
+ * Request to add a single student with full details
+ */
+@Serializable
+data class AddSingleStudentRequest(
+    val regno: String,
+    val name: String,
+    val dept: String,
+    val year: Int,
+    val gender: String
+)
+
+/**
  * Student information for class management
  */
 @Serializable
@@ -116,3 +128,54 @@ data class TransferAdminAccessRequest(
     val targetUserId: String,
     val confirmation: String  // Must be "TRANSFER ADMIN ACCESS"
 )
+
+/**
+ * Extended student info for admin editing screen
+ */
+@Serializable
+data class StudentDetailsDTO(
+    val id: String,
+    val name: String,
+    val year: Int,
+    val dept: String,
+    val gender: String,
+    val attendance: Boolean,
+    val next_day_bf: Boolean,
+    val next_day_ln: Boolean,
+    val next_day_dn: Boolean,
+    val weeklyFoodCount: Int, // Total count of weekly meals
+    val hasConfirmedToday: Boolean,
+    val lastLoginTime: String?, // ISO datetime
+    val adminLevel: String
+)
+
+/**
+ * Request to update student fields via admin
+ */
+@Serializable
+data class AdminEditRequest(
+    val targetUserId: String,
+    val field: EditField,
+    val attendance: Boolean? = null,
+    val weeklyPlan: com.barath.common.dto.WeeklyDietPlanRequest? = null,
+    val nextDayMeals: com.barath.common.dto.DailyStatusRequest? = null
+)
+
+@Serializable
+enum class EditField {
+    ATTENDANCE,
+    WEEKLY_PLAN,
+    NEXT_DAY_MEALS
+}
+
+/**
+ * Admin log entry for student profile display
+ */
+@Serializable
+data class AdminLogEntryDTO(
+    val id: Long,
+    val message: String,
+    val timestamp: String,
+    val canClear: Boolean = true
+)
+

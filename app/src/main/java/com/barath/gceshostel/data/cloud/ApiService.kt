@@ -186,4 +186,25 @@ interface ApiService {
     suspend fun transferAdminAccess(
         @Body request: com.barath.common.dto.TransferAdminAccessRequest
     ): ApiResponse<String>
+    
+    // New endpoints for student details and admin edits
+    @GET("api/admin/manage/student/{id}/details")
+    suspend fun getStudentDetails(
+        @Path("id") studentId: String
+    ): ApiResponse<StudentDetailsDTO>
+    
+    @POST("api/admin/manage/student/admin-edit")
+    suspend fun updateStudentField(
+        @Body request: com.barath.common.dto.AdminEditRequest
+    ): ApiResponse<String>
+    
+    @GET("api/admin/manage/student/{id}/admin-logs")
+    suspend fun getAdminLogs(
+        @Path("id") studentId: String
+    ): ApiResponse<List<AdminLogEntryDTO>>
+    
+    @DELETE("api/admin/manage/student/admin-logs/{logId}")
+    suspend fun clearAdminLog(
+        @Path("logId") logId: Long
+    ): ApiResponse<String>
 }

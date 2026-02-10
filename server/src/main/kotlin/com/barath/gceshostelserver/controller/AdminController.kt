@@ -255,4 +255,43 @@ class AdminController(
         val message = adminService.transferAdminAccess(requesterId, request.targetUserId, request.confirmation)
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
     }
+
+    @GetMapping("/student/{id}/details")
+    fun getStudentDetails(
+        @RequestHeader("Authorization") authHeader: String,
+        @PathVariable id: String
+    ): ResponseEntity<ApiResponse<com.barath.common.dto.StudentDetailsDTO>> {
+        val response = adminService.getStudentDetails(id)
+        return ResponseEntity.ok(ApiResponse(success = true, data = response))
+    }
+
+    @PostMapping("/student/admin-edit")
+    fun adminEditStudent(
+        @RequestHeader("Authorization") authHeader: String,
+        @RequestBody request: com.barath.common.dto.AdminEditRequest
+    ): ResponseEntity<ApiResponse<String>> {
+        val requesterId = getUserIdFromHeader(authHeader)
+        val message = adminService.updateStudentField(requesterId, request)
+        return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
+    }
+
+    @GetMapping("/student/{id}/admin-logs")
+    fun getAdminLogs(
+        @RequestHeader("Authorization") authHeader: String,
+        @PathVariable id: String
+    ): ResponseEntity<ApiResponse<List<com.barath.common.dto.AdminLogEntryDTO>>> {
+        val logs = adminService.getAdminLogs(id)
+        return ResponseEntity.ok(ApiResponse(success = true, data = logs))
+    }
+
+    @DeleteMapping("/student/admin-logs/{logId}")
+    fun clearAdminLog(
+        @RequestHeader("Authorization") authHeader: String,
+        @PathVariable logId: Long
+    ): ResponseEntity<ApiResponse<String>> {
+        val userId = getUserIdFromHeader(authHeader)
+        val message = adminService.clearAdminLog(logId, userId)
+        return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
+    }
 }
+

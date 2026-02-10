@@ -1,66 +1,60 @@
 package com.barath.gceshostel.ui.screen
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Save
-import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.barath.common.data.AdminLevel
+import com.barath.gceshostel.ui.screen.daily_count.WeeklyPlanDialog
 import com.barath.gceshostel.ui.viewmodel.ManageUsersViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EditStudentScreen(
-    studentId: String, // Changed from regNo to studentId for reliable updates
+    studentId: String,
     onNavigateBack: () -> Unit,
     onShowToast: (String) -> Unit,
     viewModel: ManageUsersViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    // Local state for form - initialized from student
-    var year by remember { mutableStateOf("") }
-    var dept by remember { mutableStateOf("") }
-    var gender by remember { mutableStateOf("") }
+    var showWeeklyDialog by remember { mutableStateOf(false) }
+    var localAttendance by remember { mutableStateOf(false) }
     var isInitialized by remember { mutableStateOf(false) }
 
-    val student = remember(uiState.students, studentId) {
-        uiState.students.find { it.id == studentId }
+    // Fetch student details
+    LaunchedEffect(Unit) {
+        viewModel.loadStudentDetails(studentId)
     }
 
-    // Initialize state once when student is found
-    LaunchedEffect(student) {
-        if (student != null && !isInitialized) {
-            year = student.year.toString()
-            dept = student.dept
-            gender = student.gender
+    val studentDetails = uiState.selectedStudent
+
+    LaunchedEffect(studentDetails) {
+        if (studentDetails != null && !isInitialized) {
+            localAttendance = studentDetails.attendance
             isInitialized = true
-        } else if (student == null && uiState.students.isNotEmpty() && !uiState.isLoading) {
-            // Only show error if list is loaded (and not currently loading) but student not found
+        } else if (studentDetails == null && !uiState.studentDetailsLoading && isInitialized) {
             onShowToast("Student not found.")
             onNavigateBack()
         }
     }
 
-    // Fetch data if list is empty (e.g. deep link or fresh VM)
-    LaunchedEffect(Unit) {
-        if (uiState.students.isEmpty()) {
-            viewModel.searchStudents(studentId)
-        }
-    }
-
     LaunchedEffect(uiState.successMessage) {
         uiState.successMessage?.let {
-            onShowToast("Updated successfully")
+            onShowToast(it)
             viewModel.clearMessages()
-            onNavigateBack()
+            // Reload student details after successful update
+            viewModel.loadStudentDetails(studentId)
         }
     }
 
@@ -74,7 +68,7 @@ fun EditStudentScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (student != null) "Edit ${student.id}" else "Edit Student") },
+                title = { Text(if (studentDetails != null) "Edit ${studentDetails.id}" else "Edit Student") },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(Icons.Default.ArrowBack, "Back")
@@ -86,14 +80,20 @@ fun EditStudentScreen(
             )
         }
     ) { padding ->
-        if (isInitialized) {
+        if (uiState.studentDetailsLoading || !isInitialized) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+        } else if (studentDetails != null) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
+                    .verticalScroll(rememberScrollState()) // Scroll state added here
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+                // Read-only Student Information Card
                 Card(
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceVariant
@@ -102,146 +102,60 @@ fun EditStudentScreen(
                 ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            "Student Information",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+
+                        InfoRow("Name", studentDetails.name)
+                        InfoRow("ID", studentDetails.id)
+                        InfoRow("Year", studentDetails.year.toString())
+                        InfoRow("Department", studentDetails.dept)
+                        InfoRow("Gender", studentDetails.gender)
+                        studentDetails.lastLoginTime?.let {
+                            InfoRow("Last Login", it)
+                        }
+                    }
+                }
+
+                // Attendance Card
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer
+                    ),
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        OutlinedTextField(
-                            value = year,
-                            onValueChange = { year = it },
-                            label = { Text("Year") },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true
-                        )
-
-                        OutlinedTextField(
-                            value = dept,
-                            onValueChange = { dept = it.uppercase() },
-                            label = { Text("Department") },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true
-                        )
-
-                        // Gender Selection
                         Text(
-                            "Gender",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            "Attendance Status",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
                         )
+
                         Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .height(48.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            val genders = listOf("MALE", "FEMALE")
-                            genders.forEach { option ->
-                                val selected = gender == option
-                                FilterChip(
-                                    selected = selected,
-                                    onClick = { gender = option },
-                                    label = { Text(option.lowercase().replaceFirstChar { it.uppercase() }) },
-                                    leadingIcon = {
-                                        if (selected) {
-                                            Icon(Icons.Default.VerifiedUser, null, Modifier.size(16.dp))
-                                        }
-                                    },
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                        }
-
-                        // Validation Logic
-                        val isYearValid = year.toIntOrNull() in 1..5
-                        val isDeptValid = dept.isNotBlank() && dept.length in 2..10
-
-                        if (!isYearValid && year.isNotBlank()) {
-                            Text(
-                                "Year must be between 1 and 5",
-                                color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.labelSmall
+                            Text("At Hostel", style = MaterialTheme.typography.bodyLarge)
+                            Switch(
+                                checked = localAttendance,
+                                onCheckedChange = { localAttendance = it }
                             )
-                        }
-
-                        // Role Selection (Only for HEAD)
-                        val isHead = uiState.userRole == "HEAD"
-                        var selectedRole by remember { mutableStateOf("NONE") }
-
-                        // Initialize role when student loads
-                        LaunchedEffect(student) {
-                            if (student != null) {
-                                selectedRole = student.adminLevel ?: "NONE"
-                            }
-                        }
-
-                        if (isHead) {
-                            Text(
-                                "Role Management",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Card(
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                                border = null
-                            ) {
-                                Column(modifier = Modifier.padding(8.dp)) {
-                                    val roles = listOf("NONE", "HEAD_DEPT", "NORMAL")
-                                    roles.forEach { role ->
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            modifier = Modifier.fillMaxWidth()
-                                        ) {
-                                            RadioButton(
-                                                selected = selectedRole == role,
-                                                onClick = { selectedRole = role }
-                                            )
-                                            Text(
-                                                text = when (role) {
-                                                    "NONE" -> "Student (None)"
-                                                    "HEAD_DEPT" -> "Dept Rep (HEAD_DEPT)"
-                                                    "NORMAL" -> "Normal"
-                                                    else -> role
-                                                },
-                                                style = MaterialTheme.typography.bodyMedium
-                                            )
-                                        }
-                                    }
-                                }
-                            }
                         }
 
                         Button(
                             onClick = {
-                                // Double check validation
-                                val safeYear = year.toIntOrNull()
-                                if (safeYear == null || safeYear !in 1..5) {
-                                    onShowToast("Invalid Year: Must be 1-5")
-                                    return@Button
-                                }
-                                if (dept.isBlank()) {
-                                    onShowToast("Department cannot be empty")
-                                    return@Button
-                                }
-
-                                // Update Details
-                                viewModel.updateStudent(
-                                    targetId = studentId,
-                                    newYear = safeYear,
-                                    newDept = dept.trim(),
-                                    newGender = gender
-                                )
-
-                                // Update Role if changed and user is HEAD
-                                if (isHead && student != null && selectedRole != student.adminLevel) {
-                                    try {
-                                        val enumRole = com.barath.common.data.AdminLevel.valueOf(selectedRole)
-                                        // Chain it: We launch this in parallel or ideally, VM should handle this atomic-ish
-                                        viewModel.updateUserRole(studentId, enumRole)
-                                    } catch (e: Exception) {
-                                        onShowToast("Invalid Role Selected")
-                                    }
-                                }
+                                viewModel.updateStudentAttendance(studentId, localAttendance)
                             },
-                            enabled = !uiState.isLoading && isYearValid && isDeptValid,
+                            enabled = !uiState.isLoading && localAttendance != studentDetails.attendance,
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             if (uiState.isLoading) {
@@ -250,20 +164,224 @@ fun EditStudentScreen(
                                     color = MaterialTheme.colorScheme.onPrimary
                                 )
                                 Spacer(Modifier.width(8.dp))
-                                Text("Saving...")
                             } else {
                                 Icon(Icons.Default.Save, "Save", modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
-                                Text("Save Changes")
+                            }
+                            Text("Update Attendance")
+                        }
+                    }
+                }
+
+                // Weekly Food Plan Card
+                var nextDayBf by remember(studentDetails) { mutableStateOf(studentDetails.next_day_bf) }
+                var nextDayLn by remember(studentDetails) { mutableStateOf(studentDetails.next_day_ln) }
+                var nextDayDn by remember(studentDetails) { mutableStateOf(studentDetails.next_day_dn) }
+
+                val mealsChanged = nextDayBf != studentDetails.next_day_bf ||
+                        nextDayLn != studentDetails.next_day_ln ||
+                        nextDayDn != studentDetails.next_day_dn
+
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.tertiaryContainer
+                    ),
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(
+                            "Weekly Food Plan",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+
+                        InfoRow("Weekly Meals", "${studentDetails.weeklyFoodCount} meals")
+
+                        // Tomorrow's plan display
+                        Text(
+                            "Tomorrow's Plan (Tap to Edit)",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.7f)
+                        )
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceEvenly
+                        ) {
+                            MealChip(
+                                label = "BF",
+                                isSelected = nextDayBf,
+                                onClick = { nextDayBf = !nextDayBf }
+                            )
+                            MealChip(
+                                label = "LN",
+                                isSelected = nextDayLn,
+                                onClick = { nextDayLn = !nextDayLn }
+                            )
+                            MealChip(
+                                label = "DN",
+                                isSelected = nextDayDn,
+                                onClick = { nextDayDn = !nextDayDn }
+                            )
+                        }
+
+                        // Save button for tomorrow's plan
+                        if (mealsChanged) {
+                            Button(
+                                onClick = {
+                                    viewModel.updateStudentNextDayMeals(
+                                        studentId = studentDetails.id,
+                                        nextDayMeals = com.barath.common.dto.DailyStatusRequest(
+                                            userId = studentDetails.id,
+                                            next_day_bf = nextDayBf,
+                                            next_day_ln = nextDayLn,
+                                            next_day_dn = nextDayDn
+                                        )
+                                    )
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = !uiState.isLoading
+                            ) {
+                                Icon(Icons.Default.Check, "Save", modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text("Save Tomorrow's Plan")
+                            }
+                        }
+
+                        if (studentDetails.hasConfirmedToday) {
+                            Text(
+                                "✓ Confirmed Today",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+
+                        OutlinedButton(
+                            onClick = { showWeeklyDialog = true },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Default.Edit, "Edit", modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Edit Weekly Plan")
+                        }
+                    }
+                }
+
+                // Role Management (if HEAD)
+                if (uiState.userRole == "HEAD") {
+                    var selectedRole by remember { mutableStateOf(studentDetails.adminLevel) }
+
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer
+                        ),
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                "Role Management",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+
+                            val roles = AdminLevel.entries
+                                .filter { it.name != "HEAD" }
+                                .map { it.toString() }
+
+                            roles.forEach { role ->
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    RadioButton(
+                                        selected = selectedRole == role,
+                                        onClick = { selectedRole = role }
+                                    )
+                                    Text(
+                                        text = when (role) {
+                                            "NONE" -> "Student (None)"
+                                            "HEAD_DEPT" -> "Dept Rep"
+                                            "NORMAL" -> "Mess Committee"
+                                            else -> role
+                                        },
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+                                }
+                            }
+
+                            if (selectedRole != studentDetails.adminLevel) {
+                                Button(
+                                    onClick = {
+                                        try {
+                                            val enumRole = AdminLevel.valueOf(selectedRole)
+                                            viewModel.updateUserRole(studentId, enumRole)
+                                        } catch (e: Exception) {
+                                            onShowToast("Invalid Role Selected: ${e.message}")
+                                        }
+                                    },
+                                    enabled = !uiState.isLoading,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Icon(Icons.Default.VerifiedUser, "Update", modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Update Role")
+                                }
                             }
                         }
                     }
                 }
-            }
-        } else {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
+
+                // Extra spacer at bottom for comfortable scrolling
+                Spacer(Modifier.height(32.dp))
             }
         }
     }
+
+    // Weekly Plan Dialog
+    if (showWeeklyDialog && studentDetails != null) {
+        WeeklyPlanDialog(
+            initialPlan = null, // We'll need to fetch the actual weekly plan
+            onDismiss = { showWeeklyDialog = false },
+            onSubmit = { plan ->
+                viewModel.updateStudentWeeklyPlan(studentId, plan)
+                showWeeklyDialog = false
+            }
+        )
+    }
+}
+
+@Composable
+fun InfoRow(label: String, value: String) {
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold
+        )
+    }
+}
+
+@Composable
+fun MealChip(label: String, isSelected: Boolean, onClick: () -> Unit = {}) {
+    FilterChip(
+        selected = isSelected,
+        onClick = onClick,
+        enabled = true,
+        label = { Text(label) },
+        colors = FilterChipDefaults.filterChipColors(
+            selectedContainerColor = MaterialTheme.colorScheme.primary,
+            selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+        )
+    )
 }
