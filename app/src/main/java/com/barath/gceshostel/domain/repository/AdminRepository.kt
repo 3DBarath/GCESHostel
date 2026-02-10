@@ -20,6 +20,14 @@ interface AdminRepository {
         gender: String
     ): Result<String>
 
+    suspend fun addSingleStudent(
+        regno: String,
+        name: String,
+        dept: String,
+        year: Int,
+        gender: String
+    ): Result<String>
+
     suspend fun removeStudent(regno: String): Result<String>
     suspend fun updateUserRole(targetUserId: String, newRole: AdminLevel): Result<Unit>
     suspend fun promoteStudents(fromYear: Int, toYear: Int, dept: String? = null): Result<String>

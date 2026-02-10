@@ -68,6 +68,26 @@ class AdminController(
     }
 
     /**
+     * Add a single student with full details.
+     */
+    @PostMapping("/add-single")
+    fun addSingleStudent(
+        @RequestHeader("Authorization") authHeader: String,
+        @RequestBody request: com.barath.common.dto.AddSingleStudentRequest
+    ): ResponseEntity<ApiResponse<String>> {
+        val requesterId = getUserIdFromHeader(authHeader)
+        val message = adminService.addSingleStudent(
+            headId = requesterId,
+            regno = request.regno,
+            name = request.name,
+            dept = request.dept,
+            year = request.year,
+            gender = request.gender
+        )
+        return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
+    }
+
+    /**
      * Bulk add students in a range.
      */
     @PostMapping("/add-bundle")

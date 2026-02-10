@@ -84,7 +84,7 @@ class MenuTokenEntity(
     val tokenName: String,
 
     @Column(name = "day")
-    val day: String, // MONDAY, TUESDAY...
+    val day: String,
 
     @Enumerated(EnumType.STRING)
     @Column(name = "meal_time")

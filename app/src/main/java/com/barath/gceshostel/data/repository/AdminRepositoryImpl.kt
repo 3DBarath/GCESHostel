@@ -60,6 +60,24 @@ class AdminRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun addSingleStudent(
+        regno: String,
+        name: String,
+        dept: String,
+        year: Int,
+        gender: String
+    ): Result<String> {
+        return try {
+            val request = com.barath.common.dto.AddSingleStudentRequest(regno, name, dept, year, gender)
+            val response = apiService.addSingleStudent(request)
+            if (response.success) Result.success(
+                response.message ?: "Success"
+            ) else Result.failure(Exception(response.message))
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     override suspend fun addBundleUser(
         startRegNo: String,
         endRegNo: String,

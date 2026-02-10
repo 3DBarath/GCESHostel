@@ -380,8 +380,17 @@ class ManageUsersViewModel @Inject constructor(
     }
 
     fun addSingleStudentWithDetails(regno: String, dept: String, year: Int, gender: String) {
-        // Reuse bundle add for single user with details
-        addBundleStudent(regno, regno, dept, year, gender)
+        // Use new single add route to avoid ID truncation
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoading = true, error = null)
+            adminRepository.addSingleStudent(regno, "", dept, year, gender).fold(
+                onSuccess = {
+                    _uiState.value = _uiState.value.copy(isLoading = false, successMessage = it)
+                    reloadWithCurrentFilters()
+                },
+                onFailure = { _uiState.value = _uiState.value.copy(isLoading = false, error = it.message) }
+            )
+        }
     }
 
     // Helper function to determine user role

@@ -119,6 +119,11 @@ interface ApiService {
         @Body request: com.barath.common.dto.AddSkeletonUserRequest
     ): ApiResponse<String>
 
+    @POST("api/admin/manage/add-single")
+    suspend fun addSingleStudent(
+        @Body request: com.barath.common.dto.AddSingleStudentRequest
+    ): ApiResponse<String>
+
     @POST("api/admin/manage/add-bundle")
     suspend fun addBundleUser(
         @Body request: com.barath.common.dto.BundleAddRequest

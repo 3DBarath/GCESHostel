@@ -20,6 +20,9 @@ interface AdminApi {
     @POST("admin/manage/add")
     suspend fun addSkeletonUser(@Body request: AddSkeletonUserRequest): ApiResponse<String> // No query param headUserId
 
+    @POST("admin/manage/add-single")
+    suspend fun addSingleStudent(@Body request: com.barath.common.dto.AddSingleStudentRequest): ApiResponse<String>
+
     @POST("admin/manage/add-bundle")
     suspend fun addBundleUser(@Body request: com.barath.common.dto.BundleAddRequest): ApiResponse<String>
 

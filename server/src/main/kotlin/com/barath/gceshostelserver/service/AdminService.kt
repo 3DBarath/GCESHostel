@@ -130,6 +130,58 @@ class AdminService(
     }
 
     /**
+     * Add a single student with full details (for HEAD admins)
+     * Avoids ID truncation by handling regno as string
+     */
+    @Transactional
+    fun addSingleStudent(
+        headId: String,
+        regno: String,
+        name: String,
+        dept: String,
+        year: Int,
+        gender: String
+    ): String {
+        val head = userRepository.getStudentOrThrow(headId)
+        
+        // Validation: HEAD only
+        if (head.admin_level != "HEAD") {
+             throw PermissionDeniedException("Only HEAD can add students with full details")
+        }
+        
+        // Scope Validation: Gender Must Match
+        if (gender != head.gender) {
+            throw ValidationException("Cannot add student to a different gender block")
+        }
+
+        // Validate regno format (basic check)
+        if (regno.isBlank()) {
+            throw ValidationException("Registration number cannot be empty")
+        }
+
+        // Check availability
+        if (userRepository.existsById(regno)) {
+             throw ValidationException("User with RegNo $regno already exists")
+        }
+
+        // Create student
+        val student = StudentEntity(
+            id = regno,
+            name = name.ifBlank { "Student $regno" },
+            password = passwordEncoder.encode(regno), // Default pwd = regno
+            dept = dept,
+            year = year,
+            gender = gender,
+            admin_level = "NONE",
+            isProfileComplete = name.isNotBlank()
+        )
+        
+        userRepository.save(student)
+        
+        return "Student $regno added successfully"
+    }
+
+    /**
      * Bulk add students in a range (e.g. 23cs501 to 23cs560)
      */
     @Transactional
