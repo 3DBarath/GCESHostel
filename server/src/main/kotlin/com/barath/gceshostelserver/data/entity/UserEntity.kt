@@ -20,13 +20,13 @@ import jakarta.persistence.*
 @Inheritance(strategy = InheritanceType.JOINED)
 abstract class UserEntity(
     @Id val id: String,
-    var name: String,  // Changed to var to allow profile completion
+    var name: String,
     @Column(name = "fcm_token")
     var fcmToken: String? = null,
     @Column(name = "is_profile_complete")
-    var isProfileComplete: Boolean = true,  // Default true for existing users, false for skeleton users
+    var isProfileComplete: Boolean = true,
     @Column(name = "token_version")
-    var tokenVersion: Int = 0,  // Incremented to invalidate all sessions
+    var tokenVersion: Int = 0,
     @Column(name = "last_login")
     var lastLogin: java.time.LocalDateTime? = null
 )
@@ -56,8 +56,16 @@ open class StudentEntity(
     @CollectionTable(name = "student_permanent_subscriptions", joinColumns = [JoinColumn(name = "student_id")])
     @Column(name = "token_key")
     var permanentTokens: MutableSet<String> = mutableSetOf()
-) : UserEntity(id, name, isProfileComplete = isProfileComplete)
+) : UserEntity(id, name, isProfileComplete = isProfileComplete) {
 
+
+    @OneToOne(mappedBy = "student", cascade = [CascadeType.ALL], orphanRemoval = true)
+    var weeklyDietPlan: WeeklyDietPlanEntity? = null
+
+    @OneToOne(mappedBy = "student", cascade = [CascadeType.ALL], orphanRemoval = true)
+    var studentDailyStatus: StudentDailyStatusEntity? = null
+
+}
 
 @Entity
 @Table(name = "staffs")
@@ -93,7 +101,7 @@ class MenuTokenEntity(
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is MenuTokenEntity) return false
-        if (id == 0L) return false // New entities without ID are not equal
+        if (id == 0L) return false
         return id == other.id
     }
 
