@@ -16,7 +16,8 @@ import java.util.*
 @RequestMapping("/api/auth")
 class AuthController(
     private val jwtUtils: JwtUtils,
-    private val refreshTokenRepository: RefreshTokenRepository
+    private val refreshTokenRepository: RefreshTokenRepository,
+    private val userRepository: com.barath.gceshostelserver.repository.UserRepository
 ) {
 
     /**
@@ -108,6 +109,13 @@ class AuthController(
             
             // Revoke all refresh tokens for this user
             refreshTokenRepository.deleteByUserId(userId)
+
+            // Clear FCM Token to stop notifications
+            val user = userRepository.findById(userId).orElse(null)
+            if (user != null) {
+                user.fcmToken = null
+                userRepository.save(user)
+            }
 
             return ResponseEntity.ok(
                 AuthResponse(success = true, message = "Logged out successfully")

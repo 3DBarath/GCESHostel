@@ -21,8 +21,13 @@ import jakarta.persistence.*
 abstract class UserEntity(
     @Id val id: String,
     var name: String,
-    @Column(name = "fcm_token")
+    @Column(name = "fcm_token", length = 512)
     var fcmToken: String? = null,
+
+    @jakarta.persistence.Version
+    @Column(name = "version")
+    var version: Long? = null,
+
     @Column(name = "is_profile_complete")
     var isProfileComplete: Boolean = true,
     @Column(name = "token_version")

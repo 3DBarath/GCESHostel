@@ -7,6 +7,7 @@ import jakarta.transaction.Transactional
 import org.slf4j.LoggerFactory
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Isolation
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.TextStyle
@@ -28,12 +29,21 @@ class SmartFoodSchedulerService(
      * This is technically Monday Morning. The "Next Day" relative to "Today" (Mon) is Tuesday.
      * So Mon 00:00 -> Update Next Day to TUESDAY's plan.
      */
-    @Scheduled(cron = "0 0 0 * * *")
-    @Transactional
+    @Scheduled(cron = "0 0 0 * * *", zone = "Asia/Kolkata")
     fun resetDailyStatus() {
+        try {
+            resetDailyStatusInternal()
+            logger.info("Midnight reset completed successfully")
+        } catch (e: Exception) {
+            logger.error("CRITICAL: Midnight reset failed!", e)
+            alertAdmins("Daily Reset Failed", "Midnight reset job failed. Manual intervention required.")
+            throw e
+        }
+    }
+
+    @Transactional
+    private fun resetDailyStatusInternal() {
         val today = LocalDate.now().dayOfWeek
-        // Logic: specific time is start of 'today'. We prepare for 'tomorrow'.
-        // e.g. Mon 00:00 -> Today is Mon. Next day is Tue. Apply Tue Plan.
         val targetDay = today.plus(1)
 
         logger.info("Running Midnight Reset. Today is $today. Applying plan for $targetDay.")
@@ -48,7 +58,6 @@ class SmartFoodSchedulerService(
             DayOfWeek.SUNDAY -> studentDailyStatusRepository.resetToSunday()
         }
 
-        // Reset verified status for everyone
         studentDailyStatusRepository.resetIsVerified()
     }
 
@@ -67,8 +76,20 @@ class SmartFoodSchedulerService(
      * Usually stats are 'for a specific date'. If I want to know how many ate on Tuesday, I check Tuesday's record.
      * So I should save this with date = Tomorrow.
      */
-    @Scheduled(cron = "0 0 11 * * *")
+    @Scheduled(cron = "0 0 11 * * *", zone = "Asia/Kolkata")
     fun takeSnapshot() {
+        try {
+            takeSnapshotInternal()
+            logger.info("Food count snapshot completed successfully")
+        } catch (e: Exception) {
+            logger.error("CRITICAL: Food count snapshot failed!", e)
+            alertAdmins("Snapshot Failed", "Food count snapshot job failed. Kitchen may not have accurate counts.")
+            throw e
+        }
+    }
+
+    @org.springframework.transaction.annotation.Transactional(isolation = Isolation.SERIALIZABLE)
+    private fun takeSnapshotInternal() {
         val nextDayDate = LocalDate.now().plusDays(1)
         val targetDay = nextDayDate.dayOfWeek
         logger.info("Taking Snapshot for $nextDayDate ($targetDay)")
@@ -162,50 +183,95 @@ class SmartFoodSchedulerService(
         )
 
         dailyMessStatsRepository.save(stats)
+        
+        // Send notification to admins with null safety
         val tokens = studentRepository.findAllAdminTokens()
+            .filterNotNull()
+            .filter { it.isNotBlank() }
+            
         if (tokens.isNotEmpty()) {
-            fcmService.sendMulticastNotification(
-                tokens = tokens,
-                title = "Food Count Snapshot",
-                body = "Verified: ${m_bf_ver + f_bf_ver + m_ln_ver + f_ln_ver + m_dn_ver + f_dn_ver} | Auto: ${m_bf_auto + f_bf_auto + m_ln_auto + f_ln_auto + m_dn_auto + f_dn_auto}",
-                data = mapOf("screen" to "viewcount")
-            )
+            try {
+                fcmService.sendMulticastNotification(
+                    tokens = tokens,
+                    title = "Food Count Snapshot",
+                    body = "Verified: ${m_bf_ver + f_bf_ver + m_ln_ver + f_ln_ver + m_dn_ver + f_dn_ver} | Auto: ${m_bf_auto + f_bf_auto + m_ln_auto + f_ln_auto + m_dn_auto + f_dn_auto}",
+                    data = mapOf("screen" to "viewcount")
+                )
+                logger.info("Snapshot notification sent to ${tokens.size} admins")
+            } catch (e: Exception) {
+                logger.error("Failed to send snapshot notification: ${e.message}", e)
+            }
         }
     }
 
-    @Scheduled(cron = "0 0 8 * * *")
+    @Scheduled(cron = "0 0 8 * * *", zone = "Asia/Kolkata")
     fun sendEveningReminder() {
         val tomorrow = LocalDate.now().plusDays(1)
         val dayOfWeek = tomorrow.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
         logger.info("Sending Evening Reminder")
 
         val tokens = studentRepository.findAllPresentStudentTokens()
+            .filterNotNull()
+            .filter { it.isNotBlank() }
+            
         if (tokens.isNotEmpty()) {
-            fcmService.sendMulticastNotification(
-                tokens = tokens,
-                title = "Dinner Reminder",
-                body = "Verify your food status for tomorrow ($dayOfWeek).",
-                data = mapOf("screen" to "dailycount")
-            )
+            try {
+                fcmService.sendMulticastNotification(
+                    tokens = tokens,
+                    title = "Dinner Reminder",
+                    body = "Verify your food status for tomorrow ($dayOfWeek).",
+                    data = mapOf("screen" to "dailycount")
+                )
+                logger.info("Evening reminder sent to ${tokens.size} students")
+            } catch (e: Exception) {
+                logger.error("Failed to send evening reminder: ${e.message}", e)
+            }
         }
     }
 
-    @Scheduled(cron = "0 0 9 * * *")
+    @Scheduled(cron = "0 0 9 * * *", zone = "Asia/Kolkata")
     fun sendUnverifiedReminder() {
         logger.info("Sending Unverified Reminder (19:00)")
         sendReminderToUnverified()
     }
 
-    @Scheduled(cron = "0 0 10 * * *")
+    @Scheduled(cron = "0 0 10 * * *", zone = "Asia/Kolkata")
     fun sendReminderToUnverified() {
         val tokens = studentRepository.findUnverifiedPresentTokens()
+            .filterNotNull()
+            .filter { it.isNotBlank() }
+            
         if (tokens.isNotEmpty()) {
-            fcmService.sendMulticastNotification(
-                tokens = tokens,
-                title = "Action Required",
-                body = "You haven't verified your food status for tomorrow. Please confirm now.",
-                data = mapOf("screen" to "dailycount")
-            )
+            try {
+                fcmService.sendMulticastNotification(
+                    tokens = tokens,
+                    title = "Action Required",
+                    body = "You haven't verified your food status for tomorrow. Please confirm now.",
+                    data = mapOf("screen" to "dailycount")
+                )
+                logger.info("Unverified reminder sent to ${tokens.size} students")
+            } catch (e: Exception) {
+                logger.error("Failed to send unverified reminder: ${e.message}", e)
+            }
+        }
+    }
+
+    private fun alertAdmins(title: String, body: String) {
+        try {
+            val adminTokens = studentRepository.findAllAdminTokens()
+                .filterNotNull()
+                .filter { it.isNotBlank() }
+            
+            if (adminTokens.isNotEmpty()) {
+                fcmService.sendMulticastNotification(
+                    tokens = adminTokens,
+                    title = "⚠️ $title",
+                    body = body,
+                    data = mapOf("severity" to "CRITICAL")
+                )
+            }
+        } catch (e: Exception) {
+            logger.error("Failed to alert admins: ${e.message}", e)
         }
     }
 }

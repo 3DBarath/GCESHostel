@@ -31,6 +31,8 @@ class SecurityConfig(
     fun securityFilterChain(http: HttpSecurity): SecurityFilterChain {
         http
             .csrf { it.disable() }
+            .formLogin { it.disable() }
+            .httpBasic { it.disable() }
             .sessionManagement { it.sessionCreationPolicy(org.springframework.security.config.http.SessionCreationPolicy.STATELESS) }
             .authorizeHttpRequests { auth ->
                 // 1. PUBLIC ENDPOINTS
@@ -42,9 +44,8 @@ class SecurityConfig(
                     "/api/debug/notify/1",
                     "/api/debug/notify/2",
                     "/api/debug/notify/3",
-                    "api/trigger/snap"
-                )
-                    .permitAll()
+                    "/api/trigger/snap"
+                ).permitAll()
 
                 // 2. HEAD ONLY - Privileged operations
                 auth.requestMatchers(
@@ -55,7 +56,7 @@ class SecurityConfig(
                     "/api/admin/transfer-access",
                     "/api/notifications/broadcast"
                 ).hasAuthority("HEAD")
-                
+
                 // 3. HEAD ONLY - Menu editing (POST only)
                 auth.requestMatchers(org.springframework.http.HttpMethod.POST, "/api/menu/weekly")
                     .hasAuthority("HEAD")

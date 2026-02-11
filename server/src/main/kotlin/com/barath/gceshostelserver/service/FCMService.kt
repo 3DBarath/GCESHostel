@@ -255,17 +255,14 @@ class FCMService(
     @Transactional
     protected fun invalidateTokenByValue(token: String) {
         try {
-            // START: Uncomment this if you add findByFcmToken to UserRepository
-            /*
             val user = userRepository.findByFcmToken(token)
             if (user != null) {
                 user.fcmToken = null
                 userRepository.save(user)
                 logger.info("Invalidated token via lookup: ...${token.takeLast(6)}")
+            } else {
+                logger.debug("Token invalidation requested but not found in DB: ...${token.takeLast(6)}")
             }
-            */
-            // END
-            logger.debug("Token invalidation requested for: ${token.take(10)}... (Implement findByFcmToken to enable auto-cleanup)")
         } catch (e: Exception) {
             logger.error("Failed to invalidate token in DB", e)
         }

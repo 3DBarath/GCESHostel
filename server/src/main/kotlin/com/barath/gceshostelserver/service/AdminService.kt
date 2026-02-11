@@ -22,7 +22,8 @@ class AdminService(
     private val studentRepository: com.barath.gceshostelserver.repository.StudentRepository,
     private val dailyStatusRepository: com.barath.gceshostelserver.repository.StudentDailyStatusRepository,
     private val weeklyPlanRepository: com.barath.gceshostelserver.repository.WeeklyDietPlanRepository,
-    private val auditLogRepository: com.barath.gceshostelserver.repository.AdminAuditLogRepository
+    private val auditLogRepository: com.barath.gceshostelserver.repository.AdminAuditLogRepository,
+    private val entityManager: jakarta.persistence.EntityManager
 ) {
 
     /**
@@ -371,16 +372,22 @@ class AdminService(
         }
 
         // Validate Validation: Prevent promoting if target year is not empty
-        val targetYearCount = if (head.admin_level == "HEAD" && dept == null) {
-            studentRepository.countStudentsInYearGlobal(toYear, targetGender)
-        } else {
-            studentRepository.countStudentsInYear(toYear, targetDept, targetGender)
-        }
+        // Use pessimistic locking to prevent race conditions
+        // Lock all students in target year to ensure atomicity
+        val lockQuery = entityManager.createQuery(
+            "SELECT s FROM StudentEntity s WHERE s.year = :year AND s.dept = :dept AND s.gender = :gender",
+            StudentEntity::class.java
+        )
+        lockQuery.setParameter("year", toYear)
+        lockQuery.setParameter("dept", targetDept)
+        lockQuery.setParameter("gender", targetGender)
+        lockQuery.setLockMode(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+        val lockedStudents = lockQuery.resultList
 
-        if (targetYearCount > 0) {
+        if (lockedStudents.isNotEmpty()) {
             val scopeDesc = if (head.admin_level == "HEAD" && dept == null) "All Departments" else targetDept
             throw ValidationException(
-                "Cannot promote Year $fromYear to Year $toYear. Year $toYear already contains $targetYearCount students ($scopeDesc - $targetGender). " +
+                "Cannot promote Year $fromYear to Year $toYear. Year $toYear already contains ${lockedStudents.size} students ($scopeDesc - $targetGender). " +
                         "Please delete or promote existing Year $toYear students first."
             )
         }
@@ -401,11 +408,24 @@ class AdminService(
 
         // Promote students
         var promotedCount = 0
+        val promotedStudentIds = mutableListOf<String>()
         studentsToPromote.forEach { student ->
             student.year = toYear
             userRepository.save(student)
             promotedCount++
+            promotedStudentIds.add(student.id)
         }
+
+        // Audit Log: Record bulk promotion
+        val auditLog = com.barath.gceshostelserver.data.entity.AdminAuditLog(
+            actorId = headId,
+            targetId = "",  // Bulk operation, no single target
+            actionType = "BULK_PROMOTE",
+            previousValue = "Year $fromYear: ${promotedStudentIds.joinToString(",")}",
+            newValue = "Year $toYear",
+            ipAddress = null
+        )
+        auditLogRepository.save(auditLog)
 
         val scopeMsg = if (head.admin_level == "HEAD" && dept == null) "All Departments" else targetDept
         return "Promoted $promotedCount students from Year $fromYear to Year $toYear ($scopeMsg)"
@@ -435,8 +455,10 @@ class AdminService(
         }
 
         val studentsToDelete = if (!regnos.isNullOrEmpty()) {
+            // Deduplicate regnos to prevent duplicate processing
+            val uniqueRegnos = regnos.toSet()
             // Delete specific students by regnos
-            regnos.mapNotNull { regno ->
+            uniqueRegnos.mapNotNull { regno ->
                 val user = userRepository.findById(regno).orElse(null)
                 if (user is StudentEntity) user else null
             }
@@ -473,7 +495,20 @@ class AdminService(
         }
 
         // Delete students
+        val deletedCount = studentsToDelete.size
+        val deletedIds = studentsToDelete.map { it.id }
         userRepository.deleteAll(studentsToDelete)
+
+        // Audit Log: Record bulk deletion
+        val auditLog = com.barath.gceshostelserver.data.entity.AdminAuditLog(
+            actorId = headId,
+            targetId = "",  // Bulk operation, no single target
+            actionType = "BULK_DELETE",
+            previousValue = "Deleted: ${deletedIds.joinToString(",")}",
+            newValue = "Count: $deletedCount",
+            ipAddress = null
+        )
+        auditLogRepository.save(auditLog)
 
         val filterDesc = buildString {
             if (year != null) append("Year $year")
@@ -484,7 +519,7 @@ class AdminService(
             if (regnos != null) append("${regnos.size} selected students")
         }
 
-        return "Deleted ${studentsToDelete.size} students ($filterDesc)"
+        return "Deleted $deletedCount students ($filterDesc)"
     }
 
     /**
@@ -835,7 +870,7 @@ class AdminService(
             }
         }
 
-        return "Admin access transferred successfully from ${currentHead.name ?: currentHeadId} to ${targetUser.name ?: targetUserId}. Both users have been logged out."
+        return "Admin access transferred successfully from ${currentHead.name.ifEmpty { currentHeadId }} to ${targetUser.name.ifEmpty { targetUserId }}. Both users have been logged out."
     }
 
     /**
