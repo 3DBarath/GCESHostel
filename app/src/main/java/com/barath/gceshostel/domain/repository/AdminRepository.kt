@@ -8,7 +8,8 @@ interface AdminRepository {
     suspend fun getMyStudents(
         scope: String? = null,
         filterDept: String? = null,
-        filterYear: Int? = null
+        filterYear: Int? = null,
+        forceRefresh: Boolean = false
     ): Result<ManagedStudentsResponse>
 
     suspend fun addSkeletonUser(regno: String): Result<String>

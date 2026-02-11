@@ -21,7 +21,10 @@ data class AnalyticsUiState(
     val performanceAnalytics: com.barath.common.dto.AdminAnalyticsDTO? = null,
     val selectedStartDate: java.time.LocalDate = java.time.LocalDate.now().minusDays(7),
     val selectedEndDate: java.time.LocalDate = java.time.LocalDate.now(),
-    val showDatePicker: DatePickerType? = null
+    val showDatePicker: DatePickerType? = null,
+    
+    // Pull-to-Refresh
+    val isRefreshing: Boolean = false
 )
 
 enum class DatePickerType { START, END }
@@ -52,6 +55,19 @@ class ReviewAnalyticsViewModel @Inject constructor(
                 .onFailure { e ->
                     _uiState.update { it.copy(isLoading = false, error = e.message) }
                 }
+        }
+    }
+    
+    /**
+     * Pull-to-refresh: Reloads both food analytics and performance analytics
+     */
+    fun refresh() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isRefreshing = true) }
+            // Reload both analytics
+            fetchAnalytics()
+            loadPerformanceAnalytics()
+            _uiState.update { it.copy(isRefreshing = false) }
         }
     }
     

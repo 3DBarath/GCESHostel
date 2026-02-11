@@ -13,12 +13,12 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-class SessionManager @Inject constructor(private val dataStore: DataStore<Preferences>) {
+class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) {
 
     private val IS_LOGGED = booleanPreferencesKey("islogged")
     private val USER_DATA = stringPreferencesKey("user_data")
     private val JWT_TOKEN = stringPreferencesKey("jwt_token")
-    private val json = Json {
+    val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
         classDiscriminator = "type"
@@ -33,6 +33,27 @@ class SessionManager @Inject constructor(private val dataStore: DataStore<Prefer
     suspend fun getToken(): String? {
         val prefs = dataStore.data.firstOrNull() ?: return null
         return prefs[JWT_TOKEN]
+    }
+    
+    // Refresh Token Storage
+    private val REFRESH_TOKEN = stringPreferencesKey("refresh_token")
+    
+    suspend fun saveRefreshToken(token: String) {
+        dataStore.edit {
+            it[REFRESH_TOKEN] = token
+        }
+    }
+    
+    suspend fun getRefreshToken(): String? {
+        val prefs = dataStore.data.firstOrNull() ?: return null
+        return prefs[REFRESH_TOKEN]
+    }
+    
+    suspend fun clearTokens() {
+        dataStore.edit {
+            it.remove(JWT_TOKEN)
+            it.remove(REFRESH_TOKEN)
+        }
     }
 
     private val ONBOARDING_TOKEN = stringPreferencesKey("onboarding_token")
@@ -237,6 +258,81 @@ class SessionManager @Inject constructor(private val dataStore: DataStore<Prefer
             }
         }
     }
+
+    // ================== Generic Cache Utilities with TTL ==================
+
+    /**
+     * Save any serializable data to cache with TTL (Time-To-Live)
+     * @param key Cache key
+     * @param data Data to cache (must be serializable)
+     * @param ttlMinutes Cache lifetime in minutes (default: 60)
+     */
+    suspend inline fun <reified T> saveCache(key: String, data: T, ttlMinutes: Int = 60) {
+        try {
+            val jsonString = json.encodeToString(data)
+            val expiresAt = System.currentTimeMillis() + (ttlMinutes * 60 * 1000)
+
+            dataStore.edit { prefs ->
+                prefs[stringPreferencesKey("cache_$key")] = jsonString
+                prefs[longPreferencesKey("cache_ttl_$key")] = expiresAt
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+
+    /**
+     * Retrieve cached data if valid (not expired)
+     * @return Flow of cached data or null if expired/missing
+     */
+    inline fun <reified T> getCache(key: String): Flow<T?> = dataStore.data.map { prefs ->
+        try {
+            val jsonString = prefs[stringPreferencesKey("cache_$key")] ?: return@map null
+            val expiresAt = prefs[longPreferencesKey("cache_ttl_$key")] ?: return@map null
+
+            if (System.currentTimeMillis() < expiresAt) {
+                json.decodeFromString<T>(jsonString)
+            } else {
+                null // Cache expired
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+            null
+        }
+    }
+
+    /**
+     * Check if cache is valid (exists and not expired)
+     */
+    suspend fun isCacheValid(key: String): Boolean {
+        val prefs = dataStore.data.firstOrNull() ?: return false
+        val expiresAt = prefs[longPreferencesKey("cache_ttl_$key")] ?: return false
+        return System.currentTimeMillis() < expiresAt
+    }
+
+    /**
+     * Invalidate (remove) a specific cache entry
+     */
+    suspend fun invalidateCache(key: String) {
+        dataStore.edit { prefs ->
+            prefs.remove(stringPreferencesKey("cache_$key"))
+            prefs.remove(longPreferencesKey("cache_ttl_$key"))
+        }
+    }
+
+    /**
+     * Invalidate multiple cache entries at once
+     */
+    suspend fun invalidateCaches(vararg keys: String) {
+        dataStore.edit { prefs ->
+            keys.forEach { key ->
+                prefs.remove(stringPreferencesKey("cache_$key"))
+                prefs.remove(longPreferencesKey("cache_ttl_$key"))
+            }
+        }
+    }
+
+    // ================== End Generic Cache Utilities ==================
 
     suspend fun logout() {
         dataStore.edit { it.clear() }

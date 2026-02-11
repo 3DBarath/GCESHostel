@@ -12,7 +12,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
 import com.barath.gceshostel.data.cloud.RateLimitManager
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
 import javax.inject.Inject
 
@@ -38,7 +40,7 @@ fun RateLimitIndicator(
         while (countdown > 0) {
             delay(1000)
             countdown--
-            if (countdown == 0) {
+            if (countdown.toInt() == 0) {
                 rateLimitManager.clearBan()
             }
         }
@@ -141,7 +143,7 @@ private fun formatCountdown(seconds: Long): String {
 /**
  * Simple ViewModel to inject RateLimitManager
  */
-@androidx.lifecycle.ViewModel
+@HiltViewModel
 class RateLimitViewModel @Inject constructor(
     val rateLimitManager: RateLimitManager
-) : androidx.lifecycle.ViewModel()
+) : ViewModel()

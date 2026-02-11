@@ -22,7 +22,8 @@ class LoginController(
     private val sessionRepository: SessionRepository,
     private val passwordEncoder: PasswordEncoder,
     private val jwtUtils: com.barath.gceshostelserver.security.JwtUtils,
-    private val fcmService: FCMService
+    private val fcmService: FCMService,
+    private val refreshTokenRepository: com.barath.gceshostelserver.repository.RefreshTokenRepository
 ) {
 
     @PostMapping("/login")
@@ -92,11 +93,27 @@ class LoginController(
                         sessionId = savedSession.sessionId
                     )
 
+                    // Generate refresh token
+                    val refreshToken = java.util.UUID.randomUUID().toString()
+                    val refreshTokenEntity = com.barath.gceshostelserver.entity.RefreshTokenEntity(
+                        token = refreshToken,
+                        userId = userEntity.id,
+                        expiresAt = java.time.LocalDateTime.now().plusDays(7)
+                    )
+                    refreshTokenRepository.save(refreshTokenEntity)
+
                     // Update session with token
                     savedSession.accessToken = token
                     sessionRepository.save(savedSession)
 
-                    return ResponseEntity.ok(AuthResponse(success = true, user = userEntity.toDomain(), token = token))
+                    return ResponseEntity.ok(
+                        AuthResponse(
+                            success = true,
+                            user = userEntity.toDomain(),
+                            token = token,
+                            refreshToken = refreshToken
+                        )
+                    )
                 } else {
                     return ResponseEntity.ok(AuthResponse(message = "Incorrect Password"))
                 }

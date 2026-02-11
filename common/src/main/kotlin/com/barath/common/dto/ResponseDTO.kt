@@ -15,7 +15,8 @@ data class AuthResponse(
     val success: Boolean = false,
     val message: String? = null,
     val user: User? = null,
-    val token: String? = null // JWT Token
+    val token: String? = null,
+    val refreshToken: String? = null
 )
 
 

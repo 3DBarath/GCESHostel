@@ -51,7 +51,10 @@ data class ManageUsersUiState(
     
     // Student Details for Edit Screen
     val selectedStudent: com.barath.common.dto.StudentDetailsDTO? = null,
-    val studentDetailsLoading: Boolean = false
+    val studentDetailsLoading: Boolean = false,
+    
+    // Pull-to-Refresh
+    val isRefreshing: Boolean = false
 )
 
 @HiltViewModel
@@ -120,6 +123,21 @@ class ManageUsersViewModel @Inject constructor(
             }
         }
     }
+    
+    /**
+     * Pull-to-refresh: Forces fresh data from API
+     */
+    fun refresh() {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isRefreshing = true)
+            loadStudents(
+                filterDept = _uiState.value.filterDept,
+                filterYear = _uiState.value.filterYear,
+                forceRefresh = true
+            )
+            _uiState.value = _uiState.value.copy(isRefreshing = false)
+        }
+    }
 
     // Helper data class for combine
     private data class FilterParams(
@@ -157,7 +175,7 @@ class ManageUsersViewModel @Inject constructor(
         }
     }
 
-    fun loadStudents(filterDept: String? = null, filterYear: Int? = null) {
+    fun loadStudents(filterDept: String? = null, filterYear: Int? = null, forceRefresh: Boolean = false) {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(
                 isLoading = true,
@@ -168,7 +186,7 @@ class ManageUsersViewModel @Inject constructor(
 
             val scopeStr = if (_uiState.value.viewScope == ViewScope.GLOBAL) "global" else "class"
 
-            adminRepository.getMyStudents(scopeStr, filterDept, filterYear).fold(
+            adminRepository.getMyStudents(scopeStr, filterDept, filterYear, forceRefresh).fold(
                 onSuccess = { response ->
                     _rawStudents.value = response.students // Update source
 

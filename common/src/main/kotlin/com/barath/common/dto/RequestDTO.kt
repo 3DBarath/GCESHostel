@@ -7,7 +7,7 @@ data class LoginRequest(
     val id: String,
     val password: String,
     val fcmToken: String? = null,
-    val deviceId: String? = null  // Unique device identifier
+    val deviceId: String? = null
 )
 
 @Serializable
@@ -41,4 +41,9 @@ data class BundleAddRequest(
     val dept: String,
     val year: Int,
     val gender: String
+)
+
+@Serializable
+data class RefreshTokenRequest(
+    val refreshToken: String
 )

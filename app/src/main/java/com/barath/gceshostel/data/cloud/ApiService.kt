@@ -9,6 +9,12 @@ interface ApiService {
     suspend fun login(
         @Body request: LoginRequest
     ): AuthResponse
+    
+    @POST("/api/auth/refresh")
+    suspend fun refreshToken(@Body request: RefreshTokenRequest): AuthResponse
+    
+    @POST("/api/auth/logout")
+    suspend fun logout(): AuthResponse
 
     @POST("api/auth/onboarding/complete")
     suspend fun completeOnboarding(

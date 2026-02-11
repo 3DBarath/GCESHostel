@@ -44,7 +44,10 @@ data class MyStatusUiState(
     
     // General
     val error: String? = null,
-    val user: User? = null
+    val user: User? = null,
+    
+    // Pull-to-Refresh
+    val isRefreshing: Boolean = false
 )
 
 @HiltViewModel
@@ -178,6 +181,15 @@ class MyStatusViewModel @Inject constructor(
                 .onFailure { _error.value = it.message }
 
             _planLoading.value = false
+        }
+    }
+    
+    /**
+     * Pull-to-refresh: Reloads student's daily status and weekly plan
+     */
+    fun refresh() {
+        viewModelScope.launch {
+            refreshData() // This already exists, reuse it
         }
     }
 

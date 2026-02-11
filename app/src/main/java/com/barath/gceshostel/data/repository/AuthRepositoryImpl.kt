@@ -24,6 +24,13 @@ class AuthRepositoryImpl(
             val response = apiService.login(request = request)
 
             if (response.success) {
+                // Save both access and refresh tokens
+                if (response.token != null) {
+                    sessionManager.saveToken(response.token!!)
+                }
+                if (response.refreshToken != null) {
+                    sessionManager.saveRefreshToken(response.refreshToken!!)
+                }
                 Pair(response.user!!, response.token)
             } else if (response.message == "ONBOARDING_REQUIRED") {
                 val tempToken = response.token // Extract the temp token from response
@@ -81,6 +88,34 @@ class AuthRepositoryImpl(
             if (!response.success) {
                 throw Exception(response.message ?: "Failed to sync token")
             }
+        }
+    }
+    
+    override suspend fun refreshAccessToken(refreshToken: String): Result<com.barath.common.dto.AuthResponse> {
+        return com.barath.gceshostel.data.cloud.safeApiCall {
+            val request = com.barath.common.dto.RefreshTokenRequest(refreshToken)
+            val response = apiService.refreshToken(request)
+            
+            if (response.success) {
+                // Save new tokens
+                if (response.token != null) {
+                    sessionManager.saveToken(response.token!!)
+                }
+                if (response.refreshToken != null) {
+                    sessionManager.saveRefreshToken(response.refreshToken!!)
+                }
+                response
+            } else {
+                throw Exception(response.message ?: "Token refresh failed")
+            }
+        }
+    }
+    
+    override suspend fun logout(): Result<Unit> {
+        return com.barath.gceshostel.data.cloud.safeApiCall {
+            apiService.logout()
+            sessionManager.clearTokens()
+            sessionManager.logout()
         }
     }
 }

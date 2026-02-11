@@ -80,6 +80,7 @@ fun ReviewAnalyticsRoute(
 
     ReviewAnalyticsScreen(
         uiState = uiState,
+        onRefresh = { viewModel.refresh() },
         onDateClick = { viewModel.showDatePicker(it) },
         onRange7Days = { viewModel.setRangeLast7Days() },
         onRange30Days = { viewModel.setRangeLast30Days() },
@@ -93,6 +94,7 @@ fun ReviewAnalyticsRoute(
 @Composable
 fun ReviewAnalyticsScreen(
     uiState: AnalyticsUiState,
+    onRefresh: () -> Unit = {},
     onDateClick: (DatePickerType) -> Unit = {},
     onRange7Days: () -> Unit = {},
     onRange30Days: () -> Unit = {},

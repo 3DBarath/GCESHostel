@@ -33,6 +33,7 @@ import com.barath.common.data.User
 import com.barath.gceshostel.NavGraph
 import com.barath.gceshostel.R
 import com.barath.gceshostel.Screen
+import com.barath.gceshostel.ui.components.RateLimitIndicator
 import com.barath.gceshostel.ui.viewmodel.MainViewModel
 
 val LocalInnerPadding = compositionLocalOf { PaddingValues(0.dp) }
@@ -85,6 +86,8 @@ fun MainApp(deepLinkDestination: String? = null) {
                     onNav = { navController.navigateSingleTopTo(it) })
             },
         ) { innerPadding ->
+            RateLimitIndicator()
+
             CompositionLocalProvider(
                 LocalInnerPadding provides innerPadding,
                 LocalOnBack provides onBack

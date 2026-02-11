@@ -46,14 +46,38 @@ class SecurityConfig(
                 )
                     .permitAll()
 
-                // 2. ADMIN ONLY
+                // 2. HEAD ONLY - Privileged operations
+                auth.requestMatchers(
+                    "/api/admin/add",
+                    "/api/admin/add-single",
+                    "/api/admin/add-bundle",
+                    "/api/admin/students/promote-cascade",
+                    "/api/admin/transfer-access",
+                    "/api/notifications/broadcast"
+                ).hasAuthority("HEAD")
+                
+                // 3. HEAD ONLY - Menu editing (POST only)
+                auth.requestMatchers(org.springframework.http.HttpMethod.POST, "/api/menu/weekly")
+                    .hasAuthority("HEAD")
+
+                // 4. HEAD or HEAD_DEPT - Analytics and monitoring
+                auth.requestMatchers(
+                    "/api/notifications/send",
+                    "/api/get_attendance",
+                    "/api/reviews/analytics/admin",
+                    "/api/get_token_subscribers",
+                    "/api/get_token_by_year_dept"
+                ).hasAnyAuthority("HEAD", "HEAD_DEPT")
+
+                // 5. AUTHENTICATED USERS - Profile completion
                 // Exception: Allow authenticated users to complete their profile
                 auth.requestMatchers("/api/admin/manage/complete-profile", "/api/admin/manage/profile-status/**")
                     .authenticated()
 
+                // 6. HEAD or HEAD_DEPT - All other admin endpoints
                 auth.requestMatchers("/api/admin/**").hasAnyAuthority("HEAD", "HEAD_DEPT")
 
-                // 3. AUTHENTICATED USERS
+                // 7. AUTHENTICATED USERS - All other endpoints
                 auth.anyRequest().authenticated()
             }
             .addFilterBefore(
