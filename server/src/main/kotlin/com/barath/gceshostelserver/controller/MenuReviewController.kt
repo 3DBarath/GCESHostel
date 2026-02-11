@@ -21,6 +21,12 @@ class MenuReviewController(
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
     }
 
+    @DeleteMapping("/{id}")
+    fun deleteReview(@PathVariable id: Long): ResponseEntity<ApiResponse<String>> {
+        service.deleteReview(id)
+        return ResponseEntity.ok(ApiResponse(success = true, message = "Review deleted successfully", data = null))
+    }
+
     @GetMapping("/stats")
     fun getStats(
         @RequestParam("date") date: String,

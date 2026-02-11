@@ -41,11 +41,11 @@ class MenuRepositoryImpl @Inject constructor(
                     sessionManager.saveWeeklyMenu(response.data!!)
                     response.data!!
                 } else {
-                     if (!cachedMenu.isNullOrEmpty()) {
+                    if (!cachedMenu.isNullOrEmpty()) {
                         cachedMenu
-                     } else {
+                    } else {
                         throw Exception(response.message ?: "Failed to fetch menu")
-                     }
+                    }
                 }
             }
         }
@@ -82,5 +82,9 @@ class MenuRepositoryImpl @Inject constructor(
                 throw Exception(response.message ?: "Failed to fetch menu")
             }
         }
+    }
+
+    override fun clearCache() {
+        // No in-memory cache to clear; relies on SessionManager
     }
 }

@@ -16,9 +16,13 @@ class FCMService(
 
     /**
      * Updates the FCM token for a user.
+     * Uses pessimistic locking to prevent race conditions during concurrent logins.
      */
+    @Transactional
     fun updateFcmToken(userId: String, token: String) {
-        val user = userRepository.getOrThrow(userId, "User")
+        val user = userRepository.findByIdForUpdate(userId).orElseThrow {
+             RuntimeException("User not found: $userId")
+        }
         user.fcmToken = token
         userRepository.save(user)
         logger.info("Updated FCM token for user: $userId")

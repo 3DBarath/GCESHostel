@@ -11,4 +11,5 @@ interface MenuRepository {
     suspend fun getTodayMenu(): Result<List<MenuResponse>>
     suspend fun getTomorrowMenu(): Result<List<MenuResponse>>
     suspend fun getMenuForDate(date: String): Result<List<MenuResponse>>
+    fun clearCache()
 }

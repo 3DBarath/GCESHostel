@@ -10,6 +10,10 @@ import org.springframework.stereotype.Repository
 @Repository
 interface UserRepository : JpaRepository<UserEntity, String> {
 
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT u FROM UserEntity u WHERE u.id = :id")
+    fun findByIdForUpdate(@Param("id") id: String): java.util.Optional<UserEntity>
+
     @Query("SELECT s FROM StudentEntity s")
     fun findAllStudents(): List<StudentEntity>
 

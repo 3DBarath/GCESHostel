@@ -320,4 +320,10 @@ class AdminRepositoryImpl @Inject constructor(
         // Alternatively, clear all cache keys starting with "students_"
         // but DataStore doesn't support prefix deletion easily
     }
+
+    override fun clearCache() {
+        // In-memory cache clearing if any, or trigger explicit removal
+        // For AdminRepository, mostly handled by SessionManager.clear() BUT
+        // we can enforce invalidation just in case.
+    }
 }

@@ -12,6 +12,10 @@ import java.util.*
 interface StudentDailyStatusRepository : JpaRepository<StudentDailyStatusEntity, String> {
     fun findByStudent(student: StudentEntity): Optional<StudentDailyStatusEntity>
 
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT s FROM StudentDailyStatusEntity s WHERE s.student.id = :studentId")
+    fun findByStudentIdForUpdate(@org.springframework.data.repository.query.Param("studentId") studentId: String): Optional<StudentDailyStatusEntity>
+
     @Query("SELECT COUNT(s) FROM StudentDailyStatusEntity s WHERE s.next_day_bf = true")
     fun countNextDayBreakfast(): Int
 

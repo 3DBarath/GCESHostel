@@ -29,16 +29,27 @@ class MenuReviewService(
             throw IllegalArgumentException("You have already reviewed this meal.")
         }
 
+        // Sanitize comment to prevent XSS
+        val sanitizedComment = request.comment?.replace(Regex("<[^>]*>"), "")?.trim() // Basic HTML stripping
+
         val entity = MenuReviewEntity(
             studentId = request.studentId,
             mealTime = type,
             reviewDate = date,
             rating = request.rating,
-            comment = request.comment
+            comment = if (sanitizedComment.isNullOrBlank()) null else sanitizedComment
         )
 
         repository.save(entity)
         return "Review submitted successfully"
+    }
+
+    @Transactional
+    fun deleteReview(reviewId: Long) {
+        if (!repository.existsById(reviewId)) {
+            throw IllegalArgumentException("Review not found")
+        }
+        repository.deleteById(reviewId)
     }
 
     fun getStats(date: LocalDate, mealTime: String): ReviewSummary {

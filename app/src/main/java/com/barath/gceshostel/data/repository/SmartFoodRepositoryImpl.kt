@@ -83,4 +83,9 @@ class SmartFoodRepositoryImpl @Inject constructor(
             response
         }
     }
+
+    override fun clearCache() {
+        cachedNextDayStatus = null
+        cachedTomorrowStats = null
+    }
 }

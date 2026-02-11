@@ -82,6 +82,7 @@ dependencies {
     implementation(libs.extended.icon)
     implementation(libs.retrofit)
     implementation(libs.okhttp)
+    implementation(libs.logging.interceptor)
     implementation(libs.retrofit.serializer)
     implementation("androidx.graphics:graphics-shapes:1.1.0")
     implementation(platform("com.google.firebase:firebase-bom:34.8.0"))

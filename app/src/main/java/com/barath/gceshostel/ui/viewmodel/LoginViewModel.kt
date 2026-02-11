@@ -3,6 +3,9 @@ package com.barath.gceshostel.ui.viewmodel
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.viewModelScope
 import com.barath.gceshostel.data.usecase.LoginUseCase
+import com.barath.gceshostel.domain.repository.AdminRepository
+import com.barath.gceshostel.domain.repository.MenuRepository
+import com.barath.gceshostel.domain.repository.SmartFoodRepository
 import com.barath.gceshostel.ui.common.BaseViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,7 +33,10 @@ sealed class LoginResult {
 @HiltViewModel
 class LoginViewModel @Inject constructor(
     private val loginUseCase: LoginUseCase,
-    private val sessionManager: com.barath.gceshostel.data.local.SessionManager
+    private val sessionManager: com.barath.gceshostel.data.local.SessionManager,
+    private val smartFoodRepository: SmartFoodRepository,
+    private val menuRepository: MenuRepository,
+    private val adminRepository: AdminRepository
 ) : BaseViewModel<LoginResult>() {
 
     // Form state separate from UiState (form inputs don't need loading/error states)
@@ -87,6 +93,11 @@ class LoginViewModel @Inject constructor(
 
                 when (result) {
                     is com.barath.gceshostel.data.usecase.LoginUseCaseResult.Success -> {
+                        // Ensure all caches are clear before entering app
+                        smartFoodRepository.clearCache()
+                        menuRepository.clearCache()
+                        adminRepository.clearCache()
+
                         showToast("Login Successful")
                         com.barath.gceshostel.utils.NotificationHelper.subscribeToTopic("announcements_all")
                         setState(com.barath.gceshostel.ui.common.UiState.Success(LoginResult.Success))

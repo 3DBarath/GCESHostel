@@ -71,4 +71,5 @@ interface AdminRepository {
     ): Result<String>
     suspend fun getAdminLogs(studentId: String): Result<List<com.barath.common.dto.AdminLogEntryDTO>>
     suspend fun clearAdminLog(logId: Long): Result<String>
+    fun clearCache()
 }

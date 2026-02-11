@@ -24,7 +24,7 @@ abstract class UserEntity(
     @Column(name = "fcm_token", length = 512)
     var fcmToken: String? = null,
 
-    @jakarta.persistence.Version
+    @Version
     @Column(name = "version")
     var version: Long? = null,
 
