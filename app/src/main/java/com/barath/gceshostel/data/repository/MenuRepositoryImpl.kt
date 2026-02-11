@@ -15,85 +15,72 @@ class MenuRepositoryImpl @Inject constructor(
 ) : MenuRepository {
 
     override suspend fun updateWeeklyMenu(request: WeeklyMenuUpdateRequest): Result<MessageResponse> {
-        return try {
+        return com.barath.gceshostel.data.cloud.safeApiCall {
             val response = apiService.updateWeeklyMenu(request)
             if (response.success) {
-                Result.success(MessageResponse(response.message ?: "Success", true))
+                MessageResponse(response.message ?: "Success", true)
             } else {
-                Result.failure(Exception(response.message ?: "Unknown Error"))
+                throw Exception(response.message ?: "Unknown Error")
             }
-        } catch (e: Exception) {
-            Result.failure(e)
         }
     }
 
     override suspend fun getWeeklyMenu(): Result<List<WeeklyMenuDto>> {
-        return try {
+        // Complex logic with cache: safeApiCall normally wraps single call.
+        // But we can wrap the whole logic or just the network part.
+        // If we wrap whole logic, we catch exceptions from DB too, which is good.
+        return com.barath.gceshostel.data.cloud.safeApiCall {
             val needsUpdate = sessionManager.isMenuUpdateNeeded().firstOrNull() ?: true
             val cachedMenu = sessionManager.getWeeklyMenu().firstOrNull()
 
             if (!needsUpdate && !cachedMenu.isNullOrEmpty()) {
-                return Result.success(cachedMenu)
-            }
-
-            val response = apiService.getWeeklyMenu()
-            if (response.success && response.data != null) {
-                sessionManager.saveWeeklyMenu(response.data!!)
-
-                Result.success(response.data!!)
+                cachedMenu
             } else {
-                if (!cachedMenu.isNullOrEmpty()) {
-                    Result.success(cachedMenu)
+                val response = apiService.getWeeklyMenu()
+                if (response.success && response.data != null) {
+                    sessionManager.saveWeeklyMenu(response.data!!)
+                    response.data!!
                 } else {
-                    Result.failure(Exception(response.message ?: "Failed to fetch menu"))
+                     if (!cachedMenu.isNullOrEmpty()) {
+                        cachedMenu
+                     } else {
+                        throw Exception(response.message ?: "Failed to fetch menu")
+                     }
                 }
-            }
-        } catch (e: Exception) {
-            val cachedMenu = sessionManager.getWeeklyMenu().firstOrNull()
-            if (!cachedMenu.isNullOrEmpty()) {
-                Result.success(cachedMenu)
-            } else {
-                Result.failure(e)
             }
         }
     }
 
     override suspend fun getTodayMenu(): Result<List<MenuResponse>> {
-        return try {
+        return com.barath.gceshostel.data.cloud.safeApiCall {
             val response = apiService.getTodayMenu()
             if (response.success && response.data != null) {
-                Result.success(response.data!!)
+                response.data!!
             } else {
-                Result.failure(Exception(response.message ?: "Failed to fetch menu"))
+                throw Exception(response.message ?: "Failed to fetch menu")
             }
-        } catch (e: Exception) {
-            Result.failure(e)
         }
     }
 
     override suspend fun getTomorrowMenu(): Result<List<MenuResponse>> {
-        return try {
+        return com.barath.gceshostel.data.cloud.safeApiCall {
             val response = apiService.getTomorrowMenu()
             if (response.success && response.data != null) {
-                Result.success(response.data!!)
+                response.data!!
             } else {
-                Result.failure(Exception(response.message ?: "Failed to fetch menu"))
+                throw Exception(response.message ?: "Failed to fetch menu")
             }
-        } catch (e: Exception) {
-            Result.failure(e)
         }
     }
 
     override suspend fun getMenuForDate(date: String): Result<List<MenuResponse>> {
-        return try {
+        return com.barath.gceshostel.data.cloud.safeApiCall {
             val response = apiService.getMenuForDate(date)
             if (response.success && response.data != null) {
-                Result.success(response.data!!)
+                response.data!!
             } else {
-                Result.failure(Exception(response.message ?: "Failed to fetch menu"))
+                throw Exception(response.message ?: "Failed to fetch menu")
             }
-        } catch (e: Exception) {
-            Result.failure(e)
         }
     }
 }

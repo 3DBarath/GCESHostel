@@ -36,10 +36,19 @@ class RateLimitInterceptor(
         
         // Layer 1: Blacklist check (fastest - O(1))
         if (securityService.isIpBlocked(clientIp)) {
-            logger.warn("Blocked request from banned IP: $clientIp to $requestUri")
+            val remainingSeconds = securityService.getBanRemainingSeconds(clientIp)
+            logger.warn("Blocked request from banned IP: $clientIp to $requestUri. Remaining: ${remainingSeconds}s")
+            
+            response.addHeader("Retry-After", remainingSeconds.toString())
+            response.addHeader("X-Rate-Limit-Retry-After-Seconds", remainingSeconds.toString())
+            
             response.sendError(
-                HttpStatus.FORBIDDEN.value(),
-                "Access Denied: Your IP is temporarily banned due to suspicious activity."
+                429, // Treat ban as 429 Too Many Requests for better client handling, or 403? 
+                     // 429 is better for "Retry-After". 403 is "Forbidden".
+                     // User standard is often 429 for rate limit bans.
+                     // But strictly, 403 is "Banned". 
+                     // Let's use 429 to trigger the "Too Many Requests" logic in frontend which will show timer.
+                "You are temporarily banned. Please try again in ${formatDuration(remainingSeconds)}."
             )
             return false
         }
@@ -60,14 +69,23 @@ class RateLimitInterceptor(
             securityService.recordViolation(clientIp, endpointType)
             
             val waitForRefill = probe.nanosToWaitForRefill / 1_000_000_000
+            response.addHeader("Retry-After", waitForRefill.toString())
             response.addHeader("X-Rate-Limit-Retry-After-Seconds", waitForRefill.toString())
             
             logger.warn("Rate limit exceeded for IP: $clientIp on ${endpointType.name} endpoint ($requestUri)")
             response.sendError(
                 HttpStatus.TOO_MANY_REQUESTS.value(),
-                "Rate limit exceeded. Please retry after $waitForRefill seconds."
+                "Rate limit exceeded. Please retry after ${waitForRefill}s."
             )
             return false
+        }
+    }
+
+    private fun formatDuration(seconds: Long): String {
+        return when {
+            seconds < 60 -> "$seconds seconds"
+            seconds < 3600 -> "${seconds / 60} minutes"
+            else -> "${seconds / 3600} hours"
         }
     }
     

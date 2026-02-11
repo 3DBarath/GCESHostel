@@ -6,6 +6,8 @@ import com.barath.gceshostel.BuildConfig
 import com.barath.gceshostel.data.api.AdminApi
 import com.barath.gceshostel.data.cloud.ApiService
 import com.barath.gceshostel.data.cloud.AuthInterceptor
+import com.barath.gceshostel.data.cloud.RateLimitHeaderInterceptor
+import com.barath.gceshostel.data.cloud.RateLimitManager
 import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
 import dagger.Module
 import dagger.Provides
@@ -28,14 +30,18 @@ object NetworkModule {
 
     @Singleton
     @Provides
+    fun provideRateLimitManager(): RateLimitManager {
+        return RateLimitManager()
+    }
+
+    @Singleton
+    @Provides
     fun provideRetrofit(
         authInterceptor: AuthInterceptor,
+        rateLimitInterceptor: RateLimitHeaderInterceptor,
         @BaseUrl baseUrl: String
     ): Retrofit {
-//        val baseUrl = "http://10.0.2.2:8080/"
-//        val baseUrl = "http://10.183.37.14:8080/"
-//        val baseUrl = "http://127.0.0.1:8080/"
-//        val baseUrl = "https://gcesjar.onrender.com/"
+
         val contentType = "application/json".toMediaType()
         val json = Json {
             ignoreUnknownKeys = true
@@ -44,6 +50,7 @@ object NetworkModule {
 
         val client = okhttp3.OkHttpClient.Builder()
             .addInterceptor(authInterceptor)
+            .addInterceptor(rateLimitInterceptor) // Add rate limit header interceptor
             .connectTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
             .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
             .writeTimeout(30, java.util.concurrent.TimeUnit.SECONDS)

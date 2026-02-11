@@ -16,19 +16,15 @@ class AdminRepositoryImpl @Inject constructor(
 ) : AdminRepository {
 
     override suspend fun updateUserRole(targetUserId: String, newRole: AdminLevel): Result<Unit> {
-        return try {
-            val token = sessionManager.getToken() ?: return Result.failure(Exception("No token found"))
+        return com.barath.gceshostel.data.cloud.safeApiCall {
+            val token = sessionManager.getToken() ?: throw Exception("No token found")
             val request = RoleUpdateRequest(targetUserId, newRole)
             val response = apiService.updateRole("Bearer $token", request)
-
-            if (response.success) {
-                Result.success(Unit)
-            } else {
-                Result.failure(Exception(response.message ?: "Failed to update role"))
+            if (!response.success) {
+                throw Exception(response.message ?: "Failed to update role")
             }
-        } catch (e: Exception) {
-            Result.failure(e)
         }
+
     }
 
     override suspend fun getMyStudents(
@@ -36,29 +32,24 @@ class AdminRepositoryImpl @Inject constructor(
         filterDept: String?,
         filterYear: Int?
     ): Result<com.barath.common.dto.ManagedStudentsResponse> {
-        return try {
+        return com.barath.gceshostel.data.cloud.safeApiCall {
             val response = apiService.getMyStudents(scope, filterDept, filterYear)
             if (response.success && response.data != null) {
-                Result.success(response.data!!)
+                response.data!!
             } else {
-                Result.failure(Exception(response.message ?: "Failed to fetch students"))
+                throw Exception(response.message ?: "Failed to fetch students")
             }
-        } catch (e: Exception) {
-            Result.failure(e)
         }
+
     }
 
     override suspend fun addSkeletonUser(regno: String): Result<String> {
-        return try {
+        return com.barath.gceshostel.data.cloud.safeApiMessage {
             val request = com.barath.common.dto.AddSkeletonUserRequest(regno)
-            val response = apiService.addSkeletonUser(request)
-            if (response.success) Result.success(
-                response.message ?: "Success"
-            ) else Result.failure(Exception(response.message))
-        } catch (e: Exception) {
-            Result.failure(e)
+            apiService.addSkeletonUser(request)
         }
     }
+
 
     override suspend fun addSingleStudent(
         regno: String,
@@ -67,16 +58,12 @@ class AdminRepositoryImpl @Inject constructor(
         year: Int,
         gender: String
     ): Result<String> {
-        return try {
+        return com.barath.gceshostel.data.cloud.safeApiMessage {
             val request = com.barath.common.dto.AddSingleStudentRequest(regno, name, dept, year, gender)
-            val response = apiService.addSingleStudent(request)
-            if (response.success) Result.success(
-                response.message ?: "Success"
-            ) else Result.failure(Exception(response.message))
-        } catch (e: Exception) {
-            Result.failure(e)
+            apiService.addSingleStudent(request)
         }
     }
+
 
     override suspend fun addBundleUser(
         startRegNo: String,
@@ -85,62 +72,41 @@ class AdminRepositoryImpl @Inject constructor(
         year: Int,
         gender: String
     ): Result<String> {
-        return try {
+        return com.barath.gceshostel.data.cloud.safeApiMessage {
             val request = com.barath.common.dto.BundleAddRequest("IGNORED", startRegNo, endRegNo, dept, year, gender)
-            val response = apiService.addBundleUser(request)
-            if (response.success) Result.success(
-                response.message ?: "Success"
-            ) else Result.failure(Exception(response.message))
-        } catch (e: Exception) {
-            Result.failure(e)
+            apiService.addBundleUser(request)
         }
     }
 
+
     override suspend fun removeStudent(regno: String): Result<String> {
-        return try {
-            val response = apiService.removeStudent(regno)
-            if (response.success) Result.success(
-                response.message ?: "Success"
-            ) else Result.failure(Exception(response.message))
-        } catch (e: Exception) {
-            Result.failure(e)
+        return com.barath.gceshostel.data.cloud.safeApiMessage {
+            apiService.removeStudent(regno)
         }
     }
 
     override suspend fun promoteStudents(fromYear: Int, toYear: Int, dept: String?): Result<String> {
-        return try {
+        return com.barath.gceshostel.data.cloud.safeApiMessage {
             val request = com.barath.common.dto.PromoteYearRequest("IGNORED", fromYear, toYear, dept)
-            val response = apiService.promoteStudents(request)
-            if (response.success) Result.success(
-                response.message ?: "Success"
-            ) else Result.failure(Exception(response.message))
-        } catch (e: Exception) {
-            Result.failure(e)
+            apiService.promoteStudents(request)
         }
     }
 
     override suspend fun bulkDeleteStudents(year: Int?, dept: String?, regnos: List<String>?): Result<String> {
-        return try {
+        return com.barath.gceshostel.data.cloud.safeApiMessage {
             val request = com.barath.common.dto.BulkDeleteRequest("IGNORED", year, dept, regnos)
-            val response = apiService.bulkDeleteStudents(request)
-            if (response.success) Result.success(
-                response.message ?: "Success"
-            ) else Result.failure(Exception(response.message))
-        } catch (e: Exception) {
-            Result.failure(e)
+            apiService.bulkDeleteStudents(request)
         }
     }
 
     override suspend fun searchStudents(query: String): Result<com.barath.common.dto.ManagedStudentsResponse> {
-        return try {
+        return com.barath.gceshostel.data.cloud.safeApiCall {
             val response = apiService.searchStudents(query)
             if (response.success && response.data != null) {
-                Result.success(response.data!!)
+                response.data!!
             } else {
-                Result.failure(Exception(response.message ?: "Failed to search students"))
+                throw Exception(response.message ?: "Failed to search students")
             }
-        } catch (e: Exception) {
-            Result.failure(e)
         }
     }
 
@@ -150,96 +116,63 @@ class AdminRepositoryImpl @Inject constructor(
         newDept: String?,
         newGender: String?
     ): Result<String> {
-        return try {
+        return com.barath.gceshostel.data.cloud.safeApiMessage {
             val request = com.barath.common.dto.UpdateStudentRequest(targetId, newYear, newDept, newGender)
-            val response = apiService.updateStudentDetails(request)
-            if (response.success) Result.success(
-                response.message ?: "Success"
-            ) else Result.failure(Exception(response.message))
-        } catch (e: Exception) {
-            Result.failure(e)
+            apiService.updateStudentDetails(request)
         }
     }
 
     override suspend fun getStudentCounts(dept: String?): Result<StudentCountResponse> {
-        return try {
+        return com.barath.gceshostel.data.cloud.safeApiCall {
             val response = apiService.getStudentCounts(dept)
             if (response.success && response.data != null) {
-                Result.success(response.data!!)
+                response.data!!
             } else {
-                Result.failure(Exception(response.message ?: "Failed to fetch student counts"))
+                throw Exception(response.message ?: "Failed to fetch student counts")
             }
-        } catch (e: Exception) {
-            Result.failure(e)
         }
     }
 
     override suspend fun deleteFinalYearStudents(dept: String?, confirmation: String): Result<String> {
-        return try {
+        return com.barath.gceshostel.data.cloud.safeApiMessage {
             val request = DeleteFinalYearRequest("IGNORED", dept, confirmation)
-            val response = apiService.deleteFinalYearStudents(request)
-            if (response.success) Result.success(
-                response.message ?: "Success"
-            ) else Result.failure(Exception(response.message))
-        } catch (e: Exception) {
-            Result.failure(e)
+            apiService.deleteFinalYearStudents(request)
         }
     }
 
     override suspend fun promoteCascade(dept: String?, confirmation: String): Result<String> {
-        return try {
+        return com.barath.gceshostel.data.cloud.safeApiMessage {
             val request = CascadePromoteRequest("IGNORED", dept, confirmation)
-            val response = apiService.promoteCascade(request)
-            if (response.success) Result.success(
-                response.message ?: "Success"
-            ) else Result.failure(Exception(response.message))
-        } catch (e: Exception) {
-            Result.failure(e)
+            apiService.promoteCascade(request)
         }
     }
 
     override suspend fun completeProfile(userId: String, name: String): Result<String> {
-        return try {
+        return com.barath.gceshostel.data.cloud.safeApiMessage {
             val request = com.barath.common.dto.CompleteProfileRequest(userId = userId, name = name)
-            val response = apiService.completeProfile(request)
-            if (response.success) Result.success(response.message ?: "Profile completed") else Result.failure(
-                Exception(
-                    response.message
-                )
-            )
-        } catch (e: Exception) {
-            Result.failure(e)
+            apiService.completeProfile(request)
         }
     }
 
     override suspend fun getProfileStatus(userId: String): Result<Boolean> {
-        return try {
+        return com.barath.gceshostel.data.cloud.safeApiCall {
             val response = apiService.getProfileStatus(userId)
-            if (response.success && response.data != null) Result.success(response.data!!) else Result.failure(
-                Exception(
-                    response.message
-                )
-            )
-        } catch (e: Exception) {
-            Result.failure(e)
+            if (response.success && response.data != null) {
+                response.data!!
+            } else {
+                throw Exception(response.message)
+            }
         }
     }
 
     override suspend fun transferAdminAccess(targetUserId: String, confirmation: String): Result<String> {
-        return try {
+        return com.barath.gceshostel.data.cloud.safeApiMessage {
             val request = com.barath.common.dto.TransferAdminAccessRequest(
                 currentHeadId = "IGNORED",
                 targetUserId = targetUserId,
                 confirmation = confirmation
             )
-            val response = apiService.transferAdminAccess(request)
-            if (response.success) {
-                Result.success(response.message ?: "Transfer successful")
-            } else {
-                Result.failure(Exception(response.message))
-            }
-        } catch (e: Exception) {
-            Result.failure(e)
+            apiService.transferAdminAccess(request)
         }
     }
 
@@ -301,46 +234,30 @@ class AdminRepositoryImpl @Inject constructor(
         targetUserId: String,
         nextDayMeals: com.barath.common.dto.DailyStatusRequest
     ): Result<String> {
-        return try {
+        return com.barath.gceshostel.data.cloud.safeApiMessage {
             val request = com.barath.common.dto.AdminEditRequest(
                 targetUserId = targetUserId,
                 field = com.barath.common.dto.EditField.NEXT_DAY_MEALS,
                 nextDayMeals = nextDayMeals
             )
-            val response = apiService.updateStudentField(request)
-            if (response.success) {
-                Result.success(response.message ?: "Tomorrow's plan updated")
-            } else {
-                Result.failure(Exception(response.message))
-            }
-        } catch (e: Exception) {
-            Result.failure(e)
+            apiService.updateStudentField(request)
         }
     }
 
     override suspend fun getAdminLogs(studentId: String): Result<List<com.barath.common.dto.AdminLogEntryDTO>> {
-        return try {
+        return com.barath.gceshostel.data.cloud.safeApiCall {
             val response = apiService.getAdminLogs(studentId)
             if (response.success && response.data != null) {
-                Result.success(response.data!!)
+                response.data!!
             } else {
-                Result.failure(Exception(response.message ?: "Failed to fetch admin logs"))
+                throw Exception(response.message ?: "Failed to fetch admin logs")
             }
-        } catch (e: Exception) {
-            Result.failure(e)
         }
     }
 
     override suspend fun clearAdminLog(logId: Long): Result<String> {
-        return try {
-            val response = apiService.clearAdminLog(logId)
-            if (response.success) {
-                Result.success(response.message ?: "Log cleared")
-            } else {
-                Result.failure(Exception(response.message))
-            }
-        } catch (e: Exception) {
-            Result.failure(e)
+        return com.barath.gceshostel.data.cloud.safeApiMessage {
+            apiService.clearAdminLog(logId)
         }
     }
 }

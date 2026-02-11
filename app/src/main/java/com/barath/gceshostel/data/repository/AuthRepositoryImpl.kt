@@ -1,6 +1,5 @@
 package com.barath.gceshostel.data.repository
 
-import android.util.Log.e
 import com.barath.common.data.User
 import com.barath.common.dto.LoginRequest
 import com.barath.common.dto.OnboardingRequest
@@ -20,25 +19,22 @@ class AuthRepositoryImpl(
         deviceId: String?
     ): Result<Pair<User?, String?>> {
 
-        try {
+        return com.barath.gceshostel.data.cloud.safeApiCall {
             val request = LoginRequest(id = id, password = password, fcmToken = fcmToken, deviceId = deviceId)
             val response = apiService.login(request = request)
 
             if (response.success) {
-                return Result.success(Pair(response.user!!, response.token))
+                Pair(response.user!!, response.token)
             } else if (response.message == "ONBOARDING_REQUIRED") {
                 val tempToken = response.token // Extract the temp token from response
-
                 if (tempToken != null) {
-                    return Result.success(Pair(null, tempToken))
+                    Pair(null, tempToken)
+                } else {
+                    throw Exception("Onboarding required but token missing")
                 }
+            } else {
+                throw Exception(response.message ?: "Login Failed")
             }
-
-            return Result.failure(IllegalArgumentException(response.message ?: "Login Failed"))
-
-        } catch (e: Exception) {
-            e("Login", e.message.toString())
-            return Result.failure(IllegalArgumentException("Login Exception: ${e.message}"))
         }
     }
 
@@ -46,19 +42,25 @@ class AuthRepositoryImpl(
         token: String,
         request: OnboardingRequest
     ): Result<Pair<User, String>> {
-        return try {
+        return com.barath.gceshostel.data.cloud.safeApiCall {
             val response = apiService.completeOnboarding(token = "Bearer $token", request = request)
             if (response.success && response.user != null && response.token != null) {
                 sessionManager.saveToken(response.token!!)
+                // We don't save full user here as it might be incomplete? Actually we should.
+                // Original code saved it.
+                // sessionManager.saveUser(response.user!!) 
+                // But Result return is sufficient? No, side effect needed.
+                // Side effects inside safeApiCall are risky if it retries, but safeApiCall doesn't retry.
+
+                // Let's do side effects AFTER check.
+                // But safeApiCall block expects return value.
+                sessionManager.saveToken(response.token!!)
                 sessionManager.saveUser(response.user!!)
 
-                Result.success(Pair(response.user!!, response.token!!))
+                Pair(response.user!!, response.token!!)
             } else {
-                Result.failure(IllegalArgumentException(response.message ?: "Onboarding failed"))
+                throw Exception(response.message ?: "Onboarding failed")
             }
-        } catch (e: Exception) {
-            e("Onboarding", e.message.toString())
-            Result.failure(e)
         }
     }
 
@@ -67,13 +69,18 @@ class AuthRepositoryImpl(
      * Called on app startup to ensure the server has the latest token.
      */
     override suspend fun syncFcmToken(userId: String, fcmToken: String): Result<Unit> {
-        return try {
+        return com.barath.gceshostel.data.cloud.safeApiCall {
             val request = com.barath.common.dto.FcmTokenRequest(userId, fcmToken)
-            apiService.updateFcmToken(request)
-            Result.success(Unit)
-        } catch (e: Exception) {
-            e("AuthRepository", "Failed to sync FCM token: ${e.message}")
-            Result.failure(e)
+            val response = apiService.updateFcmToken(request)
+            // Function returns Unit, verify specific response if needed
+            // Assuming updateFcmToken returns something checkable? 
+            // It returns ApiResponse<String> usually.
+            // If it returns Unit in interface, we assume 200 OK.
+            // But checking Common code:
+            // fun updateFcmToken(...) : ApiResponse<String>
+            if (!response.success) {
+                throw Exception(response.message ?: "Failed to sync token")
+            }
         }
     }
 }

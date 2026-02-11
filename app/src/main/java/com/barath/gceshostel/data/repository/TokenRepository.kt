@@ -8,28 +8,26 @@ class TokenRepository @Inject constructor(
     private val apiService: ApiService
 ) {
     suspend fun getAvailableTokens(date: String): Result<List<TokenItemDTO>> {
-        return try {
+        return com.barath.gceshostel.data.cloud.safeApiCall {
             val response = apiService.getAvailableTokens(date)
             if (response.success && response.data != null) {
-                Result.success(response.data!!.tokens)
+                response.data!!.tokens
             } else {
-                Result.failure(Exception(response.message))
+                throw Exception(response.message)
             }
-        } catch (e: Exception) {
-            Result.failure(e)
         }
     }
 
+
     suspend fun getWeeklyTokens(): Result<List<TokenItemDTO>> {
-        return try {
+        return com.barath.gceshostel.data.cloud.safeApiCall {
             val response = apiService.getWeeklyTokens()
             if (response.success && response.data != null) {
-                Result.success(response.data!!.tokens)
+                response.data!!.tokens
             } else {
-                Result.failure(Exception(response.message))
+                throw Exception(response.message)
             }
-        } catch (e: Exception) {
-            Result.failure(e)
         }
     }
 }
+

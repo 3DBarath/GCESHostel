@@ -18,36 +18,40 @@ class SmartFoodRepositoryImpl @Inject constructor(
     private var cachedTomorrowStats: com.barath.common.dto.DailyMessStatsDto? = null
 
     override suspend fun updateWeeklyPlan(request: WeeklyDietPlanRequest): Result<String> {
-        return try {
+        return com.barath.gceshostel.data.cloud.safeApiCall {
             val response = apiService.updateWeeklyPlan(request)
             // Optimistic Update: Save to cache immediately if API call succeeds
             sessionManager.saveWeeklyPlan(request)
-            Result.success(response)
-        } catch (e: Exception) {
-            Result.failure(e)
+            response
         }
     }
 
     override suspend fun getWeeklyPlan(userId: String): Result<WeeklyDietPlanRequest> {
-        try {
-            // 1. Check Cache
+        // Complex logic: Check cache -> Network -> Save Cache -> Fallback Cache
+        // valid implementation is to try network (safeApiCall) and if it fails, check cache.
+        // OR check cache first.
+        // Original code: Check cache -> If null -> Network.
+        
+        // Let's preserve logic:
+        return com.barath.gceshostel.data.cloud.safeApiCall {
+             // 1. Check Cache
             val cached = sessionManager.getWeeklyPlan().firstOrNull()
             if (cached != null) {
-                return Result.success(cached)
-            }
-
-            // 2. Network Call
-            val response = apiService.getWeeklyPlan(userId)
-            // 3. Save to Cache
-            sessionManager.saveWeeklyPlan(response)
-            return Result.success(response)
-        } catch (e: Exception) {
-            // Fallback to cache on error
-            val cached = sessionManager.getWeeklyPlan().firstOrNull()
-            return if (cached != null) {
-                Result.success(cached)
+                cached
             } else {
-                Result.failure(e)
+                // 2. Network Call
+                val response = apiService.getWeeklyPlan(userId)
+                // 3. Save to Cache
+                sessionManager.saveWeeklyPlan(response)
+                response
+            }
+        }.recoverCatching { e ->
+             // Fallback to cache on error
+            val cached = sessionManager.getWeeklyPlan().firstOrNull()
+            if (cached != null) {
+                cached
+            } else {
+                throw e
             }
         }
     }
@@ -55,34 +59,28 @@ class SmartFoodRepositoryImpl @Inject constructor(
     override suspend fun getNextDayStatus(userId: String): Result<DailyStatusResponse> {
         if (cachedNextDayStatus != null) return Result.success(cachedNextDayStatus!!)
 
-        return try {
+        return com.barath.gceshostel.data.cloud.safeApiCall {
             val response = apiService.getNextDayStatus(userId)
             cachedNextDayStatus = response
-            Result.success(response)
-        } catch (e: Exception) {
-            Result.failure(e)
+            response
         }
     }
 
     override suspend fun updateNextDayStatus(request: DailyStatusRequest): Result<DailyStatusResponse> {
-        return try {
+        return com.barath.gceshostel.data.cloud.safeApiCall {
             val response = apiService.updateNextDayStatus(request)
             cachedNextDayStatus = response // Update cache with new status
-            Result.success(response)
-        } catch (e: Exception) {
-            Result.failure(e)
+            response
         }
     }
 
     override suspend fun getTomorrowStats(): Result<com.barath.common.dto.DailyMessStatsDto> {
         if (cachedTomorrowStats != null) return Result.success(cachedTomorrowStats!!)
 
-        return try {
+        return com.barath.gceshostel.data.cloud.safeApiCall {
             val response = apiService.getTomorrowStats()
             cachedTomorrowStats = response
-            Result.success(response)
-        } catch (e: Exception) {
-            Result.failure(e)
+            response
         }
     }
 }

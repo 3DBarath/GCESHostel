@@ -9,20 +9,19 @@ import javax.inject.Inject
 class ReviewAnalyticsRepositoryImpl @Inject constructor(
     private val apiService: ApiService
 ) : ReviewAnalyticsRepository {
-    
+
     override suspend fun getAdminAnalytics(startDate: String, endDate: String): Result<AdminAnalyticsDTO> {
-        return try {
+        return com.barath.gceshostel.data.cloud.safeApiCall {
             val response = apiService.getAdminAnalytics(
                 DateRangeRequest(startDate = startDate, endDate = endDate)
             )
-            
+
             if (response.success && response.data != null) {
-                Result.success(response.data!!)
+                response.data!!
             } else {
-                Result.failure(Exception(response.message ?: "Failed to fetch analytics"))
+                throw Exception(response.message ?: "Failed to fetch analytics")
             }
-        } catch (e: Exception) {
-            Result.failure(e)
         }
     }
 }
+

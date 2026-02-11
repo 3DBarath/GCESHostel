@@ -43,17 +43,36 @@ class SecurityService {
         .expireAfterWrite(10, TimeUnit.MINUTES)
         .build()
     
-    // IP Blacklist (Penalty Box)
-    // Auto-expires after configured duration (30min-1hr)
+    // IP Blacklist (Penalty Box) maps IP to Expiration Timestamp (Epoch MS)
+    // We set a long retention (24h) to ensure we can check the timestamp manually
+    // independent of variable ban durations.
     private val ipBlacklist: Cache<String, Long> = Caffeine.newBuilder()
-        .expireAfterWrite(1, TimeUnit.HOURS)
+        .expireAfterWrite(24, TimeUnit.HOURS)
+        .build()
+        
+    // Track Ban Levels per IP_Endpoint (Level 1, 2, 3...)
+    // Resets after 24 hours of good behavior
+    private val banLevelCache: Cache<String, Int> = Caffeine.newBuilder()
+        .expireAfterWrite(24, TimeUnit.HOURS)
         .build()
     
     /**
-     * Check if an IP is currently banned
+     * Check if an IP is currently banned.
+     * Returns true only if the ban expiration time is in the future.
      */
     fun isIpBlocked(ip: String): Boolean {
-        return ipBlacklist.getIfPresent(ip) != null
+        val expiresAt = ipBlacklist.getIfPresent(ip)
+        return expiresAt != null && expiresAt > System.currentTimeMillis()
+    }
+
+    /**
+     * Get the remaining ban duration in seconds.
+     * Returns 0 if not banned.
+     */
+    fun getBanRemainingSeconds(ip: String): Long {
+        val expiresAt = ipBlacklist.getIfPresent(ip) ?: return 0
+        val remaining = expiresAt - System.currentTimeMillis()
+        return if (remaining > 0) remaining / 1000 else 0
     }
     
     /**
@@ -64,9 +83,6 @@ class SecurityService {
         return bucketCache.computeIfAbsent(key) { createBucket(endpointType) }
     }
     
-    /**
-     * Record a rate limit violation and potentially ban the IP
-     */
     fun recordViolation(ip: String, endpointType: EndpointType) {
         val currentViolations = violationCounts.getIfPresent(ip) ?: 0
         val newCount = currentViolations + 1
@@ -78,7 +94,12 @@ class SecurityService {
         }
         
         if (newCount >= threshold) {
-            blockIp(ip, endpointType)
+            blockIpProgressively(ip, endpointType)
+            // Reset violation count after banning so they start fresh after ban expires?
+            // Or keep it? If we keep it, they get banned immediately again?
+            // Usually, we reset violations or let them expire. 
+            // Better to invalidate violations so they get a fresh "threshold" chances after ban.
+            violationCounts.invalidate(ip)
         } else {
             violationCounts.put(ip, newCount)
             logger.warn("Rate limit violation #$newCount for IP: $ip on ${endpointType.name} endpoint")
@@ -86,17 +107,27 @@ class SecurityService {
     }
     
     /**
-     * Ban an IP address and log the security event
+     * Ban an IP address using progressive logic (5m -> 10m -> 20m)
      */
-    private fun blockIp(ip: String, endpointType: EndpointType) {
-        val banDuration = when (endpointType) {
-            EndpointType.LOGIN -> 60   // 1 hour for login abuse
-            EndpointType.ADMIN -> 60   // 1 hour for admin abuse
-            EndpointType.STUDENT -> 30 // 30 min for student endpoints
+    private fun blockIpProgressively(ip: String, endpointType: EndpointType) {
+        val key = "${ip}_${endpointType.name}"
+        val currentLevel = banLevelCache.getIfPresent(key) ?: 0
+        val newLevel = currentLevel + 1
+        banLevelCache.put(key, newLevel)
+
+        // Ban Duration in Minutes based on level: 1->5, 2->10, 3->20, 4+->40 (capped at 60?)
+        // User said: "5 mins then 10 then 20"
+        val durationMinutes = when {
+            newLevel == 1 -> 5L
+            newLevel == 2 -> 10L
+            newLevel == 3 -> 20L
+            else -> 60L // Cap at 1 hour for subsequent violations
         }
         
-        ipBlacklist.put(ip, System.currentTimeMillis())
-        logger.error("SECURITY ALERT: IP $ip has been banned for $banDuration minutes due to repeated ${endpointType.name} violations")
+        val expiresAt = System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(durationMinutes)
+        ipBlacklist.put(ip, expiresAt)
+        
+        logger.error("SECURITY ALERT: IP $ip banned for $durationMinutes min (Level $newLevel) due to ${endpointType.name} violations")
     }
     
     /**
