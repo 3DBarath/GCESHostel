@@ -11,7 +11,10 @@ import org.springframework.stereotype.Component
 import org.springframework.web.filter.OncePerRequestFilter
 
 @Component
-class JwtAuthenticationFilter(
+class
+
+
+JwtAuthenticationFilter(
     private val jwtUtils: JwtUtils,
     private val sessionRepository: SessionRepository
 ) : OncePerRequestFilter() {

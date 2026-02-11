@@ -31,4 +31,9 @@ class DebugController(
     fun triggerSnapshot() {
         schedulerService.takeSnapshot()
     }
+
+    @GetMapping("/alive")
+    fun alive(): String {
+        return "SERVER ALIVE"
+    }
 }

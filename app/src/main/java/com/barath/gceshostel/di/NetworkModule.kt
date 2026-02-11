@@ -2,8 +2,10 @@ package com.barath.gceshostel.di
 
 import android.content.Context
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
+import com.barath.gceshostel.BuildConfig
 import com.barath.gceshostel.data.api.AdminApi
 import com.barath.gceshostel.data.cloud.ApiService
+import com.barath.gceshostel.data.cloud.AuthInterceptor
 import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
 import dagger.Module
 import dagger.Provides
@@ -19,13 +21,21 @@ import retrofit2.Retrofit
 @Module
 object NetworkModule {
 
+    @BaseUrl
+    @Provides
+    @Singleton
+    fun provideBaseUrl(): String = BuildConfig.API_BASE_URL
+
     @Singleton
     @Provides
-    fun provideRetrofit(authInterceptor: com.barath.gceshostel.data.cloud.AuthInterceptor): Retrofit {
+    fun provideRetrofit(
+        authInterceptor: AuthInterceptor,
+        @BaseUrl baseUrl: String
+    ): Retrofit {
 //        val baseUrl = "http://10.0.2.2:8080/"
 //        val baseUrl = "http://10.183.37.14:8080/"
 //        val baseUrl = "http://127.0.0.1:8080/"
-        val baseUrl = "https://gcesjar.onrender.com/"
+//        val baseUrl = "https://gcesjar.onrender.com/"
         val contentType = "application/json".toMediaType()
         val json = Json {
             ignoreUnknownKeys = true

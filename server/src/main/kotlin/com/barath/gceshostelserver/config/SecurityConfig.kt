@@ -34,13 +34,23 @@ class SecurityConfig(
             .sessionManagement { it.sessionCreationPolicy(org.springframework.security.config.http.SessionCreationPolicy.STATELESS) }
             .authorizeHttpRequests { auth ->
                 // 1. PUBLIC ENDPOINTS
-                auth.requestMatchers("/api/login", "/api/register", "/api/user/fcm-token", "/api/debug/notify/1")
+                auth.requestMatchers(
+                    "/api/login",
+                    "/api/register",
+                    "/api/user/fcm-token",
+                    "/api/debug/alive",
+                    "/api/debug/notify/1",
+                    "/api/debug/notify/2",
+                    "/api/debug/notify/3",
+                    "api/trigger/snap"
+                )
                     .permitAll()
 
                 // 2. ADMIN ONLY
                 // Exception: Allow authenticated users to complete their profile
-                auth.requestMatchers("/api/admin/manage/complete-profile", "/api/admin/manage/profile-status/**").authenticated()
-                
+                auth.requestMatchers("/api/admin/manage/complete-profile", "/api/admin/manage/profile-status/**")
+                    .authenticated()
+
                 auth.requestMatchers("/api/admin/**").hasAnyAuthority("HEAD", "HEAD_DEPT")
 
                 // 3. AUTHENTICATED USERS

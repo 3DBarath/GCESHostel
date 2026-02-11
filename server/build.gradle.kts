@@ -38,7 +38,12 @@ dependencies {
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")  // For PasswordEncoder
     implementation("org.apache.commons:commons-compress:1.25.0")
     implementation("com.google.firebase:firebase-admin:9.2.0")
+    
+    // Rate limiting and security
+    implementation("com.bucket4j:bucket4j-core:8.10.1")
+    implementation("com.github.ben-manes.caffeine:caffeine:3.1.8")
 }
+
 
 kotlin {
     compilerOptions {

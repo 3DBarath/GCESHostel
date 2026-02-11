@@ -24,9 +24,17 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            buildConfigField("String", "API_BASE_URL", "\"https://gcesjar.onrender.com/\"")
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
+        debug {
+
+            buildConfigField("String", "API_BASE_URL", "\"http://127.0.0.1:8080/\"")
+
+        }
+
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_1_8
@@ -40,6 +48,8 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
+
     }
 }
 

@@ -10,7 +10,10 @@ import com.barath.gceshostelserver.service.FCMService
 import org.springframework.http.ResponseEntity
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.transaction.annotation.Transactional
-import org.springframework.web.bind.annotation.*
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RestController
 
 @RestController
 @RequestMapping("/api")
@@ -30,14 +33,10 @@ class LoginController(
         if (userOptional.isPresent) {
             val userEntity = userOptional.get()
 
-            // Cast to StudentEntity to access password field
             if (userEntity is com.barath.gceshostelserver.data.entity.StudentEntity) {
-                // Use BCrypt to validate password
                 if (passwordEncoder.matches(loginRequest.password, userEntity.password)) {
 
-                    // Check if profile is complete
                     if (!userEntity.isProfileComplete) {
-                        // Generate temporary onboarding token
                         val tempToken = jwtUtils.generateTempToken(userEntity.id)
                         return ResponseEntity.ok(
                             AuthResponse(
@@ -81,7 +80,7 @@ class LoginController(
                     if (!loginRequest.fcmToken.isNullOrBlank()) {
                         userEntity.fcmToken = loginRequest.fcmToken
                     }
-                    
+
                     // Update last login timestamp
                     userEntity.lastLogin = java.time.LocalDateTime.now()
                     repository.save(userEntity)
@@ -109,8 +108,4 @@ class LoginController(
         }
     }
 
-    @GetMapping("/log")
-    fun log(): String {
-        return "hi"
-    }
 }

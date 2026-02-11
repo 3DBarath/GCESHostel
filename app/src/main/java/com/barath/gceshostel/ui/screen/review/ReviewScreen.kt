@@ -315,7 +315,11 @@ fun ReviewScreen(
             // Custom Comment Field
             OutlinedTextField(
                 value = uiState.comment,
-                onValueChange = onCommentChanged,
+                onValueChange = {
+                    if (it.length <= 150) {
+                        onCommentChanged(it)
+                    }
+                },
                 label = { Text("Additional Comments (Optional)") },
                 placeholder = { Text("Share more details about your experience...") },
                 modifier = Modifier.fillMaxWidth(),
@@ -326,7 +330,19 @@ fun ReviewScreen(
                     focusedBorderColor = MaterialTheme.colorScheme.primary,
                     focusedLabelColor = MaterialTheme.colorScheme.primary,
                     cursorColor = MaterialTheme.colorScheme.primary
-                )
+                ),
+                supportingText = {
+                    Text(
+                        text = "${uiState.comment.length} / 150",
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = TextAlign.End,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (uiState.comment.length >= 150) 
+                            MaterialTheme.colorScheme.error 
+                        else 
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             )
 
             Spacer(Modifier.height(8.dp))

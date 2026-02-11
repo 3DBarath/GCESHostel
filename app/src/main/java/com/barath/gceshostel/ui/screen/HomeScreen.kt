@@ -42,8 +42,8 @@ import com.barath.gceshostel.ui.components.ExpressiveCard
 import com.barath.gceshostel.ui.components.ExpressiveHeroCard
 import com.barath.gceshostel.ui.components.ExpressiveScaffold
 import com.barath.gceshostel.ui.theme.ExpressiveTokens
-import com.barath.gceshostel.ui.theme.MotionTokens
 import com.barath.gceshostel.ui.viewmodel.HomeViewModel
+import kotlinx.coroutines.launch
 
 @Immutable
 data class DashboardItem(
@@ -72,46 +72,44 @@ fun HomeRoute(
     }
 
     user?.let { currentUser ->
-        // Show loading/error states, or render HomeScreen on success
-        when (statsState) {
-            is UiState.Loading -> {
-                SkeletonHomeScreen()
-            }
+        val currentStatsState = statsState
+        val isLoadingStats = currentStatsState is UiState.Loading
+        val stats = if (currentStatsState is UiState.Success) currentStatsState.data else null
 
-            is UiState.Error -> {
-                // Show HomeScreen with null stats (graceful degradation)
-                HomeScreen(user = currentUser, stats = null, onNav = onNav)
-            }
-
-            is UiState.Success -> {
-                val stats = (statsState as UiState.Success).data
-                HomeScreen(user = currentUser, stats = stats, onNav = onNav)
-            }
-
-            is UiState.Idle -> {
-                // Render with null stats during idle
-                HomeScreen(user = currentUser, stats = null, onNav = onNav)
-            }
-        }
+        HomeScreen(
+            user = currentUser,
+            stats = stats,
+            isLoadingStats = isLoadingStats,
+            onNav = onNav
+        )
     }
 }
 
 @Composable
-fun HomeScreen(user: User, stats: DailyReviewStats?, onNav: (List<String>) -> Unit) {
+fun HomeScreen(
+    user: User,
+    stats: DailyReviewStats?,
+    isLoadingStats: Boolean,
+    onNav: (List<String>) -> Unit
+) {
     val menuItems = remember(user) { getDashBoardItems(user = user) }
+    val listState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
 
-    // Staggered Entrance Animation State
-    // We trigger this once when the screen enters composition
-    var startAnimation by remember { mutableStateOf(false) }
+    // "Pre-scrolled" behavior: Scroll to the bottom when the screen loads
     LaunchedEffect(Unit) {
-        startAnimation = true
+        if (menuItems.isNotEmpty()) {
+            // Total items: 1 (Header) + 1 (Review) + menuItems.size
+            // Limit scrolling to the last item
+            listState.scrollToItem(index = menuItems.size + 1)
+        }
     }
 
     ExpressiveScaffold(
         modifier = Modifier.fillMaxSize()
     ) { innerPadding ->
         LazyVerticalGrid(
-            GridCells.Fixed(2),
+            state = listState,
+            columns = GridCells.Fixed(2),
             contentPadding = PaddingValues(
                 top = innerPadding.calculateTopPadding() + 16.dp, // Add top padding for status bar/header
                 bottom = 100.dp, // Space for bottom bar
@@ -212,8 +210,8 @@ fun HomeScreen(user: User, stats: DailyReviewStats?, onNav: (List<String>) -> Un
 
             item(span = { GridItemSpan(2) }) {
                 // Animate the Review Card in first
-                StaggeredItem(index = 0, startAnimation = startAnimation) {
-                    AddReviewCard(stats, onNav)
+                StaggeredItem(index = 0) {
+                    AddReviewCard(stats, isLoadingStats, onNav)
                 }
             }
 
@@ -221,7 +219,7 @@ fun HomeScreen(user: User, stats: DailyReviewStats?, onNav: (List<String>) -> Un
                 items = menuItems,
                 key = { _, item -> item.label } // Stable key based on unique label
             ) { index, item ->
-                StaggeredItem(index = index + 1, startAnimation = startAnimation) {
+                StaggeredItem(index = index + 1) {
                     ExpressiveHeroCard(
                         title = item.label,
                         icon = item.icon?.let { { Icon(it, null, modifier = Modifier.size(48.dp)) } },
@@ -237,17 +235,30 @@ fun HomeScreen(user: User, stats: DailyReviewStats?, onNav: (List<String>) -> Un
 @Composable
 fun StaggeredItem(
     index: Int,
-    startAnimation: Boolean,
     content: @Composable () -> Unit
 ) {
-    val offset = remember { Animatable(50f) }
+    val offset = remember { Animatable(20f) } // Very subtle offset (20dp)
     val alphaAnim = remember { Animatable(0f) }
 
-    LaunchedEffect(startAnimation) {
-        if (startAnimation) {
-//            delay(index * 50L) // Stagger delay
-            offset.animateTo(0f, MotionTokens.SpringBouncy)
-            alphaAnim.animateTo(1f, tween(300))
+    LaunchedEffect(Unit) {
+        // Standard, subtle entrance
+        launch {
+            offset.animateTo(
+                0f,
+                tween(
+                    durationMillis = 300,
+                    easing = androidx.compose.animation.core.FastOutSlowInEasing
+                )
+            )
+        }
+        launch {
+            alphaAnim.animateTo(
+                1f,
+                tween(
+                    durationMillis = 200,
+                    delayMillis = 0 // Instant start for alpha
+                )
+            )
         }
     }
 
@@ -263,7 +274,7 @@ fun StaggeredItem(
 }
 
 @Composable
-fun AddReviewCard(stats: DailyReviewStats?, onNav: (List<String>) -> Unit) {
+fun AddReviewCard(stats: DailyReviewStats?, isLoading: Boolean, onNav: (List<String>) -> Unit) {
     val breakfastRating = stats?.breakfastStats?.averageRating?.toFloat() ?: 0f
     val lunchRating = stats?.lunchStats?.averageRating?.toFloat() ?: 0f
     val dinnerRating = stats?.dinnerStats?.averageRating?.toFloat() ?: 0f
@@ -294,7 +305,15 @@ fun AddReviewCard(stats: DailyReviewStats?, onNav: (List<String>) -> Unit) {
                     style = MaterialTheme.typography.headlineSmall, // Expressive
                     fontWeight = FontWeight.Bold
                 )
-                Icon(Icons.Default.RestaurantMenu, null, tint = MaterialTheme.colorScheme.primary)
+                if (isLoading) {
+                    androidx.compose.material3.CircularProgressIndicator(
+                        modifier = Modifier.size(24.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                } else {
+                    Icon(Icons.Default.RestaurantMenu, null, tint = MaterialTheme.colorScheme.primary)
+                }
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -309,7 +328,19 @@ fun AddReviewCard(stats: DailyReviewStats?, onNav: (List<String>) -> Unit) {
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
                         )
-                        Review(i.value)
+                        if (isLoading) {
+                            // Small placeholder for rating
+                            Box(
+                                Modifier
+                                    .size(width = 40.dp, height = 20.dp)
+                                    .background(
+                                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.1f),
+                                        RoundedCornerShape(4.dp)
+                                    )
+                            )
+                        } else {
+                            Review(i.value)
+                        }
                     }
                 }
             }
