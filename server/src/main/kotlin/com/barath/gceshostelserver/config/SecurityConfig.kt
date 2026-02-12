@@ -44,7 +44,9 @@ class SecurityConfig(
                     "/api/debug/notify/1",
                     "/api/debug/notify/2",
                     "/api/debug/notify/3",
-                    "/api/trigger/snap"
+                    "/api/trigger/snap",
+                    "/api/auth/refresh",
+                    "/api/auth/logout"
                 ).permitAll()
 
                 // 2. HEAD ONLY - Privileged operations

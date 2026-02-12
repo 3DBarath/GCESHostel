@@ -25,6 +25,7 @@ class AuthController(
      * POST /api/auth/refresh
      */
     @PostMapping("/refresh")
+    @Transactional
     fun refreshToken(@RequestBody request: RefreshTokenRequest): ResponseEntity<AuthResponse> {
         try {
             // Find refresh token
@@ -47,16 +48,29 @@ class AuthController(
                 )
             }
 
-            // Generate new access token (no need to fetch user role,  we'll get from existing token or DB if needed)
-            // For simplicity, we'll need to store userId and role in refresh token entity 
-            // or fetch from UserRepository. Let's fetch from DB.
+            // Generate new access token
             val userId = refreshTokenEntity.userId
+            
+            // Get user role from DB
+            val user = userRepository.findById(userId).orElse(null)
+            val role = if (user is com.barath.gceshostelserver.data.entity.StudentEntity) {
+                user.admin_level 
+            } else {
+                "STUDENT" // Fallback or strict check
+            }
+            // Logic improvement: UserEntity might not be StudentEntity if we have Staff? 
+            // Current codebase seems to treat all as StudentEntity or derived. 
+            // But let's stay safe:
+            // Actually `userRepository` in `AuthController` is `com.barath.gceshostelserver.repository.UserRepository`
+            // which extends JpaRepository<UserEntity, String>.
+            // But `UserEntity` has no `admin_level`. `StudentEntity` does.
+            // We need to check if user is StudentEntity.
             
             // Revoke old refresh token
             refreshTokenRepository.revokeToken(request.refreshToken)
 
             // Generate new tokens
-            val newAccessToken = jwtUtils.generateToken(userId, "STUDENT") // Default role, should fetch from DB
+            val newAccessToken = jwtUtils.generateToken(userId, role) 
             val newRefreshToken = UUID.randomUUID().toString()
 
             // Save new refresh token

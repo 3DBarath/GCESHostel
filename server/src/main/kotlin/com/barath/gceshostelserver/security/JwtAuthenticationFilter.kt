@@ -25,6 +25,12 @@ JwtAuthenticationFilter(
         filterChain: FilterChain
     ) {
         try {
+            // Skip JWT validation for refresh endpoint (it's public and handles expired access tokens)
+            if (request.requestURI.contains("/api/auth/refresh")) {
+                filterChain.doFilter(request, response)
+                return
+            }
+
             val jwt = parseJwt(request)
             if (jwt != null) {
                 // This validates and throws ExpiredJwtException if expired
