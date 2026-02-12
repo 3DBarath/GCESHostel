@@ -19,11 +19,13 @@ import androidx.navigation.navArgument
 import com.barath.gceshostel.ui.common.UiState
 import com.barath.gceshostel.ui.screen.*
 import com.barath.gceshostel.ui.screen.menu.MenuRoute
+import com.barath.gceshostel.ui.screen.review.ReviewAnalyticsRoute
 import com.barath.gceshostel.ui.screen.review.ReviewRoute
 import com.barath.gceshostel.ui.screen.status.MyStatusRoute
+import com.barath.gceshostel.ui.screen.status.MyStatusViewModel
 import com.barath.gceshostel.ui.screen.status.ViewStatusRoute
-import com.barath.gceshostel.ui.viewmodel.ManageUsersViewModel
-import com.barath.gceshostel.ui.viewmodel.OnboardingViewModel
+import com.barath.gceshostel.ui.viewmodel.*
+import java.security.InvalidParameterException
 
 sealed class Screen(val route: String, val title: String, val icon: ImageVector? = null) {
     data object Home : Screen("home", "Home")
@@ -75,16 +77,24 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
     data object BulkDisable : Screen("bulk_disable", "Bulk Disable", icon = Icons.Default.Block)
 
 
-
     // TODO FUTURE
 //    data object Complaint : Screen("complaint", "Complaint")
 //    data object Token : Screen("token", "Token", icon = Icons.Default.DeveloperBoard)
 //    data object ViewToken : Screen("viewToken", "View Token", icon = Icons.Default.Receipt)
 //    data object Announcement : Screen("announcement", "Announcement")
-    data object MultiView : Screen("multiView?ids={ids}", "Multi View") {
-        fun createRoute(ids: List<String>): String {
+    data object MultiView : Screen(
+        // Use '&' to separate parameters after the first '?'
+        route = "multiView?ids={ids}&title={title}&isColumn={isColumn}",
+        title = "Multi View"
+    ) {
+        fun createRoute(
+            ids: List<String>,
+            title: String = "Multi Screen",
+            isColumn: Boolean? = null
+        ): String {
             val idString = ids.joinToString(",")
-            return "multiView?ids=$idString"
+            val columnParam = isColumn?.toString() ?: return "multiView?ids=$idString&title=$title"
+            return "multiView?ids=$idString&title=$title&isColumn=$columnParam"
         }
     }
 
@@ -150,21 +160,23 @@ fun NavGraph(
         popExitTransition = { exitTransition }
     ) {
         composable(route = Screen.Home.route) { backStackEntry ->
-            val viewModel: com.barath.gceshostel.ui.viewmodel.HomeViewModel =
-                androidx.hilt.navigation.compose.hiltViewModel(backStackEntry)
+            val viewModel: HomeViewModel =
+                hiltViewModel(backStackEntry)
             HomeRoute(
                 viewModel = viewModel,
                 onShowToast = onShowToast,
                 onNav = {
                     onMultiRoutes(
                         routes = it,
-                        navController = navController
+                        navController = navController,
+                        title = "Categories",
+                        isColumn = true
                     )
                 }
             )
         }
         composable(route = Screen.Login.route) { backStackEntry ->
-            val viewModel: com.barath.gceshostel.ui.viewmodel.LoginViewModel =
+            val viewModel: LoginViewModel =
                 hiltViewModel(backStackEntry)
             LoginRoute(
                 viewModel = viewModel,
@@ -210,13 +222,13 @@ fun NavGraph(
             ErrorScreen("")
         }
         composable(Screen.Profile.route) { backStackEntry ->
-            val viewModel: com.barath.gceshostel.ui.viewmodel.ProfileViewmodel =
+            val viewModel: ProfileViewmodel =
                 hiltViewModel(backStackEntry)
             ProfileRoute(
                 onShowToast = onShowToast,
                 viewModel = viewModel,
                 onNavigateToManageUsers = { routes ->
-                    onMultiRoutes(routes, navController = navController)
+                    onMultiRoutes(routes, navController = navController, title = "Manage Students", isColumn = null)
                 }
             )
         }
@@ -233,13 +245,13 @@ fun NavGraph(
             )
         }
         composable(Screen.Analytics.route) {
-            com.barath.gceshostel.ui.screen.review.ReviewAnalyticsRoute()
+            ReviewAnalyticsRoute()
         }
 
 
         // New unified status screens
         composable(Screen.MyStatus.route) { backStackEntry ->
-            val viewModel: com.barath.gceshostel.ui.screen.status.MyStatusViewModel =
+            val viewModel: MyStatusViewModel =
                 hiltViewModel(backStackEntry)
             MyStatusRoute(
                 viewModel = viewModel,
@@ -352,34 +364,67 @@ fun NavGraph(
 //            AnnouncementScreen(onShowToast = onShowToast)
 //        }
         composable(
-            Screen.MultiView.route, arguments = listOf(
+            route = Screen.MultiView.route,
+            arguments = listOf(
                 navArgument("ids") {
                     type = NavType.StringType
                     defaultValue = ""
+                },
+                navArgument("title") {
+                    type = NavType.StringType
+                    defaultValue = "Multi Screen"
+                },
+                navArgument("isColumn") {
+                    type = NavType.StringType
                     nullable = true
+                    defaultValue = null
                 }
             )
         ) { backStackEntry ->
             val idsString = backStackEntry.arguments?.getString("ids") ?: ""
-            val ids = if (idsString.isNotEmpty()) {
-                idsString.split(",")
-            } else {
-                emptyList()
+            val ids = if (idsString.isNotEmpty()) idsString.split(",") else emptyList()
+
+            val title = backStackEntry.arguments?.getString("title") ?: "Multi Screen"
+
+            val isColumnString = backStackEntry.arguments?.getString("isColumn")
+            val isColumn = when (isColumnString) {
+                "true" -> true
+                "false" -> false
+                else -> null
             }
-            MultiScreen(ids = ids, onNav = {
-                onMultiRoutes(
-                    routes = it,
-                    navController = navController
-                )
-            })
+
+            MultiScreen(
+                title = title,
+                ids = ids,
+                isColumn = isColumn,
+                onNav = { selectedRoutes ->
+                    onMultiRoutes(
+                        routes = selectedRoutes,
+                        navController = navController,
+                        title = title,
+                        isColumn = isColumn
+                    )
+                }
+            )
         }
     }
 }
 
-fun onMultiRoutes(routes: List<String>, navController: NavHostController) {
-    if (routes.count() > 1) {
-        navController.navigate(Screen.MultiView.createRoute(routes))
-    } else {
+fun onMultiRoutes(
+    routes: List<String>,
+    title: String = "Multi Screen",
+    isColumn: Boolean? = null,
+    navController: NavHostController
+) {
+    if (routes.size > 1) {
+        // Multi-view mode
+        navController.navigate(
+            Screen.MultiView.createRoute(routes, title = title, isColumn = isColumn)
+        )
+    } else if (routes.isNotEmpty()) {
+        // Single view mode - Safer check
         navController.navigate(routes[0])
+    } else {
+        throw InvalidParameterException()
     }
 }
