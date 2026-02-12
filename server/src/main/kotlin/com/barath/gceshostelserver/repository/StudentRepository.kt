@@ -27,121 +27,121 @@ interface StudentRepository : JpaRepository<StudentEntity, String> {
 
     @Query("""
         SELECT s.gender, 
-               SUM(CASE WHEN w.mon_bf = true THEN 1 ELSE 0 END),
-               SUM(CASE WHEN w.mon_ln = true THEN 1 ELSE 0 END),
-               SUM(CASE WHEN w.mon_dn = true THEN 1 ELSE 0 END),
+               SUM(CASE WHEN (w.meal_preferences->'monday'->>'breakfast')::boolean = true THEN 1 ELSE 0 END),
+               SUM(CASE WHEN (w.meal_preferences->'monday'->>'lunch')::boolean = true THEN 1 ELSE 0 END),
+               SUM(CASE WHEN (w.meal_preferences->'monday'->>'dinner')::boolean = true THEN 1 ELSE 0 END),
                COUNT(s)
-        FROM StudentEntity s 
-        JOIN WeeklyDietPlanEntity w ON s.id = w.id
+        FROM students s 
+        JOIN weekly_diet_plans w ON s.id = w.student_id
         WHERE s.id NOT IN (
-            SELECT d.student.id FROM StudentDailyStatusEntity d 
-            WHERE d.isVerified = true
+            SELECT d.student_id FROM student_daily_status d 
+            WHERE d.is_verified = true
         )
         AND s.attendance = true
         GROUP BY s.gender
-    """)
+    """, nativeQuery = true)
     fun countUnverifiedDefaultsMonday(): List<Array<Any>>
 
     @Query("""
         SELECT s.gender, 
-               SUM(CASE WHEN w.tue_bf = true THEN 1 ELSE 0 END),
-               SUM(CASE WHEN w.tue_ln = true THEN 1 ELSE 0 END),
-               SUM(CASE WHEN w.tue_dn = true THEN 1 ELSE 0 END),
+               SUM(CASE WHEN (w.meal_preferences->'tuesday'->>'breakfast')::boolean = true THEN 1 ELSE 0 END),
+               SUM(CASE WHEN (w.meal_preferences->'tuesday'->>'lunch')::boolean = true THEN 1 ELSE 0 END),
+               SUM(CASE WHEN (w.meal_preferences->'tuesday'->>'dinner')::boolean = true THEN 1 ELSE 0 END),
                COUNT(s)
-        FROM StudentEntity s 
-        JOIN WeeklyDietPlanEntity w ON s.id = w.id
+        FROM students s 
+        JOIN weekly_diet_plans w ON s.id = w.student_id
         WHERE s.id NOT IN (
-            SELECT d.student.id FROM StudentDailyStatusEntity d 
-            WHERE d.isVerified = true
+            SELECT d.student_id FROM student_daily_status d 
+            WHERE d.is_verified = true
         )
         AND s.attendance = true
         GROUP BY s.gender
-    """)
+    """, nativeQuery = true)
     fun countUnverifiedDefaultsTuesday(): List<Array<Any>>
 
     @Query("""
         SELECT s.gender, 
-               SUM(CASE WHEN w.wed_bf = true THEN 1 ELSE 0 END),
-               SUM(CASE WHEN w.wed_ln = true THEN 1 ELSE 0 END),
-               SUM(CASE WHEN w.wed_dn = true THEN 1 ELSE 0 END),
+               SUM(CASE WHEN (w.meal_preferences->'wednesday'->>'breakfast')::boolean = true THEN 1 ELSE 0 END),
+               SUM(CASE WHEN (w.meal_preferences->'wednesday'->>'lunch')::boolean = true THEN 1 ELSE 0 END),
+               SUM(CASE WHEN (w.meal_preferences->'wednesday'->>'dinner')::boolean = true THEN 1 ELSE 0 END),
                COUNT(s)
-        FROM StudentEntity s 
-        JOIN WeeklyDietPlanEntity w ON s.id = w.id
+        FROM students s 
+        JOIN weekly_diet_plans w ON s.id = w.student_id
         WHERE s.id NOT IN (
-            SELECT d.student.id FROM StudentDailyStatusEntity d 
-            WHERE d.isVerified = true
+            SELECT d.student_id FROM student_daily_status d 
+            WHERE d.is_verified = true
         )
         AND s.attendance = true
         GROUP BY s.gender
-    """)
+    """, nativeQuery = true)
     fun countUnverifiedDefaultsWednesday(): List<Array<Any>>
 
     @Query("""
         SELECT s.gender, 
-               SUM(CASE WHEN w.thu_bf = true THEN 1 ELSE 0 END),
-               SUM(CASE WHEN w.thu_ln = true THEN 1 ELSE 0 END),
-               SUM(CASE WHEN w.thu_dn = true THEN 1 ELSE 0 END),
+               SUM(CASE WHEN (w.meal_preferences->'thursday'->>'breakfast')::boolean = true THEN 1 ELSE 0 END),
+               SUM(CASE WHEN (w.meal_preferences->'thursday'->>'lunch')::boolean = true THEN 1 ELSE 0 END),
+               SUM(CASE WHEN (w.meal_preferences->'thursday'->>'dinner')::boolean = true THEN 1 ELSE 0 END),
                COUNT(s)
-        FROM StudentEntity s 
-        JOIN WeeklyDietPlanEntity w ON s.id = w.id
+        FROM students s 
+        JOIN weekly_diet_plans w ON s.id = w.student_id
         WHERE s.id NOT IN (
-            SELECT d.student.id FROM StudentDailyStatusEntity d 
-            WHERE d.isVerified = true
+            SELECT d.student_id FROM student_daily_status d 
+            WHERE d.is_verified = true
         )
         AND s.attendance = true
         GROUP BY s.gender
-    """)
+    """, nativeQuery = true)
     fun countUnverifiedDefaultsThursday(): List<Array<Any>>
 
     @Query("""
         SELECT s.gender, 
-               SUM(CASE WHEN w.fri_bf = true THEN 1 ELSE 0 END),
-               SUM(CASE WHEN w.fri_ln = true THEN 1 ELSE 0 END),
-               SUM(CASE WHEN w.fri_dn = true THEN 1 ELSE 0 END),
+               SUM(CASE WHEN (w.meal_preferences->'friday'->>'breakfast')::boolean = true THEN 1 ELSE 0 END),
+               SUM(CASE WHEN (w.meal_preferences->'friday'->>'lunch')::boolean = true THEN 1 ELSE 0 END),
+               SUM(CASE WHEN (w.meal_preferences->'friday'->>'dinner')::boolean = true THEN 1 ELSE 0 END),
                COUNT(s)
-        FROM StudentEntity s 
-        JOIN WeeklyDietPlanEntity w ON s.id = w.id
+        FROM students s 
+        JOIN weekly_diet_plans w ON s.id = w.student_id
         WHERE s.id NOT IN (
-            SELECT d.student.id FROM StudentDailyStatusEntity d 
-            WHERE d.isVerified = true
+            SELECT d.student_id FROM student_daily_status d 
+            WHERE d.is_verified = true
         )
         AND s.attendance = true
         GROUP BY s.gender
-    """)
+    """, nativeQuery = true)
     fun countUnverifiedDefaultsFriday(): List<Array<Any>>
 
     @Query("""
         SELECT s.gender, 
-               SUM(CASE WHEN w.sat_bf = true THEN 1 ELSE 0 END),
-               SUM(CASE WHEN w.sat_ln = true THEN 1 ELSE 0 END),
-               SUM(CASE WHEN w.sat_dn = true THEN 1 ELSE 0 END),
+               SUM(CASE WHEN (w.meal_preferences->'saturday'->>'breakfast')::boolean = true THEN 1 ELSE 0 END),
+               SUM(CASE WHEN (w.meal_preferences->'saturday'->>'lunch')::boolean = true THEN 1 ELSE 0 END),
+               SUM(CASE WHEN (w.meal_preferences->'saturday'->>'dinner')::boolean = true THEN 1 ELSE 0 END),
                COUNT(s)
-        FROM StudentEntity s 
-        JOIN WeeklyDietPlanEntity w ON s.id = w.id
+        FROM students s 
+        JOIN weekly_diet_plans w ON s.id = w.student_id
         WHERE s.id NOT IN (
-            SELECT d.student.id FROM StudentDailyStatusEntity d 
-            WHERE d.isVerified = true
+            SELECT d.student_id FROM student_daily_status d 
+            WHERE d.is_verified = true
         )
         AND s.attendance = true
         GROUP BY s.gender
-    """)
+    """, nativeQuery = true)
     fun countUnverifiedDefaultsSaturday(): List<Array<Any>>
 
     @Query("""
         SELECT s.gender, 
-               SUM(CASE WHEN w.sun_bf = true THEN 1 ELSE 0 END),
-               SUM(CASE WHEN w.sun_ln = true THEN 1 ELSE 0 END),
-               SUM(CASE WHEN w.sun_dn = true THEN 1 ELSE 0 END),
+               SUM(CASE WHEN (w.meal_preferences->'sunday'->>'breakfast')::boolean = true THEN 1 ELSE 0 END),
+               SUM(CASE WHEN (w.meal_preferences->'sunday'->>'lunch')::boolean = true THEN 1 ELSE 0 END),
+               SUM(CASE WHEN (w.meal_preferences->'sunday'->>'dinner')::boolean = true THEN 1 ELSE 0 END),
                COUNT(s)
-        FROM StudentEntity s 
-        JOIN WeeklyDietPlanEntity w ON s.id = w.id
+        FROM students s 
+        JOIN weekly_diet_plans w ON s.id = w.student_id
         WHERE s.id NOT IN (
-            SELECT d.student.id FROM StudentDailyStatusEntity d 
-            WHERE d.isVerified = true
+            SELECT d.student_id FROM student_daily_status d 
+            WHERE d.is_verified = true
         )
         AND s.attendance = true
         GROUP BY s.gender
-    """)
+    """, nativeQuery = true)
     fun countUnverifiedDefaultsSunday(): List<Array<Any>>
 
     // Student Counts for Promotion Feature (includes all students including admins)

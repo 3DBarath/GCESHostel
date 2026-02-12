@@ -1,6 +1,8 @@
 package com.barath.gceshostelserver.service
 
 import com.barath.gceshostelserver.data.entity.DailyMessStatsEntity
+import com.barath.gceshostelserver.data.entity.json.DailyGenderStats
+import com.barath.gceshostelserver.data.entity.json.MealStats
 import com.barath.gceshostelserver.repository.DailyMessStatsRepository
 import com.barath.gceshostelserver.repository.StudentDailyStatusRepository
 import jakarta.transaction.Transactional
@@ -151,44 +153,28 @@ class SmartFoodSchedulerService(
 
         val stats = DailyMessStatsEntity(
             date = nextDayDate,
-
-            // Breakfast
-            male_bf_verified = m_bf_ver,
-            male_bf_auto = m_bf_auto,
-            male_bf_total = m_bf_ver + m_bf_auto,
-
-            female_bf_verified = f_bf_ver,
-            female_bf_auto = f_bf_auto,
-            female_bf_total = f_bf_ver + f_bf_auto,
-
-            // Lunch
-            male_ln_verified = m_ln_ver,
-            male_ln_auto = m_ln_auto,
-            male_ln_total = m_ln_ver + m_ln_auto,
-
-            female_ln_verified = f_ln_ver,
-            female_ln_auto = f_ln_auto,
-            female_ln_total = f_ln_ver + f_ln_auto,
-
-            // Dinner
-            male_dn_verified = m_dn_ver,
-            male_dn_auto = m_dn_auto,
-            male_dn_total = m_dn_ver + m_dn_auto,
-
-            female_dn_verified = f_dn_ver,
-            female_dn_auto = f_dn_auto,
-            female_dn_total = f_dn_ver + f_dn_auto,
-
-            total_unverified_students = total_unverified
+            stats = com.barath.gceshostelserver.data.entity.json.DailyMessStatsJson(
+                male = DailyGenderStats(
+                    breakfast = MealStats(m_bf_ver, m_bf_auto, m_bf_ver + m_bf_auto),
+                    lunch = MealStats(m_ln_ver, m_ln_auto, m_ln_ver + m_ln_auto),
+                    dinner = MealStats(m_dn_ver, m_dn_auto, m_dn_ver + m_dn_auto)
+                ),
+                female = DailyGenderStats(
+                    breakfast = MealStats(f_bf_ver, f_bf_auto, f_bf_ver + f_bf_auto),
+                    lunch = MealStats(f_ln_ver, f_ln_auto, f_ln_ver + f_ln_auto),
+                    dinner = MealStats(f_dn_ver, f_dn_auto, f_dn_ver + f_dn_auto)
+                ),
+                unverified = total_unverified
+            )
         )
 
         dailyMessStatsRepository.save(stats)
-        
+
         // Send notification to admins with null safety
         val tokens = studentRepository.findAllAdminTokens()
             .filterNotNull()
             .filter { it.isNotBlank() }
-            
+
         if (tokens.isNotEmpty()) {
             try {
                 fcmService.sendMulticastNotification(
@@ -213,7 +199,7 @@ class SmartFoodSchedulerService(
         val tokens = studentRepository.findAllPresentStudentTokens()
             .filterNotNull()
             .filter { it.isNotBlank() }
-            
+
         if (tokens.isNotEmpty()) {
             try {
                 fcmService.sendMulticastNotification(
@@ -240,7 +226,7 @@ class SmartFoodSchedulerService(
         val tokens = studentRepository.findUnverifiedPresentTokens()
             .filterNotNull()
             .filter { it.isNotBlank() }
-            
+
         if (tokens.isNotEmpty()) {
             try {
                 fcmService.sendMulticastNotification(
@@ -261,7 +247,7 @@ class SmartFoodSchedulerService(
             val adminTokens = studentRepository.findAllAdminTokens()
                 .filterNotNull()
                 .filter { it.isNotBlank() }
-            
+
             if (adminTokens.isNotEmpty()) {
                 fcmService.sendMulticastNotification(
                     tokens = adminTokens,

@@ -4,6 +4,7 @@ import com.barath.common.dto.MealTime
 import com.fasterxml.jackson.annotation.JsonSubTypes
 import com.fasterxml.jackson.annotation.JsonTypeInfo
 import jakarta.persistence.*
+import java.time.LocalDateTime
 
 
 @JsonTypeInfo(
@@ -33,7 +34,7 @@ abstract class UserEntity(
     @Column(name = "token_version")
     var tokenVersion: Int = 0,
     @Column(name = "last_login")
-    var lastLogin: java.time.LocalDateTime? = null
+    var lastLogin: LocalDateTime? = null
 )
 
 @Entity

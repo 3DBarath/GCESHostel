@@ -16,40 +16,10 @@ class WeeklyDietPlanEntity(
     @JoinColumn(name = "student_id")
     val student: StudentEntity,
 
-    // Monday
-    var mon_bf: Boolean = false,
-    var mon_ln: Boolean = false,
-    var mon_dn: Boolean = false,
-
-    // Tuesday
-    var tue_bf: Boolean = false,
-    var tue_ln: Boolean = false,
-    var tue_dn: Boolean = false,
-
-    // Wednesday
-    var wed_bf: Boolean = false,
-    var wed_ln: Boolean = false,
-    var wed_dn: Boolean = false,
-
-    // Thursday
-    var thu_bf: Boolean = false,
-    var thu_ln: Boolean = false,
-    var thu_dn: Boolean = false,
-
-    // Friday
-    var fri_bf: Boolean = false,
-    var fri_ln: Boolean = false,
-    var fri_dn: Boolean = false,
-
-    // Saturday
-    var sat_bf: Boolean = false,
-    var sat_ln: Boolean = false,
-    var sat_dn: Boolean = false,
-
-    // Sunday
-    var sun_bf: Boolean = false,
-    var sun_ln: Boolean = false,
-    var sun_dn: Boolean = false
+    // Stored as JSONB in PostgreSQL
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
+    @Column(name = "meal_preferences", columnDefinition = "jsonb")
+    var mealPreferences: com.barath.gceshostelserver.data.entity.json.WeeklyDietPlanJson = com.barath.gceshostelserver.data.entity.json.WeeklyDietPlanJson()
 ) : Persistable<String> {
 
     @Transient

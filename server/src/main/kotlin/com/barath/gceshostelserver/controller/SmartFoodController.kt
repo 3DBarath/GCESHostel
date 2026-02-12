@@ -7,6 +7,8 @@ import com.barath.gceshostelserver.data.entity.DailyConfirmationTrackerEntity
 import com.barath.gceshostelserver.data.entity.StudentDailyStatusEntity
 import com.barath.gceshostelserver.data.entity.StudentEntity
 import com.barath.gceshostelserver.data.entity.WeeklyDietPlanEntity
+import com.barath.gceshostelserver.data.entity.json.DailyMeals
+import com.barath.gceshostelserver.data.entity.json.WeeklyDietPlanJson
 import com.barath.gceshostelserver.repository.DailyConfirmationRepository
 import com.barath.gceshostelserver.repository.StudentDailyStatusRepository
 import com.barath.gceshostelserver.repository.UserRepository
@@ -37,13 +39,15 @@ class SmartFoodController(
         val plan = weeklyDietPlanRepository.findById(student.id).orElse(
             WeeklyDietPlanEntity(student.id, student)
         ).apply {
-            mon_bf = request.mon_bf; mon_ln = request.mon_ln; mon_dn = request.mon_dn
-            tue_bf = request.tue_bf; tue_ln = request.tue_ln; tue_dn = request.tue_dn
-            wed_bf = request.wed_bf; wed_ln = request.wed_ln; wed_dn = request.wed_dn
-            thu_bf = request.thu_bf; thu_ln = request.thu_ln; thu_dn = request.thu_dn
-            fri_bf = request.fri_bf; fri_ln = request.fri_ln; fri_dn = request.fri_dn
-            sat_bf = request.sat_bf; sat_ln = request.sat_ln; sat_dn = request.sat_dn
-            sun_bf = request.sun_bf; sun_ln = request.sun_ln; sun_dn = request.sun_dn
+            mealPreferences = WeeklyDietPlanJson(
+                monday = DailyMeals(request.mon_bf, request.mon_ln, request.mon_dn),
+                tuesday = DailyMeals(request.tue_bf, request.tue_ln, request.tue_dn),
+                wednesday = DailyMeals(request.wed_bf, request.wed_ln, request.wed_dn),
+                thursday = DailyMeals(request.thu_bf, request.thu_ln, request.thu_dn),
+                friday = DailyMeals(request.fri_bf, request.fri_ln, request.fri_dn),
+                saturday = DailyMeals(request.sat_bf, request.sat_ln, request.sat_dn),
+                sunday = DailyMeals(request.sun_bf, request.sun_ln, request.sun_dn)
+            )
         }
 
         weeklyDietPlanRepository.save(plan)
@@ -61,16 +65,18 @@ class SmartFoodController(
             WeeklyDietPlanEntity(student.id, student)
         )
 
+        val p = plan.mealPreferences
+
         return ResponseEntity.ok(
             WeeklyDietPlanRequest(
                 userId = student.id,
-                mon_bf = plan.mon_bf, mon_ln = plan.mon_ln, mon_dn = plan.mon_dn,
-                tue_bf = plan.tue_bf, tue_ln = plan.tue_ln, tue_dn = plan.tue_dn,
-                wed_bf = plan.wed_bf, wed_ln = plan.wed_ln, wed_dn = plan.wed_dn,
-                thu_bf = plan.thu_bf, thu_ln = plan.thu_ln, thu_dn = plan.thu_dn,
-                fri_bf = plan.fri_bf, fri_ln = plan.fri_ln, fri_dn = plan.fri_dn,
-                sat_bf = plan.sat_bf, sat_ln = plan.sat_ln, sat_dn = plan.sat_dn,
-                sun_bf = plan.sun_bf, sun_ln = plan.sun_ln, sun_dn = plan.sun_dn
+                mon_bf = p.monday.breakfast, mon_ln = p.monday.lunch, mon_dn = p.monday.dinner,
+                tue_bf = p.tuesday.breakfast, tue_ln = p.tuesday.lunch, tue_dn = p.tuesday.dinner,
+                wed_bf = p.wednesday.breakfast, wed_ln = p.wednesday.lunch, wed_dn = p.wednesday.dinner,
+                thu_bf = p.thursday.breakfast, thu_ln = p.thursday.lunch, thu_dn = p.thursday.dinner,
+                fri_bf = p.friday.breakfast, fri_ln = p.friday.lunch, fri_dn = p.friday.dinner,
+                sat_bf = p.saturday.breakfast, sat_ln = p.saturday.lunch, sat_dn = p.saturday.dinner,
+                sun_bf = p.sunday.breakfast, sun_ln = p.sunday.lunch, sun_dn = p.sunday.dinner
             )
         )
     }

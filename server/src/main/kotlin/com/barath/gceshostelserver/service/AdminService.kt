@@ -883,16 +883,12 @@ class AdminService(
         val weeklyPlan = weeklyPlanRepository.findById(student.id).orElse(null)
 
         // Calculate weekly food count
-        val weeklyFoodCount = weeklyPlan?.let {
+        val weeklyFoodCount = weeklyPlan?.mealPreferences?.let { p ->
             listOf(
-                it.mon_bf, it.mon_ln, it.mon_dn,
-                it.tue_bf, it.tue_ln, it.tue_dn,
-                it.wed_bf, it.wed_ln, it.wed_dn,
-                it.thu_bf, it.thu_ln, it.thu_dn,
-                it.fri_bf, it.fri_ln, it.fri_dn,
-                it.sat_bf, it.sat_ln, it.sat_dn,
-                it.sun_bf, it.sun_ln, it.sun_dn
-            ).count { meal -> meal }
+                p.monday, p.tuesday, p.wednesday, p.thursday, p.friday, p.saturday, p.sunday
+            ).sumOf { day ->
+                (if (day.breakfast) 1 else 0) + (if (day.lunch) 1 else 0) + (if (day.dinner) 1 else 0)
+            }
         } ?: 0
 
         return com.barath.common.dto.StudentDetailsDTO(
@@ -958,41 +954,15 @@ class AdminService(
                 val existingPlan: com.barath.gceshostelserver.data.entity.WeeklyDietPlanEntity? =
                     weeklyPlanRepository.findById(student.id).orElse(null)
 
-                val previousValue = existingPlan?.let { existing ->
-                    "BF:${
-                        listOf(
-                            existing.mon_bf,
-                            existing.tue_bf,
-                            existing.wed_bf,
-                            existing.thu_bf,
-                            existing.fri_bf,
-                            existing.sat_bf,
-                            existing.sun_bf
-                        ).count { it }
-                    }, " +
-                            "LN:${
-                                listOf(
-                                    existing.mon_ln,
-                                    existing.tue_ln,
-                                    existing.wed_ln,
-                                    existing.thu_ln,
-                                    existing.fri_ln,
-                                    existing.sat_ln,
-                                    existing.sun_ln
-                                ).count { it }
-                            }, " +
-                            "DN:${
-                                listOf(
-                                    existing.mon_dn,
-                                    existing.tue_dn,
-                                    existing.wed_dn,
-                                    existing.thu_dn,
-                                    existing.fri_dn,
-                                    existing.sat_dn,
-                                    existing.sun_dn
-                                ).count { it }
-                            }"
-                } ?: "None"
+                fun formatPlan(p: com.barath.gceshostelserver.data.entity.json.WeeklyDietPlanJson): String {
+                    val days = listOf(p.monday, p.tuesday, p.wednesday, p.thursday, p.friday, p.saturday, p.sunday)
+                    val bf = days.count { it.breakfast }
+                    val ln = days.count { it.lunch }
+                    val dn = days.count { it.dinner }
+                    return "BF:$bf, LN:$ln, DN:$dn"
+                }
+
+                val previousValue = existingPlan?.mealPreferences?.let { formatPlan(it) } ?: "None"
 
                 val plan = existingPlan ?: com.barath.gceshostelserver.data.entity.WeeklyDietPlanEntity(
                     id = student.id,
@@ -1000,63 +970,19 @@ class AdminService(
                 )
 
                 // Update fields
-                plan.mon_bf = weeklyPlan.mon_bf
-                plan.mon_ln = weeklyPlan.mon_ln
-                plan.mon_dn = weeklyPlan.mon_dn
-                plan.tue_bf = weeklyPlan.tue_bf
-                plan.tue_ln = weeklyPlan.tue_ln
-                plan.tue_dn = weeklyPlan.tue_dn
-                plan.wed_bf = weeklyPlan.wed_bf
-                plan.wed_ln = weeklyPlan.wed_ln
-                plan.wed_dn = weeklyPlan.wed_dn
-                plan.thu_bf = weeklyPlan.thu_bf
-                plan.thu_ln = weeklyPlan.thu_ln
-                plan.thu_dn = weeklyPlan.thu_dn
-                plan.fri_bf = weeklyPlan.fri_bf
-                plan.fri_ln = weeklyPlan.fri_ln
-                plan.fri_dn = weeklyPlan.fri_dn
-                plan.sat_bf = weeklyPlan.sat_bf
-                plan.sat_ln = weeklyPlan.sat_ln
-                plan.sat_dn = weeklyPlan.sat_dn
-                plan.sun_bf = weeklyPlan.sun_bf
-                plan.sun_ln = weeklyPlan.sun_ln
-                plan.sun_dn = weeklyPlan.sun_dn
+                plan.mealPreferences = com.barath.gceshostelserver.data.entity.json.WeeklyDietPlanJson(
+                    monday = com.barath.gceshostelserver.data.entity.json.DailyMeals(weeklyPlan.mon_bf, weeklyPlan.mon_ln, weeklyPlan.mon_dn),
+                    tuesday = com.barath.gceshostelserver.data.entity.json.DailyMeals(weeklyPlan.tue_bf, weeklyPlan.tue_ln, weeklyPlan.tue_dn),
+                    wednesday = com.barath.gceshostelserver.data.entity.json.DailyMeals(weeklyPlan.wed_bf, weeklyPlan.wed_ln, weeklyPlan.wed_dn),
+                    thursday = com.barath.gceshostelserver.data.entity.json.DailyMeals(weeklyPlan.thu_bf, weeklyPlan.thu_ln, weeklyPlan.thu_dn),
+                    friday = com.barath.gceshostelserver.data.entity.json.DailyMeals(weeklyPlan.fri_bf, weeklyPlan.fri_ln, weeklyPlan.fri_dn),
+                    saturday = com.barath.gceshostelserver.data.entity.json.DailyMeals(weeklyPlan.sat_bf, weeklyPlan.sat_ln, weeklyPlan.sat_dn),
+                    sunday = com.barath.gceshostelserver.data.entity.json.DailyMeals(weeklyPlan.sun_bf, weeklyPlan.sun_ln, weeklyPlan.sun_dn)
+                )
 
                 weeklyPlanRepository.save(plan)
 
-                val newValue = "BF:${
-                    listOf(
-                        plan.mon_bf,
-                        plan.tue_bf,
-                        plan.wed_bf,
-                        plan.thu_bf,
-                        plan.fri_bf,
-                        plan.sat_bf,
-                        plan.sun_bf
-                    ).count { it }
-                }, " +
-                        "LN:${
-                            listOf(
-                                plan.mon_ln,
-                                plan.tue_ln,
-                                plan.wed_ln,
-                                plan.thu_ln,
-                                plan.fri_ln,
-                                plan.sat_ln,
-                                plan.sun_ln
-                            ).count { it }
-                        }, " +
-                        "DN:${
-                            listOf(
-                                plan.mon_dn,
-                                plan.tue_dn,
-                                plan.wed_dn,
-                                plan.thu_dn,
-                                plan.fri_dn,
-                                plan.sat_dn,
-                                plan.sun_dn
-                            ).count { it }
-                        }"
+                val newValue = formatPlan(plan.mealPreferences)
 
                 // Log the action
                 val logEntry = com.barath.gceshostelserver.data.entity.AdminAuditLog(
