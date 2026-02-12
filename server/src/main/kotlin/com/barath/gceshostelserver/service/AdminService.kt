@@ -216,8 +216,13 @@ class AdminService(
 
         if (startNum > endNum) throw ValidationException("Invalid range")
 
-        // 1. generate all ids
-        val allIds = (startNum..endNum).map { "$prefix$it" }
+        val length = startMatch.groupValues[2].length
+        
+        // 1. generate all ids with padding preservation
+        val allIds = (startNum..endNum).map { 
+            val numStr = it.toString().padStart(length, '0')
+            "$prefix$numStr" 
+        }
 
         // 2. fetch existing in ONE query
         val existing = userRepository.findAllById(allIds).map { it.id }.toSet()

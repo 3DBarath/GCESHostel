@@ -28,7 +28,7 @@ class AuthInterceptor @Inject constructor(
         // Check if we have a token
         val token = runBlocking { sessionManager.getToken() }
 
-        val response = if (token != null) {
+        val response = if (token != null && !originalRequest.url.encodedPath.contains("/api/auth/refresh")) {
             val newRequest = originalRequest.newBuilder()
                 .header("Authorization", "Bearer $token")
                 .build()
