@@ -109,4 +109,16 @@ class JwtUtils {
             return false
         }
     }
+
+    /**
+     * Validates token and throws exception if invalid.
+     * Used by filter to distinguish between expired (401) and invalid (401/403)
+     */
+    @Throws(Exception::class)
+    fun validateTokenAndThrow(token: String) {
+        Jwts.parserBuilder()
+            .setSigningKey(secretKey)
+            .build()
+            .parseClaimsJws(token)
+    }
 }

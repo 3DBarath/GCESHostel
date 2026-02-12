@@ -85,6 +85,15 @@ class SecurityConfig(
                 jwtFilter,
                 org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter::class.java
             )
+            .exceptionHandling { exceptions ->
+                // Ensure 401 is returned for unauthenticated access (instead of default 403)
+                // This ensures the client interceptor triggers a token refresh
+                exceptions.authenticationEntryPoint { _, response, _ ->
+                    response.status = jakarta.servlet.http.HttpServletResponse.SC_UNAUTHORIZED
+                    response.contentType = "application/json"
+                    response.writer.write("""{"code":"UNAUTHORIZED","message":"Authentication required"}""")
+                }
+            }
 
         return http.build()
     }

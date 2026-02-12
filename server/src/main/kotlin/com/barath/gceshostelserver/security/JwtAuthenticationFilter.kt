@@ -26,7 +26,10 @@ JwtAuthenticationFilter(
     ) {
         try {
             val jwt = parseJwt(request)
-            if (jwt != null && jwtUtils.validateToken(jwt)) {
+            if (jwt != null) {
+                // This validates and throws ExpiredJwtException if expired
+                jwtUtils.validateTokenAndThrow(jwt)
+                
                 val userId = jwtUtils.getUserIdFromToken(jwt)
                 val role = jwtUtils.getRoleFromToken(jwt)
                 val sessionId = jwtUtils.getSessionIdFromToken(jwt)
@@ -43,9 +46,7 @@ JwtAuthenticationFilter(
 
                     if (session.isEmpty || !session.get().isActive) {
                         // Session has been revoked - send custom error
-                        response.status = HttpServletResponse.SC_UNAUTHORIZED
-                        response.contentType = "application/json"
-                        response.writer.write("""{"code":"SESSION_REVOKED","message":"Your session has been revoked"}""")
+                        sendErrorResponse(response, HttpServletResponse.SC_UNAUTHORIZED, "SESSION_REVOKED", "Your session has been revoked")
                         return
                     }
 
@@ -58,11 +59,21 @@ JwtAuthenticationFilter(
                     logger.warn("Token without sessionId detected for user: $userId")
                 }
             }
+        } catch (e: io.jsonwebtoken.ExpiredJwtException) {
+            // CRITICAL FIX: Send 401 for expired tokens so client trigger refresh
+            sendErrorResponse(response, HttpServletResponse.SC_UNAUTHORIZED, "TOKEN_EXPIRED", "Token has expired")
+            return
         } catch (e: Exception) {
             logger.error("Cannot set user authentication: {}", e)
         }
 
         filterChain.doFilter(request, response)
+    }
+
+    private fun sendErrorResponse(response: HttpServletResponse, status: Int, code: String, message: String) {
+        response.status = status
+        response.contentType = "application/json"
+        response.writer.write("""{"code":"$code","message":"$message"}""")
     }
 
     private fun parseJwt(request: HttpServletRequest): String? {

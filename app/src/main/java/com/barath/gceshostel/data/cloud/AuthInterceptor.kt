@@ -37,8 +37,14 @@ class AuthInterceptor @Inject constructor(
             chain.proceed(originalRequest)
         }
 
-        // Handle 401 Unauthorized
-        if (response.code == 401) {
+        // Handle 401 Unauthorized OR 403 Forbidden (Server sometimes sends 403 for expired tokens)
+        if (response.code == 401 || response.code == 403) {
+            // 1. Loop Guard: If we already retried this request, don't try again.
+            // This prevents infinite loops if the user is genuinely unauthorized (Real 403).
+            if (originalRequest.header("X-Auth-Retry") != null) {
+                return response
+            }
+
             // Don't retry refresh endpoint itself
             if (originalRequest.url.encodedPath.contains("/api/auth/refresh")) {
                 return response
@@ -93,10 +99,11 @@ class AuthInterceptor @Inject constructor(
                     // Close the old response
                     response.close()
 
-                    // Retry original request with new token
+                    // Retry original request with new token AND Loop Guard header
                     val newToken = runBlocking { sessionManager.getToken() }
                     val newRequest = originalRequest.newBuilder()
                         .header("Authorization", "Bearer $newToken")
+                        .header("X-Auth-Retry", "1") // Mark as retried
                         .build()
                     return chain.proceed(newRequest)
                 }.onFailure {
