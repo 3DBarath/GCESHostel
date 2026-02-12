@@ -21,7 +21,7 @@ class FCMService(
     @Transactional
     fun updateFcmToken(userId: String, token: String) {
         val user = userRepository.findByIdForUpdate(userId).orElseThrow {
-             RuntimeException("User not found: $userId")
+            RuntimeException("User not found: $userId")
         }
         user.fcmToken = token
         userRepository.save(user)

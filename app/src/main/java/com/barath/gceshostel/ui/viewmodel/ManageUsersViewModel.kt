@@ -48,11 +48,11 @@ data class ManageUsersUiState(
     val countScope: String = "",
     val showDeleteFinalYearDialog: Boolean = false,
     val showCascadePromoteDialog: Boolean = false,
-    
+
     // Student Details for Edit Screen
     val selectedStudent: com.barath.common.dto.StudentDetailsDTO? = null,
     val studentDetailsLoading: Boolean = false,
-    
+
     // Pull-to-Refresh
     val isRefreshing: Boolean = false
 )
@@ -123,7 +123,7 @@ class ManageUsersViewModel @Inject constructor(
             }
         }
     }
-    
+
     /**
      * Pull-to-refresh: Forces fresh data from API
      */
@@ -590,7 +590,7 @@ class ManageUsersViewModel @Inject constructor(
     fun toggleCascadePromoteDialog(show: Boolean) {
         _uiState.value = _uiState.value.copy(showCascadePromoteDialog = show)
     }
-    
+
     // New methods for student details and admin edits
     fun loadStudentDetails(studentId: String) {
         viewModelScope.launch {
@@ -611,7 +611,7 @@ class ManageUsersViewModel @Inject constructor(
             )
         }
     }
-    
+
     fun updateStudentAttendance(studentId: String, attendance: Boolean) {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true)
@@ -631,7 +631,7 @@ class ManageUsersViewModel @Inject constructor(
             )
         }
     }
-    
+
     fun updateStudentWeeklyPlan(studentId: String, weeklyPlan: com.barath.common.dto.WeeklyDietPlanRequest) {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true)
@@ -667,6 +667,88 @@ class ManageUsersViewModel @Inject constructor(
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
                         error = e.message ?: "Failed to update tomorrow's plan"
+                    )
+                }
+            )
+        }
+    }
+
+
+    fun toggleUserStatus(
+        targetUserId: String,
+        enabled: Boolean,
+        disableOption: com.barath.common.dto.DisableOption? = null,
+        customDate: String? = null,
+        reason: String? = null
+    ) {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoading = true)
+            adminRepository.toggleUserStatus(targetUserId, enabled, disableOption, customDate, reason).fold(
+                onSuccess = { response ->
+                    _uiState.value = _uiState.value.copy(
+                        isLoading = false,
+                        successMessage = response.message
+                    )
+                    loadStudentDetails(targetUserId) // Refresh details to show new status
+                },
+                onFailure = { e ->
+                    _uiState.value = _uiState.value.copy(
+                        isLoading = false,
+                        error = e.message ?: "Failed to update user status"
+                    )
+                }
+            )
+        }
+    }
+
+    fun disableClass(
+        dept: String,
+        year: Int,
+        enabled: Boolean,
+        disableOption: com.barath.common.dto.DisableOption? = null,
+        customDate: String? = null,
+        reason: String? = null
+    ) {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoading = true)
+            adminRepository.disableClass(dept, year, enabled, disableOption, customDate, reason).fold(
+                onSuccess = { response ->
+                    _uiState.value = _uiState.value.copy(
+                        isLoading = false,
+                        successMessage = response.message
+                    )
+                    // Reload counts if needed, or just notify success
+                },
+                onFailure = { e ->
+                    _uiState.value = _uiState.value.copy(
+                        isLoading = false,
+                        error = e.message ?: "Failed to update class status"
+                    )
+                }
+            )
+        }
+    }
+
+    fun disableYear(
+        year: Int,
+        enabled: Boolean,
+        disableOption: com.barath.common.dto.DisableOption? = null,
+        customDate: String? = null,
+        reason: String? = null
+    ) {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoading = true)
+            adminRepository.disableYear(year, enabled, disableOption, customDate, reason).fold(
+                onSuccess = { response ->
+                    _uiState.value = _uiState.value.copy(
+                        isLoading = false,
+                        successMessage = response.message
+                    )
+                },
+                onFailure = { e ->
+                    _uiState.value = _uiState.value.copy(
+                        isLoading = false,
+                        error = e.message ?: "Failed to update year status"
                     )
                 }
             )

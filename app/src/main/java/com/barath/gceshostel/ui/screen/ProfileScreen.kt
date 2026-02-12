@@ -109,13 +109,18 @@ fun ProfileScreen(
 
         Spacer(modifier = Modifier.weight(0.5f))
         val u = user as Student
-        if (u.admin_level == AdminLevel.HEAD) {
+        if (u.admin_level == AdminLevel.HEAD || u.admin_level == AdminLevel.HEAD_DEPT) {
             val routes = mutableListOf<String>()
-            routes.add(Screen.AddStudent.route)
-            if (u.gender == Gender.MALE) {
-                routes.add(Screen.PromotionScreen.route)
+
+            if (u.admin_level == AdminLevel.HEAD) {
+                routes.add(Screen.AddStudent.route)
+                if (u.gender == Gender.MALE) {
+                    routes.add(Screen.BulkDisable.route)
+                    routes.add(Screen.PromotionScreen.route)
+                }
+                routes.add(Screen.PassAdminAccess.route)
             }
-            routes.add(Screen.PassAdminAccess.route)
+
 
             Button(
                 onClick = { onNavigateToManageUsers(routes) },

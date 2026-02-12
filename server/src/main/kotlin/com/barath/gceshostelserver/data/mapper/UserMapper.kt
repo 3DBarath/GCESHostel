@@ -18,7 +18,10 @@ fun UserEntity.toDomain(): User {
             admin_level = AdminLevel.valueOf(this.admin_level),
             active_tokens = this.activeTokens.map { it.id.toString() },
             permanent_tokens = this.permanentTokens.toList(),
-            isProfileComplete = this.isProfileComplete
+            isProfileComplete = this.isProfileComplete,
+            isEnabled = this.isEnabled,
+            disabledUntil = this.disabledUntil?.toString(),
+            disableReason = this.disableReason
         )
 
         is StaffEntity -> Staff(
@@ -42,7 +45,10 @@ fun StudentEntity.toDomain(): Student {
         admin_level = AdminLevel.valueOf(this.admin_level),
         active_tokens = this.activeTokens.map { it.tokenName },
         permanent_tokens = this.permanentTokens.toList(),
-        isProfileComplete = this.isProfileComplete
+        isProfileComplete = this.isProfileComplete,
+        isEnabled = this.isEnabled,
+        disabledUntil = this.disabledUntil?.toString(),
+        disableReason = this.disableReason
     )
 }
 

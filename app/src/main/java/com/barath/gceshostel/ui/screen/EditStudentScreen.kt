@@ -334,6 +334,103 @@ fun EditStudentScreen(
                     }
                 }
 
+                // Account Status Management
+                if (uiState.userRole == "HEAD" || uiState.userRole == "HEAD_DEPT") {
+                    var showDisableDialog by remember { mutableStateOf(false) }
+                    
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (studentDetails.isEnabled) 
+                                MaterialTheme.colorScheme.surfaceVariant 
+                            else 
+                                MaterialTheme.colorScheme.errorContainer
+                        ),
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp), 
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    "Account Status",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (studentDetails.isEnabled) 
+                                        MaterialTheme.colorScheme.onSurfaceVariant 
+                                    else 
+                                        MaterialTheme.colorScheme.onErrorContainer
+                                )
+                                
+                                AssistChip(
+                                    onClick = { },
+                                    label = { Text(if (studentDetails.isEnabled) "ACTIVE" else "DISABLED") },
+                                    colors = AssistChipDefaults.assistChipColors(
+                                        containerColor = if (studentDetails.isEnabled) 
+                                            MaterialTheme.colorScheme.primaryContainer 
+                                        else 
+                                            MaterialTheme.colorScheme.error
+                                    ),
+                                    border = null
+                                )
+                            }
+
+                            if (!studentDetails.isEnabled) {
+                                val reason = studentDetails.disableReason
+                                if (!reason.isNullOrBlank()) {
+                                    InfoRow("Reason", reason)
+                                }
+                                val until = studentDetails.disabledUntil
+                                if (!until.isNullOrBlank()) {
+                                    InfoRow("Disabled Until", com.barath.gceshostel.ui.util.DisabledUserHelper.formatDateTime(until))
+                                } else {
+                                    InfoRow("Duration", "Indefinite (Until Changed)")
+                                }
+                            }
+
+                            Button(
+                                onClick = { showDisableDialog = true },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (studentDetails.isEnabled) 
+                                        MaterialTheme.colorScheme.error 
+                                    else 
+                                        MaterialTheme.colorScheme.primary
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(
+                                    if (studentDetails.isEnabled) Icons.Default.Block else Icons.Default.CheckCircle, 
+                                    "Toggle", 
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(if (studentDetails.isEnabled) "Disable Account" else "Enable Account")
+                            }
+                        }
+                    }
+                    
+                    if (showDisableDialog) {
+                         DisableUserDialog(
+                             isEnabled = studentDetails.isEnabled,
+                             onDismiss = { showDisableDialog = false },
+                             onConfirm = { enabled, option, date, reason ->
+                                 viewModel.toggleUserStatus(
+                                     targetUserId = studentDetails.id,
+                                     enabled = enabled,
+                                     disableOption = option,
+                                     customDate = date,
+                                     reason = reason
+                                 )
+                                 showDisableDialog = false
+                             }
+                         )
+                    }
+                }
+
                 // Extra spacer at bottom for comfortable scrolling
                 Spacer(Modifier.height(32.dp))
             }
@@ -383,5 +480,136 @@ fun MealChip(label: String, isSelected: Boolean, onClick: () -> Unit = {}) {
             selectedContainerColor = MaterialTheme.colorScheme.primary,
             selectedLabelColor = MaterialTheme.colorScheme.onPrimary
         )
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DisableUserDialog(
+    isEnabled: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: (Boolean, com.barath.common.dto.DisableOption?, String?, String?) -> Unit
+) {
+    // If currently enabled, we are disabling.
+    // If currently disabled, we are enabling.
+    val isDisabling = isEnabled
+    var reason by remember { mutableStateOf("") }
+    var selectedOption by remember { mutableStateOf(com.barath.common.dto.DisableOption.UNTIL_CHANGED) }
+    
+    // For Custom Date Picker
+    var showDatePicker by remember { mutableStateOf(false) }
+    // Store generated date string here
+    var selectedDateIso by remember { mutableStateOf<String?>(null) }
+    
+    val datePickerState = rememberDatePickerState(
+        initialSelectedDateMillis = System.currentTimeMillis() + 86400000 // Default tomorrow
+    )
+
+    if (showDatePicker) {
+        DatePickerDialog(
+            onDismissRequest = { 
+                showDatePicker = false 
+                // key logic: if cancelled, revert to UNTIL_CHANGED or keep existing?
+                if (selectedDateIso == null) selectedOption = com.barath.common.dto.DisableOption.UNTIL_CHANGED
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    datePickerState.selectedDateMillis?.let { millis ->
+                        // Convert to LocalDateTime ISO string
+                        // We'll just set time to end of day (23:59:59) roughly? 
+                        // Or just use the timestamp and convert on backend?
+                        // Backend expects ISO-8601 string.
+                        // Simple approach: Use instant.
+                        val instant = java.time.Instant.ofEpochMilli(millis)
+                        // Add one day to make it inclusive/end of day? 
+                        // Or just use the date.
+                        // Let's assume standard ISO format.
+                        val zdt = java.time.ZonedDateTime.ofInstant(instant, java.time.ZoneId.systemDefault())
+                        // Add 23h 59m if it's midnight?
+                        val endOfDay = zdt.withHour(23).withMinute(59).withSecond(59)
+                        selectedDateIso = endOfDay.toLocalDateTime().toString() // "2023-10-27T23:59:59"
+                    }
+                    showDatePicker = false
+                }) { Text("OK") }
+            },
+            dismissButton = {
+                TextButton(onClick = { 
+                    showDatePicker = false 
+                    if (selectedDateIso == null) selectedOption = com.barath.common.dto.DisableOption.UNTIL_CHANGED
+                }) { Text("Cancel") }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (isDisabling) "Disable User" else "Enable User") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (isDisabling) {
+                    Text("Select Duration:")
+                    
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(
+                            selected = selectedOption == com.barath.common.dto.DisableOption.UNTIL_CHANGED,
+                            onClick = { selectedOption = com.barath.common.dto.DisableOption.UNTIL_CHANGED }
+                        )
+                        Text("Indefinitely (Until Enabled)")
+                    }
+                    
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(
+                            selected = selectedOption == com.barath.common.dto.DisableOption.CUSTOM,
+                            onClick = { 
+                                selectedOption = com.barath.common.dto.DisableOption.CUSTOM
+                                showDatePicker = true 
+                            }
+                        )
+                        Text("Custom Date")
+                    }
+                    
+                    if (selectedOption == com.barath.common.dto.DisableOption.CUSTOM && selectedDateIso != null) {
+                        Text(
+                            "Selected: ${selectedDateIso?.take(10)}", // Show date part
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(start = 12.dp)
+                        )
+                    }
+                } else {
+                    Text("Are you sure you want to re-enable this user?")
+                }
+                
+                OutlinedTextField(
+                    value = reason,
+                    onValueChange = { reason = it },
+                    label = { Text("Reason (Optional)") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    if (isDisabling && selectedOption == com.barath.common.dto.DisableOption.CUSTOM && selectedDateIso == null) {
+                        // Show error or just don't click
+                        return@Button
+                    }
+                    onConfirm(
+                        !isDisabling, // new enabled state
+                        if (isDisabling) selectedOption else null,
+                        if (isDisabling) selectedDateIso else null,
+                        reason.ifBlank { null }
+                    )
+                }
+            ) {
+                Text(if (isDisabling) "Disable" else "Enable")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
     )
 }

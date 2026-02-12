@@ -5,6 +5,7 @@ import com.barath.common.dto.ApiResponse
 import com.barath.common.dto.CompleteProfileRequest
 import com.barath.common.dto.ManagedStudentsResponse
 import com.barath.gceshostelserver.service.AdminService
+import com.barath.gceshostelserver.service.UserDisableService
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.*
 
@@ -16,7 +17,8 @@ import org.springframework.web.bind.annotation.*
 @RequestMapping("/api/admin/manage")
 class AdminController(
     private val adminService: AdminService,
-    private val jwtUtils: com.barath.gceshostelserver.security.JwtUtils
+    private val jwtUtils: com.barath.gceshostelserver.security.JwtUtils,
+    private val userDisableService: UserDisableService
 ) {
 
     private fun getUserIdFromHeader(authHeader: String): String {
@@ -97,12 +99,12 @@ class AdminController(
     ): ResponseEntity<ApiResponse<String>> {
         val requesterId = getUserIdFromHeader(authHeader)
         val message = adminService.addBundleStudents(
-             headId = requesterId,
-             startRegNo = request.startRegNo,
-             endRegNo = request.endRegNo,
-             dept = request.dept,
-             year = request.year,
-             gender = request.gender
+            headId = requesterId,
+            startRegNo = request.startRegNo,
+            endRegNo = request.endRegNo,
+            dept = request.dept,
+            year = request.year,
+            gender = request.gender
         )
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
     }
@@ -312,6 +314,69 @@ class AdminController(
         val userId = getUserIdFromHeader(authHeader)
         val message = adminService.clearAdminLog(logId, userId)
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
+    }
+
+    /**
+     * Toggle individual user enabled status
+     */
+    @PostMapping("/toggle-user-status")
+    fun toggleUserStatus(
+        @RequestHeader("Authorization") authHeader: String,
+        @RequestBody request: com.barath.common.dto.ToggleUserStatusRequest
+    ): ResponseEntity<ApiResponse<com.barath.common.dto.ToggleUserStatusResponse>> {
+        val requesterId = getUserIdFromHeader(authHeader)
+        val response = userDisableService.toggleUserEnabled(
+            adminId = requesterId,
+            targetUserId = request.targetUserId,
+            enabled = request.enabled,
+            disableOption = request.disableOption,
+            customDate = request.customDate,
+            reason = request.reason
+        )
+        return ResponseEntity.ok(ApiResponse(success = true, data = response))
+    }
+
+    /**
+     * Disable entire class (dept + year, both genders)
+     * Only HEAD can use this
+     */
+    @PostMapping("/disable-class")
+    fun disableClass(
+        @RequestHeader("Authorization") authHeader: String,
+        @RequestBody request: com.barath.common.dto.DisableClassRequest
+    ): ResponseEntity<ApiResponse<com.barath.common.dto.BulkDisableResponse>> {
+        val requesterId = getUserIdFromHeader(authHeader)
+        val response = userDisableService.disableClass(
+            adminId = requesterId,
+            dept = request.dept,
+            year = request.year,
+            enabled = request.enabled,
+            disableOption = request.disableOption,
+            customDate = request.customDate,
+            reason = request.reason
+        )
+        return ResponseEntity.ok(ApiResponse(success = true, data = response))
+    }
+
+    /**
+     * Disable entire year (all depts, both genders)
+     * Only HEAD can use this
+     */
+    @PostMapping("/disable-year")
+    fun disableYear(
+        @RequestHeader("Authorization") authHeader: String,
+        @RequestBody request: com.barath.common.dto.DisableYearRequest
+    ): ResponseEntity<ApiResponse<com.barath.common.dto.BulkDisableResponse>> {
+        val requesterId = getUserIdFromHeader(authHeader)
+        val response = userDisableService.disableYear(
+            adminId = requesterId,
+            year = request.year,
+            enabled = request.enabled,
+            disableOption = request.disableOption,
+            customDate = request.customDate,
+            reason = request.reason
+        )
+        return ResponseEntity.ok(ApiResponse(success = true, data = response))
     }
 }
 

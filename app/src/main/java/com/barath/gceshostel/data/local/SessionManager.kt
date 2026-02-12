@@ -56,6 +56,26 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
         }
     }
 
+    suspend fun clear() {
+        dataStore.edit {
+            it.clear()
+        }
+    }
+    
+    suspend fun logout() {
+        dataStore.edit {
+            it[IS_LOGGED] = false
+            it.remove(JWT_TOKEN)
+            it.remove(REFRESH_TOKEN)
+            it.remove(USER_DATA)
+        }
+    }
+
+    suspend fun getUserId(): String? {
+        // Helper to get user ID from stored user data
+        return getUser().firstOrNull()?.id
+    }
+
     private val ONBOARDING_TOKEN = stringPreferencesKey("onboarding_token")
     suspend fun saveOnboardingToken(token: String) {
         Log.d("SESSION_DEBUG", "Saving Token: '$token'") // <--- CHECK THIS LOG
@@ -157,6 +177,82 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
                 e.printStackTrace()
                 null
             }
+        }
+    }
+
+    /**
+     * Update user disable status (called when admin disables/enables user or when status changes)
+     */
+    suspend fun updateUserDisableStatus(isEnabled: Boolean, disabledUntil: String?, reason: String?) {
+        dataStore.edit { prefs ->
+            val jsonString = prefs[USER_DATA] ?: return@edit
+            try {
+                val user = json.decodeFromString<User>(jsonString)
+                if (user is Student) {
+                    val updatedUser = user.copy(
+                        isEnabled = isEnabled,
+                        disabledUntil = disabledUntil,
+                        disableReason = reason
+                    )
+                    prefs[USER_DATA] = json.encodeToString<User>(updatedUser)
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
+
+    /**
+     * Check if user is enabled
+     */
+    fun isUserEnabled(): Flow<Boolean> = dataStore.data.map {
+        val jsonString = it[USER_DATA]
+        if (jsonString != null) {
+            try {
+                val user = json.decodeFromString<User>(jsonString)
+                if (user is Student) user.isEnabled else true
+            } catch (e: Exception) {
+                e.printStackTrace()
+                true
+            }
+        } else {
+            true
+        }
+    }
+
+    /**
+     * Get disabled until timestamp
+     */
+    fun getDisabledUntil(): Flow<String?> = dataStore.data.map {
+        val jsonString = it[USER_DATA]
+        if (jsonString != null) {
+            try {
+                val user = json.decodeFromString<User>(jsonString)
+                if (user is Student) user.disabledUntil else null
+            } catch (e: Exception) {
+                e.printStackTrace()
+                null
+            }
+        } else {
+            null
+        }
+    }
+
+    /**
+     * Get disable reason
+     */
+    fun getDisableReason(): Flow<String?> = dataStore.data.map {
+        val jsonString = it[USER_DATA]
+        if (jsonString != null) {
+            try {
+                val user = json.decodeFromString<User>(jsonString)
+                if (user is Student) user.disableReason else null
+            } catch (e: Exception) {
+                e.printStackTrace()
+                null
+            }
+        } else {
+            null
         }
     }
 
@@ -334,21 +430,6 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
 
     // ================== End Generic Cache Utilities ==================
 
-    suspend fun logout() {
-        dataStore.edit { it.clear() }
-    }
-
-    suspend fun getUserId(): String? {
-        val prefs = dataStore.data.firstOrNull() ?: return null
-        val jsonString = prefs[USER_DATA] ?: return null
-        return try {
-            val user = json.decodeFromString<User>(jsonString)
-            user.id
-        } catch (e: Exception) {
-            e.printStackTrace()
-            null
-        }
-    }
     // Review Tracking
     private val LAST_REVIEW_BF = stringPreferencesKey("last_review_bf")
     private val LAST_REVIEW_LN = stringPreferencesKey("last_review_ln")

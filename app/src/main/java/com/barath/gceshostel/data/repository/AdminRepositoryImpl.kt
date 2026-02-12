@@ -304,6 +304,84 @@ class AdminRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun toggleUserStatus(
+        targetUserId: String,
+        enabled: Boolean,
+        disableOption: com.barath.common.dto.DisableOption?,
+        customDate: String?,
+        reason: String?
+    ): Result<com.barath.common.dto.ToggleUserStatusResponse> {
+        return com.barath.gceshostel.data.cloud.safeApiCall {
+            val request = com.barath.common.dto.ToggleUserStatusRequest(
+                targetUserId = targetUserId,
+                enabled = enabled,
+                disableOption = disableOption,
+                customDate = customDate,
+                reason = reason
+            )
+            val response = apiService.toggleUserStatus(request)
+            if (response.success && response.data != null) {
+                // If we enabled/disabled ourself or someone in our list, invalidate cache
+                invalidateStudentCache()
+                response.data!!
+            } else {
+                throw Exception(response.message ?: "Failed to update user status")
+            }
+        }
+    }
+
+    override suspend fun disableClass(
+        dept: String,
+        year: Int,
+        enabled: Boolean,
+        disableOption: com.barath.common.dto.DisableOption?,
+        customDate: String?,
+        reason: String?
+    ): Result<com.barath.common.dto.BulkDisableResponse> {
+        return com.barath.gceshostel.data.cloud.safeApiCall {
+            val request = com.barath.common.dto.DisableClassRequest(
+                dept = dept,
+                year = year,
+                enabled = enabled,
+                disableOption = disableOption,
+                customDate = customDate,
+                reason = reason
+            )
+            val response = apiService.disableClass(request)
+            if (response.success && response.data != null) {
+                invalidateStudentCache()
+                response.data!!
+            } else {
+                throw Exception(response.message ?: "Failed to update class status")
+            }
+        }
+    }
+
+    override suspend fun disableYear(
+        year: Int,
+        enabled: Boolean,
+        disableOption: com.barath.common.dto.DisableOption?,
+        customDate: String?,
+        reason: String?
+    ): Result<com.barath.common.dto.BulkDisableResponse> {
+        return com.barath.gceshostel.data.cloud.safeApiCall {
+            val request = com.barath.common.dto.DisableYearRequest(
+                year = year,
+                enabled = enabled,
+                disableOption = disableOption,
+                customDate = customDate,
+                reason = reason
+            )
+            val response = apiService.disableYear(request)
+            if (response.success && response.data != null) {
+                invalidateStudentCache()
+                response.data!!
+            } else {
+                throw Exception(response.message ?: "Failed to update year status")
+            }
+        }
+    }
+
     /**
      * Helper to invalidate all student cache variants
      */

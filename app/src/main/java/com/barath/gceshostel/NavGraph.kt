@@ -72,6 +72,9 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
     data object PassAdminAccess :
         Screen("pass_admin_access", "Pass Admin Access", icon = Icons.Default.AdminPanelSettings)
 
+    data object BulkDisable : Screen("bulk_disable", "Bulk Disable", icon = Icons.Default.Block)
+
+
 
     // TODO FUTURE
 //    data object Complaint : Screen("complaint", "Complaint")
@@ -108,6 +111,9 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
 //                Complaint,
                 PromotionScreen,
                 PassAdminAccess,
+                PromotionScreen,
+                PassAdminAccess,
+                BulkDisable,
                 AddStudent,
                 EditStudent
             )
@@ -319,6 +325,15 @@ fun NavGraph(
                         popUpTo(0) { inclusive = true }
                     }
                 }
+            )
+        }
+
+        composable(Screen.BulkDisable.route) {
+            val viewModel: ManageUsersViewModel = hiltViewModel()
+            BulkDisableScreen(
+                onNavigateBack = { navController.popBackStack() },
+                onShowToast = onShowToast,
+                viewModel = viewModel
             )
         }
 

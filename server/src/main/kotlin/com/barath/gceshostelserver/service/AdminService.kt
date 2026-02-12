@@ -923,7 +923,10 @@ class AdminService(
             weeklyFoodCount = weeklyFoodCount,
             hasConfirmedToday = dailyStatus?.isVerified ?: false,
             lastLoginTime = student.lastLogin?.toString(),
-            adminLevel = student.admin_level
+            adminLevel = student.admin_level,
+            isEnabled = student.isEnabled,
+            disabledUntil = student.disabledUntil?.toString(),
+            disableReason = student.disableReason
         )
     }
 

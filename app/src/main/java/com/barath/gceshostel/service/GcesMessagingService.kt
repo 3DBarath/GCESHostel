@@ -67,6 +67,22 @@ class GcesMessagingService : FirebaseMessagingService() {
             }
         }
 
+        // Handle Account Status Changes
+        if (action == "ACCOUNT_DISABLED" || action == "ACCOUNT_ENABLED") {
+            CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    val isEnabled = message.data["isEnabled"]?.toBoolean() ?: true
+                    val disabledUntil = message.data["disabledUntil"]
+                    val reason = message.data["reason"]
+                    
+                    sessionManager.updateUserDisableStatus(isEnabled, disabledUntil, reason)
+                    Log.d("FCM", "Updated local user status: enabled=$isEnabled")
+                } catch (e: Exception) {
+                    Log.e("FCM", "Failed to update user status from notification", e)
+                }
+            }
+        }
+
         val screen = message.data["screen"]
         com.barath.gceshostel.utils.NotificationHelper.showNotification(applicationContext, title, body, screen)
     }

@@ -13,7 +13,8 @@ import org.springframework.transaction.annotation.Transactional
  */
 @Service
 class SystemMaintenanceService(
-    private val jdbcTemplate: JdbcTemplate
+    private val jdbcTemplate: JdbcTemplate,
+    private val userDisableService: UserDisableService
 ) {
     private val logger = LoggerFactory.getLogger(SystemMaintenanceService::class.java)
 
@@ -76,6 +77,24 @@ class SystemMaintenanceService(
 
         } catch (e: Exception) {
             logger.error("Monthly archival failed: ${e.message}", e)
+        }
+    }
+
+    /**
+     * Auto-Enable Users Job (Runs at 03:00 AM daily)
+     * - Re-enables users whose disabledUntil timestamp has passed
+     * - Sends notifications to re-enabled users
+     */
+    @Scheduled(cron = "0 0 3 * * *", zone = "Asia/Kolkata")
+    @Transactional
+    fun autoEnableExpiredUsers() {
+        logger.info("Starting Auto-Enable Job...")
+
+        try {
+            val enabledCount = userDisableService.autoEnableExpiredUsers()
+            logger.info("Auto-enabled $enabledCount users")
+        } catch (e: Exception) {
+            logger.error("Auto-enable job failed: ${e.message}", e)
         }
     }
 }

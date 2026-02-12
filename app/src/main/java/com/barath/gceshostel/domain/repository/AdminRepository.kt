@@ -71,5 +71,32 @@ interface AdminRepository {
     ): Result<String>
     suspend fun getAdminLogs(studentId: String): Result<List<com.barath.common.dto.AdminLogEntryDTO>>
     suspend fun clearAdminLog(logId: Long): Result<String>
+
+    // Disable/Enable operations
+    suspend fun toggleUserStatus(
+        targetUserId: String,
+        enabled: Boolean,
+        disableOption: com.barath.common.dto.DisableOption?,
+        customDate: String?,
+        reason: String?
+    ): Result<com.barath.common.dto.ToggleUserStatusResponse>
+
+    suspend fun disableClass(
+        dept: String,
+        year: Int,
+        enabled: Boolean,
+        disableOption: com.barath.common.dto.DisableOption?,
+        customDate: String?,
+        reason: String?
+    ): Result<com.barath.common.dto.BulkDisableResponse>
+
+    suspend fun disableYear(
+        year: Int,
+        enabled: Boolean,
+        disableOption: com.barath.common.dto.DisableOption?,
+        customDate: String?,
+        reason: String?
+    ): Result<com.barath.common.dto.BulkDisableResponse>
+
     fun clearCache()
 }

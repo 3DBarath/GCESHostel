@@ -111,6 +111,19 @@ class AuthRepositoryImpl(
         }
     }
     
+    override suspend fun getProfile(): Result<User> {
+        return com.barath.gceshostel.data.cloud.safeApiCall {
+            val response = apiService.getProfile()
+            if (response.success && response.data != null) {
+                // Update local session with fresh user data associated with current token
+                sessionManager.saveUser(response.data!!)
+                response.data!!
+            } else {
+                throw Exception(response.message ?: "Failed to fetch profile")
+            }
+        }
+    }
+
     override suspend fun logout(): Result<Unit> {
         return com.barath.gceshostel.data.cloud.safeApiCall {
             apiService.logout()

@@ -8,6 +8,7 @@ import com.barath.gceshostel.data.usecase.GetUserUseCase
 import com.barath.gceshostel.domain.repository.AuthRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -23,10 +24,44 @@ class MainViewModel @Inject constructor(
         if (it) Screen.Home.route else Screen.Login.route
     }.stateIn(viewModelScope, started = SharingStarted.WhileSubscribed(5000), null)
 
-    val user = getUserUseCase().stateIn(viewModelScope, started = SharingStarted.WhileSubscribed((5000)), null)
+    val user = getUserUseCase().stateIn(viewModelScope, started = SharingStarted.WhileSubscribed(5000), null)
+
+    val isUserEnabled = sessionManager.isUserEnabled()
+        .stateIn(viewModelScope, started = SharingStarted.WhileSubscribed(5000), true)
+
+    val disabledUntil = sessionManager.getDisabledUntil()
+        .stateIn(viewModelScope, started = SharingStarted.WhileSubscribed(5000), null)
+
+    val disableReason = sessionManager.getDisableReason()
+        .stateIn(viewModelScope, started = SharingStarted.WhileSubscribed(5000), null)
 
     init {
         syncFcmToken()
+        checkDisableStatus()
+    }
+
+    private fun checkDisableStatus() {
+        viewModelScope.launch {
+            val isEnabled = sessionManager.isUserEnabled().firstOrNull() ?: true
+            if (!isEnabled) {
+                val untilString = sessionManager.getDisabledUntil().firstOrNull()
+                if (untilString != null) {
+                    try {
+                        val until = java.time.LocalDateTime.parse(untilString)
+                        if (java.time.LocalDateTime.now().isAfter(until)) {
+                            // Time passed, refresh profile to get latest status (which should be enabled if backend job ran)
+                            authRepository.getProfile()
+                        }
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                    }
+                }
+            } else {
+                // Also good to sync periodically? For now, just on start if disabled.
+                // Or maybe we should always sync on start to catch "Remote Disable"
+                authRepository.getProfile()
+            }
+        }
     }
 
     private fun syncFcmToken() {
@@ -43,6 +78,13 @@ class MainViewModel @Inject constructor(
                         }
                 }
             }
+        }
+    }
+
+    fun logout() {
+        viewModelScope.launch {
+            authRepository.logout()
+            sessionManager.clearTokens()
         }
     }
 }

@@ -29,6 +29,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.gceshostel.ui.screen.MainApp
 import com.barath.gceshostel.ui.theme.GCESHostelTheme
+import com.barath.gceshostel.ui.util.DisabledUserOverlay
 import com.barath.gceshostel.ui.viewmodel.MainViewModel
 import com.barath.gceshostel.utils.NotificationHelper
 import com.google.firebase.messaging.FirebaseMessaging
@@ -59,8 +60,18 @@ class MainActivity : ComponentActivity() {
             val user by viewModel.user.collectAsStateWithLifecycle()
             val isFemale = (user as? com.barath.common.data.Student)?.gender == com.barath.common.data.Gender.FEMALE
 
+            val isUserEnabled by viewModel.isUserEnabled.collectAsStateWithLifecycle()
+            val disabledUntil by viewModel.disabledUntil.collectAsStateWithLifecycle()
+            val disableReason by viewModel.disableReason.collectAsStateWithLifecycle()
+
             GCESHostelTheme(isFemale = isFemale) {
-                if (hasNotificationPermission) {
+                if (!isUserEnabled) {
+                    DisabledUserOverlay(
+                        reason = disableReason,
+                        disabledUntil = disabledUntil,
+                        onLogout = { viewModel.logout() }
+                    )
+                } else if (hasNotificationPermission) {
                     val targetScreen = intent.getStringExtra("TARGET_SCREEN") ?: intent.getStringExtra("screen")
                     MainApp(deepLinkDestination = targetScreen)
                 } else {

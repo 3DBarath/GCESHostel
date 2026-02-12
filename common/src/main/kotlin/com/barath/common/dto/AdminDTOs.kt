@@ -146,7 +146,10 @@ data class StudentDetailsDTO(
     val weeklyFoodCount: Int, // Total count of weekly meals
     val hasConfirmedToday: Boolean,
     val lastLoginTime: String?, // ISO datetime
-    val adminLevel: String
+    val adminLevel: String,
+    val isEnabled: Boolean = true,
+    val disabledUntil: String? = null,
+    val disableReason: String? = null
 )
 
 /**

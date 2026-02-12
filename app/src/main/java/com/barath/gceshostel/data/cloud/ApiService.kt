@@ -104,6 +104,9 @@ interface ApiService {
     suspend fun getAdminAnalytics(@Body request: DateRangeRequest): ApiResponse<AdminAnalyticsDTO>
 
 
+    @GET("/api/user/me")
+    suspend fun getProfile(): ApiResponse<com.barath.common.data.User>
+
     @POST("/api/user/fcm-token")
     suspend fun updateFcmToken(@Body request: FcmTokenRequest): ApiResponse<String>
 
@@ -218,4 +221,21 @@ interface ApiService {
     suspend fun clearAdminLog(
         @Path("logId") logId: Long
     ): ApiResponse<String>
+
+    @POST("/api/admin/manage/toggle-user-status")
+    suspend fun toggleUserStatus(
+        @Body request: ToggleUserStatusRequest
+    ): ApiResponse<ToggleUserStatusResponse>
+
+    @POST("/api/admin/manage/disable-class")
+    suspend fun disableClass(
+        @Body request: DisableClassRequest
+    ): ApiResponse<BulkDisableResponse>
+
+    @POST("/api/admin/manage/disable-year")
+    suspend fun disableYear(
+        @Body request: DisableYearRequest
+    ): ApiResponse<BulkDisableResponse>
+
+
 }

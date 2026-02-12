@@ -34,7 +34,16 @@ abstract class UserEntity(
     @Column(name = "token_version")
     var tokenVersion: Int = 0,
     @Column(name = "last_login")
-    var lastLogin: LocalDateTime? = null
+    var lastLogin: LocalDateTime? = null,
+
+    @Column(name = "is_enabled")
+    var isEnabled: Boolean = true,
+
+    @Column(name = "disabled_until")
+    var disabledUntil: LocalDateTime? = null,
+
+    @Column(name = "disable_reason", length = 500)
+    var disableReason: String? = null
 )
 
 @Entity

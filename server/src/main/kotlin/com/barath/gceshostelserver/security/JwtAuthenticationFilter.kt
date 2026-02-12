@@ -35,7 +35,7 @@ JwtAuthenticationFilter(
             if (jwt != null) {
                 // This validates and throws ExpiredJwtException if expired
                 jwtUtils.validateTokenAndThrow(jwt)
-                
+
                 val userId = jwtUtils.getUserIdFromToken(jwt)
                 val role = jwtUtils.getRoleFromToken(jwt)
                 val sessionId = jwtUtils.getSessionIdFromToken(jwt)
@@ -48,11 +48,16 @@ JwtAuthenticationFilter(
                     SecurityContextHolder.getContext().authentication = authentication
                 } else if (sessionId != null) {
                     // Validate session is active in database
-                    val session = sessionRepository.findBySessionId(sessionId)
+                    val session = sessionRepository.findById(sessionId)
 
                     if (session.isEmpty || !session.get().isActive) {
                         // Session has been revoked - send custom error
-                        sendErrorResponse(response, HttpServletResponse.SC_UNAUTHORIZED, "SESSION_REVOKED", "Your session has been revoked")
+                        sendErrorResponse(
+                            response,
+                            HttpServletResponse.SC_UNAUTHORIZED,
+                            "SESSION_REVOKED",
+                            "Your session has been revoked"
+                        )
                         return
                     }
 

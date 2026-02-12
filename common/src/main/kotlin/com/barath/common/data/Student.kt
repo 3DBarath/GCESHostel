@@ -31,7 +31,10 @@ data class Student(
     val admin_level: AdminLevel = AdminLevel.NONE,
     val active_tokens: List<String> = emptyList(),
     val permanent_tokens: List<String> = emptyList(),
-    val isProfileComplete: Boolean = false
+    val isProfileComplete: Boolean = false,
+    val isEnabled: Boolean = true,
+    val disabledUntil: String? = null,
+    val disableReason: String? = null
 ) : User() {
     override val permission: UserPermission = when (admin_level) {
         AdminLevel.NONE -> baseStudentPermission

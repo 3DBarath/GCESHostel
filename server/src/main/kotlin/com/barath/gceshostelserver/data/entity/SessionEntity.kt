@@ -11,13 +11,13 @@ class SessionEntity(
     val sessionId: String? = null,
 
     @Column(name = "user_id", nullable = false)
-    val userId: String,
+    val userId: String = "",
 
     @Column(name = "device_id", nullable = false)
-    val deviceId: String,
+    val deviceId: String = "",
 
     @Column(name = "access_token", length = 1000)
-    var accessToken: String,
+    var accessToken: String = "",
 
     @Column(name = "is_active", nullable = false)
     var isActive: Boolean = true,
