@@ -23,7 +23,8 @@ data class ReviewUiState(
     val submitSuccess: Boolean = false,
     val error: String? = null,
     val comment: String = "",
-    val rating: Int = 0 // 0 means not selected
+    val rating: Int = 0, // 0 means not selected
+    val hasReviewed: Boolean = false
 )
 
 @HiltViewModel
@@ -50,7 +51,10 @@ class ReviewViewModel @Inject constructor(
     fun fetchStats(mealTime: String) {
         viewModelScope.launch {
             val date = getTodayDate()
-            _uiState.update { it.copy(isLoading = true, error = null) }
+            val alreadyReviewed = sessionManager.hasReviewed(mealTime, date)
+            
+            _uiState.update { it.copy(isLoading = true, error = null, hasReviewed = alreadyReviewed) }
+            
             reviewRepository.getReviewStats(date, mealTime)
                 .onSuccess { stats ->
                     _uiState.update { it.copy(isLoading = false, stats = stats) }
@@ -62,32 +66,50 @@ class ReviewViewModel @Inject constructor(
     }
 
     fun updateRating(rating: Int) {
-        _uiState.update { it.copy(rating = rating) }
+        if (!_uiState.value.hasReviewed) {
+             _uiState.update { it.copy(rating = rating) }
+        }
     }
 
     fun updateComment(comment: String) {
-        _uiState.update { it.copy(comment = comment) }
+        if (!_uiState.value.hasReviewed) {
+            _uiState.update { it.copy(comment = comment) }
+        }
     }
 
     fun submitReview(mealTime: String, onResult: (String) -> Unit) {
         if (_uiState.value.isLoading) return
+        if (_uiState.value.hasReviewed) {
+            onResult("You have already reviewed this meal today.")
+            return
+        }
+        
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null, submitSuccess = false) }
+            val date = getTodayDate()
             val request = ReviewRequest(
                 studentId = _uiState.value.userId,
                 mealTime = mealTime, // e.g., "LUNCH"
-                reviewDate = getTodayDate(),
+                reviewDate = date,
                 rating = _uiState.value.rating,
                 comment = _uiState.value.comment.takeIf { it.isNotBlank() }
             )
 
             reviewRepository.submitReview(request)
                 .onSuccess { msg ->
-                    _uiState.update { it.copy(isLoading = false, submitSuccess = true) }
+                    // LOCAL UPDATE
+                    sessionManager.setReviewed(mealTime, date)
+                    
+                    _uiState.update { it.copy(isLoading = false, submitSuccess = true, hasReviewed = true) }
                     fetchStats(mealTime) // Refresh stats
                     onResult(msg)
                 }
                 .onFailure { e ->
+                    // Handle duplicate error from server just in case
+                    if ((e.message ?: "").contains("already reviewed", ignoreCase = true)) {
+                         sessionManager.setReviewed(mealTime, date)
+                         _uiState.update { it.copy(isLoading = false, hasReviewed = true) }
+                    }
                     val errorMsg = e.message ?: "Submission Failed"
                     _uiState.update { it.copy(isLoading = false, error = errorMsg) }
                     onResult(errorMsg)

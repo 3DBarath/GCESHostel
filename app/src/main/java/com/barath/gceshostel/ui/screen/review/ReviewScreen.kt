@@ -55,7 +55,6 @@ fun ReviewRoute(
     )
 }
 
-// Preset comments based on star rating
 private val presetComments = mapOf(
     1 to listOf("Terrible", "Salty", "Bad Quality", "Inedible", "Too Spicy", "Undercooked"),
     2 to listOf("Below Average", "Needs Improvement", "Not Fresh", "Bland", "Could Be Better", "Disappointing"),
@@ -86,7 +85,6 @@ fun ReviewScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
-            // Header
             Text(
                 text = "Rate Today's $mealTime",
                 style = MaterialTheme.typography.headlineMedium,
@@ -95,7 +93,6 @@ fun ReviewScreen(
                 textAlign = TextAlign.Center
             )
 
-            // Live Stats Card
             Card(
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.primaryContainer
@@ -171,7 +168,7 @@ fun ReviewScreen(
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     Text(
-                        "Your Rating",
+                        if (uiState.hasReviewed) "You Rated" else "Your Rating",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
@@ -209,7 +206,7 @@ fun ReviewScreen(
                                 modifier = Modifier
                                     .size(56.dp)
                                     .scale(scale)
-                                    .clickable { onRatingChanged(i) }
+                                    .clickable(enabled = !uiState.hasReviewed) { onRatingChanged(i) }
                                     .padding(4.dp)
                             )
                         }
@@ -248,7 +245,7 @@ fun ReviewScreen(
 
             // Preset Comment Chips
             AnimatedVisibility(
-                visible = uiState.rating > 0,
+                visible = uiState.rating > 0 && !uiState.hasReviewed,
                 enter = fadeIn() + expandVertically(),
                 exit = fadeOut() + shrinkVertically()
             ) {
@@ -313,44 +310,63 @@ fun ReviewScreen(
             }
 
             // Custom Comment Field
-            OutlinedTextField(
-                value = uiState.comment,
-                onValueChange = {
-                    if (it.length <= 150) {
-                        onCommentChanged(it)
+            if (!uiState.hasReviewed) {
+                OutlinedTextField(
+                    value = uiState.comment,
+                    onValueChange = {
+                        if (it.length <= 150) {
+                            onCommentChanged(it)
+                        }
+                    },
+                    label = { Text("Additional Comments (Optional)") },
+                    placeholder = { Text("Share more details about your experience...") },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 3,
+                    maxLines = 5,
+                    shape = AppShapes.large,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        focusedLabelColor = MaterialTheme.colorScheme.primary,
+                        cursorColor = MaterialTheme.colorScheme.primary
+                    ),
+                    supportingText = {
+                        Text(
+                            text = "${uiState.comment.length} / 150",
+                            modifier = Modifier.fillMaxWidth(),
+                            textAlign = TextAlign.End,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (uiState.comment.length >= 150)
+                                MaterialTheme.colorScheme.error
+                            else
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
-                },
-                label = { Text("Additional Comments (Optional)") },
-                placeholder = { Text("Share more details about your experience...") },
-                modifier = Modifier.fillMaxWidth(),
-                minLines = 3,
-                maxLines = 5,
-                shape = AppShapes.large,
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = MaterialTheme.colorScheme.primary,
-                    focusedLabelColor = MaterialTheme.colorScheme.primary,
-                    cursorColor = MaterialTheme.colorScheme.primary
-                ),
-                supportingText = {
-                    Text(
-                        text = "${uiState.comment.length} / 150",
-                        modifier = Modifier.fillMaxWidth(),
-                        textAlign = TextAlign.End,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (uiState.comment.length >= 150) 
-                            MaterialTheme.colorScheme.error 
-                        else 
-                            MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else if (uiState.comment.isNotBlank()) {
+                // Show submitted comment read-only
+                OutlinedTextField(
+                    value = uiState.comment,
+                    onValueChange = {},
+                    label = { Text("Your Comment") },
+                    readOnly = true,
+                    enabled = false,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = AppShapes.large,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        disabledTextColor = MaterialTheme.colorScheme.onSurface,
+                        disabledBorderColor = MaterialTheme.colorScheme.outline,
+                        disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                }
-            )
+                )
+            }
 
             Spacer(Modifier.height(8.dp))
 
             // Submit Button
             Button(
                 onClick = onSubmit,
-                enabled = !uiState.isLoading && uiState.rating > 0,
+                enabled = !uiState.isLoading && uiState.rating > 0 && !uiState.hasReviewed,
+
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(56.dp),
@@ -374,7 +390,7 @@ fun ReviewScreen(
                     )
                 } else {
                     Text(
-                        "Submit Review",
+                        if (uiState.hasReviewed) "Review Submitted" else "Submit Review",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )

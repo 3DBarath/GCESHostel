@@ -349,4 +349,29 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
             null
         }
     }
+    // Review Tracking
+    private val LAST_REVIEW_BF = stringPreferencesKey("last_review_bf")
+    private val LAST_REVIEW_LN = stringPreferencesKey("last_review_ln")
+    private val LAST_REVIEW_DN = stringPreferencesKey("last_review_dn")
+
+    suspend fun setReviewed(mealTime: String, date: String) {
+        val key = when (mealTime) {
+            "BREAKFAST" -> LAST_REVIEW_BF
+            "LUNCH" -> LAST_REVIEW_LN
+            "DINNER" -> LAST_REVIEW_DN
+            else -> return
+        }
+        dataStore.edit { it[key] = date }
+    }
+
+    suspend fun hasReviewed(mealTime: String, date: String): Boolean {
+        val key = when (mealTime) {
+            "BREAKFAST" -> LAST_REVIEW_BF
+            "LUNCH" -> LAST_REVIEW_LN
+            "DINNER" -> LAST_REVIEW_DN
+            else -> return false
+        }
+        val prefs = dataStore.data.firstOrNull() ?: return false
+        return prefs[key] == date
+    }
 }

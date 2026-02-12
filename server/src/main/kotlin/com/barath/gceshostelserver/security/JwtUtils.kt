@@ -3,17 +3,21 @@ package com.barath.gceshostelserver.security
 import io.jsonwebtoken.Jwts
 import io.jsonwebtoken.SignatureAlgorithm
 import io.jsonwebtoken.security.Keys
+import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Component
 import java.nio.charset.StandardCharsets
 import java.security.Key
 import java.util.*
 
 @Component
-class JwtUtils {
+class JwtUtils(
+    @Value("\${jwt.secret}")
+    private val secretKeyString: String
+) {
 
     // In production, this should be in application.properties/env variables
     // Using a sufficiently long secret key for HS256 (minimum 256 bits / 32 bytes)
-    private val secretKeyString = "REDACTED_JWT_SECRET"
+//    private val secretKeyString = "REDACTED_JWT_SECRET"
     private val secretKey: Key = Keys.hmacShaKeyFor(secretKeyString.toByteArray(StandardCharsets.UTF_8))
 
     // Token validity: 15 minutes (reduced from 15 days for security)
