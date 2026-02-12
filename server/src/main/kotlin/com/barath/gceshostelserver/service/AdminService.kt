@@ -628,6 +628,20 @@ class AdminService(
             throw ValidationException("Invalid role: $newRole")
         }
 
+        // New Constraint: Only one HEAD_DEPT per class (Year + Dept + Gender)
+        if (newRole == "HEAD_DEPT") {
+            val existingRep = userRepository.findByDeptAndYearAndGenderAndAdminLevel(
+                dept = targetUser.dept,
+                year = targetUser.year,
+                gender = targetUser.gender,
+                adminLevel = "HEAD_DEPT"
+            )
+
+            if (existingRep != null && existingRep.id != targetUser.id) {
+                throw ValidationException("A Class Representative (${existingRep.name}) already exists for ${targetUser.dept} Year ${targetUser.year}")
+            }
+        }
+
         targetUser.admin_level = newRole
         userRepository.save(targetUser)
         return "User role updated to $newRole"

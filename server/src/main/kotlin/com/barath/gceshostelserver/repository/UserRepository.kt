@@ -135,6 +135,14 @@ interface UserRepository : JpaRepository<UserEntity, String> {
         @Param("genders") genders: List<String>?
     ): List<String>
 
+    @Query("SELECT s FROM StudentEntity s WHERE s.dept = :dept AND s.year = :year AND s.gender = :gender AND s.admin_level = :adminLevel")
+    fun findByDeptAndYearAndGenderAndAdminLevel(
+        @Param("dept") dept: String,
+        @Param("year") year: Int,
+        @Param("gender") gender: String,
+        @Param("adminLevel") adminLevel: String
+    ): StudentEntity?
+
     @Query("SELECT s.fcmToken FROM StaffEntity s WHERE s.fcmToken IS NOT NULL")
     fun findAllStaffTokens(): List<String>
 }

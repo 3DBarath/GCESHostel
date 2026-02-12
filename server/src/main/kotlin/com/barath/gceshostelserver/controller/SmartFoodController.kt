@@ -51,7 +51,10 @@ class SmartFoodController(
         }
 
         weeklyDietPlanRepository.save(plan)
-        return ResponseEntity.ok("Weekly plan updated")
+        weeklyDietPlanRepository.save(plan)
+        return ResponseEntity.ok()
+            .header("Content-Type", "application/json")
+            .body("\"Weekly plan updated\"")
     }
 
     @GetMapping("/weekly/{userId}")
