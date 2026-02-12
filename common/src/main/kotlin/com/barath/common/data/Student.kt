@@ -4,19 +4,6 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 
-//@Serializable
-//sealed class BaseStudent() : User() {
-//    abstract val dept: String
-//    abstract val year: Int
-//    abstract val gender: Gender
-//    abstract val attendance: Boolean
-//    abstract val is_egg: Boolean
-//    abstract val is_always_egg: Boolean
-//    abstract val is_chicken: Boolean
-//    abstract val is_always_chicken: Boolean
-//
-//}
-
 val baseStudentPermission = UserPermission(
     announcementCapabilities = AnnouncementCapabilities(canReceive = true),
     complaintCapabilities = ComplaintCapabilities(
