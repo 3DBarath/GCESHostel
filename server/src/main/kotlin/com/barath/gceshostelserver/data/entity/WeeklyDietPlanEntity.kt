@@ -14,6 +14,7 @@ class WeeklyDietPlanEntity(
     @OneToOne
     @MapsId
     @JoinColumn(name = "student_id")
+    @com.fasterxml.jackson.annotation.JsonBackReference
     val student: StudentEntity,
 
     // Stored as JSONB in PostgreSQL

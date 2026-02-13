@@ -63,13 +63,16 @@ class MainActivity : ComponentActivity() {
             val isUserEnabled by viewModel.isUserEnabled.collectAsStateWithLifecycle()
             val disabledUntil by viewModel.disabledUntil.collectAsStateWithLifecycle()
             val disableReason by viewModel.disableReason.collectAsStateWithLifecycle()
+            val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
 
             GCESHostelTheme(isFemale = isFemale) {
                 if (!isUserEnabled) {
                     DisabledUserOverlay(
                         reason = disableReason,
                         disabledUntil = disabledUntil,
-                        onLogout = { viewModel.logout() }
+                        onLogout = { viewModel.logout() },
+                        onRefresh = { viewModel.refreshUserStatus() },
+                        isRefreshing = isRefreshing
                     )
                 } else if (hasNotificationPermission) {
                     val targetScreen = intent.getStringExtra("TARGET_SCREEN") ?: intent.getStringExtra("screen")

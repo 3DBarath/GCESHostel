@@ -48,6 +48,7 @@ data class ManageUsersUiState(
     val countScope: String = "",
     val showDeleteFinalYearDialog: Boolean = false,
     val showCascadePromoteDialog: Boolean = false,
+    val showBulkDisableClassDialog: Boolean = false,
 
     // Student Details for Edit Screen
     val selectedStudent: com.barath.common.dto.StudentDetailsDTO? = null,
@@ -411,7 +412,6 @@ class ManageUsersViewModel @Inject constructor(
         }
     }
 
-    // Helper function to determine user role
     // Now creates strict distinction based on classInfo response pattern
     private fun determineUserRole(classInfo: String): String {
         return if (classInfo.contains("Global View", ignoreCase = true) || classInfo.contains(
@@ -423,11 +423,10 @@ class ManageUsersViewModel @Inject constructor(
         } else if (classInfo.contains("Search Results", ignoreCase = true)) {
             "HEAD"
         } else {
-            "HEAD_DEPT" // Fallback / Scoped
+            "HEAD_DEPT"
         }
     }
 
-    // Helper function to extract gender from classInfo
     private fun extractGenderFromClassInfo(classInfo: String): String {
         // ... (Existing logic) ...
         return if (classInfo.contains("Male", ignoreCase = true)) "MALE" else if (classInfo.contains(
@@ -753,5 +752,9 @@ class ManageUsersViewModel @Inject constructor(
                 }
             )
         }
+    }
+
+    fun toggleBulkDisableClassDialog(show: Boolean) {
+        _uiState.value = _uiState.value.copy(showBulkDisableClassDialog = show)
     }
 }

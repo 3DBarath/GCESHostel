@@ -13,6 +13,7 @@ class StudentDailyStatusEntity(
     @OneToOne
     @MapsId
     @JoinColumn(name = "student_id")
+    @com.fasterxml.jackson.annotation.JsonBackReference
     val student: StudentEntity,
 
     var next_day_bf: Boolean = false,

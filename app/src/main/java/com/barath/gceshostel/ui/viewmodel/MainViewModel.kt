@@ -7,8 +7,8 @@ import com.barath.gceshostel.data.local.SessionManager
 import com.barath.gceshostel.data.usecase.GetUserUseCase
 import com.barath.gceshostel.domain.repository.AuthRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -35,32 +35,36 @@ class MainViewModel @Inject constructor(
     val disableReason = sessionManager.getDisableReason()
         .stateIn(viewModelScope, started = SharingStarted.WhileSubscribed(5000), null)
 
+    private var lastRefreshTime = 0L
+    private val _isRefreshing = MutableStateFlow(false)
+    val isRefreshing = _isRefreshing.stateIn(viewModelScope, started = SharingStarted.WhileSubscribed(5000), false)
+
     init {
         syncFcmToken()
+        refreshUserStatus()
+    }
+
+
+    fun refreshUserStatus() {
+        val currentTime = System.currentTimeMillis()
+        if (currentTime - lastRefreshTime < 10000) { // 10 seconds cooldown
+            return
+        }
+        lastRefreshTime = currentTime
         checkDisableStatus()
     }
 
     private fun checkDisableStatus() {
         viewModelScope.launch {
-            val isEnabled = sessionManager.isUserEnabled().firstOrNull() ?: true
-            if (!isEnabled) {
-                val untilString = sessionManager.getDisabledUntil().firstOrNull()
-                if (untilString != null) {
-                    try {
-                        val until = java.time.LocalDateTime.parse(untilString)
-                        if (java.time.LocalDateTime.now().isAfter(until)) {
-                            // Time passed, refresh profile to get latest status (which should be enabled if backend job ran)
-                            authRepository.getProfile()
-                        }
-                    } catch (e: Exception) {
-                        e.printStackTrace()
-                    }
+            _isRefreshing.value = true
+            // Always sync profile on startup to ensure local state matches server
+            // This handles manual re-enables, timezone differences, and expiration
+            authRepository.getProfile()
+                .onFailure {
+                    // If call fails (e.g. no internet), we fall back to local data logic
+                    // The local flows (isUserEnabled, disabledUntil) will still drive the UI
                 }
-            } else {
-                // Also good to sync periodically? For now, just on start if disabled.
-                // Or maybe we should always sync on start to catch "Remote Disable"
-                authRepository.getProfile()
-            }
+            _isRefreshing.value = false
         }
     }
 

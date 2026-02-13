@@ -5,10 +5,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -17,6 +14,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.barath.common.dto.ManagedStudentDTO
+import com.barath.gceshostel.ui.components.BulkDisableClassDialog
 import com.barath.gceshostel.ui.viewmodel.ManageUsersUiState
 import com.barath.gceshostel.ui.viewmodel.ManageUsersViewModel
 import com.barath.gceshostel.ui.viewmodel.ViewScope
@@ -61,17 +59,6 @@ fun StudentsTab(
                 Button(
                     onClick = {
                         viewModel.loadStudents(
-                            // userId argument is ignored by Refactored VM loadStudents
-                            // But we should check if VM definition still has it.
-                            // I updated loadStudents to NOT have userId in refactor step 151
-                            // But previous view_file of VM showed line 182-198 with headUserId.
-                            // Wait, I updated loadStudents via multi_replace in step 171.
-                            // Let's assume VM signature is updated.
-                            // However, calls here might still be using old signature if I didn't update them.
-                            // VM code has `loadStudents(filterDept, filterYear)`.
-                            // So `userId` here is extra.
-                            // But I need to conform to existing code or update this call.
-                            // I'll update it to match VM signature.
                             if (deptInput.isBlank()) null else deptInput,
                             yearInput.toIntOrNull()
                         )
@@ -93,7 +80,7 @@ fun StudentsTab(
             )
 
             // Bulk actions row
-            if (uiState.filterYear != null || uiState.filterDept != null) {
+            if (uiState.filterYear != null || uiState.filterDept != null || !isHead) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = { viewModel.showPromoteDialog(true) },
@@ -101,8 +88,18 @@ fun StudentsTab(
                     ) {
                         Icon(Icons.Default.KeyboardArrowUp, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Promote Year")
+                        Text("Promote")
                     }
+
+                    Button(
+                        onClick = { viewModel.toggleBulkDisableClassDialog(true) },
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                    ) {
+                        Icon(Icons.Default.Block, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Class Status")
+                    }
+
                     if (isHead) { // Only HEAD can bulk delete
                         Button(
                             onClick = { viewModel.showBulkDeleteDialog(true) },
@@ -159,20 +156,6 @@ fun StudentsTab(
             }
 
             // Student list
-            // Search is handled by VM now (server side for HEAD), or filtering local list?
-            // If HEAD, search query triggers VM search. uiState.students updates.
-            // So we don't need local filtering if VM handles it?
-            // But VM `searchStudents` updates `uiState.students`.
-            // So `uiState.students` Is already the result.
-            // But if `StudentsTab` also filters...
-            // Previous code: `filteredStudents = remember(uiState.students, uiState.searchQuery)`
-            // This implies local filtering.
-            // If we use Backend Search, then `uiState.students` already contains matched results.
-            // If we keep local filtering, it might be redundant or conflicting.
-            // I'll rely on `uiState.students` directly.
-
-            // Edit Dialog removed, using navigation instead
-
             LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.weight(1f)
@@ -226,6 +209,19 @@ fun StudentsTab(
                     }
                 }
             }
+        }
+
+        // Dialogs
+        if (uiState.showBulkDisableClassDialog) {
+            BulkDisableClassDialog(
+                initialDept = uiState.filterDept,
+                initialYear = uiState.filterYear,
+                onDismiss = { viewModel.toggleBulkDisableClassDialog(false) },
+                onConfirm = { dept, year, enabled, option, date, reason ->
+                    viewModel.disableClass(dept, year, enabled, option, date, reason)
+                    viewModel.toggleBulkDisableClassDialog(false)
+                }
+            )
         }
     }
 }

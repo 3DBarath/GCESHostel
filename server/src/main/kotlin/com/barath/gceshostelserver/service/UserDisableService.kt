@@ -190,7 +190,8 @@ class UserDisableService(
             .filter { student ->
                 student.dept == dept &&
                         student.year == year &&
-                        student.gender == admin.gender  // Restrict to same gender block
+                        student.gender == admin.gender && // Restrict to same gender block
+                        student.id != adminId // Prevent disabling self
             }
 
         if (studentsToUpdate.isEmpty()) {
@@ -311,7 +312,8 @@ class UserDisableService(
         val studentsToUpdate = userRepository.findAllStudents()
             .filter { student ->
                 student.year == year &&
-                        student.gender == admin.gender  // Restrict to same gender block
+                        student.gender == admin.gender && // Restrict to same gender block
+                         student.id != adminId // Prevent disabling self
             }
 
         if (studentsToUpdate.isEmpty()) {
