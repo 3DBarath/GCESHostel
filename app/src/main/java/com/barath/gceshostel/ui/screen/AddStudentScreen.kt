@@ -116,7 +116,7 @@ fun AddStudentScreen(
                         // HEAD-Only Fields
                         var deptInput by remember { mutableStateOf("") }
                         var yearInput by remember { mutableStateOf("") }
-                        var genderInput by remember { mutableStateOf("MALE") }
+                        val genderInput = uiState.userGender
 
                         // Check if HEAD
                         val isHead = uiState.userRole == "HEAD"
@@ -184,7 +184,6 @@ fun AddStudentScreen(
         }
     }
 
-    // Loading overlay
     if (uiState.isLoading) {
         Box(
             modifier = Modifier

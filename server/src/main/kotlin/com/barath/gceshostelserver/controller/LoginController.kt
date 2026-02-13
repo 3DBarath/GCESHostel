@@ -121,7 +121,7 @@ class LoginController(
                 return ResponseEntity.ok(AuthResponse(message = "Staff login not supported"))
             }
         } else {
-            return ResponseEntity.ok(AuthResponse(message = "User not found"))
+            return ResponseEntity.ok(AuthResponse(message = "Incorrect username"))
         }
     }
 
