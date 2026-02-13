@@ -4,6 +4,7 @@ import okhttp3.Interceptor
 import okhttp3.Response
 import java.io.IOException
 import javax.inject.Inject
+import kotlin.math.pow
 
 class RetryInterceptor @Inject constructor() : Interceptor {
 
@@ -14,11 +15,11 @@ class RetryInterceptor @Inject constructor() : Interceptor {
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
-        
+
         // Only retry idempotent methods or read operations to be safe
         // POST is not typically safe to retry automatically unless we know it's idempotent
         // But for mobile resilience, often we retry anyway on network errors (not server errors)
-        
+
         var currentRetry = 0
         var response: Response? = null
         var exception: Exception? = null
@@ -26,23 +27,23 @@ class RetryInterceptor @Inject constructor() : Interceptor {
         while (currentRetry < maxRetries) {
             try {
                 response = chain.proceed(request)
-                
+
                 // If success or client error (4xx), do not retry
                 // Only retry on server error (5xx)
                 if (response.isSuccessful || response.code in 400..499) {
                     return response
                 }
-                
+
                 // If 5xx, consume body and retry
                 response.close()
-                
+
             } catch (e: IOException) {
                 exception = e
             }
 
             currentRetry++
             if (currentRetry < maxRetries) {
-                val delay = (initialDelay * Math.pow(factor, (currentRetry - 1).toDouble())).toLong()
+                val delay = (initialDelay * factor.pow((currentRetry - 1).toDouble())).toLong()
                     .coerceAtMost(maxDelay)
                 try {
                     Thread.sleep(delay)
@@ -56,7 +57,7 @@ class RetryInterceptor @Inject constructor() : Interceptor {
         if (response != null) {
             return response
         }
-        
+
         throw exception ?: IOException("Request failed after $maxRetries retries")
     }
 }

@@ -5,6 +5,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -12,7 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.data.AdminLevel
 import com.barath.gceshostel.ui.screen.daily_count.WeeklyPlanDialog
@@ -71,7 +72,7 @@ fun EditStudentScreen(
                 title = { Text(if (studentDetails != null) "Edit ${studentDetails.id}" else "Edit Student") },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.Default.ArrowBack, "Back")
+                        Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack, "Back")
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -337,18 +338,18 @@ fun EditStudentScreen(
                 // Account Status Management
                 if (uiState.userRole == "HEAD" || uiState.userRole == "HEAD_DEPT") {
                     var showDisableDialog by remember { mutableStateOf(false) }
-                    
+
                     Card(
                         colors = CardDefaults.cardColors(
-                            containerColor = if (studentDetails.isEnabled) 
-                                MaterialTheme.colorScheme.surfaceVariant 
-                            else 
+                            containerColor = if (studentDetails.isEnabled)
+                                MaterialTheme.colorScheme.surfaceVariant
+                            else
                                 MaterialTheme.colorScheme.errorContainer
                         ),
                         shape = RoundedCornerShape(16.dp)
                     ) {
                         Column(
-                            modifier = Modifier.padding(16.dp), 
+                            modifier = Modifier.padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Row(
@@ -360,19 +361,19 @@ fun EditStudentScreen(
                                     "Account Status",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (studentDetails.isEnabled) 
-                                        MaterialTheme.colorScheme.onSurfaceVariant 
-                                    else 
+                                    color = if (studentDetails.isEnabled)
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    else
                                         MaterialTheme.colorScheme.onErrorContainer
                                 )
-                                
+
                                 AssistChip(
                                     onClick = { },
                                     label = { Text(if (studentDetails.isEnabled) "ACTIVE" else "DISABLED") },
                                     colors = AssistChipDefaults.assistChipColors(
-                                        containerColor = if (studentDetails.isEnabled) 
-                                            MaterialTheme.colorScheme.primaryContainer 
-                                        else 
+                                        containerColor = if (studentDetails.isEnabled)
+                                            MaterialTheme.colorScheme.primaryContainer
+                                        else
                                             MaterialTheme.colorScheme.error
                                     ),
                                     border = null
@@ -386,7 +387,10 @@ fun EditStudentScreen(
                                 }
                                 val until = studentDetails.disabledUntil
                                 if (!until.isNullOrBlank()) {
-                                    InfoRow("Disabled Until", com.barath.gceshostel.ui.util.DisabledUserHelper.formatDateTime(until))
+                                    InfoRow(
+                                        "Disabled Until",
+                                        com.barath.gceshostel.ui.util.DisabledUserHelper.formatDateTime(until)
+                                    )
                                 } else {
                                     InfoRow("Duration", "Indefinite (Until Changed)")
                                 }
@@ -395,16 +399,16 @@ fun EditStudentScreen(
                             Button(
                                 onClick = { showDisableDialog = true },
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (studentDetails.isEnabled) 
-                                        MaterialTheme.colorScheme.error 
-                                    else 
+                                    containerColor = if (studentDetails.isEnabled)
+                                        MaterialTheme.colorScheme.error
+                                    else
                                         MaterialTheme.colorScheme.primary
                                 ),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Icon(
-                                    if (studentDetails.isEnabled) Icons.Default.Block else Icons.Default.CheckCircle, 
-                                    "Toggle", 
+                                    if (studentDetails.isEnabled) Icons.Default.Block else Icons.Default.CheckCircle,
+                                    "Toggle",
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(Modifier.width(8.dp))
@@ -412,22 +416,22 @@ fun EditStudentScreen(
                             }
                         }
                     }
-                    
+
                     if (showDisableDialog) {
-                         DisableUserDialog(
-                             isEnabled = studentDetails.isEnabled,
-                             onDismiss = { showDisableDialog = false },
-                             onConfirm = { enabled, option, date, reason ->
-                                 viewModel.toggleUserStatus(
-                                     targetUserId = studentDetails.id,
-                                     enabled = enabled,
-                                     disableOption = option,
-                                     customDate = date,
-                                     reason = reason
-                                 )
-                                 showDisableDialog = false
-                             }
-                         )
+                        DisableUserDialog(
+                            isEnabled = studentDetails.isEnabled,
+                            onDismiss = { showDisableDialog = false },
+                            onConfirm = { enabled, option, date, reason ->
+                                viewModel.toggleUserStatus(
+                                    targetUserId = studentDetails.id,
+                                    enabled = enabled,
+                                    disableOption = option,
+                                    customDate = date,
+                                    reason = reason
+                                )
+                                showDisableDialog = false
+                            }
+                        )
                     }
                 }
 
@@ -495,20 +499,20 @@ fun DisableUserDialog(
     val isDisabling = isEnabled
     var reason by remember { mutableStateOf("") }
     var selectedOption by remember { mutableStateOf(com.barath.common.dto.DisableOption.UNTIL_CHANGED) }
-    
+
     // For Custom Date Picker
     var showDatePicker by remember { mutableStateOf(false) }
     // Store generated date string here
     var selectedDateIso by remember { mutableStateOf<String?>(null) }
-    
+
     val datePickerState = rememberDatePickerState(
         initialSelectedDateMillis = System.currentTimeMillis() + 86400000 // Default tomorrow
     )
 
     if (showDatePicker) {
         DatePickerDialog(
-            onDismissRequest = { 
-                showDatePicker = false 
+            onDismissRequest = {
+                showDatePicker = false
                 // key logic: if cancelled, revert to UNTIL_CHANGED or keep existing?
                 if (selectedDateIso == null) selectedOption = com.barath.common.dto.DisableOption.UNTIL_CHANGED
             },
@@ -533,8 +537,8 @@ fun DisableUserDialog(
                 }) { Text("OK") }
             },
             dismissButton = {
-                TextButton(onClick = { 
-                    showDatePicker = false 
+                TextButton(onClick = {
+                    showDatePicker = false
                     if (selectedDateIso == null) selectedOption = com.barath.common.dto.DisableOption.UNTIL_CHANGED
                 }) { Text("Cancel") }
             }
@@ -550,7 +554,7 @@ fun DisableUserDialog(
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (isDisabling) {
                     Text("Select Duration:")
-                    
+
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         RadioButton(
                             selected = selectedOption == com.barath.common.dto.DisableOption.UNTIL_CHANGED,
@@ -558,18 +562,18 @@ fun DisableUserDialog(
                         )
                         Text("Indefinitely (Until Enabled)")
                     }
-                    
+
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         RadioButton(
                             selected = selectedOption == com.barath.common.dto.DisableOption.CUSTOM,
-                            onClick = { 
+                            onClick = {
                                 selectedOption = com.barath.common.dto.DisableOption.CUSTOM
-                                showDatePicker = true 
+                                showDatePicker = true
                             }
                         )
                         Text("Custom Date")
                     }
-                    
+
                     if (selectedOption == com.barath.common.dto.DisableOption.CUSTOM && selectedDateIso != null) {
                         Text(
                             "Selected: ${selectedDateIso?.take(10)}", // Show date part
@@ -581,7 +585,7 @@ fun DisableUserDialog(
                 } else {
                     Text("Are you sure you want to re-enable this user?")
                 }
-                
+
                 OutlinedTextField(
                     value = reason,
                     onValueChange = { reason = it },

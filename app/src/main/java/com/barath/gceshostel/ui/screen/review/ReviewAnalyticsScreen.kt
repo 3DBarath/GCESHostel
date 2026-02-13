@@ -9,6 +9,9 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.TrendingDown
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
@@ -21,7 +24,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.dto.FoodAnalyticsDTO
 import com.barath.gceshostel.ui.screen.LocalInnerPadding
@@ -44,7 +47,7 @@ fun ReviewAnalyticsRoute(
                 DatePickerType.END -> uiState.selectedEndDate.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant()
                     .toEpochMilli()
 
-                null -> System.currentTimeMillis()
+                else -> System.currentTimeMillis()
             }
         )
 
@@ -656,7 +659,11 @@ fun DateRangeHeader(
                     fontWeight = FontWeight.Bold
                 )
             }
-            Icon(Icons.Default.ArrowForward, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Icon(
+                Icons.AutoMirrored.Filled.ArrowForward,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary
+            )
             Column(
                 modifier = Modifier.clickable { onDateClick(DatePickerType.END) },
                 horizontalAlignment = Alignment.End
@@ -1011,8 +1018,8 @@ fun ItemPerformanceRow(item: com.barath.common.dto.ItemPerformanceDTO) {
             )
             Icon(
                 imageVector = when (item.trend) {
-                    com.barath.common.dto.TrendDirection.UP -> Icons.Default.TrendingUp
-                    com.barath.common.dto.TrendDirection.DOWN -> Icons.Default.TrendingDown
+                    com.barath.common.dto.TrendDirection.UP -> Icons.AutoMirrored.Filled.TrendingUp
+                    com.barath.common.dto.TrendDirection.DOWN -> Icons.AutoMirrored.Filled.TrendingDown
                     else -> Icons.Default.Remove
                 },
                 contentDescription = null,

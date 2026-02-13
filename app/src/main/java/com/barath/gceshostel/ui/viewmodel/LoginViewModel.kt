@@ -7,6 +7,7 @@ import com.barath.gceshostel.domain.repository.AdminRepository
 import com.barath.gceshostel.domain.repository.MenuRepository
 import com.barath.gceshostel.domain.repository.SmartFoodRepository
 import com.barath.gceshostel.ui.common.BaseViewModel
+import com.barath.gceshostel.ui.util.InputValidator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -56,12 +57,15 @@ class LoginViewModel @Inject constructor(
         val currentForm = _formState.value
 
         // Validation
-        if (currentForm.rollNo.isBlank()) {
-            showToast("Roll number cannot be empty")
+        if (InputValidator.validateRegNo(currentForm.rollNo) is InputValidator.ValidationResult.Invalid) {
+            val result = InputValidator.validateRegNo(currentForm.rollNo) as InputValidator.ValidationResult.Invalid
+            showToast(result.reason)
             return
         }
-        if (currentForm.password.isBlank()) {
-            showToast("Password cannot be empty")
+        if (InputValidator.validatePassword(currentForm.password) is InputValidator.ValidationResult.Invalid) {
+            val result =
+                InputValidator.validatePassword(currentForm.password) as InputValidator.ValidationResult.Invalid
+            showToast(result.reason)
             return
         }
 

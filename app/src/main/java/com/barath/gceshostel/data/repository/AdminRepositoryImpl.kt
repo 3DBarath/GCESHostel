@@ -321,7 +321,7 @@ class AdminRepositoryImpl @Inject constructor(
             )
             val response = apiService.toggleUserStatus(request)
             if (response.success && response.data != null) {
-                // If we enabled/disabled ourself or someone in our list, invalidate cache
+                // If we enabled/disabled ourselves or someone in our list, invalidate cache
                 invalidateStudentCache()
                 response.data!!
             } else {

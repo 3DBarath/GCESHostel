@@ -15,6 +15,7 @@ class CircuitBreakerInterceptor @Inject constructor() : Interceptor {
 
     // Host -> FailureCount
     private val failureCounts = ConcurrentHashMap<String, Int>()
+
     // Host -> LastFailureTimestamp
     private val lastFailureTimes = ConcurrentHashMap<String, Long>()
 
@@ -49,12 +50,12 @@ class CircuitBreakerInterceptor @Inject constructor() : Interceptor {
 
         if (failures >= failureThreshold) {
             val now = System.currentTimeMillis()
-            if (now - (lastFailureToken ?: 0L) < cooldownMillis) {
-                return true // Still cooling down
+            return if (now - (lastFailureToken ?: 0L) < cooldownMillis) {
+                true // Still cooling down
             } else {
                 // Half-open: Allow one request to pass through
                 // We typically just let it pass, if it fails it resets timer
-                return false
+                false
             }
         }
         return false

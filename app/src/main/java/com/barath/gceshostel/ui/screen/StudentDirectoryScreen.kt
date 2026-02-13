@@ -30,6 +30,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.dto.ManagedStudentDTO
 import com.barath.gceshostel.ui.components.ExpressiveScaffold
+import com.barath.gceshostel.ui.util.InputValidator
 import com.barath.gceshostel.ui.viewmodel.ManageUsersViewModel
 import com.barath.gceshostel.ui.viewmodel.ViewScope
 import kotlinx.coroutines.launch
@@ -520,7 +521,8 @@ fun FilterSheetContent(
                 label = { Text("Department") },
                 modifier = Modifier.weight(1f),
                 enabled = isHead,
-                singleLine = true
+                singleLine = true,
+                isError = dept.isNotBlank() && InputValidator.validateDept(dept) is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid
             )
             OutlinedTextField(
                 value = year,
@@ -528,7 +530,8 @@ fun FilterSheetContent(
                 label = { Text("Year") },
                 modifier = Modifier.weight(1f),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                singleLine = true
+                singleLine = true,
+                isError = year.isNotBlank() && com.barath.gceshostel.ui.util.InputValidator.validateYear(year) is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid
             )
         }
 
@@ -541,12 +544,26 @@ fun FilterSheetContent(
             }
             Button(
                 onClick = {
+                    val deptValidation =
+                        if (dept.isNotBlank()) com.barath.gceshostel.ui.util.InputValidator.validateDept(dept) else com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Valid
+                    val yearValidation =
+                        if (year.isNotBlank()) com.barath.gceshostel.ui.util.InputValidator.validateYear(year) else com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Valid
+
+                    if (deptValidation is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid ||
+                        yearValidation is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid
+                    ) {
+                        // Invalid, do nothing (Button should be disabled anyway)
+                        return@Button
+                    }
+
                     onApply(
                         if (dept.isBlank()) null else dept,
                         year.toIntOrNull()
                     )
                 },
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
+                enabled = (dept.isBlank() || com.barath.gceshostel.ui.util.InputValidator.validateDept(dept) is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Valid) &&
+                        (year.isBlank() || com.barath.gceshostel.ui.util.InputValidator.validateYear(year) is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Valid)
             ) {
                 Text("Apply")
             }

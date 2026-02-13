@@ -117,25 +117,25 @@ interface ApiService {
     suspend fun getWeeklyTokens(): ApiResponse<AvailableTokensResponse>
 
     @POST("/api/announcement")
-    suspend fun createAnnouncement(@Body request: com.barath.common.dto.AnnouncementRequest): ApiResponse<String>
+    suspend fun createAnnouncement(@Body request: AnnouncementRequest): ApiResponse<String>
 
     @GET("/api/announcement")
-    suspend fun getAnnouncements(): ApiResponse<List<com.barath.common.dto.AnnouncementResponse>>
+    suspend fun getAnnouncements(): ApiResponse<List<AnnouncementResponse>>
 
     // Admin Endpoints
     @POST("/api/admin/manage/add")
     suspend fun addSkeletonUser(
-        @Body request: com.barath.common.dto.AddSkeletonUserRequest
+        @Body request: AddSkeletonUserRequest
     ): ApiResponse<String>
 
     @POST("/api/admin/manage/add-single")
     suspend fun addSingleStudent(
-        @Body request: com.barath.common.dto.AddSingleStudentRequest
+        @Body request: AddSingleStudentRequest
     ): ApiResponse<String>
 
     @POST("/api/admin/manage/add-bundle")
     suspend fun addBundleUser(
-        @Body request: com.barath.common.dto.BundleAddRequest
+        @Body request: BundleAddRequest
     ): ApiResponse<String>
 
     @DELETE("/api/admin/manage/remove/{regno}")
@@ -145,13 +145,13 @@ interface ApiService {
 
     @PUT("/api/admin/manage/students/promote-year")
     suspend fun promoteStudents(
-        @Body request: com.barath.common.dto.PromoteYearRequest
+        @Body request: PromoteYearRequest
     ): ApiResponse<String>
 
     // Standard Retrofit @DELETE does not support Body. usage of @HTTP(method = "DELETE", path = "...", hasBody = true) is needed.
     @HTTP(method = "DELETE", path = "/api/admin/manage/students/bulk", hasBody = true)
     suspend fun bulkDeleteStudents(
-        @Body request: com.barath.common.dto.BulkDeleteRequest
+        @Body request: BulkDeleteRequest
     ): ApiResponse<String>
 
     @GET("/api/admin/manage/students/counts")
@@ -176,7 +176,7 @@ interface ApiService {
 
     @PUT("/api/admin/manage/student/update")
     suspend fun updateStudentDetails(
-        @Body request: com.barath.common.dto.UpdateStudentRequest
+        @Body request: UpdateStudentRequest
     ): ApiResponse<String>
 
 
@@ -188,7 +188,7 @@ interface ApiService {
 
     @POST("/api/admin/profile/complete")
     suspend fun completeProfile(
-        @Body request: com.barath.common.dto.CompleteProfileRequest
+        @Body request: CompleteProfileRequest
     ): ApiResponse<String>
 
     @GET("/api/admin/profile/status/{userId}")
@@ -198,7 +198,7 @@ interface ApiService {
 
     @POST("/api/admin/manage/transfer-access")
     suspend fun transferAdminAccess(
-        @Body request: com.barath.common.dto.TransferAdminAccessRequest
+        @Body request: TransferAdminAccessRequest
     ): ApiResponse<String>
 
     // New endpoints for student details and admin edits
@@ -209,7 +209,7 @@ interface ApiService {
 
     @POST("/api/admin/manage/student/admin-edit")
     suspend fun updateStudentField(
-        @Body request: com.barath.common.dto.AdminEditRequest
+        @Body request: AdminEditRequest
     ): ApiResponse<String>
 
     @GET("/api/admin/manage/student/{id}/admin-logs")

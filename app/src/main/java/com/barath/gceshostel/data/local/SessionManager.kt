@@ -34,21 +34,21 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
         val prefs = dataStore.data.firstOrNull() ?: return null
         return prefs[JWT_TOKEN]
     }
-    
+
     // Refresh Token Storage
     private val REFRESH_TOKEN = stringPreferencesKey("refresh_token")
-    
+
     suspend fun saveRefreshToken(token: String) {
         dataStore.edit {
             it[REFRESH_TOKEN] = token
         }
     }
-    
+
     suspend fun getRefreshToken(): String? {
         val prefs = dataStore.data.firstOrNull() ?: return null
         return prefs[REFRESH_TOKEN]
     }
-    
+
     suspend fun clearTokens() {
         dataStore.edit {
             it.remove(JWT_TOKEN)
@@ -61,7 +61,7 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
             it.clear()
         }
     }
-    
+
     suspend fun logout() {
         dataStore.edit {
             it[IS_LOGGED] = false
@@ -122,8 +122,7 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
         dataStore.edit {
             val jsonString = it[USER_DATA] ?: return@edit
             try {
-                val user = json.decodeFromString<User>(jsonString)
-                val updateUser = when (user) {
+                val updateUser = when (val user = json.decodeFromString<User>(jsonString)) {
                     is Student -> user.copy(attendance = isPresent)
                     else -> user
                 }

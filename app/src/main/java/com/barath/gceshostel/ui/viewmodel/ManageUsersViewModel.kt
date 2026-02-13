@@ -293,6 +293,27 @@ class ManageUsersViewModel @Inject constructor(
     }
 
     fun addBundleStudent(startReg: String, endReg: String, dept: String, year: Int, gender: String) {
+        val startVal = com.barath.gceshostel.ui.util.InputValidator.validateRegNo(startReg)
+        if (startVal is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid) {
+            _uiState.value = _uiState.value.copy(error = "Start RegNo: ${startVal.reason}")
+            return
+        }
+        val endVal = com.barath.gceshostel.ui.util.InputValidator.validateRegNo(endReg)
+        if (endVal is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid) {
+            _uiState.value = _uiState.value.copy(error = "End RegNo: ${endVal.reason}")
+            return
+        }
+        val deptVal = com.barath.gceshostel.ui.util.InputValidator.validateDept(dept)
+        if (deptVal is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid) {
+            _uiState.value = _uiState.value.copy(error = deptVal.reason)
+            return
+        }
+        val yearVal = com.barath.gceshostel.ui.util.InputValidator.validateYear(year)
+        if (yearVal is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid) {
+            _uiState.value = _uiState.value.copy(error = yearVal.reason)
+            return
+        }
+
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, error = null)
             adminRepository.addBundleUser(startReg, endReg, dept, year, gender).fold(
@@ -395,10 +416,33 @@ class ManageUsersViewModel @Inject constructor(
 
     // Wrapper for AddTab single add calling this with correct signature
     fun addStudent(regno: String) {
+        val validation = com.barath.gceshostel.ui.util.InputValidator.validateRegNo(regno)
+        if (validation is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid) {
+            _uiState.value = _uiState.value.copy(error = validation.reason)
+            return
+        }
         addSkeletonUser(regno)
     }
 
     fun addSingleStudentWithDetails(regno: String, dept: String, year: Int, gender: String) {
+        val regValidation = com.barath.gceshostel.ui.util.InputValidator.validateRegNo(regno)
+        if (regValidation is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid) {
+            _uiState.value = _uiState.value.copy(error = regValidation.reason)
+            return
+        }
+
+        val deptValidation = com.barath.gceshostel.ui.util.InputValidator.validateDept(dept)
+        if (deptValidation is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid) {
+            _uiState.value = _uiState.value.copy(error = deptValidation.reason)
+            return
+        }
+        
+        val yearValidation = com.barath.gceshostel.ui.util.InputValidator.validateYear(year)
+        if (yearValidation is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid) {
+            _uiState.value = _uiState.value.copy(error = yearValidation.reason)
+            return
+        }
+
         // Use new single add route to avoid ID truncation
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, error = null)
@@ -438,6 +482,13 @@ class ManageUsersViewModel @Inject constructor(
 
     // ... Copy remaining methods like setFilters, setTab ...
     fun setFilters(dept: String?, year: Int?) {
+        if (dept != null && dept.isNotBlank()) {
+             val deptVal = com.barath.gceshostel.ui.util.InputValidator.validateDept(dept)
+             if (deptVal is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid) {
+                 _uiState.value = _uiState.value.copy(error = deptVal.reason)
+                 return
+             }
+        }
         _uiState.value = _uiState.value.copy(filterDept = dept, filterYear = year)
     }
 

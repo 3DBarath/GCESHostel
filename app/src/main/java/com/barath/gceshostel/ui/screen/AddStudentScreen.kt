@@ -5,8 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -52,7 +52,7 @@ fun AddStudentScreen(
                 title = { Text("Add Student") },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.Default.ArrowBack, "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -107,6 +107,9 @@ fun AddStudentScreen(
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
                             enabled = !uiState.isLoading,
+                            isError = regnoInput.isNotBlank() && com.barath.gceshostel.ui.util.InputValidator.validateRegNo(
+                                regnoInput
+                            ) is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid,
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedContainerColor = MaterialTheme.colorScheme.surface,
                                 unfocusedContainerColor = MaterialTheme.colorScheme.surface
@@ -127,7 +130,10 @@ fun AddStudentScreen(
                                     onValueChange = { deptInput = it.uppercase() },
                                     label = { Text("Dept") },
                                     modifier = Modifier.weight(1f),
-                                    singleLine = true
+                                    singleLine = true,
+                                    isError = deptInput.isNotBlank() && com.barath.gceshostel.ui.util.InputValidator.validateDept(
+                                        deptInput
+                                    ) is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid
                                 )
                                 OutlinedTextField(
                                     value = yearInput,
@@ -135,7 +141,10 @@ fun AddStudentScreen(
                                     label = { Text("Year") },
                                     modifier = Modifier.weight(1f),
                                     singleLine = true,
-                                    placeholder = { Text("1-4") }
+                                    placeholder = { Text("1-4") },
+                                    isError = yearInput.isNotBlank() && com.barath.gceshostel.ui.util.InputValidator.validateYear(
+                                        yearInput
+                                    ) is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid
                                 )
                             }
 
@@ -164,7 +173,12 @@ fun AddStudentScreen(
                                     regnoInput = ""
                                 }
                             },
-                            enabled = !uiState.isLoading && regnoInput.isNotBlank() && (!isHead || (deptInput.isNotBlank() && yearInput.isNotBlank())),
+                            enabled = !uiState.isLoading &&
+                                    com.barath.gceshostel.ui.util.InputValidator.validateRegNo(regnoInput) is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Valid &&
+                                    (!isHead || (
+                                            com.barath.gceshostel.ui.util.InputValidator.validateDept(deptInput) is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Valid &&
+                                                    com.barath.gceshostel.ui.util.InputValidator.validateYear(yearInput) is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Valid
+                                            )),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Icon(Icons.Default.Add, "Add", modifier = Modifier.size(20.dp))
@@ -219,19 +233,23 @@ private fun AddStudentBulkSection(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = startReg,
-                    onValueChange = { startReg = it },
+                    onValueChange = { startReg = it.uppercase() },
                     label = { Text("Start RegNo") },
                     modifier = Modifier.weight(1f),
                     singleLine = true,
-                    enabled = !isLoading
+                    enabled = !isLoading,
+                    isError = startReg.isNotBlank() && com.barath.gceshostel.ui.util.InputValidator.validateRegNo(
+                        startReg
+                    ) is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid
                 )
                 OutlinedTextField(
                     value = endReg,
-                    onValueChange = { endReg = it },
+                    onValueChange = { endReg = it.uppercase() },
                     label = { Text("End RegNo") },
                     modifier = Modifier.weight(1f),
                     singleLine = true,
-                    enabled = !isLoading
+                    enabled = !isLoading,
+                    isError = endReg.isNotBlank() && com.barath.gceshostel.ui.util.InputValidator.validateRegNo(endReg) is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid
                 )
             }
 
@@ -243,7 +261,8 @@ private fun AddStudentBulkSection(
                     placeholder = { Text("CS") },
                     modifier = Modifier.weight(1f),
                     singleLine = true,
-                    enabled = !isLoading
+                    enabled = !isLoading,
+                    isError = dept.isNotBlank() && com.barath.gceshostel.ui.util.InputValidator.validateDept(dept) is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid
                 )
                 OutlinedTextField(
                     value = year,
@@ -252,12 +271,20 @@ private fun AddStudentBulkSection(
                     placeholder = { Text("1-4") },
                     modifier = Modifier.weight(1f),
                     singleLine = true,
-                    enabled = !isLoading
+                    enabled = !isLoading,
+                    isError = year.isNotBlank() && com.barath.gceshostel.ui.util.InputValidator.validateYear(year) is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid
                 )
             }
 
-            val isYearValid = year.toIntOrNull() in 1..4
-            val isDeptValid = dept.isNotBlank() && dept.length >= 2
+            // Validation Logic
+            val isStartValid =
+                com.barath.gceshostel.ui.util.InputValidator.validateRegNo(startReg) is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Valid
+            val isEndValid =
+                com.barath.gceshostel.ui.util.InputValidator.validateRegNo(endReg) is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Valid
+            val isDeptValid =
+                com.barath.gceshostel.ui.util.InputValidator.validateDept(dept) is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Valid
+            val isYearValid =
+                com.barath.gceshostel.ui.util.InputValidator.validateYear(year) is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Valid
 
             Button(
                 onClick = {
@@ -265,7 +292,7 @@ private fun AddStudentBulkSection(
                     onBulkAdd(startReg.trim(), endReg.trim(), dept.trim(), safeYear, "MALE")
                 },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = !isLoading && startReg.isNotBlank() && endReg.isNotBlank() && isDeptValid && isYearValid
+                enabled = !isLoading && isStartValid && isEndValid && isDeptValid && isYearValid
             ) {
                 Text("Add Bundle")
             }

@@ -118,10 +118,10 @@ class AuthInterceptor @Inject constructor(
                 // Fallback or JSON parse error
             }
 
-            // Fallback to logout if refresh logic fails or conditions aren't met but it's still 401
-            // implicitly handled by returning the 401 response, client UI might handle it or
+            // Fallback to logout if refresh logic fails or conditions aren't met, but it's still 401
+            // implicitly handled by returning the 401 response, client UI might handle it, or
             // we can enforce logout here if strict.
-            // The user request had: "Fall back to logout if refresh failed"
+            // The user request had: "Fall back to log out if refresh failed"
             runBlocking { sessionManager.logout() }
             broadcastSessionRevoked()
         }

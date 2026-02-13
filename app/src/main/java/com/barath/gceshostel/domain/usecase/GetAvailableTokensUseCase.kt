@@ -11,29 +11,29 @@ class GetAvailableTokensUseCase @Inject constructor(
 ) {
     operator fun invoke(): Flow<List<TokenItem>> {
         return getWeeklyMenuUseCase().map { weeklyMenu ->
-             if (weeklyMenu.isNullOrEmpty()) {
+            if (weeklyMenu.isEmpty()) {
                 emptyList()
             } else {
-                 val tokens = mutableListOf<TokenItem>()
-                 
-                 // Extract all tokens from the weekly menu
-                 weeklyMenu.forEach { menuDto ->
-                     menuDto.tokens.forEach { tokenDto ->
-                         tokens.add(
-                             TokenItem(
-                                 key = tokenDto.id.toString(),
-                                 label = tokenDto.name,
-                                 day = tokenDto.day
-                             )
-                         )
-                     }
-                 }
-                 
-                 // Distinct by ID to avoid duplicates maybe?
-                 // The requirement is "available tokens from local weekly menu".
-                 // In the server update, we included ALL tokens for that meal type row.
-                 
-                 tokens
+                val tokens = mutableListOf<TokenItem>()
+
+                // Extract all tokens from the weekly menu
+                weeklyMenu.forEach { menuDto ->
+                    menuDto.tokens.forEach { tokenDto ->
+                        tokens.add(
+                            TokenItem(
+                                key = tokenDto.id.toString(),
+                                label = tokenDto.name,
+                                day = tokenDto.day
+                            )
+                        )
+                    }
+                }
+
+                // Distinct by ID to avoid duplicates maybe?
+                // The requirement is "available tokens from local weekly menu".
+                // In the server update, we included ALL tokens for that meal type row.
+
+                tokens
             }
         }
     }

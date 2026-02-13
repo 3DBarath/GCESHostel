@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBackIosNew
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Reviews
@@ -163,7 +163,7 @@ fun NavBackTopBar(
             title = { Text(text = title, style = MaterialTheme.typography.titleLarge) },
             navigationIcon = {
                 IconButton(onClick = onNavBack) {
-                    Icon(imageVector = Icons.Default.ArrowBackIosNew, contentDescription = "Back")
+                    Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                 }
             },
             actions = actions,

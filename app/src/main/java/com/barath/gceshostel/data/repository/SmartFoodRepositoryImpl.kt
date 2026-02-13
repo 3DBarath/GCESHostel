@@ -31,10 +31,10 @@ class SmartFoodRepositoryImpl @Inject constructor(
         // valid implementation is to try network (safeApiCall) and if it fails, check cache.
         // OR check cache first.
         // Original code: Check cache -> If null -> Network.
-        
+
         // Let's preserve logic:
         return com.barath.gceshostel.data.cloud.safeApiCall {
-             // 1. Check Cache
+            // 1. Check Cache
             val cached = sessionManager.getWeeklyPlan().firstOrNull()
             if (cached != null) {
                 cached
@@ -46,13 +46,9 @@ class SmartFoodRepositoryImpl @Inject constructor(
                 response
             }
         }.recoverCatching { e ->
-             // Fallback to cache on error
+            // Fallback to cache on error
             val cached = sessionManager.getWeeklyPlan().firstOrNull()
-            if (cached != null) {
-                cached
-            } else {
-                throw e
-            }
+            cached ?: throw e
         }
     }
 

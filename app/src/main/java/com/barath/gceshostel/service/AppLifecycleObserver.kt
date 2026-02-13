@@ -42,7 +42,7 @@ class AppLifecycleObserver @Inject constructor(
             // Call refresh endpoint
             authRepository.refreshAccessToken(refreshToken)
         } catch (e: Exception) {
-            // Token refresh failed - user will need to login
+            // Token refresh failed - user will need to log in
             sessionManager.logout()
         }
     }
