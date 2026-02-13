@@ -5,10 +5,19 @@ import coil.ImageLoader
 import coil.ImageLoaderFactory
 import coil.disk.DiskCache
 import coil.memory.MemoryCache
+import com.barath.gceshostel.service.AppLifecycleObserver
 import dagger.hilt.android.HiltAndroidApp
+import javax.inject.Inject
 
 @HiltAndroidApp
 class HostelApp : Application(), ImageLoaderFactory {
+    @Inject
+    lateinit var lifecycleObserver: AppLifecycleObserver
+    override fun onCreate() {
+        super.onCreate()
+        lifecycleObserver.setupLifecycleObserver()
+    }
+
     override fun newImageLoader(): ImageLoader {
         return ImageLoader.Builder(this)
             .memoryCache {
@@ -26,3 +35,4 @@ class HostelApp : Application(), ImageLoaderFactory {
             .build()
     }
 }
+

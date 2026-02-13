@@ -18,6 +18,7 @@
             android:theme="@style/Theme.GCESHostel">
         <activity
                 android:name=".MainActivity"
+                android:screenOrientation="portrait"
                 android:exported="true"
                 android:label="@string/app_name"
                 android:theme="@style/Theme.GCESHostel">
@@ -28,16 +29,16 @@
             </intent-filter>
         </activity>
         <service
-            android:name=".service.GcesMessagingService"
-            android:exported="false">
+                android:name=".service.GcesMessagingService"
+                android:exported="false">
             <intent-filter>
-                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+                <action android:name="com.google.firebase.MESSAGING_EVENT"/>
             </intent-filter>
         </service>
 
         <meta-data
-            android:name="com.google.firebase.messaging.default_notification_channel_id"
-            android:value="gces_hostel_channel" />
+                android:name="com.google.firebase.messaging.default_notification_channel_id"
+                android:value="gces_hostel_channel"/>
     </application>
 
 </manifest>

@@ -1,9 +1,12 @@
 package com.barath.gceshostelserver.security
 
 import com.barath.gceshostelserver.repository.SessionRepository
+import io.jsonwebtoken.ExpiredJwtException
+import io.jsonwebtoken.JwtException
 import jakarta.servlet.FilterChain
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
+import org.slf4j.LoggerFactory
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
 import org.springframework.security.core.authority.SimpleGrantedAuthority
 import org.springframework.security.core.context.SecurityContextHolder
@@ -11,13 +14,12 @@ import org.springframework.stereotype.Component
 import org.springframework.web.filter.OncePerRequestFilter
 
 @Component
-class
-
-
-JwtAuthenticationFilter(
+class JwtAuthenticationFilter(
     private val jwtUtils: JwtUtils,
     private val sessionRepository: SessionRepository
 ) : OncePerRequestFilter() {
+
+    private val logger = LoggerFactory.getLogger(this::class.java)
 
     override fun doFilterInternal(
         request: HttpServletRequest,
@@ -32,8 +34,15 @@ JwtAuthenticationFilter(
             }
 
             val jwt = parseJwt(request)
-            if (jwt != null) {
-                // This validates and throws ExpiredJwtException if expired
+
+            // No JWT provided - continue without authentication
+            if (jwt == null) {
+                filterChain.doFilter(request, response)
+                return
+            }
+
+            try {
+                // Validate token and throw ExpiredJwtException if expired
                 jwtUtils.validateTokenAndThrow(jwt)
 
                 val userId = jwtUtils.getUserIdFromToken(jwt)
@@ -66,14 +75,35 @@ JwtAuthenticationFilter(
                     val authentication = UsernamePasswordAuthenticationToken(userId, null, authorities)
                     SecurityContextHolder.getContext().authentication = authentication
                 } else {
-                    // Old token without sessionId - reject for security
-                    logger.warn("Token without sessionId detected for user: $userId")
+                    // ⚠️ NEW: Token without sessionId - instead of rejecting, log a warning
+                    // This can happen with old tokens or during migration
+                    logger.warn("Token without sessionId detected for user: $userId. This should be refreshed.")
+                    // Allow request to proceed; client will handle if needed
+                    val authorities = listOf(SimpleGrantedAuthority(role))
+                    val authentication = UsernamePasswordAuthenticationToken(userId, null, authorities)
+                    SecurityContextHolder.getContext().authentication = authentication
                 }
+            } catch (e: ExpiredJwtException) {
+                // ⚠️ CRITICAL FIX: Send a SPECIFIC code for expired tokens
+                // Client's AuthInterceptor will recognize this and trigger refresh
+                logger.debug("Token expired for user. Client should refresh token.")
+                sendErrorResponse(
+                    response,
+                    HttpServletResponse.SC_UNAUTHORIZED,
+                    "TOKEN_EXPIRED",
+                    "Access token has expired. Please refresh."
+                )
+                return
+            } catch (e: JwtException) {
+                logger.error("Invalid JWT token: ${e.message}")
+                sendErrorResponse(
+                    response,
+                    HttpServletResponse.SC_UNAUTHORIZED,
+                    "INVALID_TOKEN",
+                    "Invalid token"
+                )
+                return
             }
-        } catch (e: io.jsonwebtoken.ExpiredJwtException) {
-            // CRITICAL FIX: Send 401 for expired tokens so client trigger refresh
-            sendErrorResponse(response, HttpServletResponse.SC_UNAUTHORIZED, "TOKEN_EXPIRED", "Token has expired")
-            return
         } catch (e: Exception) {
             logger.error("Cannot set user authentication: {}", e)
         }

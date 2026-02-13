@@ -37,34 +37,34 @@ class AuthInterceptor @Inject constructor(
             chain.proceed(originalRequest)
         }
 
-        // Handle 401 Unauthorized OR 403 Forbidden (Server sometimes sends 403 for expired tokens)
-        if (response.code == 401 || response.code == 403) {
-            // 1. Loop Guard: If we already retried this request, don't try again.
-            // This prevents infinite loops if the user is genuinely unauthorized (Real 403).
-            if (originalRequest.header("X-Auth-Retry") != null) {
-                return response
-            }
-
-            // Don't retry refresh endpoint itself
-            if (originalRequest.url.encodedPath.contains("/api/auth/refresh")) {
-                return response
-            }
-
+        // Handle 401 Unauthorized
+        if (response.code == 401) { //TODO also check for 403 if any issues come   if (response.code == 401 || response.code == 403) {
             try {
-                // Check for SESSION_REVOKED first
+                // 1. Loop Guard: If we already retried this request, don't try again.
+                if (originalRequest.header("X-Auth-Retry") != null) {
+                    return response
+                }
+
+                // Don't retry refresh endpoint itself
+                if (originalRequest.url.encodedPath.contains("/api/auth/refresh")) {
+                    return response
+                }
+
                 val responseBody = response.peekBody(Long.MAX_VALUE).string()
                 val jsonResponse = JSONObject(responseBody)
 
-                if (jsonResponse.optString("code") == "SESSION_REVOKED") {
-                    // Clear session data
+                // 2. Check specific error codes
+                val errorCode = jsonResponse.optString("code")
+
+                if (errorCode == "SESSION_REVOKED") {
+                    // User's session was revoked on another device - logout
                     runBlocking {
                         sessionManager.logout()
                     }
-
-                    // Broadcast session revocation
                     val intent = Intent("SESSION_REVOKED")
                     intent.putExtra(
-                        "message", jsonResponse.optString(
+                        "message",
+                        jsonResponse.optString(
                             "message",
                             "You have been logged out because your account was accessed on another device"
                         )
@@ -72,54 +72,58 @@ class AuthInterceptor @Inject constructor(
                     localBroadcastManager.sendBroadcast(intent)
                     return response
                 }
-            } catch (e: Exception) {
-                // Continue with refresh attempt
-            }
 
-            // Try to refresh token
-            val refreshToken = runBlocking { sessionManager.getRefreshToken() }
+                // If TOKEN_EXPIRED or code is null (legacy/default), proceed with refresh
+                if (errorCode == "TOKEN_EXPIRED" || errorCode.isEmpty() || errorCode == "null") {
+                    // Token expired - try to refresh
+                    val refreshToken = runBlocking { sessionManager.getRefreshToken() }
 
-            if (refreshToken != null) {
-                // Use mutex to prevent concurrent refresh calls
-                val refreshResult = runBlocking {
-                    refreshMutex.withLock {
-                        // Check if token was already refreshed by another thread
-                        val currentToken = sessionManager.getToken()
-                        if (currentToken != token) {
-                            // Token was already refreshed, retry with new token
-                            return@withLock Result.success(Unit)
+                    if (refreshToken != null) {
+                        val refreshResult = runBlocking {
+                            refreshMutex.withLock {
+                                // Check if another thread already refreshed
+                                val currentToken = sessionManager.getToken()
+                                if (currentToken != token) {
+                                    // Already refreshed by another thread, retry request
+                                    return@withLock true
+                                }
+
+                                // Perform the refresh
+                                try {
+                                    val refreshResponse = authRepository.get().refreshAccessToken(refreshToken)
+                                    refreshResponse.isSuccess
+                                } catch (e: Exception) {
+                                    false
+                                }
+                            }
                         }
 
-                        // Attempt refresh
-                        authRepository.get().refreshAccessToken(refreshToken)
+                        if (refreshResult) {
+                            // Retry the original request with new token
+                            val newToken = runBlocking { sessionManager.getToken() }
+                            if (newToken != null) {
+                                // Close the old response
+                                response.close()
+
+                                val newRequest = originalRequest.newBuilder()
+                                    .header("Authorization", "Bearer $newToken")
+                                    .header("X-Auth-Retry", "1")
+                                    .build()
+                                return chain.proceed(newRequest)
+                            }
+                        }
                     }
                 }
-
-                refreshResult.onSuccess {
-                    // Close the old response
-                    response.close()
-
-                    // Retry original request with new token AND Loop Guard header
-                    val newToken = runBlocking { sessionManager.getToken() }
-                    val newRequest = originalRequest.newBuilder()
-                        .header("Authorization", "Bearer $newToken")
-                        .header("X-Auth-Retry", "1") // Mark as retried
-                        .build()
-                    return chain.proceed(newRequest)
-                }.onFailure {
-                    // Refresh failed - logout
-                    runBlocking {
-                        sessionManager.logout()
-                    }
-                    broadcastSessionRevoked()
-                }
-            } else {
-                // No refresh token - logout
-                runBlocking {
-                    sessionManager.logout()
-                }
-                broadcastSessionRevoked()
+            } catch (e: Exception) {
+                // Fallback or JSON parse error
             }
+
+            // Fallback to logout if refresh logic fails or conditions aren't met but it's still 401
+            // implicitly handled by returning the 401 response, client UI might handle it or
+            // we can enforce logout here if strict.
+            // The user request had: "Fall back to logout if refresh failed"
+            runBlocking { sessionManager.logout() }
+            broadcastSessionRevoked()
         }
 
         return response

@@ -92,7 +92,9 @@ class LoginController(
                         role = userEntity.admin_level,
                         sessionId = savedSession.sessionId
                     )
-
+                    if (savedSession.sessionId == null) {
+                        throw IllegalStateException("SessionId must not be null after session creation")
+                    }
                     // Generate refresh token
                     val refreshToken = java.util.UUID.randomUUID().toString()
                     val refreshTokenEntity = com.barath.gceshostelserver.entity.RefreshTokenEntity(

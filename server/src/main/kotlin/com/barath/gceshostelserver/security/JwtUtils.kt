@@ -20,8 +20,8 @@ class JwtUtils(
 //    private val secretKeyString = "REDACTED_JWT_SECRET"
     private val secretKey: Key = Keys.hmacShaKeyFor(secretKeyString.toByteArray(StandardCharsets.UTF_8))
 
-    // Token validity: 15 minutes (reduced from 15 days for security)
-    private val jwtExpirationMs = 15 * 60 * 1000L // 15 minutes
+    // Token validity: 1H minutes (reduced from 15 days for security)
+    private val jwtExpirationMs = 60 * 60 * 1000L
 
     // Temporary token for onboarding (30 minutes)
     private val tempTokenExpirationMs = 30 * 60 * 1000L
