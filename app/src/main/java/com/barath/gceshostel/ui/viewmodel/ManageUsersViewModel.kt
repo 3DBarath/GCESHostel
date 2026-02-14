@@ -24,6 +24,7 @@ data class ManageUsersUiState(
     val viewScope: ViewScope = ViewScope.MY_CLASS,
     val filterDept: String? = null,
     val filterYear: Int? = null,
+    val filterStatus: String? = null, // "ACTIVE", "DISABLED", or null
     val searchQuery: String = "",
 
     // UI Mode
@@ -107,27 +108,34 @@ class ManageUsersViewModel @Inject constructor(
         viewModelScope.launch {
             combine(
                 _rawStudents,
-                _uiState.map { Triple(it.searchQuery, it.filterDept, it.filterYear) }.distinctUntilChanged(),
+                _uiState.map { FilterParams(it.searchQuery, it.filterDept, it.filterYear, it.filterStatus) }
+                    .distinctUntilChanged(),
                 _uiState.map { it.viewScope }.distinctUntilChanged()
-            ) { students, (query, dept, year), scope ->
-                // Create a holder for all params
-                FilterParams(students, query, dept, year, scope)
-            }.collect { params ->
-                val filtered = params.students.filter { student ->
+            ) { students, params, scope ->
+                // 1. Calculate and return the filtered list (Pure function, no side effects)
+                students.filter { student ->
                     val matchDept = params.dept == null || (student.dept ?: "").equals(params.dept, ignoreCase = true)
                     val matchYear = params.year == null || student.year == params.year
+
+                    val matchStatus = when (params.status) {
+                        "ACTIVE" -> student.isEnabled
+                        "DISABLED" -> !student.isEnabled
+                        else -> true
+                    }
 
                     val matchQuery = if (params.query.isBlank()) {
                         true
                     } else {
                         student.name.contains(params.query, ignoreCase = true) ||
                                 student.id.contains(params.query, ignoreCase = true) ||
-                                (student.dept ?: "").contains(params.query, ignoreCase = true)
+                                student.dept.contains(params.query, ignoreCase = true)
                     }
 
-                    matchDept && matchYear && matchQuery
+                    matchDept && matchYear && matchStatus && matchQuery
                 }
-                _uiState.value = _uiState.value.copy(students = filtered)
+            }.collect { filteredStudents ->
+                // 2. Terminal operator triggers the flow. Apply the state update here.
+                _uiState.value = _uiState.value.copy(students = filteredStudents)
             }
         }
     }
@@ -147,19 +155,19 @@ class ManageUsersViewModel @Inject constructor(
         }
     }
 
-    // Helper data class for combine
+    // Helper data class for combine (Updated)
     private data class FilterParams(
-        val students: List<ManagedStudentDTO>,
         val query: String,
         val dept: String?,
         val year: Int?,
-        val scope: ViewScope
+        val status: String?
     )
 
     private fun checkCurrentUserRole() {
         // ... (Keep existing logic or placeholder)
         // For now, we trigger initial load
-        loadStudents()
+        // Trigger initial load with force refresh to ensure fresh data
+        loadStudents(forceRefresh = true)
     }
 
     fun setScope(scope: ViewScope) {
@@ -467,7 +475,7 @@ class ManageUsersViewModel @Inject constructor(
             _uiState.value = _uiState.value.copy(deptError = deptValidation.reason)
             return
         }
-        
+
         val yearValidation = com.barath.gceshostel.ui.util.InputValidator.validateYear(year)
         if (yearValidation is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid) {
             _uiState.value = _uiState.value.copy(yearError = yearValidation.reason)
@@ -514,13 +522,17 @@ class ManageUsersViewModel @Inject constructor(
     // ... Copy remaining methods like setFilters, setTab ...
     fun setFilters(dept: String?, year: Int?) {
         if (dept != null && dept.isNotBlank()) {
-             val deptVal = com.barath.gceshostel.ui.util.InputValidator.validateDept(dept)
-             if (deptVal is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid) {
-                 _uiState.value = _uiState.value.copy(error = deptVal.reason)
-                 return
-             }
+            val deptVal = com.barath.gceshostel.ui.util.InputValidator.validateDept(dept)
+            if (deptVal is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid) {
+                _uiState.value = _uiState.value.copy(error = deptVal.reason)
+                return
+            }
         }
         _uiState.value = _uiState.value.copy(filterDept = dept, filterYear = year)
+    }
+
+    fun setFilterStatus(status: String?) {
+        _uiState.value = _uiState.value.copy(filterStatus = status)
     }
 
     fun setTab(tabIndex: Int) {

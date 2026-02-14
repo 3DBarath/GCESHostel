@@ -1,11 +1,7 @@
 package com.barath.gceshostel.ui.screen
 
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -14,8 +10,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -25,8 +21,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.dto.ManagedStudentDTO
 import com.barath.gceshostel.ui.components.ExpressiveScaffold
@@ -52,7 +49,6 @@ fun StudentDirectoryScreen(
     var showFilterSheet by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
-    // Event Handling
     LaunchedEffect(uiState.error) {
         uiState.error?.let {
             onShowToast(it)
@@ -75,8 +71,7 @@ fun StudentDirectoryScreen(
                 ContextualTopBar(
                     count = selectedCount,
                     onClear = { viewModel.clearSelection() },
-                    onSelectAll = { viewModel.selectAll() },
-                    onDelete = { viewModel.showBulkDeleteDialog(true) }
+                    onSelectAll = { viewModel.selectAll() }
                 )
             } else {
                 DirectoryTopBar(
@@ -109,14 +104,19 @@ fun StudentDirectoryScreen(
                 )
             } else {
                 LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 300.dp), // Wide cards for contact style
-                    contentPadding = PaddingValues(16.dp),
+                    columns = GridCells.Adaptive(minSize = 340.dp),
+                    contentPadding = PaddingValues(
+                        bottom = 100.dp,
+                        top = 16.dp,
+                        start = 16.dp,
+                        end = 16.dp
+                    ),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
                     items(uiState.students, key = { it.id }) { student ->
-                        ContactStudentCard(
+                        RichStudentCard(
                             student = student,
                             isSelected = uiState.selectedStudents.contains(student.id),
                             inSelectionMode = selectionMode,
@@ -129,14 +129,33 @@ fun StudentDirectoryScreen(
                             },
                             onLongClick = {
                                 viewModel.toggleStudentSelection(student.id)
-                            }
+                            },
+                            onEditClick = { onNavigateToEdit(student.id) }
                         )
                     }
 
-                    // Bottom padding for FAB or bottom nav
                     item { Spacer(Modifier.height(80.dp)) }
                 }
             }
+        }
+    }
+
+
+    AnimatedVisibility(
+        visible = selectionMode,
+        enter = androidx.compose.animation.slideInVertically { it },
+        exit = androidx.compose.animation.slideOutVertically { it }
+    ) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.BottomCenter
+        ) {
+            SelectionBottomBar(
+                count = selectedCount,
+                onDisable = { viewModel.showBulkDisableClassDialog(true) },
+                onDelete = { viewModel.showBulkDeleteDialog(true) },
+                onClear = { viewModel.clearSelection() }
+            )
         }
     }
 
@@ -162,7 +181,6 @@ fun StudentDirectoryScreen(
         }
     }
 
-    // Dialogs
     if (uiState.showPromoteDialog) {
         PromoteYearDialog(
             onDismiss = { viewModel.showPromoteDialog(false) },
@@ -200,122 +218,228 @@ fun StudentDirectoryScreen(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun ContactStudentCard(
+fun RichStudentCard(
     student: ManagedStudentDTO,
     isSelected: Boolean,
     inSelectionMode: Boolean,
     onClick: () -> Unit,
-    onLongClick: () -> Unit
+    onLongClick: () -> Unit,
+    onEditClick: () -> Unit
 ) {
     val containerColor = if (isSelected)
         MaterialTheme.colorScheme.primaryContainer
     else
-        MaterialTheme.colorScheme.surfaceContainerLow
+        MaterialTheme.colorScheme.surfaceContainer
+
+    val statusColor = if (student.isEnabled) Color(0xFF4CAF50) else MaterialTheme.colorScheme.error
+    val statusText = if (student.isEnabled) "Active" else "Disabled"
 
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .height(72.dp) // Compact Contact Height
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(16.dp))
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick
             ),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = containerColor),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            // 1. Avatar / Selection Check
-            Box(contentAlignment = Alignment.Center) {
-                // Normal Avatar
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = !isSelected,
-                    enter = fadeIn(),
-                    exit = fadeOut()
-                ) {
-                    InitialsAvatar(student.name, student.id, size = 40.dp)
-                }
-
-                // Checkmark when selected
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = isSelected,
-                    enter = fadeIn(),
-                    exit = fadeOut()
-                ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(40.dp)
-                    ) {
-                        Icon(
-                            Icons.Default.Check,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.padding(8.dp)
-                        )
-                    }
-                }
-            }
-
-            // 2. Name & RegNo
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.Center
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = if (student.isProfileComplete) student.name else "Student",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1
-                    )
-                    // Admin Icon inline
-                    if (student.adminLevel != "NONE" && student.adminLevel != null) {
-                        Spacer(Modifier.width(4.dp))
-                        Icon(
-                            Icons.Default.VerifiedUser,
-                            contentDescription = "Admin",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(14.dp)
-                        )
+                Box(contentAlignment = Alignment.Center) {
+                    InitialsAvatar(student.name, student.id, size = 48.dp)
+
+                    if (inSelectionMode) {
+                        if (isSelected) {
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .size(24.dp)
+                                    .align(Alignment.BottomEnd)
+                                    .offset(4.dp, 4.dp),
+                                border = BorderStroke(
+                                    2.dp,
+                                    MaterialTheme.colorScheme.surface
+                                )
+                            ) {
+                                Icon(
+                                    Icons.Default.Check,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.padding(4.dp)
+                                )
+                            }
+                        }
+                    } else {
+                        // Status Dot
+                        Surface(
+                            shape = CircleShape,
+                            color = statusColor,
+                            modifier = Modifier
+                                .size(14.dp)
+                                .align(Alignment.BottomEnd)
+                                .offset(2.dp, 2.dp),
+                            border = BorderStroke(
+                                2.dp,
+                                MaterialTheme.colorScheme.surface,
+                            )
+                        ) {}
                     }
                 }
-                Text(
-                    text = student.id,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = if (student.isProfileComplete) student.name else "Student",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (student.adminLevel != "NONE" && student.adminLevel != null) {
+                            Spacer(Modifier.width(6.dp))
+                            Icon(
+                                Icons.Default.VerifiedUser,
+                                contentDescription = "Admin",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                    Text(
+                        text = student.id,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+
+                // 3. Quick Action
+                IconButton(
+                    onClick = onEditClick,
+                    modifier = Modifier.size(32.dp)
+                ) {
+                    Icon(
+                        Icons.Default.Edit,
+                        contentDescription = "Edit",
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
             }
 
-            // 3. Right Side Info (Class/Dept)
-            Column(horizontalAlignment = Alignment.End) {
-                Surface(
-                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
-                    shape = RoundedCornerShape(6.dp)
-                ) {
-                    Text(
-                        text = "${student.dept}-${student.year}",
-                        style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                        color = MaterialTheme.colorScheme.onSecondaryContainer
+            Spacer(modifier = Modifier.height(12.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Badge(
+                        text = "${student.dept} - ${student.year}",
+                        color = MaterialTheme.colorScheme.tertiaryContainer,
+                        textColor = MaterialTheme.colorScheme.onTertiaryContainer
                     )
+
+                    if (!student.isEnabled) {
+                        Badge(
+                            text = "Disabled",
+                            color = MaterialTheme.colorScheme.errorContainer,
+                            textColor = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                    } else {
+                        Badge(
+                            text = "Active",
+                            color = Color(0xFFE8F5E9), // Soft Green
+                            textColor = Color(0xFF2E7D32)
+                        )
+                    }
                 }
 
                 if (!student.isProfileComplete) {
-                    Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "New",
+                        text = "Setup Pending",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.error
+                        color = MaterialTheme.colorScheme.error,
+                        fontWeight = FontWeight.Bold
                     )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun Badge(text: String, color: Color, textColor: Color) {
+    Surface(
+        color = color,
+        shape = RoundedCornerShape(8.dp),
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = textColor,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+        )
+    }
+}
+
+
+@Composable
+fun SelectionBottomBar(
+    count: Int,
+    onDisable: () -> Unit,
+    onDelete: () -> Unit,
+    onClear: () -> Unit
+) {
+    Surface(
+        tonalElevation = 8.dp,
+        shadowElevation = 16.dp,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHighest
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp)
+                .navigationBarsPadding(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onClear) {
+                    Icon(Icons.Default.Close, "Close")
+                }
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "$count Selected",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = onDisable,
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)
+                ) {
+                    Text("Disable")
+                }
+                Button(
+                    onClick = onDelete,
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Text("Delete")
                 }
             }
         }
@@ -333,7 +457,7 @@ private fun DirectoryTopBar(
     onScopeChange: (ViewScope) -> Unit,
     onFilterClick: () -> Unit,
     hasActiveFilters: Boolean,
-    viewModel: ManageUsersViewModel // Pass ViewModel to handle new action
+    viewModel: ManageUsersViewModel
 ) {
     Column(
         modifier = Modifier.background(MaterialTheme.colorScheme.surface)
@@ -358,7 +482,7 @@ private fun DirectoryTopBar(
             },
             navigationIcon = {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.Default.ArrowBack, "Back")
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
                 }
             },
             actions = {
@@ -406,6 +530,47 @@ private fun DirectoryTopBar(
             ),
             singleLine = true
         )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            val filterStatus = viewModel.uiState.collectAsStateWithLifecycle().value.filterStatus
+
+            FilterChip(
+                selected = filterStatus == null,
+                onClick = { viewModel.setFilterStatus(null) },
+                label = { Text("All") },
+                enabled = true,
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            )
+
+            FilterChip(
+                selected = filterStatus == "ACTIVE",
+                onClick = { viewModel.setFilterStatus("ACTIVE") },
+                label = { Text("Active") },
+                enabled = true,
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            )
+
+            FilterChip(
+                selected = filterStatus == "DISABLED",
+                onClick = { viewModel.setFilterStatus("DISABLED") },
+                label = { Text("Disabled") },
+                enabled = true,
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            )
+        }
     }
 }
 
@@ -434,10 +599,9 @@ fun ScopeOption(text: String, isSelected: Boolean, onClick: () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ContextualTopBar(
-    count: Int,
+    count: Int, // Added back explicitly if it was missing or inferred
     onClear: () -> Unit,
-    onSelectAll: () -> Unit,
-    onDelete: () -> Unit
+    onSelectAll: () -> Unit
 ) {
     TopAppBar(
         title = { Text("$count selected", style = MaterialTheme.typography.titleMedium) },
@@ -450,8 +614,8 @@ private fun ContextualTopBar(
             TextButton(onClick = onSelectAll) {
                 Text("Select All")
             }
-            IconButton(onClick = onDelete) {
-                Icon(Icons.Outlined.Delete, "Delete")
+            TextButton(onClick = onSelectAll) {
+                Text("Select All")
             }
         },
         colors = TopAppBarDefaults.topAppBarColors(
@@ -463,14 +627,13 @@ private fun ContextualTopBar(
 @Composable
 private fun InitialsAvatar(name: String, id: String, size: androidx.compose.ui.unit.Dp = 40.dp) {
     val displayChar = if (name.isNotBlank()) name.first().uppercaseChar() else id.firstOrNull()?.uppercaseChar() ?: '?'
-    // Random-ish pastel color based on first char code
     val colorIndex = displayChar.code % 5
     val bgColor = when (colorIndex) {
-        0 -> Color(0xFFE1BEE7) // Purple
-        1 -> Color(0xFFC5CAE9) // Indigo
-        2 -> Color(0xFFB2DFDB) // Teal
-        3 -> Color(0xFFFFCCBC) // Orange
-        else -> Color(0xFFF0F4C3) // Lime
+        0 -> Color(0xFFE1BEE7)
+        1 -> Color(0xFFC5CAE9)
+        2 -> Color(0xFFB2DFDB)
+        3 -> Color(0xFFFFCCBC)
+        else -> Color(0xFFF0F4C3)
     }
     val textColor = Color.Black.copy(alpha = 0.7f)
 
@@ -532,8 +695,10 @@ fun FilterSheetContent(
         Text("Filter Students", style = MaterialTheme.typography.titleLarge)
 
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            val deptValidation = if (dept.isNotBlank()) InputValidator.validateDept(dept) else com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Valid
-            val isDeptError = dept.isNotBlank() && deptValidation is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid
+            val deptValidation =
+                if (dept.isNotBlank()) InputValidator.validateDept(dept) else InputValidator.ValidationResult.Valid
+            val isDeptError =
+                dept.isNotBlank() && deptValidation is InputValidator.ValidationResult.Invalid
 
             OutlinedTextField(
                 value = dept,
@@ -545,14 +710,17 @@ fun FilterSheetContent(
                 isError = isDeptError,
                 supportingText = {
                     if (isDeptError) {
-                         val errorMsg = (deptValidation as? com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid)?.reason ?: ""
-                         Text(errorMsg, color = MaterialTheme.colorScheme.error)
+                        val errorMsg =
+                            deptValidation.reason
+                        Text(errorMsg, color = MaterialTheme.colorScheme.error)
                     }
                 }
             )
-            
-            val yearValidation = if (year.isNotBlank()) com.barath.gceshostel.ui.util.InputValidator.validateYear(year) else com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Valid
-            val isYearError = year.isNotBlank() && yearValidation is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid
+
+            val yearValidation =
+                if (year.isNotBlank()) InputValidator.validateYear(year) else InputValidator.ValidationResult.Valid
+            val isYearError =
+                year.isNotBlank() && yearValidation is InputValidator.ValidationResult.Invalid
 
             OutlinedTextField(
                 value = year,
@@ -564,8 +732,9 @@ fun FilterSheetContent(
                 isError = isYearError,
                 supportingText = {
                     if (isYearError) {
-                         val errorMsg = (yearValidation as? com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid)?.reason ?: ""
-                         Text(errorMsg, color = MaterialTheme.colorScheme.error)
+                        val errorMsg =
+                            yearValidation.reason
+                        Text(errorMsg, color = MaterialTheme.colorScheme.error)
                     }
                 }
             )
@@ -581,12 +750,12 @@ fun FilterSheetContent(
             Button(
                 onClick = {
                     val deptValidation =
-                        if (dept.isNotBlank()) com.barath.gceshostel.ui.util.InputValidator.validateDept(dept) else com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Valid
+                        if (dept.isNotBlank()) InputValidator.validateDept(dept) else InputValidator.ValidationResult.Valid
                     val yearValidation =
-                        if (year.isNotBlank()) com.barath.gceshostel.ui.util.InputValidator.validateYear(year) else com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Valid
+                        if (year.isNotBlank()) InputValidator.validateYear(year) else InputValidator.ValidationResult.Valid
 
-                    if (deptValidation is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid ||
-                        yearValidation is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid
+                    if (deptValidation is InputValidator.ValidationResult.Invalid ||
+                        yearValidation is InputValidator.ValidationResult.Invalid
                     ) {
                         // Invalid, do nothing (Button should be disabled anyway)
                         return@Button
@@ -598,8 +767,8 @@ fun FilterSheetContent(
                     )
                 },
                 modifier = Modifier.weight(1f),
-                enabled = (dept.isBlank() || com.barath.gceshostel.ui.util.InputValidator.validateDept(dept) is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Valid) &&
-                        (year.isBlank() || com.barath.gceshostel.ui.util.InputValidator.validateYear(year) is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Valid)
+                enabled = (dept.isBlank() || InputValidator.validateDept(dept) is InputValidator.ValidationResult.Valid) &&
+                        (year.isBlank() || InputValidator.validateYear(year) is InputValidator.ValidationResult.Valid)
             ) {
                 Text("Apply")
             }

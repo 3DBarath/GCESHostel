@@ -19,7 +19,17 @@ interface UserRepository : JpaRepository<UserEntity, String> {
 
     @Query(
         """
-        SELECT s FROM StudentEntity s 
+        SELECT new com.barath.common.dto.ManagedStudentDTO(
+            s.id,
+            s.name,
+            s.isProfileComplete,
+            s.year,
+            s.dept,
+            s.gender,
+            s.admin_level,
+            s.isEnabled
+        )
+        FROM StudentEntity s 
         WHERE (:dept IS NULL OR s.dept = :dept)
         AND (:year IS NULL OR s.year = :year)
         AND (:gender IS NULL OR s.gender = :gender)
@@ -27,11 +37,12 @@ interface UserRepository : JpaRepository<UserEntity, String> {
         ORDER BY s.id ASC
     """
     )
-    fun findManagedStudents(
+    fun findManagedStudentDTOs(
         @Param("dept") dept: String?,
         @Param("year") year: Int?,
         @Param("gender") gender: String?
-    ): List<StudentEntity>
+    ): List<com.barath.common.dto.ManagedStudentDTO>
+
 
     @Query(
         """

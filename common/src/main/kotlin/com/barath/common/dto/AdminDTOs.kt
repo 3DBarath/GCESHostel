@@ -1,5 +1,6 @@
 package com.barath.common.dto
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -33,11 +34,15 @@ data class AddSingleStudentRequest(
 data class ManagedStudentDTO(
     val id: String,           // Regno
     val name: String,
+    @SerialName("profileComplete")
     val isProfileComplete: Boolean,
     val year: Int,
     val dept: String,
     val gender: String,
-    val adminLevel: String? = "NONE"
+    @SerialName("admin_level")
+    val adminLevel: String? = "NONE",
+    @SerialName("enabled")
+    val isEnabled: Boolean = true
 )
 
 /**

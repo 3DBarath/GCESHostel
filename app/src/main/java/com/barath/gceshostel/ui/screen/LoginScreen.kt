@@ -175,7 +175,6 @@ fun LoginScreen(
                 ),
                 colors = OutlinedTextFieldDefaults.colors(
                     disabledBorderColor = Color.Black,
-                    disabledContainerColor = Color.Black,
                     disabledLabelColor = Color.Black,
                     disabledLeadingIconColor = Color.Black,
                     disabledPlaceholderColor = Color.Black,
@@ -234,7 +233,6 @@ fun LoginScreen(
                 ),
                 colors = OutlinedTextFieldDefaults.colors(
                     disabledBorderColor = Color.Black,
-                    disabledContainerColor = Color.Black,
                     disabledLabelColor = Color.Black,
                     disabledLeadingIconColor = Color.Black,
                     disabledPlaceholderColor = Color.Black,

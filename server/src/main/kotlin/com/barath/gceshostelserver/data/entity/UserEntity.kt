@@ -47,7 +47,15 @@ abstract class UserEntity(
 )
 
 @Entity
-@Table(name = "students")
+@Table(
+    name = "students",
+    indexes = [
+        Index(name = "idx_student_dept", columnList = "dept"),
+        Index(name = "idx_student_year", columnList = "year"),
+        Index(name = "idx_student_gender", columnList = "gender"),
+        Index(name = "idx_student_admin_level", columnList = "admin_level")
+    ]
+)
 @PrimaryKeyJoinColumn(name = "user_id")
 open class StudentEntity(
     id: String,

@@ -17,7 +17,8 @@ import java.util.*
 class AuthController(
     private val jwtUtils: JwtUtils,
     private val refreshTokenRepository: RefreshTokenRepository,
-    private val userRepository: com.barath.gceshostelserver.repository.UserRepository
+    private val userRepository: com.barath.gceshostelserver.repository.UserRepository,
+    private val sessionRepository: com.barath.gceshostelserver.repository.SessionRepository
 ) {
 
     /**
@@ -50,11 +51,11 @@ class AuthController(
 
             // Generate new access token
             val userId = refreshTokenEntity.userId
-            
+
             // Get user role from DB
             val user = userRepository.findById(userId).orElse(null)
             val role = if (user is com.barath.gceshostelserver.data.entity.StudentEntity) {
-                user.admin_level 
+                user.admin_level
             } else {
                 "STUDENT" // Fallback or strict check
             }
@@ -65,13 +66,27 @@ class AuthController(
             // which extends JpaRepository<UserEntity, String>.
             // But `UserEntity` has no `admin_level`. `StudentEntity` does.
             // We need to check if user is StudentEntity.
-            
+
+            // 1. Fetch active session to prevent "Token without sessionId" warning
+            val activeSessions = sessionRepository.findByUserIdAndIsActive(userId, true)
+            if (activeSessions.isEmpty()) {
+                // If no active session exists, the user is effectively logged out
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(
+                    AuthResponse(success = false, message = "Session expired or revoked")
+                )
+            }
+            // Since we enforce single session, take the first one
+            val activeSession = activeSessions.first()
+
             // Revoke old refresh token
             refreshTokenRepository.revokeToken(request.refreshToken)
 
-            // Generate new tokens
-            val newAccessToken = jwtUtils.generateToken(userId, role) 
+            // Generate new tokens WITH sessionId
+            val newAccessToken = jwtUtils.generateToken(userId, role, activeSession.sessionId)
             val newRefreshToken = UUID.randomUUID().toString()
+            // Optional: Update session with new access token if needed for tracking
+            activeSession.accessToken = newAccessToken
+            sessionRepository.save(activeSession)
 
             // Save new refresh token
             val newRefreshEntity = RefreshTokenEntity(
@@ -112,7 +127,7 @@ class AuthController(
             }
 
             val token = authHeader.substring(7)
-            
+
             if (!jwtUtils.validateToken(token)) {
                 return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(
                     AuthResponse(success = false, message = "Invalid token")
@@ -120,7 +135,7 @@ class AuthController(
             }
 
             val userId = jwtUtils.getUserIdFromToken(token)
-            
+
             // Revoke all refresh tokens for this user
             refreshTokenRepository.deleteByUserId(userId)
 

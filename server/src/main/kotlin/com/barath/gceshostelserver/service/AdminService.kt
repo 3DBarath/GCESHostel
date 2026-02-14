@@ -65,21 +65,11 @@ class AdminService(
             targetYear = head.year
         }
 
-        val students = userRepository.findManagedStudents(
+        val students = userRepository.findManagedStudentDTOs(
             dept = targetDept,
             year = targetYear,
-            gender = targetGender ?: head.gender // Fallback
-        ).map { student ->
-            ManagedStudentDTO(
-                id = student.id,
-                name = student.name,
-                isProfileComplete = student.isProfileComplete,
-                year = student.year,
-                dept = student.dept,
-                gender = student.gender,
-                adminLevel = student.admin_level
-            )
-        }
+            gender = targetGender
+        )
 
         val classInfo = when {
             head.admin_level == "HEAD" && scope != "class" -> {
@@ -217,11 +207,11 @@ class AdminService(
         if (startNum > endNum) throw ValidationException("Invalid range")
 
         val length = startMatch.groupValues[2].length
-        
+
         // 1. generate all ids with padding preservation
-        val allIds = (startNum..endNum).map { 
+        val allIds = (startNum..endNum).map {
             val numStr = it.toString().padStart(length, '0')
-            "$prefix$numStr" 
+            "$prefix$numStr"
         }
 
         // 2. fetch existing in ONE query
@@ -567,7 +557,8 @@ class AdminService(
                 year = student.year,
                 dept = student.dept,
                 gender = student.gender,
-                adminLevel = student.admin_level
+                adminLevel = student.admin_level,
+                isEnabled = student.isEnabled
             )
         }
 
@@ -993,13 +984,41 @@ class AdminService(
 
                 // Update fields
                 plan.mealPreferences = com.barath.gceshostelserver.data.entity.json.WeeklyDietPlanJson(
-                    monday = com.barath.gceshostelserver.data.entity.json.DailyMeals(weeklyPlan.mon_bf, weeklyPlan.mon_ln, weeklyPlan.mon_dn),
-                    tuesday = com.barath.gceshostelserver.data.entity.json.DailyMeals(weeklyPlan.tue_bf, weeklyPlan.tue_ln, weeklyPlan.tue_dn),
-                    wednesday = com.barath.gceshostelserver.data.entity.json.DailyMeals(weeklyPlan.wed_bf, weeklyPlan.wed_ln, weeklyPlan.wed_dn),
-                    thursday = com.barath.gceshostelserver.data.entity.json.DailyMeals(weeklyPlan.thu_bf, weeklyPlan.thu_ln, weeklyPlan.thu_dn),
-                    friday = com.barath.gceshostelserver.data.entity.json.DailyMeals(weeklyPlan.fri_bf, weeklyPlan.fri_ln, weeklyPlan.fri_dn),
-                    saturday = com.barath.gceshostelserver.data.entity.json.DailyMeals(weeklyPlan.sat_bf, weeklyPlan.sat_ln, weeklyPlan.sat_dn),
-                    sunday = com.barath.gceshostelserver.data.entity.json.DailyMeals(weeklyPlan.sun_bf, weeklyPlan.sun_ln, weeklyPlan.sun_dn)
+                    monday = com.barath.gceshostelserver.data.entity.json.DailyMeals(
+                        weeklyPlan.mon_bf,
+                        weeklyPlan.mon_ln,
+                        weeklyPlan.mon_dn
+                    ),
+                    tuesday = com.barath.gceshostelserver.data.entity.json.DailyMeals(
+                        weeklyPlan.tue_bf,
+                        weeklyPlan.tue_ln,
+                        weeklyPlan.tue_dn
+                    ),
+                    wednesday = com.barath.gceshostelserver.data.entity.json.DailyMeals(
+                        weeklyPlan.wed_bf,
+                        weeklyPlan.wed_ln,
+                        weeklyPlan.wed_dn
+                    ),
+                    thursday = com.barath.gceshostelserver.data.entity.json.DailyMeals(
+                        weeklyPlan.thu_bf,
+                        weeklyPlan.thu_ln,
+                        weeklyPlan.thu_dn
+                    ),
+                    friday = com.barath.gceshostelserver.data.entity.json.DailyMeals(
+                        weeklyPlan.fri_bf,
+                        weeklyPlan.fri_ln,
+                        weeklyPlan.fri_dn
+                    ),
+                    saturday = com.barath.gceshostelserver.data.entity.json.DailyMeals(
+                        weeklyPlan.sat_bf,
+                        weeklyPlan.sat_ln,
+                        weeklyPlan.sat_dn
+                    ),
+                    sunday = com.barath.gceshostelserver.data.entity.json.DailyMeals(
+                        weeklyPlan.sun_bf,
+                        weeklyPlan.sun_ln,
+                        weeklyPlan.sun_dn
+                    )
                 )
 
                 weeklyPlanRepository.save(plan)
