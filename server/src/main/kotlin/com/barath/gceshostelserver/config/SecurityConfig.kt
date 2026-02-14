@@ -3,11 +3,15 @@ package com.barath.gceshostelserver.config
 import com.barath.gceshostelserver.security.JwtAuthenticationFilter
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.security.access.hierarchicalroles.RoleHierarchy
+import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl
+import org.springframework.security.authorization.AuthorityAuthorizationManager
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.security.web.SecurityFilterChain
+import org.springframework.security.web.access.intercept.RequestAuthorizationContext
 
 /**
  * Security configuration providing password encoding bean
@@ -19,6 +23,14 @@ class SecurityConfig(
     private val jwtFilter: JwtAuthenticationFilter
 ) {
 
+
+    @Bean
+    fun roleHierarchy(): RoleHierarchy {
+        return RoleHierarchyImpl.fromHierarchy(
+            "HEAD > HEAD_DEPT \n HEAD_DEPT > NORMAL \n NORMAL > NONE"
+        )
+    }
+
     @Bean
     fun passwordEncoder(): PasswordEncoder {
         return BCryptPasswordEncoder()
@@ -28,14 +40,27 @@ class SecurityConfig(
      * Disable all default Spring Security to keep endpoints open
      */
     @Bean
-    fun securityFilterChain(http: HttpSecurity): SecurityFilterChain {
+    fun securityFilterChain(
+        http: HttpSecurity,
+        roleHierarchy: RoleHierarchy
+    ): SecurityFilterChain {
+
+        val headAuthManager = AuthorityAuthorizationManager.hasAuthority<RequestAuthorizationContext>("HEAD").apply {
+            setRoleHierarchy(roleHierarchy)
+        }
+
+        val headDeptAuthManager =
+            AuthorityAuthorizationManager.hasAuthority<RequestAuthorizationContext>("HEAD_DEPT").apply {
+                setRoleHierarchy(roleHierarchy)
+            }
+
         http
             .csrf { it.disable() }
             .formLogin { it.disable() }
             .httpBasic { it.disable() }
             .sessionManagement { it.sessionCreationPolicy(org.springframework.security.config.http.SessionCreationPolicy.STATELESS) }
             .authorizeHttpRequests { auth ->
-                // 1. PUBLIC ENDPOINTS
+
                 auth.requestMatchers(
                     "/api/login",
                     "/api/register",
@@ -49,38 +74,30 @@ class SecurityConfig(
                     "/api/auth/logout"
                 ).permitAll()
 
-                // 2. HEAD ONLY - Privileged operations
                 auth.requestMatchers(
                     "/api/admin/add",
                     "/api/admin/add-single",
                     "/api/admin/add-bundle",
                     "/api/admin/students/promote-cascade",
                     "/api/admin/transfer-access",
-                    "/api/notifications/broadcast"
-                ).hasAuthority("HEAD")
+                    "/api/notifications/broadcast",
+                    "/api/menu/weekly"
+                ).access(headAuthManager)
 
-                // 3. HEAD ONLY - Menu editing (POST only)
-                auth.requestMatchers(org.springframework.http.HttpMethod.POST, "/api/menu/weekly")
-                    .hasAuthority("HEAD")
+                auth.requestMatchers(
+                    "/api/admin/manage/complete-profile",
+                    "/api/admin/manage/profile-status/**"
+                ).authenticated()
 
-                // 4. HEAD or HEAD_DEPT - Analytics and monitoring
                 auth.requestMatchers(
                     "/api/notifications/send",
                     "/api/get_attendance",
                     "/api/reviews/analytics/admin",
                     "/api/get_token_subscribers",
-                    "/api/get_token_by_year_dept"
-                ).hasAnyAuthority("HEAD", "HEAD_DEPT")
+                    "/api/get_token_by_year_dept",
+                    "/api/admin/**"
+                ).access(headDeptAuthManager)
 
-                // 5. AUTHENTICATED USERS - Profile completion
-                // Exception: Allow authenticated users to complete their profile
-                auth.requestMatchers("/api/admin/manage/complete-profile", "/api/admin/manage/profile-status/**")
-                    .authenticated()
-
-                // 6. HEAD or HEAD_DEPT - All other admin endpoints
-                auth.requestMatchers("/api/admin/**").hasAnyAuthority("HEAD", "HEAD_DEPT")
-
-                // 7. AUTHENTICATED USERS - All other endpoints
                 auth.anyRequest().authenticated()
             }
             .addFilterBefore(
@@ -88,8 +105,6 @@ class SecurityConfig(
                 org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter::class.java
             )
             .exceptionHandling { exceptions ->
-                // Ensure 401 is returned for unauthenticated access (instead of default 403)
-                // This ensures the client interceptor triggers a token refresh
                 exceptions.authenticationEntryPoint { _, response, _ ->
                     response.status = jakarta.servlet.http.HttpServletResponse.SC_UNAUTHORIZED
                     response.contentType = "application/json"

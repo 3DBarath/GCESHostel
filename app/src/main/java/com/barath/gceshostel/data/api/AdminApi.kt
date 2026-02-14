@@ -47,9 +47,6 @@ interface AdminApi {
         @Query("newRole") newRole: String
     ): ApiResponse<String>
 
-    // Profile completion and status likely don't need auth or use common logic?
-    // ProfileService usually handles these for user. AdminService handles for admin?
-    // Check existing endpoints.
     @POST("admin/manage/complete-profile")
     suspend fun completeProfile(@Body request: CompleteProfileRequest): ApiResponse<String>
 

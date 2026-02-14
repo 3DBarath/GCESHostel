@@ -58,7 +58,12 @@ class LoginViewModel @Inject constructor(
                 )
             }
 
-            is LoginEvent.OnRollnoChange -> _formState.update { it.copy(rollNo = event.rollNo, rollNoError = null) }
+            is LoginEvent.OnRollnoChange -> _formState.update {
+                it.copy(
+                    rollNo = event.rollNo,
+                    rollNoError = null
+                )
+            }
         }
     }
 

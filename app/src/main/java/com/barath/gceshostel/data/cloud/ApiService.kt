@@ -27,15 +27,6 @@ interface ApiService {
         @Body request: AttendanceRequest
     ): MessageResponse
 
-    //    @POST("/api/update_egg")
-//    suspend fun updateEgg(
-//        @Body tokenRequest: TokenRequest
-//    ): MessageResponse
-//
-//    @POST("/api/update_chicken")
-//    suspend fun updateChicken(
-//        @Body tokenRequest: TokenRequest
-//    ): MessageResponse
     @POST("/api/update_token")
     suspend fun updateToken(
         @Body tokenRequest: TokenRequest
@@ -122,7 +113,6 @@ interface ApiService {
     @GET("/api/announcement")
     suspend fun getAnnouncements(): ApiResponse<List<AnnouncementResponse>>
 
-    // Admin Endpoints
     @POST("/api/admin/manage/add")
     suspend fun addSkeletonUser(
         @Body request: AddSkeletonUserRequest
@@ -148,7 +138,6 @@ interface ApiService {
         @Body request: PromoteYearRequest
     ): ApiResponse<String>
 
-    // Standard Retrofit @DELETE does not support Body. usage of @HTTP(method = "DELETE", path = "...", hasBody = true) is needed.
     @HTTP(method = "DELETE", path = "/api/admin/manage/students/bulk", hasBody = true)
     suspend fun bulkDeleteStudents(
         @Body request: BulkDeleteRequest
