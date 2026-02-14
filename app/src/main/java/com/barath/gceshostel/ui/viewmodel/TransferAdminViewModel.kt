@@ -12,6 +12,7 @@ import javax.inject.Inject
 data class TransferAdminUiState(
     val isLoading: Boolean = false,
     val error: String? = null,
+    val targetIdError: String? = null,
     val transferSuccess: Boolean = false
 )
 
@@ -24,8 +25,14 @@ class TransferAdminViewModel @Inject constructor(
     val uiState: StateFlow<TransferAdminUiState> = _uiState
 
     fun transferAdminAccess(targetUserId: String, confirmation: String) {
+        val validation = com.barath.gceshostel.ui.util.InputValidator.validateRegNo(targetUserId)
+        if (validation is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid) {
+            _uiState.value = _uiState.value.copy(targetIdError = validation.reason)
+            return
+        }
+
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true, error = null)
+            _uiState.value = _uiState.value.copy(isLoading = true, error = null, targetIdError = null)
 
             adminRepository.transferAdminAccess(targetUserId, confirmation)
                 .onSuccess { message ->

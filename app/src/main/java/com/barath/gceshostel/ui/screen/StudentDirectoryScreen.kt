@@ -515,6 +515,9 @@ fun FilterSheetContent(
         Text("Filter Students", style = MaterialTheme.typography.titleLarge)
 
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            val deptValidation = if (dept.isNotBlank()) InputValidator.validateDept(dept) else com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Valid
+            val isDeptError = dept.isNotBlank() && deptValidation is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid
+
             OutlinedTextField(
                 value = dept,
                 onValueChange = { dept = it.uppercase() },
@@ -522,8 +525,18 @@ fun FilterSheetContent(
                 modifier = Modifier.weight(1f),
                 enabled = isHead,
                 singleLine = true,
-                isError = dept.isNotBlank() && InputValidator.validateDept(dept) is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid
+                isError = isDeptError,
+                supportingText = {
+                    if (isDeptError) {
+                         val errorMsg = (deptValidation as? com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid)?.reason ?: ""
+                         Text(errorMsg, color = MaterialTheme.colorScheme.error)
+                    }
+                }
             )
+            
+            val yearValidation = if (year.isNotBlank()) com.barath.gceshostel.ui.util.InputValidator.validateYear(year) else com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Valid
+            val isYearError = year.isNotBlank() && yearValidation is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid
+
             OutlinedTextField(
                 value = year,
                 onValueChange = { if (it.all { c -> c.isDigit() }) year = it },
@@ -531,7 +544,13 @@ fun FilterSheetContent(
                 modifier = Modifier.weight(1f),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 singleLine = true,
-                isError = year.isNotBlank() && com.barath.gceshostel.ui.util.InputValidator.validateYear(year) is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid
+                isError = isYearError,
+                supportingText = {
+                    if (isYearError) {
+                         val errorMsg = (yearValidation as? com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid)?.reason ?: ""
+                         Text(errorMsg, color = MaterialTheme.colorScheme.error)
+                    }
+                }
             )
         }
 

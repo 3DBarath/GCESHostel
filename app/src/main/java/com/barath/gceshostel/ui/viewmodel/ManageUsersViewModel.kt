@@ -55,7 +55,14 @@ data class ManageUsersUiState(
     val studentDetailsLoading: Boolean = false,
 
     // Pull-to-Refresh
-    val isRefreshing: Boolean = false
+    val isRefreshing: Boolean = false,
+
+    // Input Validation Errors (Inline)
+    val regNoError: String? = null,
+    val deptError: String? = null,
+    val yearError: String? = null,
+    val startRegError: String? = null,
+    val endRegError: String? = null
 )
 
 @HiltViewModel
@@ -293,29 +300,38 @@ class ManageUsersViewModel @Inject constructor(
     }
 
     fun addBundleStudent(startReg: String, endReg: String, dept: String, year: Int, gender: String) {
+        // Reset errors
+        _uiState.value = _uiState.value.copy(
+            startRegError = null,
+            endRegError = null,
+            deptError = null,
+            yearError = null,
+            error = null
+        )
+
         val startVal = com.barath.gceshostel.ui.util.InputValidator.validateRegNo(startReg)
         if (startVal is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid) {
-            _uiState.value = _uiState.value.copy(error = "Start RegNo: ${startVal.reason}")
+            _uiState.value = _uiState.value.copy(startRegError = startVal.reason)
             return
         }
         val endVal = com.barath.gceshostel.ui.util.InputValidator.validateRegNo(endReg)
         if (endVal is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid) {
-            _uiState.value = _uiState.value.copy(error = "End RegNo: ${endVal.reason}")
+            _uiState.value = _uiState.value.copy(endRegError = endVal.reason)
             return
         }
         val deptVal = com.barath.gceshostel.ui.util.InputValidator.validateDept(dept)
         if (deptVal is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid) {
-            _uiState.value = _uiState.value.copy(error = deptVal.reason)
+            _uiState.value = _uiState.value.copy(deptError = deptVal.reason)
             return
         }
         val yearVal = com.barath.gceshostel.ui.util.InputValidator.validateYear(year)
         if (yearVal is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid) {
-            _uiState.value = _uiState.value.copy(error = yearVal.reason)
+            _uiState.value = _uiState.value.copy(yearError = yearVal.reason)
             return
         }
 
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true, error = null)
+            _uiState.value = _uiState.value.copy(isLoading = true)
             adminRepository.addBundleUser(startReg, endReg, dept, year, gender).fold(
                 onSuccess = {
                     _uiState.value = _uiState.value.copy(isLoading = false, successMessage = it)
@@ -414,38 +430,46 @@ class ManageUsersViewModel @Inject constructor(
         }
     }
 
-    // Wrapper for AddTab single add calling this with correct signature
+
     fun addStudent(regno: String) {
+        _uiState.value = _uiState.value.copy(regNoError = null, error = null)
         val validation = com.barath.gceshostel.ui.util.InputValidator.validateRegNo(regno)
         if (validation is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid) {
-            _uiState.value = _uiState.value.copy(error = validation.reason)
+            _uiState.value = _uiState.value.copy(regNoError = validation.reason)
             return
         }
         addSkeletonUser(regno)
     }
 
     fun addSingleStudentWithDetails(regno: String, dept: String, year: Int, gender: String) {
+        _uiState.value = _uiState.value.copy(
+            regNoError = null,
+            deptError = null,
+            yearError = null,
+            error = null
+        )
+
         val regValidation = com.barath.gceshostel.ui.util.InputValidator.validateRegNo(regno)
         if (regValidation is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid) {
-            _uiState.value = _uiState.value.copy(error = regValidation.reason)
+            _uiState.value = _uiState.value.copy(regNoError = regValidation.reason)
             return
         }
 
         val deptValidation = com.barath.gceshostel.ui.util.InputValidator.validateDept(dept)
         if (deptValidation is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid) {
-            _uiState.value = _uiState.value.copy(error = deptValidation.reason)
+            _uiState.value = _uiState.value.copy(deptError = deptValidation.reason)
             return
         }
         
         val yearValidation = com.barath.gceshostel.ui.util.InputValidator.validateYear(year)
         if (yearValidation is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid) {
-            _uiState.value = _uiState.value.copy(error = yearValidation.reason)
+            _uiState.value = _uiState.value.copy(yearError = yearValidation.reason)
             return
         }
 
         // Use new single add route to avoid ID truncation
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true, error = null)
+            _uiState.value = _uiState.value.copy(isLoading = true)
             adminRepository.addSingleStudent(regno, "", dept, year, gender).fold(
                 onSuccess = {
                     _uiState.value = _uiState.value.copy(isLoading = false, successMessage = it)

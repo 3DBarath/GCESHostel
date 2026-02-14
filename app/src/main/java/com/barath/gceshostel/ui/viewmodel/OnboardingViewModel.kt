@@ -23,7 +23,6 @@ class OnboardingViewModel @Inject constructor(
     private val sessionManager: SessionManager
 ) : BaseViewModel<OnboardingResult>() {
 
-    // These state variables are correctly defined for Compose
     var name by mutableStateOf("")
     var gender by mutableStateOf<String?>(null)
     var password by mutableStateOf("")
@@ -32,7 +31,6 @@ class OnboardingViewModel @Inject constructor(
     var errorMessage by mutableStateOf<String?>(null)
 
     fun submitOnboarding() {
-        // 1. Validation
         if (name.isBlank()) {
             errorMessage = "Please enter your name"
             return

@@ -24,7 +24,6 @@ import com.barath.gceshostel.ui.viewmodel.OnboardingViewModel
 fun OnboardingScreen(
     viewModel: OnboardingViewModel,
 ) {
-    // 2. Observe UI State for Success/Failure
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
 
@@ -78,7 +77,6 @@ fun OnboardingScreen(
                 }
             }
 
-            // Gender Selection
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(
@@ -94,7 +92,6 @@ fun OnboardingScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        // Gender Chips (Directly accessing ViewModel state)
                         FilterChip(
                             selected = viewModel.gender == "MALE",
                             onClick = { viewModel.gender = "MALE" },
@@ -117,7 +114,6 @@ fun OnboardingScreen(
                 }
             }
 
-            // Password Fields
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(
@@ -167,7 +163,6 @@ fun OnboardingScreen(
                         singleLine = true
                     )
 
-                    // Error Message Display
                     if (viewModel.errorMessage != null) {
                         Text(
                             text = viewModel.errorMessage!!,
@@ -175,7 +170,6 @@ fun OnboardingScreen(
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
-                    // Also show API errors if any
                     if (uiState is UiState.Error) {
                         Text(
                             text = (uiState as UiState.Error).message,
@@ -188,13 +182,11 @@ fun OnboardingScreen(
 
             Spacer(modifier = Modifier.weight(1f))
 
-            // Complete Button
             Button(
                 onClick = { viewModel.submitOnboarding() },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(56.dp),
-                // 4. Bind Enabled state to ViewModel's isLoading
                 enabled = !viewModel.isLoading
             ) {
                 if (viewModel.isLoading) {

@@ -106,8 +106,8 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
                 Profile,
                 Review,
                 AddReview,
-                MyStatus,  // New unified student screen
-                ViewStatus,  // New unified admin screen
+                MyStatus,
+                ViewStatus,
                 Menu,
                 Login,
                 Error,
@@ -145,7 +145,6 @@ fun NavGraph(
     onShowToast: (String) -> Unit
 ) {
 
-    // Define standard transitions for smooth navigation
     val enterTransition: EnterTransition = fadeIn(animationSpec = tween(300)) +
             slideInHorizontally(animationSpec = tween(300)) { it / 4 }
     val exitTransition: ExitTransition = fadeOut(animationSpec = tween(300)) +
@@ -187,7 +186,6 @@ fun NavGraph(
                     }
                 },
                 onNavOnboarding = {
-                    // Token is already saved in SessionManager by ViewModel
                     navController.navigate(Screen.Onboarding.route) {
                         popUpTo(Screen.Login.route) { inclusive = true }
                     }
@@ -198,22 +196,15 @@ fun NavGraph(
             val viewModel = hiltViewModel<OnboardingViewModel>(backStackEntry)
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-            // 1. Handle Navigation Side-Effect
             LaunchedEffect(uiState) {
                 if (uiState is UiState.Success) {
-                    // Success! The token is saved, proceed to Home
                     onShowToast("Profile Completed!")
                     navController.navigate(Screen.Home.route) {
-                        // Clear Onboarding from backstack so they can't go back
                         popUpTo(Screen.Onboarding.route) { inclusive = true }
                         launchSingleTop = true
                     }
                 }
             }
-
-            // 2. Render Screen
-            // Remove the 'isLoading' parameter here if the screen reads it from VM,
-            // OR pass the correct value:
             OnboardingScreen(
                 viewModel = viewModel
             )
@@ -249,7 +240,6 @@ fun NavGraph(
         }
 
 
-        // New unified status screens
         composable(Screen.MyStatus.route) { backStackEntry ->
             val viewModel: MyStatusViewModel =
                 hiltViewModel(backStackEntry)

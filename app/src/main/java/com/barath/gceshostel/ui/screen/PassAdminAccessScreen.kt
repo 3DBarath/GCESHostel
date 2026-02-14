@@ -117,7 +117,13 @@ fun PassAdminAccessScreen(
                 placeholder = { Text("e.g., 6GB21CS001") },
                 modifier = Modifier.fillMaxWidth(),
                 enabled = !uiState.isLoading,
-                singleLine = true
+                singleLine = true,
+                isError = uiState.targetIdError != null,
+                supportingText = {
+                    uiState.targetIdError?.let {
+                        Text(it)
+                    }
+                }
             )
 
             // Confirmation Text Input

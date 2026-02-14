@@ -4,7 +4,7 @@ object InputValidator {
     // Regex Patterns
     private val REGNO_PATTERN = Regex("^[0-9]{2}[A-Z]{2,4}[0-9]{3}$")
     private val DEPT_PATTERN = Regex("^[A-Z]{2,5}$")
-    private val YEAR_PATTERN = Regex("^[1-5]$")
+    private val YEAR_PATTERN = Regex("^[1-4]$")
 
     // Added standard Email Regex
     private val EMAIL_PATTERN = Regex("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}\$")
@@ -21,7 +21,7 @@ object InputValidator {
         return if (REGNO_PATTERN.matches(content)) {
             ValidationResult.Valid
         } else {
-            ValidationResult.Invalid("Invalid format. Expected: 23CS501 (2 Digits + 2-4 Letters + 3 Digits)")
+            ValidationResult.Invalid("Please enter a valid Username")
         }
     }
 
@@ -30,7 +30,7 @@ object InputValidator {
         return if (DEPT_PATTERN.matches(dept.trim())) {
             ValidationResult.Valid
         } else {
-            ValidationResult.Invalid("Invalid format. Expected 2-5 Uppercase Letters (e.g., CS, IT)")
+            ValidationResult.Invalid("Invalid format")
         }
     }
 
@@ -39,17 +39,16 @@ object InputValidator {
         return if (YEAR_PATTERN.matches(year.trim())) {
             ValidationResult.Valid
         } else {
-            // Fixed the error message to match the regex (1-5)
-            ValidationResult.Invalid("Invalid year. Expected 1-5")
+            ValidationResult.Invalid("Invalid year")
         }
     }
 
     fun validateYear(year: Int): ValidationResult {
-        return if (year in 1..5) {
+        return if (year in 1..4) {
             ValidationResult.Valid
         } else {
             // Fixed the error message to match the range
-            ValidationResult.Invalid("Invalid year. Expected 1-5")
+            ValidationResult.Invalid("Invalid year")
         }
     }
 

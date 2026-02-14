@@ -99,6 +99,9 @@ fun AddStudentScreen(
                             style = MaterialTheme.typography.titleMedium
                         )
 
+                        val regValidation = if (regnoInput.isNotBlank()) com.barath.gceshostel.ui.util.InputValidator.validateRegNo(regnoInput) else com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Valid
+                        val isRegError = (regnoInput.isNotBlank() && regValidation is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid) || uiState.regNoError != null
+                        
                         OutlinedTextField(
                             value = regnoInput,
                             onValueChange = { regnoInput = it.uppercase() },
@@ -107,9 +110,13 @@ fun AddStudentScreen(
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
                             enabled = !uiState.isLoading,
-                            isError = regnoInput.isNotBlank() && com.barath.gceshostel.ui.util.InputValidator.validateRegNo(
-                                regnoInput
-                            ) is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid,
+                            isError = isRegError,
+                            supportingText = {
+                                if (isRegError) {
+                                    val errorMsg = uiState.regNoError ?: (regValidation as? com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid)?.reason ?: ""
+                                    Text(errorMsg, color = MaterialTheme.colorScheme.error)
+                                }
+                            },
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedContainerColor = MaterialTheme.colorScheme.surface,
                                 unfocusedContainerColor = MaterialTheme.colorScheme.surface
@@ -125,16 +132,27 @@ fun AddStudentScreen(
                         val isHead = uiState.userRole == "HEAD"
                         if (isHead) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                val deptVal = if (deptInput.isNotBlank()) com.barath.gceshostel.ui.util.InputValidator.validateDept(deptInput) else com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Valid
+                                val isDeptError = (deptInput.isNotBlank() && deptVal is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid) || uiState.deptError != null
+
                                 OutlinedTextField(
                                     value = deptInput,
                                     onValueChange = { deptInput = it.uppercase() },
                                     label = { Text("Dept") },
                                     modifier = Modifier.weight(1f),
                                     singleLine = true,
-                                    isError = deptInput.isNotBlank() && com.barath.gceshostel.ui.util.InputValidator.validateDept(
-                                        deptInput
-                                    ) is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid
+                                    isError = isDeptError,
+                                    supportingText = {
+                                        if (isDeptError) {
+                                            val errorMsg = uiState.deptError ?: (deptVal as? com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid)?.reason ?: ""
+                                            Text(errorMsg, color = MaterialTheme.colorScheme.error)
+                                        }
+                                    }
                                 )
+                                
+                                val yearVal = if (yearInput.isNotBlank()) com.barath.gceshostel.ui.util.InputValidator.validateYear(yearInput) else com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Valid
+                                val isYearError = (yearInput.isNotBlank() && yearVal is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid) || uiState.yearError != null
+                                
                                 OutlinedTextField(
                                     value = yearInput,
                                     onValueChange = { yearInput = it },
@@ -142,9 +160,13 @@ fun AddStudentScreen(
                                     modifier = Modifier.weight(1f),
                                     singleLine = true,
                                     placeholder = { Text("1-4") },
-                                    isError = yearInput.isNotBlank() && com.barath.gceshostel.ui.util.InputValidator.validateYear(
-                                        yearInput
-                                    ) is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid
+                                    isError = isYearError,
+                                    supportingText = {
+                                        if (isYearError) {
+                                            val errorMsg = uiState.yearError ?: (yearVal as? com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid)?.reason ?: ""
+                                            Text(errorMsg, color = MaterialTheme.colorScheme.error)
+                                        }
+                                    }
                                 )
                             }
 
@@ -189,6 +211,7 @@ fun AddStudentScreen(
                 }
             } else {
                 AddStudentBulkSection(
+                    uiState = uiState,
                     isLoading = uiState.isLoading,
                     onBulkAdd = { start: String, end: String, dept: String, year: Int, gender: String ->
                         viewModel.addBundleStudent(start, end, dept, year, gender)
@@ -212,6 +235,7 @@ fun AddStudentScreen(
 
 @Composable
 private fun AddStudentBulkSection(
+    uiState: com.barath.gceshostel.ui.viewmodel.ManageUsersUiState,
     isLoading: Boolean,
     onBulkAdd: (start: String, end: String, dept: String, year: Int, gender: String) -> Unit
 ) {
@@ -231,6 +255,9 @@ private fun AddStudentBulkSection(
             Text("Bulk Add Range", style = MaterialTheme.typography.titleSmall)
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val startVal = if (startReg.isNotBlank()) com.barath.gceshostel.ui.util.InputValidator.validateRegNo(startReg) else com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Valid
+                val isStartError = (startReg.isNotBlank() && startVal is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid) || uiState.startRegError != null
+                
                 OutlinedTextField(
                     value = startReg,
                     onValueChange = { startReg = it.uppercase() },
@@ -238,10 +265,18 @@ private fun AddStudentBulkSection(
                     modifier = Modifier.weight(1f),
                     singleLine = true,
                     enabled = !isLoading,
-                    isError = startReg.isNotBlank() && com.barath.gceshostel.ui.util.InputValidator.validateRegNo(
-                        startReg
-                    ) is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid
+                    isError = isStartError,
+                    supportingText = {
+                        if (isStartError) {
+                             val errorMsg = uiState.startRegError ?: (startVal as? com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid)?.reason ?: ""
+                             Text(errorMsg, color = MaterialTheme.colorScheme.error)
+                        }
+                    }
                 )
+                
+                val endVal = if (endReg.isNotBlank()) com.barath.gceshostel.ui.util.InputValidator.validateRegNo(endReg) else com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Valid
+                val isEndError = (endReg.isNotBlank() && endVal is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid) || uiState.endRegError != null
+
                 OutlinedTextField(
                     value = endReg,
                     onValueChange = { endReg = it.uppercase() },
@@ -249,11 +284,20 @@ private fun AddStudentBulkSection(
                     modifier = Modifier.weight(1f),
                     singleLine = true,
                     enabled = !isLoading,
-                    isError = endReg.isNotBlank() && com.barath.gceshostel.ui.util.InputValidator.validateRegNo(endReg) is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid
+                    isError = isEndError,
+                    supportingText = {
+                        if (isEndError) {
+                             val errorMsg = uiState.endRegError ?: (endVal as? com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid)?.reason ?: ""
+                             Text(errorMsg, color = MaterialTheme.colorScheme.error)
+                        }
+                    }
                 )
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val deptVal = if (dept.isNotBlank()) com.barath.gceshostel.ui.util.InputValidator.validateDept(dept) else com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Valid
+                val isDeptError = (dept.isNotBlank() && deptVal is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid) || uiState.deptError != null
+
                 OutlinedTextField(
                     value = dept,
                     onValueChange = { dept = it.uppercase() },
@@ -262,8 +306,18 @@ private fun AddStudentBulkSection(
                     modifier = Modifier.weight(1f),
                     singleLine = true,
                     enabled = !isLoading,
-                    isError = dept.isNotBlank() && com.barath.gceshostel.ui.util.InputValidator.validateDept(dept) is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid
+                    isError = isDeptError,
+                    supportingText = {
+                        if (isDeptError) {
+                             val errorMsg = uiState.deptError ?: (deptVal as? com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid)?.reason ?: ""
+                             Text(errorMsg, color = MaterialTheme.colorScheme.error)
+                        }
+                    }
                 )
+                
+                val yearVal = if (year.isNotBlank()) com.barath.gceshostel.ui.util.InputValidator.validateYear(year) else com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Valid
+                val isYearError = (year.isNotBlank() && yearVal is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid) || uiState.yearError != null
+                
                 OutlinedTextField(
                     value = year,
                     onValueChange = { year = it },
@@ -272,7 +326,13 @@ private fun AddStudentBulkSection(
                     modifier = Modifier.weight(1f),
                     singleLine = true,
                     enabled = !isLoading,
-                    isError = year.isNotBlank() && com.barath.gceshostel.ui.util.InputValidator.validateYear(year) is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid
+                    isError = isYearError,
+                    supportingText = {
+                        if (isYearError) {
+                             val errorMsg = uiState.yearError ?: (yearVal as? com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid)?.reason ?: ""
+                             Text(errorMsg, color = MaterialTheme.colorScheme.error)
+                        }
+                    }
                 )
             }
 

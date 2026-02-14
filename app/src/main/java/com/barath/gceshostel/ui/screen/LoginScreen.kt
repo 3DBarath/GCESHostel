@@ -19,7 +19,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
@@ -51,7 +51,6 @@ fun LoginRoute(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val formState by viewModel.formState.collectAsStateWithLifecycle()
 
-    // Handle one-time events (toasts, navigation)
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
             when (event) {
@@ -61,20 +60,15 @@ fun LoginRoute(
         }
     }
     LaunchedEffect(uiState) {
-        val currentUiState = uiState
-        when (currentUiState) {
+        when (val currentUiState = uiState) {
             is UiState.Success -> {
-                val result = currentUiState.data
-                android.util.Log.d("LoginScreen", "UiState Success: $result")
-                when (result) {
+                when (val result = currentUiState.data) {
                     is com.barath.gceshostel.ui.viewmodel.LoginResult.Success -> {
-                        android.util.Log.d("LoginScreen", "Navigating Home")
                         onNavHome()
                         viewModel.resetState()
                     }
 
                     is com.barath.gceshostel.ui.viewmodel.LoginResult.OnboardingRequired -> {
-                        android.util.Log.d("LoginScreen", "Navigating Onboarding from Success state")
                         onNavOnboarding(result.token)
                         viewModel.resetState()
                     }
@@ -83,9 +77,7 @@ fun LoginRoute(
 
             is UiState.Error -> {
                 val errorMsg = currentUiState.message
-                android.util.Log.d("LoginScreen", "UiState Error: $errorMsg")
                 if (errorMsg.contains("ONBOARDING_REQUIRED", ignoreCase = true)) {
-                    android.util.Log.d("LoginScreen", "Navigating Onboarding from Error state")
                     onNavOnboarding("")
                     viewModel.resetState()
                 }
@@ -114,46 +106,31 @@ fun LoginScreen(
     val focusManager = LocalFocusManager.current
     var passwordVisible by remember { mutableStateOf(false) }
 
-    // Background Gradient (Optional polish)
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        MaterialTheme.colorScheme.surface,
-                        MaterialTheme.colorScheme.surfaceVariant
-                    )
-                )
+                color = Color.White
             )
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = 24.dp)
-                .verticalScroll(rememberScrollState()), // Handle small screens
+                .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            // -- Logo Section --
-            Surface(
-                modifier = Modifier
-                    .size(120.dp)
-                    .padding(bottom = 32.dp),
-                shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surface,
-                shadowElevation = 8.dp,
-                tonalElevation = 2.dp
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Image(
-                        painter = painterResource(id = R.drawable.gces),
-                        contentDescription = "GCES Logo",
-                        modifier = Modifier.size(80.dp),
-                        contentScale = ContentScale.Fit
-                    )
-                }
+
+            Box(contentAlignment = Alignment.Center) {
+                Image(
+                    painter = painterResource(id = R.drawable.gces),
+                    contentDescription = "GCES Logo",
+                    modifier = Modifier.size(180.dp),
+                    contentScale = ContentScale.Fit
+                )
             }
+            Spacer(Modifier.height(16.dp))
 
             Text(
                 text = "Welcome",
@@ -171,18 +148,24 @@ fun LoginScreen(
                 modifier = Modifier.padding(top = 8.dp, bottom = 48.dp)
             )
 
-            // -- Input Section --
             OutlinedTextField(
                 value = formState.rollNo,
                 onValueChange = { onEvent(LoginEvent.OnRollnoChange(it.uppercase().trim())) },
                 label = { Text("Roll Number") },
                 placeholder = { Text("25YY...") },
+                enabled = !isLoading,
                 leadingIcon = {
                     Icon(imageVector = Icons.Default.Person, contentDescription = null)
                 },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
+                isError = formState.rollNoError != null,
+                supportingText = {
+                    formState.rollNoError?.let {
+                        Text(it, color = MaterialTheme.colorScheme.error)
+                    }
+                },
                 keyboardOptions = KeyboardOptions(
                     imeAction = ImeAction.Next,
                     keyboardType = KeyboardType.Text
@@ -201,6 +184,7 @@ fun LoginScreen(
                 leadingIcon = {
                     Icon(imageVector = Icons.Default.Lock, contentDescription = null)
                 },
+                enabled = !isLoading,
                 trailingIcon = {
                     val image = if (passwordVisible) Icons.Filled.Visibility else Icons.Filled.VisibilityOff
                     IconButton(onClick = { passwordVisible = !passwordVisible }) {
@@ -211,6 +195,12 @@ fun LoginScreen(
                     }
                 },
                 singleLine = true,
+                isError = formState.passwordError != null,
+                supportingText = {
+                    formState.passwordError?.let {
+                        Text(it, color = MaterialTheme.colorScheme.error)
+                    }
+                },
                 visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
@@ -228,7 +218,6 @@ fun LoginScreen(
 
             Spacer(modifier = Modifier.height(48.dp))
 
-            // -- Action Section --
             if (isLoading) {
                 PolygonLoader(
                     modifier = Modifier.size(50.dp),
@@ -245,8 +234,8 @@ fun LoginScreen(
                         .height(56.dp),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary
-                    )
+                        containerColor = Color(221, 44, 0, 255)
+                    ),
                 ) {
                     Text(
                         text = "LOGIN",
@@ -260,14 +249,13 @@ fun LoginScreen(
     }
 }
 
-// -- Preview Section --
 @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
 @Preview(showBackground = true)
 @Composable
 fun LoginPrev() {
     Scaffold {
         LoginScreen(
-            formState = LoginFormState(rollNo = "910819106"),
+            formState = LoginFormState(rollNo = "910819106", password = "a"),
             isLoading = false,
             onEvent = {}
         )
