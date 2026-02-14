@@ -4,7 +4,10 @@ import jakarta.persistence.*
 import java.time.LocalDateTime
 
 @Entity
-@Table(name = "user_sessions")
+@Table(
+    name = "user_sessions",
+    indexes = [Index(name = "idx_session_user_id", columnList = "user_id")]
+)
 class SessionEntity(
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
