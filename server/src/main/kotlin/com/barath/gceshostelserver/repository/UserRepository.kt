@@ -27,13 +27,13 @@ interface UserRepository : JpaRepository<UserEntity, String> {
             s.dept,
             s.gender,
             s.admin_level,
-            s.isEnabled
+            s.isEnabled,
+            s.attendance
         )
         FROM StudentEntity s 
         WHERE (:dept IS NULL OR s.dept = :dept)
         AND (:year IS NULL OR s.year = :year)
         AND (:gender IS NULL OR s.gender = :gender)
-        AND s.admin_level = 'NONE'
         ORDER BY s.id ASC
     """
     )

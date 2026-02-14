@@ -1,15 +1,19 @@
 package com.barath.gceshostelserver.service
 
-import com.barath.common.dto.ManagedStudentDTO
-import com.barath.common.dto.ManagedStudentsResponse
+import com.barath.common.dto.*
 import com.barath.common.exception.NotAStudentException
 import com.barath.common.exception.PermissionDeniedException
 import com.barath.common.exception.ResourceNotFoundException
 import com.barath.common.exception.ValidationException
+import com.barath.gceshostelserver.data.entity.AdminAuditLog
+import com.barath.gceshostelserver.data.entity.StudentDailyStatusEntity
 import com.barath.gceshostelserver.data.entity.StudentEntity
-import com.barath.gceshostelserver.repository.UserRepository
-import com.barath.gceshostelserver.repository.getOrThrow
-import com.barath.gceshostelserver.repository.getStudentOrThrow
+import com.barath.gceshostelserver.data.entity.WeeklyDietPlanEntity
+import com.barath.gceshostelserver.data.entity.json.DailyMeals
+import com.barath.gceshostelserver.data.entity.json.WeeklyDietPlanJson
+import com.barath.gceshostelserver.repository.*
+import jakarta.persistence.EntityManager
+import jakarta.persistence.LockModeType
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -19,11 +23,11 @@ class AdminService(
     private val userRepository: UserRepository,
     private val passwordEncoder: PasswordEncoder,
     private val fcmService: FCMService,
-    private val studentRepository: com.barath.gceshostelserver.repository.StudentRepository,
-    private val dailyStatusRepository: com.barath.gceshostelserver.repository.StudentDailyStatusRepository,
-    private val weeklyPlanRepository: com.barath.gceshostelserver.repository.WeeklyDietPlanRepository,
-    private val auditLogRepository: com.barath.gceshostelserver.repository.AdminAuditLogRepository,
-    private val entityManager: jakarta.persistence.EntityManager
+    private val studentRepository: StudentRepository,
+    private val dailyStatusRepository: StudentDailyStatusRepository,
+    private val weeklyPlanRepository: WeeklyDietPlanRepository,
+    private val auditLogRepository: AdminAuditLogRepository,
+    private val entityManager: EntityManager
 ) {
 
     /**
@@ -376,7 +380,7 @@ class AdminService(
         lockQuery.setParameter("year", toYear)
         lockQuery.setParameter("dept", targetDept)
         lockQuery.setParameter("gender", targetGender)
-        lockQuery.setLockMode(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+        lockQuery.setLockMode(LockModeType.PESSIMISTIC_WRITE)
         val lockedStudents = lockQuery.resultList
 
         if (lockedStudents.isNotEmpty()) {
@@ -412,7 +416,7 @@ class AdminService(
         }
 
         // Audit Log: Record bulk promotion
-        val auditLog = com.barath.gceshostelserver.data.entity.AdminAuditLog(
+        val auditLog = AdminAuditLog(
             actorId = headId,
             targetId = "",  // Bulk operation, no single target
             actionType = "BULK_PROMOTE",
@@ -495,7 +499,7 @@ class AdminService(
         userRepository.deleteAll(studentsToDelete)
 
         // Audit Log: Record bulk deletion
-        val auditLog = com.barath.gceshostelserver.data.entity.AdminAuditLog(
+        val auditLog = AdminAuditLog(
             actorId = headId,
             targetId = "",  // Bulk operation, no single target
             actionType = "BULK_DELETE",
@@ -558,7 +562,8 @@ class AdminService(
                 dept = student.dept,
                 gender = student.gender,
                 adminLevel = student.admin_level,
-                isEnabled = student.isEnabled
+                isEnabled = student.isEnabled,
+                attendance = student.attendance
             )
         }
 
@@ -647,7 +652,7 @@ class AdminService(
      * Get student counts grouped by year
      */
     @Transactional(readOnly = true)
-    fun getStudentCounts(headId: String, dept: String? = null): com.barath.common.dto.StudentCountResponse {
+    fun getStudentCounts(headId: String, dept: String? = null): StudentCountResponse {
         val head = userRepository.getStudentOrThrow(headId)
 
         if (head.admin_level !in listOf("HEAD", "HEAD_DEPT")) {
@@ -674,7 +679,7 @@ class AdminService(
         }
 
         val counts = results.map { row ->
-            com.barath.common.dto.YearCountDTO(
+            YearCountDTO(
                 year = row[0] as Int,
                 count = (row[1] as Long).toInt()
             )
@@ -683,7 +688,7 @@ class AdminService(
         val totalCount = counts.sumOf { it.count }
         val scope = if (targetDept != null) "$targetDept - $targetGender" else "All Departments - $targetGender"
 
-        return com.barath.common.dto.StudentCountResponse(
+        return StudentCountResponse(
             counts = counts,
             totalCount = totalCount,
             scope = scope
@@ -887,7 +892,7 @@ class AdminService(
      * Get detailed student information for admin editing screen
      */
     @Transactional(readOnly = true)
-    fun getStudentDetails(studentId: String): com.barath.common.dto.StudentDetailsDTO {
+    fun getStudentDetails(studentId: String): StudentDetailsDTO {
         val student = userRepository.getStudentOrThrow(studentId)
         val dailyStatus = dailyStatusRepository.findByStudent(student).orElse(null)
         val weeklyPlan = weeklyPlanRepository.findById(student.id).orElse(null)
@@ -901,7 +906,7 @@ class AdminService(
             }
         } ?: 0
 
-        return com.barath.common.dto.StudentDetailsDTO(
+        return StudentDetailsDTO(
             id = student.id,
             name = student.name,
             year = student.year,
@@ -925,7 +930,7 @@ class AdminService(
      * Update student fields (attendance or weekly plan) with audit logging
      */
     @Transactional
-    fun updateStudentField(adminId: String, request: com.barath.common.dto.AdminEditRequest): String {
+    fun updateStudentField(adminId: String, request: AdminEditRequest): String {
         val admin = userRepository.getStudentOrThrow(adminId)
         val student = userRepository.getStudentOrThrow(request.targetUserId)
 
@@ -942,7 +947,7 @@ class AdminService(
         }
 
         when (request.field) {
-            com.barath.common.dto.EditField.ATTENDANCE -> {
+            EditField.ATTENDANCE -> {
                 val previousValue = student.attendance.toString()
                 val newValue = request.attendance.toString()
 
@@ -950,7 +955,7 @@ class AdminService(
                 userRepository.save(student)
 
                 // Log the action
-                val logEntry = com.barath.gceshostelserver.data.entity.AdminAuditLog(
+                val logEntry = AdminAuditLog(
                     actorId = adminId,
                     targetId = student.id,
                     actionType = "ATTENDANCE_EDIT",
@@ -962,12 +967,12 @@ class AdminService(
                 return "Attendance updated successfully"
             }
 
-            com.barath.common.dto.EditField.WEEKLY_PLAN -> {
+            EditField.WEEKLY_PLAN -> {
                 val weeklyPlan = request.weeklyPlan ?: throw ValidationException("Weekly plan data required")
-                val existingPlan: com.barath.gceshostelserver.data.entity.WeeklyDietPlanEntity? =
+                val existingPlan: WeeklyDietPlanEntity? =
                     weeklyPlanRepository.findById(student.id).orElse(null)
 
-                fun formatPlan(p: com.barath.gceshostelserver.data.entity.json.WeeklyDietPlanJson): String {
+                fun formatPlan(p: WeeklyDietPlanJson): String {
                     val days = listOf(p.monday, p.tuesday, p.wednesday, p.thursday, p.friday, p.saturday, p.sunday)
                     val bf = days.count { it.breakfast }
                     val ln = days.count { it.lunch }
@@ -977,44 +982,44 @@ class AdminService(
 
                 val previousValue = existingPlan?.mealPreferences?.let { formatPlan(it) } ?: "None"
 
-                val plan = existingPlan ?: com.barath.gceshostelserver.data.entity.WeeklyDietPlanEntity(
+                val plan = existingPlan ?: WeeklyDietPlanEntity(
                     id = student.id,
                     student = student
                 )
 
                 // Update fields
-                plan.mealPreferences = com.barath.gceshostelserver.data.entity.json.WeeklyDietPlanJson(
-                    monday = com.barath.gceshostelserver.data.entity.json.DailyMeals(
+                plan.mealPreferences = WeeklyDietPlanJson(
+                    monday = DailyMeals(
                         weeklyPlan.mon_bf,
                         weeklyPlan.mon_ln,
                         weeklyPlan.mon_dn
                     ),
-                    tuesday = com.barath.gceshostelserver.data.entity.json.DailyMeals(
+                    tuesday = DailyMeals(
                         weeklyPlan.tue_bf,
                         weeklyPlan.tue_ln,
                         weeklyPlan.tue_dn
                     ),
-                    wednesday = com.barath.gceshostelserver.data.entity.json.DailyMeals(
+                    wednesday = DailyMeals(
                         weeklyPlan.wed_bf,
                         weeklyPlan.wed_ln,
                         weeklyPlan.wed_dn
                     ),
-                    thursday = com.barath.gceshostelserver.data.entity.json.DailyMeals(
+                    thursday = DailyMeals(
                         weeklyPlan.thu_bf,
                         weeklyPlan.thu_ln,
                         weeklyPlan.thu_dn
                     ),
-                    friday = com.barath.gceshostelserver.data.entity.json.DailyMeals(
+                    friday = DailyMeals(
                         weeklyPlan.fri_bf,
                         weeklyPlan.fri_ln,
                         weeklyPlan.fri_dn
                     ),
-                    saturday = com.barath.gceshostelserver.data.entity.json.DailyMeals(
+                    saturday = DailyMeals(
                         weeklyPlan.sat_bf,
                         weeklyPlan.sat_ln,
                         weeklyPlan.sat_dn
                     ),
-                    sunday = com.barath.gceshostelserver.data.entity.json.DailyMeals(
+                    sunday = DailyMeals(
                         weeklyPlan.sun_bf,
                         weeklyPlan.sun_ln,
                         weeklyPlan.sun_dn
@@ -1026,7 +1031,7 @@ class AdminService(
                 val newValue = formatPlan(plan.mealPreferences)
 
                 // Log the action
-                val logEntry = com.barath.gceshostelserver.data.entity.AdminAuditLog(
+                val logEntry = AdminAuditLog(
                     actorId = adminId,
                     targetId = student.id,
                     actionType = "WEEKLY_PLAN_EDIT",
@@ -1038,10 +1043,10 @@ class AdminService(
                 return "Weekly plan updated successfully"
             }
 
-            com.barath.common.dto.EditField.NEXT_DAY_MEALS -> {
+            EditField.NEXT_DAY_MEALS -> {
                 val nextDayMeals = request.nextDayMeals ?: throw ValidationException("Next day meals data required")
                 val existingStatus = dailyStatusRepository.findByStudent(student).orElse(null)
-                    ?: com.barath.gceshostelserver.data.entity.StudentDailyStatusEntity(
+                    ?: StudentDailyStatusEntity(
                         id = student.id,
                         student = student
                     )
@@ -1059,7 +1064,7 @@ class AdminService(
                     "BF:${existingStatus.next_day_bf}, LN:${existingStatus.next_day_ln}, DN:${existingStatus.next_day_dn}"
 
                 // Log the action
-                val logEntry = com.barath.gceshostelserver.data.entity.AdminAuditLog(
+                val logEntry = AdminAuditLog(
                     actorId = adminId,
                     targetId = student.id,
                     actionType = "NEXT_DAY_MEALS_EDIT",
@@ -1077,10 +1082,10 @@ class AdminService(
      * Get admin log entries for a student
      */
     @Transactional(readOnly = true)
-    fun getAdminLogs(studentId: String): List<com.barath.common.dto.AdminLogEntryDTO> {
+    fun getAdminLogs(studentId: String): List<AdminLogEntryDTO> {
         val logs = auditLogRepository.findByTargetIdAndAcknowledgedFalseOrderByTimestampDesc(studentId)
         return logs.map { log ->
-            com.barath.common.dto.AdminLogEntryDTO(
+            AdminLogEntryDTO(
                 id = log.id,
                 message = "Admin logged in to your profile",
                 timestamp = log.timestamp.toString(),

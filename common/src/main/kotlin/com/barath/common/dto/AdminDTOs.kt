@@ -32,7 +32,7 @@ data class AddSingleStudentRequest(
  */
 @Serializable
 data class ManagedStudentDTO(
-    val id: String,           // Regno
+    val id: String,
     val name: String,
     @SerialName("profileComplete")
     val isProfileComplete: Boolean,
@@ -42,7 +42,8 @@ data class ManagedStudentDTO(
     @SerialName("admin_level")
     val adminLevel: String? = "NONE",
     @SerialName("enabled")
-    val isEnabled: Boolean = true
+    val isEnabled: Boolean = true,
+    val attendance: Boolean
 )
 
 /**
@@ -51,7 +52,7 @@ data class ManagedStudentDTO(
 @Serializable
 data class ManagedStudentsResponse(
     val students: List<ManagedStudentDTO>,
-    val classInfo: String    // e.g., "CSE - 3rd Year - Male"
+    val classInfo: String    // "CSE - 3rd Year - Male"
 )
 
 /**
@@ -100,7 +101,7 @@ data class YearCountDTO(
 data class StudentCountResponse(
     val counts: List<YearCountDTO>,
     val totalCount: Int,
-    val scope: String  // Description like "CSE - Male" or "All Departments - Male"
+    val scope: String  // "CSE - Male" or "All Departments - Male"
 )
 
 /**
@@ -165,8 +166,8 @@ data class AdminEditRequest(
     val targetUserId: String,
     val field: EditField,
     val attendance: Boolean? = null,
-    val weeklyPlan: com.barath.common.dto.WeeklyDietPlanRequest? = null,
-    val nextDayMeals: com.barath.common.dto.DailyStatusRequest? = null
+    val weeklyPlan: WeeklyDietPlanRequest? = null,
+    val nextDayMeals: DailyStatusRequest? = null
 )
 
 @Serializable

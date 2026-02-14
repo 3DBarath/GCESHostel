@@ -25,6 +25,7 @@ data class ManageUsersUiState(
     val filterDept: String? = null,
     val filterYear: Int? = null,
     val filterStatus: String? = null, // "ACTIVE", "DISABLED", or null
+    val filterAttendance: Boolean? = null,
     val searchQuery: String = "",
 
     // UI Mode
@@ -108,13 +109,14 @@ class ManageUsersViewModel @Inject constructor(
         viewModelScope.launch {
             combine(
                 _rawStudents,
-                _uiState.map { FilterParams(it.searchQuery, it.filterDept, it.filterYear, it.filterStatus) }
-                    .distinctUntilChanged(),
+                _uiState.map {
+                    FilterParams(it.searchQuery, it.filterDept, it.filterYear, it.filterStatus, it.filterAttendance)
+                }.distinctUntilChanged(),
                 _uiState.map { it.viewScope }.distinctUntilChanged()
             ) { students, params, scope ->
-                // 1. Calculate and return the filtered list (Pure function, no side effects)
+
                 students.filter { student ->
-                    val matchDept = params.dept == null || (student.dept ?: "").equals(params.dept, ignoreCase = true)
+                    val matchDept = params.dept == null || student.dept.equals(params.dept, ignoreCase = true)
                     val matchYear = params.year == null || student.year == params.year
 
                     val matchStatus = when (params.status) {
@@ -123,18 +125,20 @@ class ManageUsersViewModel @Inject constructor(
                         else -> true
                     }
 
+                    // Apply Attendance Filter
+                    val matchAttendance = params.attendance == null || student.attendance == params.attendance
+
                     val matchQuery = if (params.query.isBlank()) {
                         true
                     } else {
                         student.name.contains(params.query, ignoreCase = true) ||
                                 student.id.contains(params.query, ignoreCase = true) ||
-                                student.dept.contains(params.query, ignoreCase = true)
+                                (student.dept ?: "").contains(params.query, ignoreCase = true)
                     }
 
-                    matchDept && matchYear && matchStatus && matchQuery
+                    matchDept && matchYear && matchStatus && matchAttendance && matchQuery
                 }
             }.collect { filteredStudents ->
-                // 2. Terminal operator triggers the flow. Apply the state update here.
                 _uiState.value = _uiState.value.copy(students = filteredStudents)
             }
         }
@@ -155,12 +159,17 @@ class ManageUsersViewModel @Inject constructor(
         }
     }
 
+    fun setFilterAttendance(isPresent: Boolean?) {
+        _uiState.value = _uiState.value.copy(filterAttendance = isPresent)
+    }
+
     // Helper data class for combine (Updated)
     private data class FilterParams(
         val query: String,
         val dept: String?,
         val year: Int?,
-        val status: String?
+        val status: String?,
+        val attendance: Boolean?
     )
 
     private fun checkCurrentUserRole() {

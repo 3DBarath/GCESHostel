@@ -508,7 +508,6 @@ private fun DirectoryTopBar(
             colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
         )
 
-        // Search Bar (Integrated)
         OutlinedTextField(
             value = searchQuery,
             onValueChange = onSearchChange,
@@ -533,16 +532,20 @@ private fun DirectoryTopBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically // <-- Added for the divider
         ) {
-            val filterStatus = viewModel.uiState.collectAsStateWithLifecycle().value.filterStatus
+            val uiStateValue = viewModel.uiState.collectAsStateWithLifecycle().value
+            val filterStatus = uiStateValue.filterStatus
+            val filterAttendance = uiStateValue.filterAttendance
 
+            // --- ACCOUNT STATUS CHIPS ---
             FilterChip(
                 selected = filterStatus == null,
                 onClick = { viewModel.setFilterStatus(null) },
                 label = { Text("All") },
-                enabled = true,
                 colors = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                     selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
@@ -553,7 +556,6 @@ private fun DirectoryTopBar(
                 selected = filterStatus == "ACTIVE",
                 onClick = { viewModel.setFilterStatus("ACTIVE") },
                 label = { Text("Active") },
-                enabled = true,
                 colors = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                     selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
@@ -564,8 +566,37 @@ private fun DirectoryTopBar(
                 selected = filterStatus == "DISABLED",
                 onClick = { viewModel.setFilterStatus("DISABLED") },
                 label = { Text("Disabled") },
-                enabled = true,
                 colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            )
+
+            // --- VISUAL DIVIDER ---
+            Spacer(Modifier.width(4.dp))
+            Box(
+                modifier = Modifier
+                    .height(24.dp)
+                    .width(1.dp)
+                    .background(MaterialTheme.colorScheme.outlineVariant)
+            )
+            Spacer(Modifier.width(4.dp))
+
+            // --- ATTENDANCE CHIPS ---
+            FilterChip(
+                selected = filterAttendance == true,
+                onClick = { viewModel.setFilterAttendance(if (filterAttendance == true) null else true) },
+                label = { Text("Present") },
+                colors = FilterChipDefaults.filterChipColors( // <-- Added consistency
+                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            )
+            FilterChip(
+                selected = filterAttendance == false,
+                onClick = { viewModel.setFilterAttendance(if (filterAttendance == false) null else false) },
+                label = { Text("Absent") },
+                colors = FilterChipDefaults.filterChipColors( // <-- Added consistency
                     selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                     selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
                 )
