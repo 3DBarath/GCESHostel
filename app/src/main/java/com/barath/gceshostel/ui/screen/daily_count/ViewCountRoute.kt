@@ -5,14 +5,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -113,120 +111,29 @@ fun StatsContent(stats: DailyMessStatsDto) {
             }
         }
 
-        StatsCard(
-            "Breakfast",
-            stats.total_bf,
-            stats.male_bf, stats.female_bf,
-            stats.male_bf_verified, stats.female_bf_verified,
-            stats.male_bf_auto, stats.female_bf_auto
+        com.barath.gceshostel.ui.components.MealStatsCard(
+            mealName = "Breakfast",
+            icon = Icons.Default.FreeBreakfast,
+            total = stats.total_bf,
+            male = stats.male_bf, female = stats.female_bf,
+            maleVerified = stats.male_bf_verified, femaleVerified = stats.female_bf_verified,
+            maleAuto = stats.male_bf_auto, femaleAuto = stats.female_bf_auto
         )
-        StatsCard(
-            "Lunch",
-            stats.total_ln,
-            stats.male_ln, stats.female_ln,
-            stats.male_ln_verified, stats.female_ln_verified,
-            stats.male_ln_auto, stats.female_ln_auto
+        com.barath.gceshostel.ui.components.MealStatsCard(
+            mealName = "Lunch",
+            icon = Icons.Default.LunchDining,
+            total = stats.total_ln,
+            male = stats.male_ln, female = stats.female_ln,
+            maleVerified = stats.male_ln_verified, femaleVerified = stats.female_ln_verified,
+            maleAuto = stats.male_ln_auto, femaleAuto = stats.female_ln_auto
         )
-        StatsCard(
-            "Dinner",
-            stats.total_dn,
-            stats.male_dn, stats.female_dn,
-            stats.male_dn_verified, stats.female_dn_verified,
-            stats.male_dn_auto, stats.female_dn_auto
+        com.barath.gceshostel.ui.components.MealStatsCard(
+            mealName = "Dinner",
+            icon = Icons.Default.DinnerDining,
+            total = stats.total_dn,
+            male = stats.male_dn, female = stats.female_dn,
+            maleVerified = stats.male_dn_verified, femaleVerified = stats.female_dn_verified,
+            maleAuto = stats.male_dn_auto, femaleAuto = stats.female_dn_auto
         )
-    }
-}
-
-@Composable
-fun StatsCard(
-    label: String,
-    total: Long,
-    male: Long, female: Long,
-    mVer: Long, fVer: Long,
-    mAuto: Long, fAuto: Long
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        shape = RoundedCornerShape(16.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .padding(16.dp)
-                .fillMaxWidth()
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(label, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                Surface(
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    shape = RoundedCornerShape(8.dp)
-                ) {
-                    Text(
-                        text = total.toString(),
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
-                    )
-                }
-            }
-
-            HorizontalDivider(Modifier.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.outlineVariant)
-
-            // Male Row
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Column {
-                    Text("Male", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                    Text(
-                        "Total: $male",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        "$mVer Verified",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Text(
-                        "$mAuto Auto",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.tertiary
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(8.dp))
-
-            // Female Row
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Column {
-                    Text("Female", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                    Text(
-                        "Total: $female",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        "$fVer Verified",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Text(
-                        "$fAuto Auto",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.tertiary
-                    )
-                }
-            }
-        }
     }
 }

@@ -256,26 +256,33 @@ class ManageUsersViewModel @Inject constructor(
         setScope(if (isGlobal) ViewScope.GLOBAL else ViewScope.MY_CLASS)
     }
 
-    // Role Update (Delegated to RoleManagementViewModel usually, but kept here for legacy or shared logic)
-    fun updateUserRole(userId: String, newRole: AdminLevel) {
+    // Generic Helper for Data Operations
+    private fun <T> launchDataOperation(
+        operation: suspend () -> Result<T>,
+        onSuccess: (T) -> Unit
+    ) {
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true)
-            adminRepository.updateUserRole(userId, newRole).fold(
-                onSuccess = {
-                    _uiState.value = _uiState.value.copy(
-                        isLoading = false,
-                        successMessage = "Role updated successfully"
-                    )
-                    // Refresh
-                    reloadWithCurrentFilters()
+            _uiState.value = _uiState.value.copy(isLoading = true, error = null, successMessage = null)
+            operation().fold(
+                onSuccess = { result ->
+                    _uiState.value = _uiState.value.copy(isLoading = false)
+                    onSuccess(result)
                 },
                 onFailure = { e ->
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        error = e.message ?: "Failed to update role"
+                        error = e.message ?: "Operation failed"
                     )
                 }
             )
+        }
+    }
+
+    // Role Update
+    fun updateUserRole(userId: String, newRole: AdminLevel) {
+        launchDataOperation({ adminRepository.updateUserRole(userId, newRole) }) {
+            _uiState.value = _uiState.value.copy(successMessage = "Role updated successfully")
+            reloadWithCurrentFilters()
         }
     }
 
@@ -550,6 +557,10 @@ class ManageUsersViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(showBulkDeleteDialog = show)
     }
 
+    fun showBulkDisableClassDialog(show: Boolean) {
+        _uiState.value = _uiState.value.copy(showBulkDisableClassDialog = show)
+    }
+
     fun bulkDeleteByFilter(year: Int? = null, dept: String? = null) {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true)
@@ -687,22 +698,8 @@ class ManageUsersViewModel @Inject constructor(
     }
 
     fun updateStudentAttendance(studentId: String, attendance: Boolean) {
-        viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true)
-            adminRepository.updateStudentAttendance(studentId, attendance).fold(
-                onSuccess = { message ->
-                    _uiState.value = _uiState.value.copy(
-                        isLoading = false,
-                        successMessage = message
-                    )
-                },
-                onFailure = { e ->
-                    _uiState.value = _uiState.value.copy(
-                        isLoading = false,
-                        error = e.message ?: "Failed to update attendance"
-                    )
-                }
-            )
+        launchDataOperation({ adminRepository.updateStudentAttendance(studentId, attendance) }) { message ->
+            _uiState.value = _uiState.value.copy(successMessage = message)
         }
     }
 
@@ -783,23 +780,10 @@ class ManageUsersViewModel @Inject constructor(
         customDate: String? = null,
         reason: String? = null
     ) {
-        viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true)
-            adminRepository.disableClass(dept, year, enabled, disableOption, customDate, reason).fold(
-                onSuccess = { response ->
-                    _uiState.value = _uiState.value.copy(
-                        isLoading = false,
-                        successMessage = response.message
-                    )
-                    // Reload counts if needed, or just notify success
-                },
-                onFailure = { e ->
-                    _uiState.value = _uiState.value.copy(
-                        isLoading = false,
-                        error = e.message ?: "Failed to update class status"
-                    )
-                }
-            )
+        launchDataOperation({
+            adminRepository.disableClass(dept, year, enabled, disableOption, customDate, reason)
+        }) { response ->
+            _uiState.value = _uiState.value.copy(successMessage = response.message)
         }
     }
 
@@ -810,22 +794,10 @@ class ManageUsersViewModel @Inject constructor(
         customDate: String? = null,
         reason: String? = null
     ) {
-        viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true)
-            adminRepository.disableYear(year, enabled, disableOption, customDate, reason).fold(
-                onSuccess = { response ->
-                    _uiState.value = _uiState.value.copy(
-                        isLoading = false,
-                        successMessage = response.message
-                    )
-                },
-                onFailure = { e ->
-                    _uiState.value = _uiState.value.copy(
-                        isLoading = false,
-                        error = e.message ?: "Failed to update year status"
-                    )
-                }
-            )
+        launchDataOperation({
+            adminRepository.disableYear(year, enabled, disableOption, customDate, reason)
+        }) { response ->
+            _uiState.value = _uiState.value.copy(successMessage = response.message)
         }
     }
 

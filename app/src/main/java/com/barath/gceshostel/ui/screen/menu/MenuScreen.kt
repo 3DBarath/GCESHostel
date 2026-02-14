@@ -7,7 +7,6 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -114,78 +113,30 @@ fun MenuScreen(
 
 @Composable
 fun MenuDisplayContent(weeklyMenu: List<WeeklyMenuDto>) {
-    // Days of Week
-    val days = listOf("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN")
-    // Map simplified keys to full keys if needed, or just allow index mapping needed for data
-    val dayKeys = listOf("mon", "tue", "wed", "thu", "fri", "sat", "sun")
-
-    // Default to current day (0-6, Mon-Sun)
-    val calendar = java.util.Calendar.getInstance()
-// Calendar.DAY_OF_WEEK returns: Sun=1, Mon=2, ... Sat=7
-// Formula to convert to (Mon=0 .. Sun=6): (day + 5) % 7
-    val todayIndex = (calendar.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7
-    var selectedDayIndex by remember { mutableIntStateOf(if (todayIndex in 0..6) todayIndex else 0) }
+    // Default to current day
+    var selectedDayIndex by remember { mutableIntStateOf(getTodayDayIndex().coerceIn(0..6)) }
 
     Column {
-        ScrollableTabRow(selectedTabIndex = selectedDayIndex, edgePadding = 0.dp) {
-            days.forEachIndexed { index, title ->
-                Tab(
-                    selected = selectedDayIndex == index,
-                    onClick = { selectedDayIndex = index },
-                    text = { Text(title) }
-                )
-            }
-        }
+        DaySelector(
+            selectedDayIndex = selectedDayIndex,
+            onDaySelected = { selectedDayIndex = it }
+        )
 
         // Pivot Data for Selected Day
-        val selectedKey = dayKeys[selectedDayIndex]
-        val breakfast =
-            weeklyMenu.find { it.mealType == "BREAKFAST" }?.let { getDayValue(it, selectedKey) } ?: "Not Set"
-        val lunch = weeklyMenu.find { it.mealType == "LUNCH" }?.let { getDayValue(it, selectedKey) } ?: "Not Set"
-        val dinner = weeklyMenu.find { it.mealType == "DINNER" }?.let { getDayValue(it, selectedKey) } ?: "Not Set"
+        val selectedKey = DAY_KEYS[selectedDayIndex]
+
+        // Helper to find DTO and get value
+        fun getValue(type: String): String {
+            return getMenuValueForDay(weeklyMenu.find { it.mealType == type }, selectedKey)
+        }
 
         LazyColumn(
             contentPadding = PaddingValues(16.dp),
             modifier = Modifier.fillMaxSize()
         ) {
-            item { MenuCard("Breakfast", breakfast) }
-            item { MenuCard("Lunch", lunch) }
-            item { MenuCard("Dinner", dinner) }
-        }
-    }
-}
-
-// Helper to extract property by key string without reflection (simple when)
-fun getDayValue(dto: WeeklyMenuDto, key: String): String {
-    return when (key) {
-        "mon" -> dto.mon
-        "tue" -> dto.tue
-        "wed" -> dto.wed
-        "thu" -> dto.thu
-        "fri" -> dto.fri
-        "sat" -> dto.sat
-        "sun" -> dto.sun
-        else -> ""
-    }
-}
-
-@Composable
-fun MenuCard(title: String, content: String) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(content, style = MaterialTheme.typography.bodyLarge)
+            item { GenericMenuCard("Breakfast", getValue("BREAKFAST")) }
+            item { GenericMenuCard("Lunch", getValue("LUNCH")) }
+            item { GenericMenuCard("Dinner", getValue("DINNER")) }
         }
     }
 }
@@ -194,16 +145,7 @@ fun MenuCard(title: String, content: String) {
 fun MenuEditContent(
     editState: MutableMap<String, MutableMap<String, String>>
 ) {
-    // Days of Week
-    val days = listOf("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN")
-    val dayKeys = listOf("mon", "tue", "wed", "thu", "fri", "sat", "sun")
-
-    val calendar = java.util.Calendar.getInstance()
-// Calendar.DAY_OF_WEEK returns: Sun=1, Mon=2, ... Sat=7
-// Formula to convert to (Mon=0 .. Sun=6): (day + 5) % 7
-    val todayIndex = (calendar.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7
-    var selectedDayIndex by remember { mutableIntStateOf(if (todayIndex in 0..6) todayIndex else 0) }
-
+    var selectedDayIndex by remember { mutableIntStateOf(getTodayDayIndex().coerceIn(0..6)) }
 
     fun updateItem(type: String, dayKey: String, value: String) {
         editState[type]?.put(dayKey, value)
@@ -215,39 +157,59 @@ fun MenuEditContent(
                 .fillMaxSize()
                 .padding(bottom = 80.dp)
         ) {
-            ScrollableTabRow(selectedTabIndex = selectedDayIndex, edgePadding = 0.dp) {
-                days.forEachIndexed { index, title ->
-                    Tab(
-                        selected = selectedDayIndex == index,
-                        onClick = { selectedDayIndex = index },
-                        text = { Text(title) }
-                    )
-                }
-            }
+            DaySelector(
+                selectedDayIndex = selectedDayIndex,
+                onDaySelected = { selectedDayIndex = it }
+            )
 
-            val selectedKey = dayKeys[selectedDayIndex]
+            val selectedKey = DAY_KEYS[selectedDayIndex]
+
+            // We need to check if the dayKey changed to force recomposition of the text field's internal state
+            // if we were using a stateful component. 
+            // GenericMenuCard (if stateless) should just take the value.
+            // But `GenericMenuCard` uses `OutlinedTextField` which is stateless if we pass value/onValueChange.
+            // However, in EditableMenuCard previously, we had `var text by remember(dayKey)`.
+            // Let's replicate that behavior by hoisting or keying.
+
+            // Actually, GenericMenuCard as defined in MenuComponents.kt takes `content` and `onValueChange`. 
+            // It does NOT have internal state for the text. So the parent must supply the correct current value.
 
             LazyColumn(contentPadding = PaddingValues(16.dp)) {
                 item {
-                    EditableMenuCard("Breakfast", "BREAKFAST", selectedKey, editState) {
-                        updateItem(
-                            "BREAKFAST",
-                            selectedKey,
-                            it
-                        )
-                    }
+                    val type = "BREAKFAST"
+                    // Read directly from mutable map logic? 
+                    // MutableMap isn't a State<T>, so standard observability might fail unless `editState` itself is stable/observed 
+                    // or we force recompose. `editState` was passed from `remember` block in parent.
+                    // Compose might not auto-recompose when MutableMap contents change unless we use SnapshotStateMap.
+                    // The original code used `editState` which was a `MutableMap`.
+                    // And `EditableMenuCard` used `remember(dayKey) { mutableStateOf(initialValue) }`.
+
+                    // To be safe and simple: wrapper composable that holds temporary local state for the field
+                    // ensuring smooth typing, and updates the map on change.
+                    StatefulEditableCard(
+                        title = "Breakfast",
+                        value = editState[type]?.get(selectedKey) ?: "",
+                        onValueChange = { updateItem(type, selectedKey, it) },
+                        key = selectedKey // Pass key to reset state on day change
+                    )
                 }
                 item {
-                    EditableMenuCard("Lunch", "LUNCH", selectedKey, editState) { updateItem("LUNCH", selectedKey, it) }
+                    val type = "LUNCH"
+                    StatefulEditableCard(
+                        title = "Lunch",
+                        value = editState[type]?.get(selectedKey) ?: "",
+                        onValueChange = { updateItem(type, selectedKey, it) },
+                        key = selectedKey
+                    )
                 }
                 item {
-                    EditableMenuCard("Dinner", "DINNER", selectedKey, editState) {
-                        updateItem(
-                            "DINNER",
-                            selectedKey,
-                            it
-                        )
-                    }
+                    val type = "DINNER"
+                    StatefulEditableCard(
+                        title = "Dinner",
+                        value = editState[type]?.get(selectedKey) ?: "",
+                        onValueChange = { updateItem(type, selectedKey, it) },
+                        key = selectedKey
+                    )
                 }
             }
         }
@@ -255,41 +217,23 @@ fun MenuEditContent(
 }
 
 @Composable
-fun EditableMenuCard(
+private fun StatefulEditableCard(
     title: String,
-    typeKey: String,
-    dayKey: String,
-    editState: MutableMap<String, MutableMap<String, String>>,
-    onValueChange: (String) -> Unit
+    value: String,
+    onValueChange: (String) -> Unit,
+    key: Any
 ) {
-    // Force recomposition when dayKey changes by using it as a key for remember
-    // We read directly from the mutable map for initial value
-    val initialValue = editState[typeKey]?.get(dayKey) ?: ""
-    var text by remember(dayKey) { mutableStateOf(initialValue) }
+    // Local state to prevent typing lag and ensure update
+    // Reset when 'key' (day) changes
+    var text by remember(key) { mutableStateOf(value) }
 
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface) // Lighter for edit
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            OutlinedTextField(
-                value = text,
-                onValueChange = {
-                    text = it
-                    onValueChange(it)
-                },
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("Enter items...") }
-            )
+    GenericMenuCard(
+        title = title,
+        content = text,
+        isEditable = true,
+        onValueChange = {
+            text = it
+            onValueChange(it)
         }
-    }
+    )
 }

@@ -145,4 +145,23 @@ interface UserRepository : JpaRepository<UserEntity, String> {
 
     @Query("SELECT s.fcmToken FROM StaffEntity s WHERE s.fcmToken IS NOT NULL")
     fun findAllStaffTokens(): List<String>
+
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query(
+        """
+        SELECT s FROM StudentEntity s 
+        WHERE (:dept IS NULL OR s.dept = :dept)
+        AND (:year IS NULL OR s.year = :year)
+        AND (:gender IS NULL OR s.gender = :gender)
+    """
+    )
+    fun findStudentsForBulkUpdate(
+        @Param("gender") gender: String?,
+        @Param("dept") dept: String?,
+        @Param("year") year: Int?
+    ): List<StudentEntity>
+
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT s FROM StudentEntity s WHERE s.isEnabled = false AND s.disabledUntil <= :now")
+    fun findExpiredStudents(@Param("now") now: java.time.LocalDateTime): List<StudentEntity>
 }

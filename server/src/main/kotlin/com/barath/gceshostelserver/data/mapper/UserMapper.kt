@@ -8,21 +8,7 @@ import com.barath.gceshostelserver.data.entity.UserEntity
 fun UserEntity.toDomain(): User {
     return when (this) {
 
-        is StudentEntity -> Student(
-            id = this.id,
-            name = this.name,
-            dept = this.dept,
-            year = this.year,
-            attendance = this.attendance,
-            gender = Gender.valueOf(this.gender),
-            admin_level = AdminLevel.valueOf(this.admin_level),
-            active_tokens = this.activeTokens.map { it.id.toString() },
-            permanent_tokens = this.permanentTokens.toList(),
-            isProfileComplete = this.isProfileComplete,
-            isEnabled = this.isEnabled,
-            disabledUntil = this.disabledUntil?.toString(),
-            disableReason = this.disableReason
-        )
+        is StudentEntity -> this.toDomain()
 
         is StaffEntity -> Staff(
             id = this.id,
@@ -57,7 +43,7 @@ fun User.toEntity(): UserEntity {
         is Student -> StudentEntity(
             id = this.id,
             name = this.name,
-            password = "",  // Password not stored in domain model, only used during creation
+            password = "",
             dept = this.dept,
             year = this.year,
             gender = this.gender.name,

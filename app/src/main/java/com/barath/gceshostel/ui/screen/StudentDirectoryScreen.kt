@@ -87,7 +87,8 @@ fun StudentDirectoryScreen(
                     viewScope = uiState.viewScope,
                     onScopeChange = { viewModel.setScope(it) },
                     onFilterClick = { showFilterSheet = true },
-                    hasActiveFilters = uiState.filterDept != null || uiState.filterYear != null
+                    hasActiveFilters = uiState.filterDept != null || uiState.filterYear != null,
+                    viewModel = viewModel
                 )
             }
         }
@@ -182,6 +183,16 @@ fun StudentDirectoryScreen(
                 } else {
                     viewModel.bulkDeleteByFilter(uiState.filterYear, uiState.filterDept)
                 }
+            }
+        )
+    }
+
+    if (uiState.showBulkDisableClassDialog) {
+        com.barath.gceshostel.ui.components.BulkDisableClassDialog(
+            onDismiss = { viewModel.showBulkDisableClassDialog(false) },
+            onConfirm = { dept, year, enabled, option, date, reason ->
+                viewModel.disableClass(dept, year, enabled, option, date, reason)
+                viewModel.showBulkDisableClassDialog(false)
             }
         )
     }
@@ -321,7 +332,8 @@ private fun DirectoryTopBar(
     viewScope: ViewScope,
     onScopeChange: (ViewScope) -> Unit,
     onFilterClick: () -> Unit,
-    hasActiveFilters: Boolean
+    hasActiveFilters: Boolean,
+    viewModel: ManageUsersViewModel // Pass ViewModel to handle new action
 ) {
     Column(
         modifier = Modifier.background(MaterialTheme.colorScheme.surface)
@@ -350,6 +362,11 @@ private fun DirectoryTopBar(
                 }
             },
             actions = {
+                if (isHead) {
+                    IconButton(onClick = { viewModel.showBulkDisableClassDialog(true) }) {
+                        Icon(Icons.Default.Block, "Bulk Disable")
+                    }
+                }
                 IconButton(onClick = onFilterClick) {
                     Box {
                         Icon(Icons.Default.FilterList, "Filter")

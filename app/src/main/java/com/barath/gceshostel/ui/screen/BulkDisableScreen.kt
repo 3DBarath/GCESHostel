@@ -5,18 +5,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Block
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.dto.DisableOption
 import com.barath.gceshostel.ui.viewmodel.ManageUsersViewModel
-import java.time.Instant
-import java.time.ZoneId
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -94,31 +89,25 @@ fun BulkDisableScreen(
                 )
             }
 
-            // Action Selection
+            // Action Selection & Form
             Card(
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant
                 )
             ) {
                 Column(Modifier.padding(16.dp)) {
-                    Text("Action", style = MaterialTheme.typography.titleSmall)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        FilterChip(
-                            selected = !isEnabled,
-                            onClick = { isEnabled = false },
-                            label = { Text("Disable Users") },
-                            leadingIcon = { if (!isEnabled) Icon(Icons.Default.Block, null) else null }
-                        )
-                        FilterChip(
-                            selected = isEnabled,
-                            onClick = { isEnabled = true },
-                            label = { Text("Enable Users") },
-                            leadingIcon = { if (isEnabled) Icon(Icons.Default.CheckCircle, null) else null }
-                        )
-                    }
+                    com.barath.gceshostel.ui.components.BulkDisableForm(
+                        isEnabled = isEnabled,
+                        onEnabledChange = { isEnabled = it },
+                        disableOption = disableOption,
+                        onDisableOptionChange = { disableOption = it },
+                        customDateIso = customDateIso,
+                        onCustomDateChange = { customDateIso = it },
+                        reason = reason,
+                        onReasonChange = { reason = it },
+                        showDatePicker = showDatePicker,
+                        onShowDatePickerChange = { showDatePicker = it }
+                    )
                 }
             }
 
@@ -140,49 +129,6 @@ fun BulkDisableScreen(
                     singleLine = true
                 )
             }
-
-            // Disable Options (Only if disabling)
-            if (!isEnabled) {
-                Text("Disable Duration", style = MaterialTheme.typography.titleMedium)
-
-                Column {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(
-                            selected = disableOption == DisableOption.UNTIL_CHANGED,
-                            onClick = { disableOption = DisableOption.UNTIL_CHANGED }
-                        )
-                        Text("Indefinitely (Until Enabled)")
-                    }
-
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(
-                            selected = disableOption == DisableOption.CUSTOM,
-                            onClick = {
-                                disableOption = DisableOption.CUSTOM
-                                showDatePicker = true
-                            }
-                        )
-                        Text("Custom Date")
-                    }
-
-                    if (disableOption == DisableOption.CUSTOM && customDateIso != null) {
-                        Text(
-                            "Selected: ${customDateIso?.take(10)}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(start = 12.dp)
-                        )
-                    }
-                }
-            }
-
-            OutlinedTextField(
-                value = reason,
-                onValueChange = { reason = it },
-                label = { Text("Reason (Optional)") },
-                modifier = Modifier.fillMaxWidth(),
-                minLines = 2
-            )
 
             Spacer(Modifier.height(16.dp))
 
@@ -234,34 +180,6 @@ fun BulkDisableScreen(
                     Text(if (selectedTab == 0) "Update Class Status" else "Update Year Status")
                 }
             }
-        }
-    }
-
-    if (showDatePicker) {
-        DatePickerDialog(
-            onDismissRequest = {
-                showDatePicker = false
-                if (customDateIso == null) disableOption = DisableOption.UNTIL_CHANGED
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    datePickerState.selectedDateMillis?.let { millis ->
-                        val instant = Instant.ofEpochMilli(millis)
-                        val zdt = java.time.ZonedDateTime.ofInstant(instant, ZoneId.systemDefault())
-                        val endOfDay = zdt.withHour(23).withMinute(59).withSecond(59)
-                        customDateIso = endOfDay.toLocalDateTime().toString()
-                    }
-                    showDatePicker = false
-                }) { Text("OK") }
-            },
-            dismissButton = {
-                TextButton(onClick = {
-                    showDatePicker = false
-                    if (customDateIso == null) disableOption = DisableOption.UNTIL_CHANGED
-                }) { Text("Cancel") }
-            }
-        ) {
-            DatePicker(state = datePickerState)
         }
     }
 }

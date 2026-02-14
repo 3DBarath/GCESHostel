@@ -138,13 +138,13 @@ fun LoginScreen(
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.5.sp
                 ),
-                color = MaterialTheme.colorScheme.onSurface
+                color = Color.Black
             )
 
             Text(
                 text = "Sign in to continue",
                 style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = Color.Black.copy(alpha = 0.75f),
                 modifier = Modifier.padding(top = 8.dp, bottom = 48.dp)
             )
 
@@ -172,7 +172,25 @@ fun LoginScreen(
                 ),
                 keyboardActions = KeyboardActions(
                     onNext = { focusManager.moveFocus(FocusDirection.Down) }
-                )
+                ),
+                colors = OutlinedTextFieldDefaults.colors(
+                    disabledBorderColor = Color.Black,
+                    disabledContainerColor = Color.Black,
+                    disabledLabelColor = Color.Black,
+                    disabledLeadingIconColor = Color.Black,
+                    disabledPlaceholderColor = Color.Black,
+                    disabledSupportingTextColor = Color.Black,
+                    focusedTextColor = Color.Black,
+                    unfocusedTextColor = Color.Black,
+                    focusedBorderColor = Color.Black,
+                    unfocusedBorderColor = Color.Black,
+                    focusedLabelColor = Color.Black,
+                    unfocusedLabelColor = Color.Black,
+                    focusedLeadingIconColor = Color.Black,
+                    unfocusedLeadingIconColor = Color.Black,
+                    focusedPlaceholderColor = Color.Black,
+
+                    )
             )
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -213,6 +231,25 @@ fun LoginScreen(
                         focusManager.clearFocus()
                         onEvent(LoginEvent.OnLogin)
                     }
+                ),
+                colors = OutlinedTextFieldDefaults.colors(
+                    disabledBorderColor = Color.Black,
+                    disabledContainerColor = Color.Black,
+                    disabledLabelColor = Color.Black,
+                    disabledLeadingIconColor = Color.Black,
+                    disabledPlaceholderColor = Color.Black,
+                    disabledSupportingTextColor = Color.Black,
+                    focusedTextColor = Color.Black,
+                    unfocusedTextColor = Color.Black,
+                    focusedBorderColor = Color.Black,
+                    unfocusedBorderColor = Color.Black,
+                    focusedLabelColor = Color.Black,
+                    unfocusedLabelColor = Color.Black,
+                    focusedLeadingIconColor = Color.Black,
+                    unfocusedLeadingIconColor = Color.Black,
+                    focusedPlaceholderColor = Color.Black,
+                    focusedTrailingIconColor = Color.Black,
+                    unfocusedTrailingIconColor = Color.Black
                 )
             )
 
@@ -239,7 +276,8 @@ fun LoginScreen(
                 ) {
                     Text(
                         text = "LOGIN",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = Color.White
                     )
                 }
             }
