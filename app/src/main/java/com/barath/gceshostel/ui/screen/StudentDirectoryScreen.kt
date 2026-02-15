@@ -28,9 +28,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.dto.ManagedStudentDTO
 import com.barath.gceshostel.ui.components.ExpressiveScaffold
 import com.barath.gceshostel.ui.util.InputValidator
-import com.barath.gceshostel.ui.viewmodel.ManageUsersViewModel
-import com.barath.gceshostel.ui.viewmodel.ViewScope
-import kotlinx.coroutines.launch
+import com.barath.gceshostel.ui.viewmodel.*
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -46,10 +44,7 @@ fun StudentDirectoryScreen(
     val isViewingList = uiState.isViewingList
     val selectedCount = uiState.selectedStudents.size
 
-    val sheetState = rememberModalBottomSheetState()
-    var showFilterSheet by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-
 
     val effectiveIsViewingList = isViewingList || uiState.searchQuery.isNotEmpty()
 
@@ -94,8 +89,8 @@ fun StudentDirectoryScreen(
                     isHead = isHead,
                     viewScope = uiState.viewScope,
                     onScopeChange = viewModel::setScope,
-                    onFilterClick = { showFilterSheet = true },
-                    hasActiveFilters = uiState.filterDept != null || uiState.filterYear != null || uiState.filterStatus != null || uiState.filterAttendance != null, // Updated Logic
+                    onFilterClick = viewModel::toggleFilterExpanded,   // <-- Changed to expand inline
+                    hasActiveFilters = uiState.filterDept != null || uiState.filterYear != null || uiState.filterStatus != null || uiState.filterAttendance != null,
                     viewModel = viewModel,
                     isViewingList = effectiveIsViewingList,
                     onToggleView = { viewModel.setIsViewingList(!isViewingList) }
@@ -113,6 +108,7 @@ fun StudentDirectoryScreen(
                     CircularProgressIndicator()
                 }
             } else {
+                // Dashboard view
                 AnimatedVisibility(
                     visible = !effectiveIsViewingList,
                     enter = androidx.compose.animation.fadeIn(),
@@ -123,10 +119,11 @@ fun StudentDirectoryScreen(
                         isHead = isHead,
                         onViewAllClick = { viewModel.setIsViewingList(true) },
                         onBulkDisableClick = { viewModel.showBulkDisableClassDialog(true) },
-                        onFilterClick = { showFilterSheet = true }
+                        onFilterClick = viewModel::toggleFilterExpanded
                     )
                 }
 
+                // List view
                 AnimatedVisibility(
                     visible = effectiveIsViewingList,
                     enter = androidx.compose.animation.fadeIn(),
@@ -177,6 +174,27 @@ fun StudentDirectoryScreen(
         }
     }
 
+    // Filter & Sort Section (expands at top)
+    AnimatedVisibility(
+        visible = uiState.isFilterExpanded,
+        enter = androidx.compose.animation.expandVertically() + androidx.compose.animation.fadeIn(),
+        exit = androidx.compose.animation.shrinkVertically() + androidx.compose.animation.fadeOut()
+    ) {
+        FilterSortSection(
+            uiState = uiState,
+            onSortChange = viewModel::setSort,
+            onOrderToggle = viewModel::toggleSortOrder,
+            onFilterChange = { dept, year -> viewModel.loadStudents(filterDept = dept, filterYear = year) },
+            onStatusChange = viewModel::setFilterStatus,
+            onAttendanceChange = viewModel::setFilterAttendance,
+            onClear = {
+                viewModel.loadStudents(null, null)
+                viewModel.setFilterStatus(null)
+                viewModel.setFilterAttendance(null)
+            },
+            isHead = isHead
+        )
+    }
 
     AnimatedVisibility(
         visible = selectionMode,
@@ -196,30 +214,7 @@ fun StudentDirectoryScreen(
         }
     }
 
-    // Filter Sheet
-    if (showFilterSheet) {
-        ModalBottomSheet(
-            onDismissRequest = { showFilterSheet = false },
-            sheetState = sheetState
-        ) {
-            FilterSheetContent(
-                currentDept = uiState.filterDept,
-                currentYear = uiState.filterYear,
-                onApply = { dept, year ->
-                    viewModel.loadStudents(filterDept = dept, filterYear = year)
-                    scope.launch { sheetState.hide() }.invokeOnCompletion { showFilterSheet = false }
-                },
-                onClear = {
-                    viewModel.loadStudents(null, null)
-                    scope.launch { sheetState.hide() }.invokeOnCompletion { showFilterSheet = false }
-                },
-                isHead = isHead
-            )
-        }
-    }
-
-
-
+    // Dialogs
     if (uiState.showBulkDeleteDialog) {
         val deleteCount = if (selectionMode) selectedCount else uiState.students.size
         BulkDeleteDialog(
@@ -754,25 +749,24 @@ private fun DirectoryTopBar(
                 }
             },
             actions = {
-                // View Toggle
                 IconButton(onClick = onToggleView) {
                     Icon(
                         imageVector = if (isViewingList) Icons.Default.Dashboard else Icons.Default.ViewList,
                         contentDescription = "Toggle View"
                     )
                 }
-
-                // Filter Action
-                IconButton(onClick = onFilterClick) {
-                    Box {
-                        Icon(Icons.Default.FilterList, "Filter")
-                        if (hasActiveFilters) {
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .size(8.dp)
-                                    .background(MaterialTheme.colorScheme.primary, CircleShape)
-                            )
+                if (isViewingList) {
+                    IconButton(onClick = onFilterClick) {
+                        Box {
+                            Icon(Icons.Default.FilterList, "Filter")
+                            if (hasActiveFilters) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .size(8.dp)
+                                        .background(MaterialTheme.colorScheme.primary, CircleShape)
+                                )
+                            }
                         }
                     }
                 }
@@ -780,7 +774,6 @@ private fun DirectoryTopBar(
             colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
         )
 
-        // Scope options moved below toolbar, mainly for HEAD
         if (isHead) {
             Row(
                 modifier = Modifier
@@ -971,6 +964,182 @@ private fun EmptyState(message: String, icon: ImageVector) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun FilterSortSection(
+    uiState: ManageUsersUiState,
+    onSortChange: (SortBy) -> Unit,
+    onOrderToggle: () -> Unit,
+    onFilterChange: (String?, Int?) -> Unit,
+    onStatusChange: (String?) -> Unit,
+    onAttendanceChange: (Boolean?) -> Unit,
+    onClear: () -> Unit,
+    isHead: Boolean
+) {
+    var dept by remember { mutableStateOf(uiState.filterDept ?: "") }
+    var year by remember { mutableStateOf(uiState.filterYear?.toString() ?: "") }
+    var expandedSort by remember { mutableStateOf(false) }
+
+    val deptValidation = InputValidator.validateDept(dept)
+    val yearValidation = InputValidator.validateYear(year)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+            .padding(16.dp)
+            .padding(top = LocalInnerPadding.current.calculateTopPadding())
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Sort by:", style = MaterialTheme.typography.titleSmall)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ExposedDropdownMenuBox(
+                    expanded = expandedSort,
+                    onExpandedChange = { expandedSort = !expandedSort }
+                ) {
+                    OutlinedTextField(
+                        value = uiState.sortBy.name,
+                        onValueChange = {},
+                        readOnly = true,
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedSort) },
+                        modifier = Modifier.menuAnchor()
+                    )
+                    ExposedDropdownMenu(
+                        expanded = expandedSort,
+                        onDismissRequest = { expandedSort = false }
+                    ) {
+                        SortBy.entries.forEach { sortOption ->
+                            DropdownMenuItem(
+                                text = { Text(sortOption.name) },
+                                onClick = {
+                                    onSortChange(sortOption)
+                                    expandedSort = false
+                                }
+                            )
+                        }
+                    }
+                }
+                IconButton(onClick = onOrderToggle) {
+                    Icon(
+                        if (uiState.sortOrder == SortOrder.ASCENDING) Icons.Default.ArrowUpward else Icons.Default.ArrowDownward,
+                        contentDescription = "Toggle order"
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        // Filter by Dept and Year
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = dept,
+                onValueChange = { dept = it.uppercase() },
+                label = { Text("Department") },
+                isError = dept.isNotBlank() && deptValidation is InputValidator.ValidationResult.Invalid,
+                supportingText = {
+                    if (dept.isNotBlank() && deptValidation is InputValidator.ValidationResult.Invalid) {
+                        Text(deptValidation.reason, color = MaterialTheme.colorScheme.error)
+                    }
+                },
+                modifier = Modifier.weight(1f)
+            )
+            OutlinedTextField(
+                value = year,
+                onValueChange = { year = it.filter { char -> char.isDigit() } },
+                label = { Text("Year") },
+                isError = year.isNotBlank() && yearValidation is InputValidator.ValidationResult.Invalid,
+                supportingText = {
+                    if (year.isNotBlank() && yearValidation is InputValidator.ValidationResult.Invalid) {
+                        Text(yearValidation.reason, color = MaterialTheme.colorScheme.error)
+                    }
+                },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        // Status Filter Chips
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            FilterChip(
+                selected = uiState.filterStatus == null,
+                onClick = { onStatusChange(null) },
+                label = { Text("All") }
+            )
+            FilterChip(
+                selected = uiState.filterStatus == "ACTIVE",
+                onClick = { onStatusChange("ACTIVE") },
+                label = { Text("Active") }
+            )
+            FilterChip(
+                selected = uiState.filterStatus == "DISABLED",
+                onClick = { onStatusChange("DISABLED") },
+                label = { Text("Disabled") }
+            )
+        }
+
+        Spacer(Modifier.height(8.dp))
+
+        // Attendance Filter Chips
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            FilterChip(
+                selected = uiState.filterAttendance == null,
+                onClick = { onAttendanceChange(null) },
+                label = { Text("Any") }
+            )
+            FilterChip(
+                selected = uiState.filterAttendance == true,
+                onClick = { onAttendanceChange(true) },
+                label = { Text("Present") }
+            )
+            FilterChip(
+                selected = uiState.filterAttendance == false,
+                onClick = { onAttendanceChange(false) },
+                label = { Text("Absent") }
+            )
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        // Apply and Clear buttons
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+                onClick = onClear,
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("Clear")
+            }
+            Button(
+                onClick = {
+                    // Validate before applying
+                    val deptValid = dept.isBlank() || deptValidation is InputValidator.ValidationResult.Valid
+                    val yearValid = year.isBlank() || yearValidation is InputValidator.ValidationResult.Valid
+                    if (deptValid && yearValid) {
+                        onFilterChange(dept.ifBlank { null }, year.toIntOrNull())
+                    }
+                },
+                modifier = Modifier.weight(1f),
+                enabled = (dept.isBlank() || deptValidation is InputValidator.ValidationResult.Valid) &&
+                        (year.isBlank() || yearValidation is InputValidator.ValidationResult.Valid)
+            ) {
+                Text("Apply")
+            }
+        }
     }
 }
 

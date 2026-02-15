@@ -1,5 +1,6 @@
 package com.barath.gceshostel.ui.screen
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -78,7 +79,17 @@ fun EditStudentScreen(
             TopAppBar(
                 title = {
                     Column {
-                        Text(studentDetails?.name ?: "Loading...", style = MaterialTheme.typography.titleMedium)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(studentDetails?.name ?: "Loading...", style = MaterialTheme.typography.titleMedium)
+                            if (studentDetails?.adminLevel != "NONE") {
+                                Icon(
+                                    imageVector = Icons.Default.VerifiedUser,
+                                    contentDescription = "Admin",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
                         Text(
                             studentDetails?.id ?: "",
                             style = MaterialTheme.typography.labelSmall,
@@ -132,8 +143,8 @@ fun EditStudentScreen(
                 var nextDayLn by remember(studentDetails) { mutableStateOf(studentDetails.next_day_ln) }
                 var nextDayDn by remember(studentDetails) { mutableStateOf(studentDetails.next_day_dn) }
 
-                val hasDailyChanges = localAttendance != studentDetails.attendance ||
-                        nextDayBf != studentDetails.next_day_bf ||
+                val hasAttendanceChanged = localAttendance != studentDetails.attendance
+                val hasMealsChanged = nextDayBf != studentDetails.next_day_bf ||
                         nextDayLn != studentDetails.next_day_ln ||
                         nextDayDn != studentDetails.next_day_dn
 
@@ -150,40 +161,59 @@ fun EditStudentScreen(
                             }
                         )
 
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-
-                        // Meal Selection
-                        Text("Tomorrow's Plan", style = MaterialTheme.typography.labelLarge)
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            MealChip("Breakfast", nextDayBf) { nextDayBf = !nextDayBf }
-                            MealChip("Lunch", nextDayLn) { nextDayLn = !nextDayLn }
-                            MealChip("Dinner", nextDayDn) { nextDayDn = !nextDayDn }
-                        }
-
-                        if (hasDailyChanges) {
+                        if (hasAttendanceChanged) {
                             Button(
                                 onClick = {
-                                    if (localAttendance != studentDetails.attendance) {
-                                        viewModel.updateStudentAttendance(studentId, localAttendance)
-                                    }
-                                    viewModel.updateStudentNextDayMeals(
-                                        studentId = studentDetails.id,
-                                        nextDayMeals = com.barath.common.dto.DailyStatusRequest(
-                                            userId = studentDetails.id,
-                                            next_day_bf = nextDayBf,
-                                            next_day_ln = nextDayLn,
-                                            next_day_dn = nextDayDn
-                                        )
-                                    )
+                                    viewModel.updateStudentAttendance(studentId, localAttendance)
                                 },
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(12.dp),
                                 enabled = !uiState.isLoading
                             ) {
-                                Icon(Icons.Default.Save, null, Modifier.size(18.dp))
-                                Spacer(Modifier.width(8.dp))
-                                Text("Save Daily Status")
+                                Text("Confirm Attendance")
                             }
+                        }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                        // Meal Selection - Only if Present
+                        if (localAttendance) {
+                            Text("Tomorrow's Plan", style = MaterialTheme.typography.labelLarge)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                MealChip("Breakfast", nextDayBf) { nextDayBf = !nextDayBf }
+                                MealChip("Lunch", nextDayLn) { nextDayLn = !nextDayLn }
+                                MealChip("Dinner", nextDayDn) { nextDayDn = !nextDayDn }
+                            }
+
+                            if (hasMealsChanged) {
+                                Button(
+                                    onClick = {
+                                        viewModel.updateStudentNextDayMeals(
+                                            studentId = studentDetails.id,
+                                            nextDayMeals = com.barath.common.dto.DailyStatusRequest(
+                                                userId = studentDetails.id,
+                                                next_day_bf = nextDayBf,
+                                                next_day_ln = nextDayLn,
+                                                next_day_dn = nextDayDn
+                                            )
+                                        )
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(12.dp),
+                                    enabled = !uiState.isLoading
+                                ) {
+                                    Icon(Icons.Default.Save, null, Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Update Tomorrow's Plan")
+                                }
+                            }
+                        } else {
+                            Text(
+                                "Marked as Absent. Meal plan updates disabled.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
+                            )
                         }
 
                         if (studentDetails.hasConfirmedToday) {
@@ -222,40 +252,70 @@ fun EditStudentScreen(
                         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                             SectionHeader("Administrative Control", Icons.Default.AdminPanelSettings)
 
-                            // Role Management
+                            // Role Management - Collapsible
                             if (uiState.userRole == "HEAD") {
-                                Text("Assign Role", style = MaterialTheme.typography.labelLarge)
-                                var selectedRole by remember(studentDetails) { mutableStateOf(studentDetails.adminLevel) }
-
-                                AdminLevel.entries.filter { it.name != "HEAD" }.forEach { role ->
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        RadioButton(
-                                            selected = selectedRole == role.name,
-                                            onClick = { selectedRole = role.name }
-                                        )
+                                var isAdminExpanded by remember { mutableStateOf(false) }
+                                
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column {
+                                        Text("Current Role", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                                         Text(
-                                            text = when (role.name) {
-                                                "NONE" -> "Student (None)"
-                                                "HEAD_DEPT" -> "Dept Representative"
+                                            text = when (studentDetails.adminLevel) {
+                                                "NONE" -> "Student"
+                                                "HEAD_DEPT" -> "Department Rep"
                                                 "NORMAL" -> "Mess Committee"
-                                                else -> role.name
-                                            }, style = MaterialTheme.typography.bodyMedium
+                                                else -> studentDetails.adminLevel
+                                            },
+                                            style = MaterialTheme.typography.titleMedium
                                         )
+                                    }
+                                    IconButton(onClick = { isAdminExpanded = !isAdminExpanded }) {
+                                        Icon(if (isAdminExpanded) Icons.Default.ExpandLess else Icons.Default.Edit, "Edit Role")
                                     }
                                 }
 
-                                if (selectedRole != studentDetails.adminLevel) {
-                                    Button(
-                                        onClick = {
-                                            viewModel.updateUserRole(
-                                                studentId,
-                                                AdminLevel.valueOf(selectedRole!!)
-                                            )
-                                        },
-                                        modifier = Modifier.fillMaxWidth(),
-                                        shape = RoundedCornerShape(12.dp)
-                                    ) {
-                                        Text("Update User Role")
+                                AnimatedVisibility(visible = isAdminExpanded) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                                        
+                                        var selectedRole by remember(studentDetails) { mutableStateOf(studentDetails.adminLevel) }
+
+                                        AdminLevel.entries.filter { it.name != "HEAD" }.forEach { role ->
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                RadioButton(
+                                                    selected = selectedRole == role.name,
+                                                    onClick = { selectedRole = role.name }
+                                                )
+                                                Text(
+                                                    text = when (role.name) {
+                                                        "NONE" -> "Student (None)"
+                                                        "HEAD_DEPT" -> "Dept Representative"
+                                                        "NORMAL" -> "Mess Committee"
+                                                        else -> role.name
+                                                    }, style = MaterialTheme.typography.bodyMedium
+                                                )
+                                            }
+                                        }
+
+                                        if (selectedRole != studentDetails.adminLevel) {
+                                            Button(
+                                                onClick = {
+                                                    viewModel.updateUserRole(
+                                                        studentId,
+                                                        AdminLevel.valueOf(selectedRole!!)
+                                                    )
+                                                    isAdminExpanded = false
+                                                },
+                                                modifier = Modifier.fillMaxWidth(),
+                                                shape = RoundedCornerShape(12.dp)
+                                            ) {
+                                                Text("Save Role Change")
+                                            }
+                                        }
                                     }
                                 }
                                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))

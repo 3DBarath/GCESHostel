@@ -15,6 +15,9 @@ enum class ViewScope {
     GLOBAL
 }
 
+enum class SortBy { NAME, REG_NO, DEPT, YEAR, STATUS, ATTENDANCE }
+enum class SortOrder { ASCENDING, DESCENDING }
+
 data class ManageUsersUiState(
     val students: List<ManagedStudentDTO> = emptyList(),
     val selectedStudents: Set<String> = emptySet(),
@@ -26,7 +29,9 @@ data class ManageUsersUiState(
     val filterStatus: String? = null,
     val filterAttendance: Boolean? = null,
     val searchQuery: String = "",
-
+    val sortBy: SortBy = SortBy.NAME,
+    val sortOrder: SortOrder = SortOrder.ASCENDING,
+    val isFilterExpanded: Boolean = false,
     val userRole: String = "NONE",
     val userGender: String = "MALE",
     val isAdminMode: Boolean = false,
@@ -89,38 +94,26 @@ class ManageUsersViewModel @Inject constructor(
 
         checkCurrentUserRole()
 
-        // Observe search query and view scope to trigger reloads or filtering
-        // Logic: 
-        // 1. Initial Load based on default Scope.
-        // 2. When Scope changes, Reload.
-        // 3. When Search changes, filter locally IF possible, or search API.
-        // For simplicity: We will reload on scope change. Search will be applied on _rawStudents.
-
         viewModelScope.launch {
             combine(
                 _rawStudents,
                 _uiState.map {
                     FilterParams(it.searchQuery, it.filterDept, it.filterYear, it.filterStatus, it.filterAttendance)
                 }.distinctUntilChanged(),
-                _uiState.map { it.viewScope }.distinctUntilChanged()
-            ) { students, params, scope ->
-
-                students.filter { student ->
+                _uiState.map { it.viewScope }.distinctUntilChanged(),
+                _uiState.map { it.sortBy }.distinctUntilChanged(),
+                _uiState.map { it.sortOrder }.distinctUntilChanged()
+            ) { students, params, _, sortBy, sortOrder ->
+                val filtered = students.filter { student ->
                     val matchDept = params.dept == null || student.dept.equals(params.dept, ignoreCase = true)
                     val matchYear = params.year == null || student.year == params.year
-
                     val matchStatus = when (params.status) {
                         "ACTIVE" -> student.isEnabled
                         "DISABLED" -> !student.isEnabled
                         else -> true
                     }
-
-                    // Apply Attendance Filter
                     val matchAttendance = params.attendance == null || student.attendance == params.attendance
-
-                    val matchQuery = if (params.query.isBlank()) {
-                        true
-                    } else {
+                    val matchQuery = if (params.query.isBlank()) true else {
                         student.name.contains(params.query, ignoreCase = true) ||
                                 student.id.contains(params.query, ignoreCase = true) ||
                                 (student.dept ?: "").contains(params.query, ignoreCase = true)
@@ -128,10 +121,38 @@ class ManageUsersViewModel @Inject constructor(
 
                     matchDept && matchYear && matchStatus && matchAttendance && matchQuery
                 }
-            }.collect { filteredStudents ->
-                _uiState.value = _uiState.value.copy(students = filteredStudents)
+
+                filtered.sortedWith(getStudentComparator(sortBy, sortOrder))
+
+            }.collect { sortedStudents ->
+                _uiState.update { it.copy(students = sortedStudents) }
             }
         }
+    }
+
+    private fun getStudentComparator(sortBy: SortBy, sortOrder: SortOrder): Comparator<ManagedStudentDTO> {
+        val baseComparator = when (sortBy) {
+            SortBy.NAME -> compareBy<ManagedStudentDTO> { it.name.lowercase() }
+            SortBy.REG_NO -> compareBy { it.id }
+            SortBy.DEPT -> compareBy { it.dept }
+            SortBy.YEAR -> compareBy { it.year }
+            SortBy.STATUS -> compareBy { it.isEnabled }
+            SortBy.ATTENDANCE -> compareBy { it.attendance }
+        }
+        return if (sortOrder == SortOrder.ASCENDING) baseComparator else baseComparator.reversed()
+    }
+
+    private data class FilterParams(
+        val query: String,
+        val dept: String?,
+        val year: Int?,
+        val status: String?,
+        val attendance: Boolean?
+    )
+
+    private fun checkCurrentUserRole() {
+        // Load initial data
+        loadStudents(forceRefresh = true)
     }
 
     /**
@@ -153,22 +174,22 @@ class ManageUsersViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(filterAttendance = isPresent)
     }
 
-    // Helper data class for combine (Updated)
-    private data class FilterParams(
-        val query: String,
-        val dept: String?,
-        val year: Int?,
-        val status: String?,
-        val attendance: Boolean?
-    )
+    /*    // Helper data class for combine (Updated)
+        private data class FilterParams(
+            val query: String,
+            val dept: String?,
+            val year: Int?,
+            val status: String?,
+            val attendance: Boolean?
+        )
 
-    private fun checkCurrentUserRole() {
-        // ... (Keep existing logic or placeholder)
-        // For now, we trigger initial load
-        // Trigger initial load with force refresh to ensure fresh data
-        loadStudents(forceRefresh = true)
-    }
-
+        private fun checkCurrentUserRole() {
+            // ... (Keep existing logic or placeholder)
+            // For now, we trigger initial load
+            // Trigger initial load with force refresh to ensure fresh data
+            loadStudents(forceRefresh = true)
+        }
+    */
     fun setScope(scope: ViewScope) {
         if (_uiState.value.viewScope != scope) {
             _uiState.value = _uiState.value.copy(viewScope = scope)
@@ -178,14 +199,7 @@ class ManageUsersViewModel @Inject constructor(
 
     fun onSearchQueryChanged(query: String) {
         _uiState.value = _uiState.value.copy(searchQuery = query)
-        // Debounce or immediate filter via the combine flow above
-        // If we want API search for Global, we might need a debounce check here
         if (_uiState.value.viewScope == ViewScope.GLOBAL && query.length > 2) {
-            // Optional: Trigger API search if dataset is too large.
-            // For now, we'll try to rely on loadStudents() fetching the list and filtering locally
-            // UNLESS the list is partial.
-            // Assume loadStudents(GLOBAL) gets everything (or paginated).
-            // Let's stick to API search for Global if query is present to ensure we find everyone.
             searchStudents(query)
         }
     }
@@ -203,8 +217,7 @@ class ManageUsersViewModel @Inject constructor(
 
             adminRepository.getMyStudents(scopeStr, filterDept, filterYear, forceRefresh).fold(
                 onSuccess = { response ->
-                    _rawStudents.value = response.students // Update source
-
+                    _rawStudents.value = response.students
                     _uiState.value = _uiState.value.copy(
                         classInfo = response.classInfo,
                         isLoading = false
@@ -235,10 +248,7 @@ class ManageUsersViewModel @Inject constructor(
                     // But if backend 'searchStudents' is global only, we must filter.
 
                     val results = if (_uiState.value.viewScope == ViewScope.MY_CLASS) {
-                        // This filter is best effort since we don't know "My Class" definition perfectly
-                        // except via previous load.
-                        // Ideally backend supports scoped search.
-                        // Start with all results.
+                        // Best-effort filter for "My Class" (could be improved with backend support)
                         response.students
                     } else {
                         response.students
@@ -383,6 +393,18 @@ class ManageUsersViewModel @Inject constructor(
         )
     }
 
+    fun setSort(sortBy: SortBy) {
+        _uiState.update { it.copy(sortBy = sortBy) }
+    }
+
+    fun toggleSortOrder() {
+        _uiState.update { it.copy(sortOrder = if (it.sortOrder == SortOrder.ASCENDING) SortOrder.DESCENDING else SortOrder.ASCENDING) }
+    }
+
+    fun toggleFilterExpanded() {
+        _uiState.update { it.copy(isFilterExpanded = !it.isFilterExpanded) }
+    }
+
     fun selectAll() {
         val allStudents = _uiState.value.students
         val allIds = allStudents.map { it.id }.toSet()
@@ -510,7 +532,6 @@ class ManageUsersViewModel @Inject constructor(
     }
 
     private fun extractGenderFromClassInfo(classInfo: String): String {
-        // ... (Existing logic) ...
         return if (classInfo.contains("Male", ignoreCase = true)) "MALE" else if (classInfo.contains(
                 "Female",
                 ignoreCase = true
@@ -518,7 +539,6 @@ class ManageUsersViewModel @Inject constructor(
         ) "FEMALE" else "MALE"
     }
 
-    // ... Copy remaining methods like setFilters, setTab ...
     fun setFilters(dept: String?, year: Int?) {
         if (dept != null && dept.isNotBlank()) {
             val deptVal = com.barath.gceshostel.ui.util.InputValidator.validateDept(dept)
@@ -588,12 +608,8 @@ class ManageUsersViewModel @Inject constructor(
     }
 
 
-    // New Feature Functions
-
     fun loadStudentCounts(dept: String? = null) {
         viewModelScope.launch {
-            // Don't set global loading as this might be background or part of init
-            // but for now, let's just update counts
             adminRepository.getStudentCounts(dept).fold(
                 onSuccess = { response ->
                     _uiState.value = _uiState.value.copy(
@@ -603,9 +619,6 @@ class ManageUsersViewModel @Inject constructor(
                     )
                 },
                 onFailure = { e: Throwable ->
-                    // Silent fail or minimal error?
-                    // _uiState.value = _uiState.value.copy(error = e.message)
-                    // Let's log or show transient error?
                     println("Failed to load counts: ${e.message}")
                 }
             )
@@ -727,7 +740,7 @@ class ManageUsersViewModel @Inject constructor(
                         isLoading = false,
                         successMessage = response.message
                     )
-                    loadStudentDetails(targetUserId) // Refresh details to show new status
+                    loadStudentDetails(targetUserId)
                 },
                 onFailure = { e ->
                     _uiState.value = _uiState.value.copy(
