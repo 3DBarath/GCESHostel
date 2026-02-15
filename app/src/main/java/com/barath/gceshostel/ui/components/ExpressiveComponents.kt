@@ -122,7 +122,7 @@ fun ExpressiveHeroCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(28.dp)
+    val shape = RoundedCornerShape(22.dp)
     ElevatedCard(
         onClick = onClick,
         modifier = modifier

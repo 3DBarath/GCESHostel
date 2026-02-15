@@ -192,7 +192,6 @@ fun HomeScreen(
                         title = item.label,
                         icon = item.icon?.let { { Icon(it, null, modifier = Modifier.size(48.dp)) } },
                         onClick = { onNav(item.route) }
-                        // Removed modifier.height(140.dp) to allow dynamic sizing
                     )
                 }
             }

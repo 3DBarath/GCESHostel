@@ -1,23 +1,26 @@
 package com.barath.gceshostel.ui.screen
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Logout
-import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.School
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.data.*
 import com.barath.gceshostel.Screen
+import com.barath.gceshostel.ui.theme.AppShapes
 import com.barath.gceshostel.ui.viewmodel.ProfileViewmodel
 
 @Composable
@@ -46,6 +49,7 @@ fun ProfileRoute(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileScreen(
     user: User,
@@ -54,105 +58,157 @@ fun ProfileScreen(
     onNavigateToManageUsers: (List<String>) -> Unit = {}
 ) {
     val padding = LocalInnerPadding.current
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .padding(bottom = padding.calculateBottomPadding())
-            .padding(top = padding.calculateTopPadding())
-            .padding(24.dp)
-            .verticalScroll(rememberScrollState()),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(24.dp)
-    ) {
-        ProfileHeader(user)
-
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Text(
-                "Personal Details",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.Bold
-            )
-
-            when (user) {
-                is Student -> {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        InfoCard(
-                            label = "Dept",
-                            value = user.dept ?: "N/A",
-                            modifier = Modifier.weight(1f)
-                        )
-                        InfoCard(
-                            label = "Year",
-                            value = user.year?.toString() ?: "N/A",
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    if (user.admin_level != AdminLevel.NONE) {
-                        AdminBadge(user.admin_level)
-                    }
-                }
-
-                is Staff -> {
-                    InfoCard(label = "Role", value = "Staff Member", modifier = Modifier.fillMaxWidth())
-                }
-            }
-
-            InfoCard(label = "User ID", value = user.id, modifier = Modifier.fillMaxWidth())
-        }
-
-        Spacer(modifier = Modifier.weight(0.5f))
-        val u = user as Student
-        if (u.admin_level == AdminLevel.HEAD || u.admin_level == AdminLevel.HEAD_DEPT) {
-            val routes = mutableListOf<String>()
-
-            if (u.admin_level == AdminLevel.HEAD) {
-                routes.add(Screen.AddStudent.route)
-                if (u.gender == Gender.MALE) {
-                    routes.add(Screen.BulkDisable.route)
-                    routes.add(Screen.PromotionScreen.route)
-                }
-                routes.add(Screen.PassAdminAccess.route)
-            }
-
-
-            Button(
-                onClick = { onNavigateToManageUsers(routes) },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+    Scaffold(
+        topBar = {
+            CenterAlignedTopAppBar(
+                title = { Text("Profile") },
+                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background
                 )
-            ) {
-                Icon(Icons.Default.VerifiedUser, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Manage Students", style = MaterialTheme.typography.labelLarge)
+            )
+        },
+        containerColor = MaterialTheme.colorScheme.background
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .padding(bottom = padding.calculateBottomPadding())
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            ProfileHeader(user)
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+            // Personal Information
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                SectionTitle("Personal Information")
+
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                    ),
+                    shape = AppShapes.large
+                ) {
+                    Column(Modifier.padding(vertical = 8.dp)) {
+                        ProfileItem(
+                            icon = Icons.Outlined.AccountCircle,
+                            label = "User ID",
+                            value = user.id
+                        )
+                        if (user is Student) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                            )
+                            ProfileItem(
+                                icon = Icons.Outlined.School,
+                                label = "Department",
+                                value = user.dept ?: "N/A"
+                            )
+                            HorizontalDivider(
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                            )
+                            ProfileItem(
+                                icon = Icons.Default.CalendarToday,
+                                label = "Year",
+                                value = user.year?.toString() ?: "N/A"
+                            )
+                        } else if (user is Staff) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                            )
+                            ProfileItem(
+                                icon = Icons.Default.Work,
+                                label = "Role",
+                                value = "Staff Member"
+                            )
+                        }
+                    }
+                }
             }
 
-        }
+            // Admin Actions
+            val u = user as? Student
+            if (u != null && (u.admin_level == AdminLevel.HEAD)) {
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    SectionTitle("Admin Console")
 
-        Button(
-            onClick = {
-                onLogout()
-                onShowToast("Logged out successfully")
-            },
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.errorContainer,
-                contentColor = MaterialTheme.colorScheme.error
-            ),
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp)
-        ) {
-            Icon(Icons.Default.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text("Logout", style = MaterialTheme.typography.labelLarge)
+                    val routes = mutableListOf<String>()
+
+                    routes.add(Screen.AddStudent.route)
+
+                    if (u.gender == Gender.MALE) {
+                        routes.add(Screen.BulkDisable.route)
+                        routes.add(Screen.PromotionScreen.route)
+                    }
+                    routes.add(Screen.PassAdminAccess.route)
+
+                    AdminBadge(u.admin_level)
+
+                    ElevatedCard(
+                        onClick = { onNavigateToManageUsers(routes) },
+                        colors = CardDefaults.elevatedCardColors(
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Default.AdminPanelSettings, contentDescription = null)
+                            Spacer(Modifier.width(16.dp))
+                            Column {
+                                Text(
+                                    "Manage Students",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    "Add, disable, or promote students",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
+                                )
+                            }
+                            Spacer(Modifier.weight(1f))
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowForwardIos,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+
+            // Logout
+            OutlinedButton(
+                onClick = {
+                    onLogout()
+                    onShowToast("Logged out successfully")
+                },
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = MaterialTheme.colorScheme.error
+                ),
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Icon(Icons.Default.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Logout")
+            }
+
+            Spacer(Modifier.height(24.dp))
         }
     }
 }
@@ -160,54 +216,75 @@ fun ProfileScreen(
 @Composable
 fun ProfileHeader(user: User) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-//        Box(
-//            modifier = Modifier
-//                .size(100.dp)
-//                .clip(CircleShape)
-//                .background(MaterialTheme.colorScheme.primaryContainer),
-//            contentAlignment = Alignment.Center
-//        ) {
-        InitialsAvatar(user.name, size = 100.dp, style = MaterialTheme.typography.displayMedium)
+        InitialsAvatar(
+            name = user.name,
+            size = 120.dp,
+            style = MaterialTheme.typography.displayMedium,
+        )
 
-//        }
         Spacer(Modifier.height(16.dp))
+
         Text(
-            text = user.name.uppercase(),
-            style = MaterialTheme.typography.headlineSmall,
+            text = user.name,
+            style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onBackground
         )
-        Text(
-            text = if (user is Student) "Student" else "Staff",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.outline
+
+        Spacer(Modifier.height(8.dp))
+
+        SuggestionChip(
+            onClick = {},
+            label = {
+                Text(
+                    if (user is Student) "Student" else "Staff",
+                    style = MaterialTheme.typography.labelLarge
+                )
+            },
+            colors = SuggestionChipDefaults.suggestionChipColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+            ),
+            border = null
         )
     }
 }
 
+@Composable
+fun SectionTitle(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(start = 4.dp)
+    )
+}
 
 @Composable
-fun InfoCard(label: String, value: String, modifier: Modifier = Modifier) {
-    Card(
-        modifier = modifier,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        shape = RoundedCornerShape(16.dp)
+fun ProfileItem(icon: ImageVector, label: String, value: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.Center
-        ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(24.dp)
+        )
+        Spacer(Modifier.width(16.dp))
+        Column {
             Text(
-                label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                value,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface
             )
         }
     }
@@ -217,11 +294,11 @@ fun InfoCard(label: String, value: String, modifier: Modifier = Modifier) {
 fun AdminBadge(level: AdminLevel) {
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(12.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
-            modifier = Modifier.padding(12.dp),
+            modifier = Modifier.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
