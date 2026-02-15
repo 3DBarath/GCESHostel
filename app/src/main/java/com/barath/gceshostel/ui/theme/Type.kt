@@ -2,25 +2,19 @@ package com.barath.gceshostel.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.googlefonts.Font
-import androidx.compose.ui.text.googlefonts.GoogleFont
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.barath.gceshostel.R
 
-// --- Variable Font Configuration ---
-val provider = GoogleFont.Provider(
-    providerAuthority = "com.google.android.gms.fonts",
-    providerPackage = "com.google.android.gms",
-    certificates = R.array.com_google_android_gms_fonts_certs
-)
-
-val RobotoFlex = GoogleFont("Roboto Flex")
-
+// --- Custom Font Configuration ---
+// Place your font file at app/src/main/res/font/app_font.ttf
 val AppFontFamily = FontFamily(
-    Font(googleFont = RobotoFlex, fontProvider = provider)
+    Font(R.font.app_font, FontWeight.Normal),
+    Font(R.font.app_font_medium, FontWeight.Medium),
+    Font(R.font.app_font_bold, FontWeight.Bold)
 )
 
 // Expressive Typography Scale

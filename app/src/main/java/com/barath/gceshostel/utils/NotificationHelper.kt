@@ -30,7 +30,7 @@ object NotificationHelper {
         }
         
         val pendingIntent = PendingIntent.getActivity(
-            context, 0, intent,
+            context, System.currentTimeMillis().toInt(), intent,
             PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_IMMUTABLE
         )
 

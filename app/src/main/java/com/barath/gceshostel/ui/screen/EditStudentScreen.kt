@@ -253,9 +253,9 @@ fun EditStudentScreen(
                             SectionHeader("Administrative Control", Icons.Default.AdminPanelSettings)
 
                             // Role Management - Collapsible
-                            if (uiState.userRole == "HEAD") {
+                            if (uiState.userRole == "HEAD" || uiState.userRole == "HEAD_DEPT") {
                                 var isAdminExpanded by remember { mutableStateOf(false) }
-                                
+
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -283,8 +283,15 @@ fun EditStudentScreen(
                                         HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                                         
                                         var selectedRole by remember(studentDetails) { mutableStateOf(studentDetails.adminLevel) }
+                                        
+                                        val availableRoles = if (uiState.userRole == "HEAD") {
+                                            AdminLevel.entries.filter { it.name != "HEAD" }
+                                        } else {
+                                            // HEAD_DEPT can only toggle between NONE and NORMAL (Mess Committee)
+                                            listOf(AdminLevel.NONE, AdminLevel.NORMAL)
+                                        }
 
-                                        AdminLevel.entries.filter { it.name != "HEAD" }.forEach { role ->
+                                        availableRoles.forEach { role ->
                                             Row(verticalAlignment = Alignment.CenterVertically) {
                                                 RadioButton(
                                                     selected = selectedRole == role.name,

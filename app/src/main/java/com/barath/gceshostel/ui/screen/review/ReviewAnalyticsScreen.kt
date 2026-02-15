@@ -193,7 +193,7 @@ fun ReviewAnalyticsScreen(
                             text = {
                                 Text(
                                     title,
-                                    style = if (selectedTab == index) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,
+                                    style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = if (selectedTab == index) FontWeight.Bold else FontWeight.Medium
                                 )
                             },

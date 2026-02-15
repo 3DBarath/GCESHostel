@@ -93,40 +93,31 @@ fun HomeScreen(
     onNav: (List<String>) -> Unit
 ) {
     val menuItems = remember(user) { getDashBoardItems(user = user) }
-    val listState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
-
-    // "Pre-scrolled" behavior: Scroll to the bottom when the screen loads
-    LaunchedEffect(Unit) {
-        if (menuItems.isNotEmpty()) {
-            // Total items: 1 (Header) + 1 (Review) + menuItems.size
-            // Limit scrolling to the last item
-            listState.scrollToItem(index = menuItems.size + 1)
-        }
-    }
+    // Removed auto-scroll LaunchedEffect to keep user at top
 
     ExpressiveScaffold(
         modifier = Modifier.fillMaxSize()
     ) { innerPadding ->
         LazyVerticalGrid(
-            state = listState,
-            columns = GridCells.Fixed(2),
+            columns = GridCells.Adaptive(minSize = 150.dp), // Adaptive Layout
             contentPadding = PaddingValues(
-                top = innerPadding.calculateTopPadding() + 16.dp, // Add top padding for status bar/header
-                bottom = 100.dp, // Space for bottom bar
-                start = 16.dp, // Standardize spacing
+                top = innerPadding.calculateTopPadding(), // Minimal top padding
+                bottom = innerPadding.calculateBottomPadding() + 16.dp, // Dynamic Bottom Padding
+                start = 16.dp,
                 end = 16.dp
             ),
+            userScrollEnabled = false, // Disable user scrolling as requested
             verticalArrangement = Arrangement.spacedBy(16.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier.fillMaxSize()
         ) {
             // Header / Greeting
-            item(span = { GridItemSpan(2) }) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 24.dp)
-                        .height(180.dp) // Sufficient height for the hero shape
+                        .padding(bottom = 8.dp) // Minimal bottom padding
+                        .height(110.dp) // Compact Height (fits text + shapes)
                 ) {
                     // Decorative Background Polygon
                     val primaryColor = MaterialTheme.colorScheme.primaryContainer
@@ -140,28 +131,6 @@ fun HomeScreen(
                         matrix.translate(left, top)
                         matrix.scale(sizePx, sizePx)
 
-                        // Center pivot for scale is 0,0 in the matrix operation relative to the translated origin?
-                        // Actually standard matrix ops:
-                        // 1. Scale
-                        // 2. Translate
-                        // Matrix order matters. Compose Matrix is pre or post?
-                        // verify logic:
-                        // reset()
-                        // translate(left, top)
-                        // scale(sizePx, sizePx) -> this scales from (0,0).
-                        // The shape is normalized (0..1 approx).
-                        // So scaling from 0,0 is correct if shape is around 0,0.
-                        // ShapeHero (Star) from graphics-shapes is centered at 0,0 with radius 1?
-
-                        // Assuming Shape is unit size.
-                        // We want to scale it to sizePx.
-                        // And move it to (left, top) - wait, if it's centered at 0,0, we want to move it to center of view?
-                        // Center of view = size.width/2, size.height/2.
-
-                        // Path.transform operates in-place or on copy?
-                        // Compose Path.transform(matrix) mutates the path.
-                        // Since 'path' is a fresh instance from toPath().asComposePath(), we can mutate it.
-                        // Or we can create a copy.
                         val finalPath = androidx.compose.ui.graphics.Path()
                         finalPath.addPath(path)
                         finalPath.transform(matrix)
@@ -174,7 +143,7 @@ fun HomeScreen(
                     Column(
                         modifier = Modifier
                             .align(Alignment.BottomStart)
-                            .padding(16.dp)
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
                     ) {
                         Text(
                             text = "Hello,",
@@ -183,32 +152,31 @@ fun HomeScreen(
                         )
                         Text(
                             text = user.name.split(" ").firstOrNull() ?: "User",
-                            style = MaterialTheme.typography.displayMedium, // Upgraded to DisplayMedium
+                            style = MaterialTheme.typography.displayMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
 
                     // Decorative Polygon Shape (Visual)
-                    // We use an Icon or Box with the shape
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
-                            .size(120.dp)
-                            .offset(x = 20.dp, y = (-20).dp)
+                            .size(80.dp) // Smaller decor
+                            .offset(x = 10.dp, y = (-10).dp)
                             .graphicsLayer {
                                 rotationZ = 15f
                                 alpha = 0.2f
                             }
                             .background(
                                 MaterialTheme.colorScheme.primary,
-                                shape = androidx.compose.foundation.shape.RoundedCornerShape(30.dp)
+                                shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)
                             )
                     )
                 }
             }
 
-            item(span = { GridItemSpan(2) }) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
                 // Animate the Review Card in first
                 StaggeredItem(index = 0) {
                     AddReviewCard(stats, isLoadingStats, onNav)
@@ -217,18 +185,19 @@ fun HomeScreen(
 
             itemsIndexed(
                 items = menuItems,
-                key = { _, item -> item.label } // Stable key based on unique label
+                key = { _, item -> item.label }
             ) { index, item ->
                 StaggeredItem(index = index + 1) {
                     ExpressiveHeroCard(
                         title = item.label,
                         icon = item.icon?.let { { Icon(it, null, modifier = Modifier.size(48.dp)) } },
-                        onClick = { onNav(item.route) },
-                        modifier = Modifier.height(140.dp) // Taller for Hero feel
+                        onClick = { onNav(item.route) }
+                        // Removed modifier.height(140.dp) to allow dynamic sizing
                     )
                 }
             }
         }
+
     }
 }
 

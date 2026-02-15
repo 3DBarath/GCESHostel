@@ -46,7 +46,7 @@ class GcesMessagingService : FirebaseMessagingService() {
 
         // Check for FORCE_LOGOUT action in data payload
         val action = message.data["action"]
-        if (action == "FORCE_LOGOUT") {
+        if (action == "FORCE_LOGOUT" || action == "SESSION_REVOKED") {
             handleForceLogout(message.data["reason"] ?: "Your account has been removed")
             return
         }
@@ -65,6 +65,12 @@ class GcesMessagingService : FirebaseMessagingService() {
                     Log.e("FCM", "Failed to set menu update flag", e)
                 }
             }
+        }
+
+        // Filter out "Gate" errors if they come as notifications
+        if (body.contains("Gate", ignoreCase = true) && (body.contains("Open", ignoreCase = true) || body.contains("Closed", ignoreCase = true))) {
+             Log.d("FCM", "Skipping Gate error notification: $body")
+             return
         }
 
         // Handle Account Status Changes
@@ -99,12 +105,12 @@ class GcesMessagingService : FirebaseMessagingService() {
                 sessionManager.logout()
                 Log.d("FCM", "Session data cleared successfully")
 
-                com.barath.gceshostel.utils.NotificationHelper.showNotification(
-                    applicationContext,
-                    "Account Removed",
-                    reason,
-                    "login"
-                )
+                    com.barath.gceshostel.utils.NotificationHelper.showNotification(
+                        applicationContext,
+                        "Security Alert",
+                        reason,
+                        "login"
+                    )
 
                 val intent =
                     android.content.Intent(this@GcesMessagingService, com.barath.gceshostel.MainActivity::class.java)

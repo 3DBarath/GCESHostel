@@ -28,10 +28,13 @@ class LoginController(
 
     @PostMapping("/login")
     fun login(@RequestBody loginRequest: LoginRequest): ResponseEntity<AuthResponse> {
-        // Prepare list for notifications to send AFTER transaction
-        val notificationsToSend = mutableListOf<Runnable>()
+        // List to hold post-commit actions (e.g., notifications)
+        // We use a var here so that if the transaction retries, we only execute the actions from the LAST (successful) attempt.
+        var postCommitActions: List<Runnable> = emptyList()
 
         val response = transactionTemplate.execute {
+            val localNotifications = mutableListOf<Runnable>()
+
             val userOptional = repository.findById(loginRequest.id)
 
             if (userOptional.isPresent) {
@@ -57,20 +60,11 @@ class LoginController(
                             sessionRepository.invalidateAllUserSessions(userEntity.id)
 
                             existingSessions.forEach { oldSession ->
-                                // Queue notification to be sent after commit
-                                notificationsToSend.add {
-                                    try {
-                                        fcmService.sendDataNotification(
-                                            targetUserId = userEntity.id,
-                                            data = mapOf(
-                                                "action" to "SESSION_REVOKED",
-                                                "reason" to "New login on another device"
-                                            )
-                                        )
-                                    } catch (e: Exception) {
-                                        println("Failed to send session revocation notification: ${e.message}")
-                                    }
-                                }
+                                // We do not send SESSION_REVOKED notification here because:
+                                // 1. The UserEntity only stores one FCM token.
+                                // 2. We just updated (or are about to update) that token to the CURRENT device's token.
+                                // 3. Sending a notification to userId now targets the CURRENT device, causing an immediate logout loop.
+                                // The old session will naturally fail with 401 on next request.
                             }
                         }
 
@@ -108,6 +102,22 @@ class LoginController(
                         savedSession.accessToken = token
                         sessionRepository.save(savedSession)
 
+                        // Queue Welcome Notification
+                        localNotifications.add {
+                            try {
+                                fcmService.sendNotification(
+                                    targetUserId = userEntity.id,
+                                    title = "Welcome",
+                                    body = "Welcome back, ${userEntity.name}!"
+                                )
+                            } catch (e: Exception) {
+                                println("Failed to send welcome notification: ${e.message}")
+                            }
+                        }
+                        
+                        // Assign local actions to outer var before returning
+                        postCommitActions = localNotifications
+
                         return@execute ResponseEntity.ok(
                             AuthResponse(
                                 success = true,
@@ -127,7 +137,7 @@ class LoginController(
             }
         }
 
-        notificationsToSend.forEach { it.run() }
+        postCommitActions.forEach { it.run() }
 
         return response!!
     }

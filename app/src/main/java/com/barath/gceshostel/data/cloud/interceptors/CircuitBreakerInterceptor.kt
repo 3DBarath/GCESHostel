@@ -24,7 +24,8 @@ class CircuitBreakerInterceptor @Inject constructor() : Interceptor {
         val host = request.url.host
 
         if (isOpen(host)) {
-            throw IOException("Circuit Breaker OPEN for $host. Too many failures.")
+            // User-friendly message instead of "Circuit Breaker OPEN"
+            throw IOException("Service is currently unavailable, please try again later.")
         }
 
         try {
