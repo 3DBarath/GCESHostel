@@ -4,13 +4,10 @@ import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -131,35 +128,6 @@ fun PromotionScreen(
                     Text("Batch Actions", style = MaterialTheme.typography.titleMedium)
                 }
 
-                item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        // Cascade Promotion
-                        Button(
-                            onClick = { viewModel.toggleCascadePromoteDialog(true) },
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
-                        ) {
-                            Icon(Icons.Default.TrendingUp, null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Promote All")
-                        }
-
-                        // Delete Final Year
-                        OutlinedButton(
-                            onClick = { viewModel.toggleDeleteFinalYearDialog(true) },
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
-                        ) {
-                            Icon(Icons.Default.Delete, null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Delete Year 4")
-                        }
-                    }
-                }
-
                 // 4. Individual Batch Promotions
                 item {
                     Text("Individual Batch Promotion", style = MaterialTheme.typography.titleMedium)
@@ -171,26 +139,6 @@ fun PromotionScreen(
                     PromotionBatch(3, 4, "3rd Year", "4th Year")
                 )
 
-                items(batches) { batch ->
-                    // Find count for this batch
-                    val count = uiState.studentCounts.find { it.year == batch.fromYear }?.count ?: 0
-
-                    PromotionCard(
-                        batch = batch,
-                        studentCount = count,
-                        targetDept = targetDept,
-                        isLoading = uiState.isLoading,
-                        onPromote = {
-                            // Trigger single promotion logic (existing)
-                            // For now, we reuse the existing confirmation dialog logic but adapted
-                            viewModel.promoteYear(
-                                batch.fromYear,
-                                batch.toYear,
-                                if (targetDept.isBlank()) null else targetDept
-                            )
-                        }
-                    )
-                }
             }
 
             // Full-screen loading overlay with dimmed background
@@ -243,36 +191,6 @@ fun PromotionScreen(
             )
         }
 
-        // 2. Cascade Promotion Dialog
-        if (uiState.showCascadePromoteDialog) {
-            DeleteConfirmationDialog(
-                title = "Start New Academic Year?",
-                description = "CASCADE PROMOTION (Promote All):\n\n" +
-                        "1. DELETE all 4th Year students\n" +
-                        "2. Promote 3rd -> 4th Year\n" +
-                        "3. Promote 2nd -> 3rd Year\n" +
-                        "4. Promote 1st -> 2nd Year\n\n" +
-                        "Scope: ${targetDept.ifBlank { "ALL" }}\n\n" +
-                        "Type 'DELETE YEAR 4' to confirm (as year 4 will be deleted).",
-                confirmString = "DELETE YEAR 4",
-                onConfirm = { confirmation ->
-                    viewModel.promoteCascade(targetDept.ifBlank { null }, confirmation)
-                },
-                onDismiss = { viewModel.toggleCascadePromoteDialog(false) },
-                isLoading = uiState.isLoading
-            )
-        }
-
-        // Note: Single promotion validation alerts are handled by the ViewModel emitting 'error' state
-        // which is shown in Snackbar. If users want a specific Alert Dialog for validation failure,
-        // we'd need a specific error state type, but Snackbar is usually standard for "Action Failed".
-        // "Validation errors from backend in a user-friendly alert dialog" was in the plan.
-        // Let's rely on the error message being descriptive enough in the snackbar for now,
-        // to avoid over-engineering the error state unless strictly requested again.
-        // Actually, looking at the plan: "Show validation errors from backend in a user-friendly alert dialog"
-        // Okay, let's stick to Snackbar as it's cleaner for now, unless the error text is huge.
-        // The backend error message is: "Cannot promote Year X... Year Y already contains...".
-        // This fits in a multi-line snackbar or we can use a simple error dialog if `uiState.error` is present.
     }
 }
 

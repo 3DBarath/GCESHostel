@@ -144,7 +144,7 @@ fun NavGraph(
     startDestination: String,
     onShowToast: (String) -> Unit
 ) {
-
+    val multiScreen = "Multi Screen"
     val enterTransition: EnterTransition = fadeIn(animationSpec = tween(300)) +
             slideInHorizontally(animationSpec = tween(300)) { it / 4 }
     val exitTransition: ExitTransition = fadeOut(animationSpec = tween(300)) +
@@ -362,7 +362,7 @@ fun NavGraph(
                 },
                 navArgument("title") {
                     type = NavType.StringType
-                    defaultValue = "Multi Screen"
+                    defaultValue = multiScreen
                 },
                 navArgument("isColumn") {
                     type = NavType.StringType
@@ -374,7 +374,7 @@ fun NavGraph(
             val idsString = backStackEntry.arguments?.getString("ids") ?: ""
             val ids = if (idsString.isNotEmpty()) idsString.split(",") else emptyList()
 
-            val title = backStackEntry.arguments?.getString("title") ?: "Multi Screen"
+            val title = backStackEntry.arguments?.getString("title") ?: multiScreen
 
             val isColumnString = backStackEntry.arguments?.getString("isColumn")
             val isColumn = when (isColumnString) {

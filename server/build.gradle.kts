@@ -25,21 +25,28 @@ dependencies {
     implementation(libs.flyway.database.postgresql)
     implementation(libs.spring.boot.devtools)
     implementation(libs.spring.boot.starter.security)
-    implementation("io.jsonwebtoken:jjwt-api:0.11.5")
-    runtimeOnly("io.jsonwebtoken:jjwt-impl:0.11.5")
-    runtimeOnly("io.jsonwebtoken:jjwt-jackson:0.11.5")
     implementation(libs.kotlin.reflect)
     implementation(libs.jackson.module.kotlin)
-    runtimeOnly(libs.postgresql)
-    testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
-    testImplementation("org.springframework.boot:spring-boot-starter-test")
-    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    implementation("io.jsonwebtoken:jjwt-api:0.11.5")
+
     implementation("org.apache.commons:commons-compress:1.25.0")
     implementation("com.google.firebase:firebase-admin:9.2.0")
 
     implementation("com.bucket4j:bucket4j-core:8.10.1")
     implementation("com.github.ben-manes.caffeine:caffeine:3.1.8")
     implementation("io.hypersistence:hypersistence-utils-hibernate-63:3.7.3")
+
+    runtimeOnly("io.jsonwebtoken:jjwt-impl:0.11.5")
+    runtimeOnly("io.jsonwebtoken:jjwt-jackson:0.11.5")
+    runtimeOnly(libs.postgresql)
+    testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
+    testImplementation("org.springframework.boot:spring-boot-starter-test")
+    testImplementation("org.testcontainers:junit-jupiter")
+    testImplementation("org.testcontainers:postgresql")
+
+    testImplementation("org.springframework.boot:spring-boot-testcontainers")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+
 }
 
 
@@ -57,4 +64,8 @@ allOpen {
 
 tasks.withType<Test> {
     useJUnitPlatform()
+    testLogging {
+        showStandardStreams = true
+        events("passed", "skipped", "failed")
+    }
 }

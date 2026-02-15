@@ -41,7 +41,6 @@ data class ManageUsersUiState(
     val successMessage: String? = null,
 
     // Dialogs
-    val showPromoteDialog: Boolean = false,
     val showBulkDeleteDialog: Boolean = false,
 
     // New Feature State
@@ -49,7 +48,6 @@ data class ManageUsersUiState(
     val totalStudentCount: Int = 0,
     val countScope: String = "",
     val showDeleteFinalYearDialog: Boolean = false,
-    val showCascadePromoteDialog: Boolean = false,
     val showBulkDisableClassDialog: Boolean = false,
 
     // Student Details for Edit Screen
@@ -552,28 +550,6 @@ class ManageUsersViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(error = null, successMessage = null)
     }
 
-    // Bulk Ops
-    fun promoteYear(fromYear: Int, toYear: Int, dept: String? = null) {
-        viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true)
-            adminRepository.promoteStudents(fromYear, toYear, dept).fold(
-                onSuccess = {
-                    _uiState.value =
-                        _uiState.value.copy(isLoading = false, successMessage = it, showPromoteDialog = false)
-                    reloadWithCurrentFilters()
-                },
-                onFailure = {
-                    _uiState.value =
-                        _uiState.value.copy(isLoading = false, error = it.message, showPromoteDialog = false)
-                }
-            )
-        }
-    }
-
-    fun showPromoteDialog(show: Boolean) {
-        _uiState.value = _uiState.value.copy(showPromoteDialog = show)
-    }
-
     fun showBulkDeleteDialog(show: Boolean) {
         _uiState.value = _uiState.value.copy(showBulkDeleteDialog = show)
     }
@@ -665,37 +641,11 @@ class ManageUsersViewModel @Inject constructor(
         }
     }
 
-    fun promoteCascade(dept: String? = null, confirmation: String) {
-        viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true)
-            adminRepository.promoteCascade(dept, confirmation).fold(
-                onSuccess = { message ->
-                    _uiState.value = _uiState.value.copy(
-                        isLoading = false,
-                        successMessage = message,
-                        showCascadePromoteDialog = false
-                    )
-                    loadStudentCounts(dept)
-                    reloadWithCurrentFilters()
-                },
-                onFailure = { e: Throwable ->
-                    _uiState.value = _uiState.value.copy(
-                        isLoading = false,
-                        error = e.message ?: "Failed to cascade promote",
-                        showCascadePromoteDialog = false
-                    )
-                }
-            )
-        }
-    }
 
     fun toggleDeleteFinalYearDialog(show: Boolean) {
         _uiState.value = _uiState.value.copy(showDeleteFinalYearDialog = show)
     }
 
-    fun toggleCascadePromoteDialog(show: Boolean) {
-        _uiState.value = _uiState.value.copy(showCascadePromoteDialog = show)
-    }
 
     // New methods for student details and admin edits
     fun loadStudentDetails(studentId: String) {

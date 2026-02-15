@@ -49,6 +49,12 @@ fun StudentDirectoryScreen(
     var showFilterSheet by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
+    // Dashboard vs List State
+    var isViewingList by remember { mutableStateOf(false) }
+
+    // If search is active, force list view
+    val effectiveIsViewingList = isViewingList || uiState.searchQuery.isNotEmpty()
+
     LaunchedEffect(uiState.error) {
         uiState.error?.let {
             onShowToast(it)
@@ -75,15 +81,29 @@ fun StudentDirectoryScreen(
                 )
             } else {
                 DirectoryTopBar(
-                    onBack = onNavigateBack,
+                    onBack = {
+                        if (effectiveIsViewingList && uiState.searchQuery.isEmpty()) {
+                            isViewingList = false
+                        } else if (uiState.searchQuery.isNotEmpty()) {
+                            viewModel.onSearchQueryChanged("")
+                            isViewingList = false
+                        } else {
+                            onNavigateBack()
+                        }
+                    },
                     searchQuery = uiState.searchQuery,
-                    onSearchChange = { viewModel.onSearchQueryChanged(it) },
+                    onSearchChange = {
+                        viewModel.onSearchQueryChanged(it)
+                        if (it.isNotEmpty()) isViewingList = true
+                    },
                     isHead = isHead,
                     viewScope = uiState.viewScope,
                     onScopeChange = { viewModel.setScope(it) },
                     onFilterClick = { showFilterSheet = true },
-                    hasActiveFilters = uiState.filterDept != null || uiState.filterYear != null,
-                    viewModel = viewModel
+                    hasActiveFilters = uiState.filterDept != null || uiState.filterYear != null || uiState.filterStatus != null || uiState.filterAttendance != null, // Updated Logic
+                    viewModel = viewModel,
+                    isViewingList = effectiveIsViewingList,
+                    onToggleView = { isViewingList = !isViewingList }
                 )
             }
         }
@@ -97,44 +117,66 @@ fun StudentDirectoryScreen(
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
-            } else if (uiState.students.isEmpty()) {
-                EmptyState(
-                    message = if (uiState.searchQuery.isNotBlank()) "No matches found" else "No students found",
-                    icon = Icons.Default.PersonOff
-                )
             } else {
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 340.dp),
-                    contentPadding = PaddingValues(
-                        bottom = 100.dp,
-                        top = 16.dp,
-                        start = 16.dp,
-                        end = 16.dp
-                    ),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.fillMaxSize()
+                AnimatedVisibility(
+                    visible = !effectiveIsViewingList,
+                    enter = androidx.compose.animation.fadeIn(),
+                    exit = androidx.compose.animation.fadeOut()
                 ) {
-                    items(uiState.students, key = { it.id }) { student ->
-                        RichStudentCard(
-                            student = student,
-                            isSelected = uiState.selectedStudents.contains(student.id),
-                            inSelectionMode = selectionMode,
-                            onClick = {
-                                if (selectionMode) {
-                                    viewModel.toggleStudentSelection(student.id)
-                                } else {
-                                    onNavigateToEdit(student.id)
-                                }
-                            },
-                            onLongClick = {
-                                viewModel.toggleStudentSelection(student.id)
-                            },
-                            onEditClick = { onNavigateToEdit(student.id) }
-                        )
-                    }
+                    DashboardContent(
+                        students = uiState.students,
+                        isHead = isHead,
+                        onViewAllClick = { isViewingList = true },
+                        onBulkDisableClick = { viewModel.showBulkDisableClassDialog(true) },
+                        onFilterClick = { showFilterSheet = true }
+                    )
+                }
 
-                    item { Spacer(Modifier.height(80.dp)) }
+                AnimatedVisibility(
+                    visible = effectiveIsViewingList,
+                    enter = androidx.compose.animation.fadeIn(),
+                    exit = androidx.compose.animation.fadeOut()
+                ) {
+                    if (uiState.students.isEmpty()) {
+                        EmptyState(
+                            message = if (uiState.searchQuery.isNotBlank()) "No matches found" else "No students found",
+                            icon = Icons.Default.PersonOff
+                        )
+                    } else {
+                        LazyVerticalGrid(
+                            columns = GridCells.Adaptive(minSize = 340.dp),
+                            contentPadding = PaddingValues(
+                                bottom = 100.dp,
+                                top = 16.dp,
+                                start = 16.dp,
+                                end = 16.dp
+                            ),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            items(uiState.students, key = { it.id }) { student ->
+                                RichStudentCard(
+                                    student = student,
+                                    isSelected = uiState.selectedStudents.contains(student.id),
+                                    inSelectionMode = selectionMode,
+                                    onClick = {
+                                        if (selectionMode) {
+                                            viewModel.toggleStudentSelection(student.id)
+                                        } else {
+                                            onNavigateToEdit(student.id)
+                                        }
+                                    },
+                                    onLongClick = {
+                                        viewModel.toggleStudentSelection(student.id)
+                                    },
+                                    onEditClick = { onNavigateToEdit(student.id) }
+                                )
+                            }
+
+                            item { Spacer(Modifier.height(80.dp)) }
+                        }
+                    }
                 }
             }
         }
@@ -181,13 +223,7 @@ fun StudentDirectoryScreen(
         }
     }
 
-    if (uiState.showPromoteDialog) {
-        PromoteYearDialog(
-            onDismiss = { viewModel.showPromoteDialog(false) },
-            onConfirm = { from, to, dept -> viewModel.promoteYear(from, to, dept) },
-            isHead = isHead
-        )
-    }
+
 
     if (uiState.showBulkDeleteDialog) {
         val deleteCount = if (selectionMode) selectedCount else uiState.students.size
@@ -213,6 +249,231 @@ fun StudentDirectoryScreen(
                 viewModel.showBulkDisableClassDialog(false)
             }
         )
+    }
+}
+
+@Composable
+fun DashboardContent(
+    students: List<ManagedStudentDTO>,
+    isHead: Boolean,
+    onViewAllClick: () -> Unit,
+    onBulkDisableClick: () -> Unit,
+    onFilterClick: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(24.dp)
+    ) {
+        SummaryMetrics(students)
+        QuickActionsGrid(
+            isHead = isHead,
+            onViewAllClick = onViewAllClick,
+            onBulkDisableClick = onBulkDisableClick,
+            onFilterClick = onFilterClick
+        )
+    }
+}
+
+@Composable
+fun SummaryMetrics(students: List<ManagedStudentDTO>) {
+    val totalStudents = students.size
+    val activeStudents = students.count { it.isEnabled }
+    val disabledStudents = totalStudents - activeStudents
+    val presentStudents = students.count { it.attendance }
+    val absentStudents = totalStudents - presentStudents
+
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text(
+            text = "Dashboard",
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+
+        // Total Students Card
+        ElevatedCard(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.elevatedCardColors(
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+            )
+        ) {
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .padding(24.dp)
+                        .align(Alignment.CenterStart)
+                ) {
+                    Text("Total Students", style = MaterialTheme.typography.labelLarge)
+                    Text(
+                        text = totalStudents.toString(),
+                        style = MaterialTheme.typography.displayLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Icon(
+                    imageVector = Icons.Default.Groups,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .size(96.dp)
+                        .offset(x = 16.dp, y = 16.dp),
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.1f)
+                )
+            }
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            // Active vs Disabled
+            ElevatedCard(
+                modifier = Modifier.weight(1f),
+                colors = CardDefaults.elevatedCardColors(
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+            ) {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier
+                            .padding(16.dp)
+                            .align(Alignment.CenterStart)
+                    ) {
+                        Text(
+                            "Status",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text("Active: $activeStudents", style = MaterialTheme.typography.bodyMedium)
+                        Text("Disabled: $disabledStudents", style = MaterialTheme.typography.bodyMedium)
+                    }
+                    Icon(
+                        imageVector = Icons.Default.VerifiedUser,
+                        contentDescription = null,
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .size(64.dp)
+                            .offset(x = 8.dp, y = 8.dp),
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.1f)
+                    )
+                }
+            }
+
+            // Attendance
+            ElevatedCard(
+                modifier = Modifier.weight(1f),
+                colors = CardDefaults.elevatedCardColors(
+                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+                )
+            ) {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier
+                            .padding(16.dp)
+                            .align(Alignment.CenterStart)
+                    ) {
+                        Text(
+                            "Attendance",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text("Present: $presentStudents", style = MaterialTheme.typography.bodyMedium)
+                        Text("Absent: $absentStudents", style = MaterialTheme.typography.bodyMedium)
+                    }
+                    Icon(
+                        imageVector = Icons.Default.Event,
+                        contentDescription = null,
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .size(64.dp)
+                            .offset(x = 8.dp, y = 8.dp),
+                        tint = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.1f)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun QuickActionsGrid(
+    isHead: Boolean,
+    onViewAllClick: () -> Unit,
+    onBulkDisableClick: () -> Unit,
+    onFilterClick: () -> Unit
+) {
+    // Only show if there are actions available
+    if (isHead) {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text(
+                text = "Quick Actions",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+
+            // Since we only have one main action here ("Bulk Disable") and maybe others in future,
+            // we can just use a Row or simple Column, but Grid is fine if we expect expansion.
+            // Requirement was to remove View All and Promote.
+            // So Filter is handled in TopBar usually, but user asked to remove "View All" and "Promote".
+            // "Filter Directory" was in the list.
+
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(2),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier.height(120.dp), // Adjusted height
+                userScrollEnabled = false
+            ) {
+                item {
+                    QuickActionCard(
+                        icon = Icons.Default.Block,
+                        label = "Bulk Disable",
+                        onClick = onBulkDisableClick,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun QuickActionCard(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    contentColor: Color = MaterialTheme.colorScheme.onSurface
+) {
+    Card(
+        onClick = onClick,
+        colors = CardDefaults.cardColors(
+            containerColor = containerColor,
+            contentColor = contentColor
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(100.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(32.dp))
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+            )
+        }
     }
 }
 
@@ -321,17 +582,17 @@ fun RichStudentCard(
                     )
                 }
 
-                // 3. Quick Action
-                IconButton(
-                    onClick = onEditClick,
-                    modifier = Modifier.size(32.dp)
-                ) {
-                    Icon(
-                        Icons.Default.Edit,
-                        contentDescription = "Edit",
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                }
+//                // 3. Quick Action
+//                IconButton(
+//                    onClick = onEditClick,
+//                    modifier = Modifier.size(32.dp)
+//                ) {
+//                    Icon(
+//                        Icons.Default.Edit,
+//                        contentDescription = "Edit",
+//                        tint = MaterialTheme.colorScheme.primary
+//                    )
+//                }
             }
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -457,27 +718,40 @@ private fun DirectoryTopBar(
     onScopeChange: (ViewScope) -> Unit,
     onFilterClick: () -> Unit,
     hasActiveFilters: Boolean,
-    viewModel: ManageUsersViewModel
+    viewModel: ManageUsersViewModel,
+    isViewingList: Boolean = false,
+    onToggleView: () -> Unit
 ) {
     Column(
         modifier = Modifier.background(MaterialTheme.colorScheme.surface)
     ) {
         TopAppBar(
             title = {
-                if (isHead) {
-                    Row(
-                        modifier = Modifier
-                            .height(32.dp)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape)
-                            .clip(CircleShape),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        ScopeOption("My Class", viewScope == ViewScope.MY_CLASS) { onScopeChange(ViewScope.MY_CLASS) }
-                        ScopeOption("All Students", viewScope == ViewScope.GLOBAL) { onScopeChange(ViewScope.GLOBAL) }
-                    }
-                } else {
-                    Text("Student Directory", style = MaterialTheme.typography.titleMedium)
-                }
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = onSearchChange,
+                    placeholder = { Text("Search Students") },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp),
+                    shape = CircleShape,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        focusedBorderColor = Color.Transparent,
+                        unfocusedBorderColor = Color.Transparent,
+                        cursorColor = MaterialTheme.colorScheme.primary
+                    ),
+                    textStyle = MaterialTheme.typography.bodyLarge,
+                    singleLine = true,
+                    trailingIcon = if (searchQuery.isNotEmpty()) {
+                        {
+                            IconButton(onClick = { onSearchChange("") }) {
+                                Icon(Icons.Default.Close, "Clear")
+                            }
+                        }
+                    } else null
+                )
             },
             navigationIcon = {
                 IconButton(onClick = onBack) {
@@ -485,11 +759,15 @@ private fun DirectoryTopBar(
                 }
             },
             actions = {
-                if (isHead) {
-                    IconButton(onClick = { viewModel.showBulkDisableClassDialog(true) }) {
-                        Icon(Icons.Default.Block, "Bulk Disable")
-                    }
+                // View Toggle
+                IconButton(onClick = onToggleView) {
+                    Icon(
+                        imageVector = if (isViewingList) Icons.Default.Dashboard else Icons.Default.ViewList,
+                        contentDescription = "Toggle View"
+                    )
                 }
+
+                // Filter Action
                 IconButton(onClick = onFilterClick) {
                     Box {
                         Icon(Icons.Default.FilterList, "Filter")
@@ -507,96 +785,98 @@ private fun DirectoryTopBar(
             colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
         )
 
-        OutlinedTextField(
-            value = searchQuery,
-            onValueChange = onSearchChange,
-            placeholder = { Text("Search name or register number") },
-            leadingIcon = { Icon(Icons.Default.Search, null) },
-            trailingIcon = if (searchQuery.isNotEmpty()) {
-                { IconButton(onClick = { onSearchChange("") }) { Icon(Icons.Default.Close, null) } }
-            } else null,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 0.dp)
-                .padding(bottom = 12.dp),
-            shape = CircleShape,
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                focusedBorderColor = Color.Transparent,
-                unfocusedBorderColor = Color.Transparent
-            ),
-            singleLine = true
-        )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically // <-- Added for the divider
-        ) {
-            val uiStateValue = viewModel.uiState.collectAsStateWithLifecycle().value
-            val filterStatus = uiStateValue.filterStatus
-            val filterAttendance = uiStateValue.filterAttendance
-
-            FilterChip(
-                selected = filterStatus == null,
-                onClick = { viewModel.setFilterStatus(null) },
-                label = { Text("All") },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-            )
-
-            FilterChip(
-                selected = filterStatus == "ACTIVE",
-                onClick = { viewModel.setFilterStatus("ACTIVE") },
-                label = { Text("Active") },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-            )
-
-            FilterChip(
-                selected = filterStatus == "DISABLED",
-                onClick = { viewModel.setFilterStatus("DISABLED") },
-                label = { Text("Disabled") },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-            )
-
-            Spacer(Modifier.width(4.dp))
-            Box(
+        // Scope options moved below toolbar, mainly for HEAD
+        if (isHead) {
+            Row(
                 modifier = Modifier
-                    .height(24.dp)
-                    .width(1.dp)
-                    .background(MaterialTheme.colorScheme.outlineVariant)
-            )
-            Spacer(Modifier.width(4.dp))
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Row(
+                    modifier = Modifier
+                        .height(32.dp)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape)
+                        .clip(CircleShape),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    ScopeOption("My Class", viewScope == ViewScope.MY_CLASS) { onScopeChange(ViewScope.MY_CLASS) }
+                    ScopeOption("All Students", viewScope == ViewScope.GLOBAL) { onScopeChange(ViewScope.GLOBAL) }
+                }
+            }
+        }
 
-            FilterChip(
-                selected = filterAttendance == true,
-                onClick = { viewModel.setFilterAttendance(if (filterAttendance == true) null else true) },
-                label = { Text("Present") },
-                colors = FilterChipDefaults.filterChipColors( // <-- Added consistency
-                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+        if (isViewingList) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val uiStateValue = viewModel.uiState.collectAsStateWithLifecycle().value
+                val filterStatus = uiStateValue.filterStatus
+                val filterAttendance = uiStateValue.filterAttendance
+
+                FilterChip(
+                    selected = filterStatus == null,
+                    onClick = { viewModel.setFilterStatus(null) },
+                    label = { Text("All") },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
                 )
-            )
-            FilterChip(
-                selected = filterAttendance == false,
-                onClick = { viewModel.setFilterAttendance(if (filterAttendance == false) null else false) },
-                label = { Text("Absent") },
-                colors = FilterChipDefaults.filterChipColors( // <-- Added consistency
-                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+
+                FilterChip(
+                    selected = filterStatus == "ACTIVE",
+                    onClick = { viewModel.setFilterStatus("ACTIVE") },
+                    label = { Text("Active") },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
                 )
-            )
+
+                FilterChip(
+                    selected = filterStatus == "DISABLED",
+                    onClick = { viewModel.setFilterStatus("DISABLED") },
+                    label = { Text("Disabled") },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                )
+
+                Spacer(Modifier.width(4.dp))
+                Box(
+                    modifier = Modifier
+                        .height(24.dp)
+                        .width(1.dp)
+                        .background(MaterialTheme.colorScheme.outlineVariant)
+                )
+                Spacer(Modifier.width(4.dp))
+
+                FilterChip(
+                    selected = filterAttendance == true,
+                    onClick = { viewModel.setFilterAttendance(if (filterAttendance == true) null else true) },
+                    label = { Text("Present") },
+                    colors = FilterChipDefaults.filterChipColors( // <-- Added consistency
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                )
+                FilterChip(
+                    selected = filterAttendance == false,
+                    onClick = { viewModel.setFilterAttendance(if (filterAttendance == false) null else false) },
+                    label = { Text("Absent") },
+                    colors = FilterChipDefaults.filterChipColors( // <-- Added consistency
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                )
+            }
         }
     }
 }
@@ -801,110 +1081,6 @@ fun FilterSheetContent(
     }
 }
 
-@Composable
-private fun PromoteYearDialog(
-    onDismiss: () -> Unit,
-    onConfirm: (Int, Int, String?) -> Unit,
-    isHead: Boolean
-) {
-    var fromYear by remember { mutableStateOf("") }
-    var toYear by remember { mutableStateOf("") }
-    var dept by remember { mutableStateOf("") }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Promote Students") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                val fromYearValidation =
-                    if (fromYear.isNotBlank()) InputValidator.validateYear(fromYear) else InputValidator.ValidationResult.Valid
-                val isFromYearError =
-                    fromYear.isNotBlank() && fromYearValidation is InputValidator.ValidationResult.Invalid
-
-                OutlinedTextField(
-                    value = fromYear,
-                    onValueChange = { if (it.all { c -> c.isDigit() }) fromYear = it },
-                    label = { Text("From Year") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    isError = isFromYearError,
-                    supportingText = {
-                        if (isFromYearError) {
-                            Text(
-                                (fromYearValidation as InputValidator.ValidationResult.Invalid).reason,
-                                color = MaterialTheme.colorScheme.error
-                            )
-                        }
-                    }
-                )
-
-                val toYearValidation =
-                    if (toYear.isNotBlank()) InputValidator.validateYear(toYear) else InputValidator.ValidationResult.Valid
-                val isToYearError =
-                    toYear.isNotBlank() && toYearValidation is InputValidator.ValidationResult.Invalid
-
-                OutlinedTextField(
-                    value = toYear,
-                    onValueChange = { if (it.all { c -> c.isDigit() }) toYear = it },
-                    label = { Text("To Year") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    isError = isToYearError,
-                    supportingText = {
-                        if (isToYearError) {
-                            Text(
-                                (toYearValidation as InputValidator.ValidationResult.Invalid).reason,
-                                color = MaterialTheme.colorScheme.error
-                            )
-                        }
-                    }
-                )
-
-                if (isHead) {
-                    val deptValidation =
-                        if (dept.isNotBlank()) InputValidator.validateDept(dept) else InputValidator.ValidationResult.Valid
-                    val isDeptError =
-                        dept.isNotBlank() && deptValidation is InputValidator.ValidationResult.Invalid
-
-                    OutlinedTextField(
-                        value = dept,
-                        onValueChange = { dept = it.uppercase() },
-                        label = { Text("Dept (Optional)") },
-                        singleLine = true,
-                        isError = isDeptError,
-                        supportingText = {
-                            if (isDeptError) {
-                                Text(
-                                    (deptValidation as InputValidator.ValidationResult.Invalid).reason,
-                                    color = MaterialTheme.colorScheme.error
-                                )
-                            }
-                        }
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            val isFormValid = fromYear.isNotBlank() &&
-                    toYear.isNotBlank() &&
-                    InputValidator.validateYear(fromYear) is InputValidator.ValidationResult.Valid &&
-                    InputValidator.validateYear(toYear) is InputValidator.ValidationResult.Valid &&
-                    (dept.isBlank() || InputValidator.validateDept(dept) is InputValidator.ValidationResult.Valid)
-
-            Button(
-                onClick = {
-                    onConfirm(fromYear.toIntOrNull() ?: 0, toYear.toIntOrNull() ?: 0, dept.ifBlank { null })
-                },
-                enabled = isFormValid
-            ) {
-                Text("Promote")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
-        }
-    )
-}
 
 @Composable
 private fun BulkDeleteDialog(

@@ -5,7 +5,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -78,40 +80,6 @@ fun StudentsTab(
                 leadingIcon = { Icon(Icons.Default.Search, null) },
                 singleLine = true
             )
-
-            // Bulk actions row
-            if (uiState.filterYear != null || uiState.filterDept != null || !isHead) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        onClick = { viewModel.showPromoteDialog(true) },
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)
-                    ) {
-                        Icon(Icons.Default.KeyboardArrowUp, null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Promote")
-                    }
-
-                    Button(
-                        onClick = { viewModel.toggleBulkDisableClassDialog(true) },
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                    ) {
-                        Icon(Icons.Default.Block, null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Class Status")
-                    }
-
-                    if (isHead) { // Only HEAD can bulk delete
-                        Button(
-                            onClick = { viewModel.showBulkDeleteDialog(true) },
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                        ) {
-                            Icon(Icons.Default.Delete, null, Modifier.size(18.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Delete")
-                        }
-                    }
-                }
-            }
 
             // Student count
             Row(

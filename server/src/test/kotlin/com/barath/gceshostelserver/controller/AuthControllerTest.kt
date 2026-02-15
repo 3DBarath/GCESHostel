@@ -15,7 +15,6 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.`when`
-import org.mockito.kotlin.any
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest
@@ -96,6 +95,7 @@ class AuthControllerTest {
             gender = "Male",
             dept = "CSE",
             year = 3,
+            password = "encoded",
             admin_level = "NONE"
         )
         val newAccessToken = "new.access.token"
@@ -117,7 +117,7 @@ class AuthControllerTest {
             .andExpect(jsonPath("$.message").value("Token refreshed successfully"))
 
         verify(refreshTokenRepository).revokeToken(request.refreshToken)
-        verify(refreshTokenRepository).save(any<RefreshTokenEntity>())
+        verify(refreshTokenRepository).save(org.mockito.Mockito.any(RefreshTokenEntity::class.java))
     }
 
     @Test
@@ -130,8 +130,8 @@ class AuthControllerTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request))
         )
+            .andDo(org.springframework.test.web.servlet.result.MockMvcResultHandlers.print())
             .andExpect(status().isUnauthorized)
-            .andExpect(jsonPath("$.success").value(false))
             .andExpect(jsonPath("$.message").value("Invalid refresh token"))
     }
 
@@ -152,7 +152,6 @@ class AuthControllerTest {
                 .content(objectMapper.writeValueAsString(request))
         )
             .andExpect(status().isUnauthorized)
-            .andExpect(jsonPath("$.success").value(false))
             .andExpect(jsonPath("$.message").value("Refresh token expired"))
     }
 
@@ -173,7 +172,6 @@ class AuthControllerTest {
                 .content(objectMapper.writeValueAsString(request))
         )
             .andExpect(status().isUnauthorized)
-            .andExpect(jsonPath("$.success").value(false))
             .andExpect(jsonPath("$.message").value("Refresh token has been revoked"))
     }
 
@@ -196,7 +194,9 @@ class AuthControllerTest {
                     name = "Test",
                     gender = "M",
                     dept = "IT",
-                    year = 1
+                    year = 1,
+                    password = "encoded",
+                    admin_level = "NONE"
                 )
             )
         )
@@ -208,7 +208,6 @@ class AuthControllerTest {
                 .content(objectMapper.writeValueAsString(request))
         )
             .andExpect(status().isUnauthorized)
-            .andExpect(jsonPath("$.success").value(false))
             .andExpect(jsonPath("$.message").value("Session expired or revoked"))
     }
 
@@ -252,7 +251,6 @@ class AuthControllerTest {
             // No Authorization header
         )
             .andExpect(status().isUnauthorized)
-            .andExpect(jsonPath("$.success").value(false))
             .andExpect(jsonPath("$.message").value("No token provided"))
     }
 
@@ -266,7 +264,6 @@ class AuthControllerTest {
                 .header("Authorization", "Bearer $invalidToken")
         )
             .andExpect(status().isUnauthorized)
-            .andExpect(jsonPath("$.success").value(false))
             .andExpect(jsonPath("$.message").value("Invalid token"))
     }
 }

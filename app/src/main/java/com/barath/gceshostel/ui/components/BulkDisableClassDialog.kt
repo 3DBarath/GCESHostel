@@ -45,9 +45,7 @@ fun BulkDisableClassDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // Action Selection
-                // Action Selection
-                com.barath.gceshostel.ui.components.BulkDisableForm(
+                BulkDisableForm(
                     isEnabled = isEnabled,
                     onEnabledChange = { isEnabled = it },
                     disableOption = disableOption,
@@ -61,9 +59,9 @@ fun BulkDisableClassDialog(
                 )
 
                 val deptValidation =
-                    if (dept.isNotBlank()) com.barath.gceshostel.ui.util.InputValidator.validateDept(dept) else com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Valid
+                    if (dept.isNotBlank()) InputValidator.validateDept(dept) else InputValidator.ValidationResult.Valid
                 val isDeptError =
-                    dept.isNotBlank() && deptValidation is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid
+                    dept.isNotBlank() && deptValidation is InputValidator.ValidationResult.Invalid
 
                 OutlinedTextField(
                     value = dept,
@@ -75,7 +73,7 @@ fun BulkDisableClassDialog(
                     supportingText = {
                         if (isDeptError) {
                             Text(
-                                (deptValidation as com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid).reason,
+                                deptValidation.reason,
                                 color = MaterialTheme.colorScheme.error
                             )
                         }
@@ -83,9 +81,9 @@ fun BulkDisableClassDialog(
                 )
 
                 val yearValidation =
-                    if (year.isNotBlank()) com.barath.gceshostel.ui.util.InputValidator.validateYear(year) else com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Valid
+                    if (year.isNotBlank()) InputValidator.validateYear(year) else InputValidator.ValidationResult.Valid
                 val isYearError =
-                    year.isNotBlank() && yearValidation is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid
+                    year.isNotBlank() && yearValidation is InputValidator.ValidationResult.Invalid
 
                 OutlinedTextField(
                     value = year,
@@ -97,7 +95,7 @@ fun BulkDisableClassDialog(
                     supportingText = {
                         if (isYearError) {
                             Text(
-                                (yearValidation as com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid).reason,
+                                yearValidation.reason,
                                 color = MaterialTheme.colorScheme.error
                             )
                         }
