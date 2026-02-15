@@ -897,7 +897,6 @@ class AdminService(
         val dailyStatus = dailyStatusRepository.findByStudent(student).orElse(null)
         val weeklyPlan = weeklyPlanRepository.findById(student.id).orElse(null)
 
-        // Calculate weekly food count
         val weeklyFoodCount = weeklyPlan?.mealPreferences?.let { p ->
             listOf(
                 p.monday, p.tuesday, p.wednesday, p.thursday, p.friday, p.saturday, p.sunday

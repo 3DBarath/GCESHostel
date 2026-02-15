@@ -149,7 +149,7 @@ data class StudentDetailsDTO(
     val next_day_bf: Boolean,
     val next_day_ln: Boolean,
     val next_day_dn: Boolean,
-    val weeklyFoodCount: Int, // Total count of weekly meals
+    val weeklyFoodCount: Int,
     val hasConfirmedToday: Boolean,
     val lastLoginTime: String?, // ISO datetime
     val adminLevel: String,

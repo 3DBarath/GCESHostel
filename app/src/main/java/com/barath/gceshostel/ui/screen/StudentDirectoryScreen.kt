@@ -43,16 +43,14 @@ fun StudentDirectoryScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val isHead = uiState.userRole == "HEAD"
     val selectionMode = uiState.isSelectionMode
+    val isViewingList = uiState.isViewingList
     val selectedCount = uiState.selectedStudents.size
 
     val sheetState = rememberModalBottomSheetState()
     var showFilterSheet by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
-    // Dashboard vs List State
-    var isViewingList by remember { mutableStateOf(false) }
 
-    // If search is active, force list view
     val effectiveIsViewingList = isViewingList || uiState.searchQuery.isNotEmpty()
 
     LaunchedEffect(uiState.error) {
@@ -82,28 +80,25 @@ fun StudentDirectoryScreen(
             } else {
                 DirectoryTopBar(
                     onBack = {
-                        if (effectiveIsViewingList && uiState.searchQuery.isEmpty()) {
-                            isViewingList = false
-                        } else if (uiState.searchQuery.isNotEmpty()) {
+                        if (uiState.searchQuery.isNotEmpty()) {
                             viewModel.onSearchQueryChanged("")
-                            isViewingList = false
+                        } else if (effectiveIsViewingList && !selectionMode) {
+                            // Return to Dashboard if in list view and not selecting
+                            viewModel.setIsViewingList(false)
                         } else {
                             onNavigateBack()
                         }
                     },
                     searchQuery = uiState.searchQuery,
-                    onSearchChange = {
-                        viewModel.onSearchQueryChanged(it)
-                        if (it.isNotEmpty()) isViewingList = true
-                    },
+                    onSearchChange = viewModel::onSearchQueryChanged,
                     isHead = isHead,
                     viewScope = uiState.viewScope,
-                    onScopeChange = { viewModel.setScope(it) },
+                    onScopeChange = viewModel::setScope,
                     onFilterClick = { showFilterSheet = true },
                     hasActiveFilters = uiState.filterDept != null || uiState.filterYear != null || uiState.filterStatus != null || uiState.filterAttendance != null, // Updated Logic
                     viewModel = viewModel,
                     isViewingList = effectiveIsViewingList,
-                    onToggleView = { isViewingList = !isViewingList }
+                    onToggleView = { viewModel.setIsViewingList(!isViewingList) }
                 )
             }
         }
@@ -126,7 +121,7 @@ fun StudentDirectoryScreen(
                     DashboardContent(
                         students = uiState.students,
                         isHead = isHead,
-                        onViewAllClick = { isViewingList = true },
+                        onViewAllClick = { viewModel.setIsViewingList(true) },
                         onBulkDisableClick = { viewModel.showBulkDisableClassDialog(true) },
                         onFilterClick = { showFilterSheet = true }
                     )

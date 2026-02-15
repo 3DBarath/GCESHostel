@@ -17,47 +17,40 @@ enum class ViewScope {
 
 data class ManageUsersUiState(
     val students: List<ManagedStudentDTO> = emptyList(),
-    val selectedStudents: Set<String> = emptySet(), // RegNos (IDs) of selected students
+    val selectedStudents: Set<String> = emptySet(),
     val classInfo: String = "",
 
-    // Filters and Scope
     val viewScope: ViewScope = ViewScope.MY_CLASS,
     val filterDept: String? = null,
     val filterYear: Int? = null,
-    val filterStatus: String? = null, // "ACTIVE", "DISABLED", or null
+    val filterStatus: String? = null,
     val filterAttendance: Boolean? = null,
     val searchQuery: String = "",
 
-    // UI Mode
-    val userRole: String = "NONE", // User's inferred role
+    val userRole: String = "NONE",
     val userGender: String = "MALE",
     val isAdminMode: Boolean = false,
-    val selectedTab: Int = 1, // 0: Add/Import, 1: Students
+    val selectedTab: Int = 1,
     val isSelectionMode: Boolean = false,
+    val isViewingList: Boolean = false,
 
-    // Loading/Error
     val isLoading: Boolean = false,
     val error: String? = null,
     val successMessage: String? = null,
 
-    // Dialogs
     val showBulkDeleteDialog: Boolean = false,
 
-    // New Feature State
     val studentCounts: List<com.barath.common.dto.YearCountDTO> = emptyList(),
     val totalStudentCount: Int = 0,
     val countScope: String = "",
     val showDeleteFinalYearDialog: Boolean = false,
     val showBulkDisableClassDialog: Boolean = false,
 
-    // Student Details for Edit Screen
     val selectedStudent: com.barath.common.dto.StudentDetailsDTO? = null,
     val studentDetailsLoading: Boolean = false,
 
-    // Pull-to-Refresh
     val isRefreshing: Boolean = false,
 
-    // Input Validation Errors (Inline)
     val regNoError: String? = null,
     val deptError: String? = null,
     val yearError: String? = null,
@@ -80,7 +73,6 @@ class ManageUsersViewModel @Inject constructor(
     private val _rawStudents = MutableStateFlow<List<ManagedStudentDTO>>(emptyList())
 
     init {
-        // Observe current user role from SessionManager
         viewModelScope.launch {
             sessionManager.getUser().collect { user ->
                 if (user is com.barath.common.data.Student) {
@@ -544,6 +536,10 @@ class ManageUsersViewModel @Inject constructor(
 
     fun setTab(tabIndex: Int) {
         _uiState.value = _uiState.value.copy(selectedTab = tabIndex)
+    }
+
+    fun setIsViewingList(isViewing: Boolean) {
+        _uiState.value = _uiState.value.copy(isViewingList = isViewing)
     }
 
     fun clearMessages() {
