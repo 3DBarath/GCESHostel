@@ -28,5 +28,7 @@ data class DailyStatusResponse(
     val next_day_ln: Boolean,
     val next_day_dn: Boolean,
     val confirmationCount: Int = 0,
-    val hasConfirmedToday: Boolean = false
+    val hasConfirmedToday: Boolean = false,
+    val plan_label: String? = null,
+    val plan_date: String? = null
 )

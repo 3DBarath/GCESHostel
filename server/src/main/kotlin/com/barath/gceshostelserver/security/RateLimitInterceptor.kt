@@ -42,13 +42,17 @@ class RateLimitInterceptor(
             response.addHeader("Retry-After", remainingSeconds.toString())
             response.addHeader("X-Rate-Limit-Retry-After-Seconds", remainingSeconds.toString())
             
-            response.sendError(
-                429, // Treat ban as 429 Too Many Requests for better client handling, or 403? 
-                     // 429 is better for "Retry-After". 403 is "Forbidden".
-                     // User standard is often 429 for rate limit bans.
-                     // But strictly, 403 is "Banned". 
-                     // Let's use 429 to trigger the "Too Many Requests" logic in frontend which will show timer.
-                "You are temporarily banned. Please try again in ${formatDuration(remainingSeconds)}."
+            response.status = 429
+            response.contentType = "application/json"
+            response.characterEncoding = "UTF-8"
+            response.writer.write(
+                """
+                {
+                    "success": false,
+                    "message": "You are temporarily banned. Please try again in ${formatDuration(remainingSeconds)}.",
+                    "code": "RATE_LIMIT_EXCEEDED"
+                }
+                """.trimIndent()
             )
             return false
         }
@@ -73,9 +77,17 @@ class RateLimitInterceptor(
             response.addHeader("X-Rate-Limit-Retry-After-Seconds", waitForRefill.toString())
             
             logger.warn("Rate limit exceeded for IP: $clientIp on ${endpointType.name} endpoint ($requestUri)")
-            response.sendError(
-                HttpStatus.TOO_MANY_REQUESTS.value(),
-                "Rate limit exceeded. Please retry after ${waitForRefill}s."
+            response.status = HttpStatus.TOO_MANY_REQUESTS.value()
+            response.contentType = "application/json"
+            response.characterEncoding = "UTF-8"
+            response.writer.write(
+                """
+                {
+                    "success": false,
+                    "message": "Rate limit exceeded. Please retry after ${waitForRefill}s.",
+                    "code": "RATE_LIMIT_EXCEEDED"
+                }
+                """.trimIndent()
             )
             return false
         }

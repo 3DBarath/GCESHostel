@@ -174,18 +174,13 @@ fun StudentDirectoryScreen(
     ) {
         FilterSortSection(
             uiState = uiState,
+            isHead = isHead,
+            hasIncompleteProfiles = uiState.hasIncompleteProfiles,
+            filterIncomplete = uiState.filterIncomplete,
             onClose = viewModel::toggleFilterExpanded,
-            onApply = { sortBy, sortOrder, dept, year, status, attendance ->
-                viewModel.setSort(sortBy) // simplified as we don't have setSort(sortBy, order) yet, but setSort logic might toggle order.
-                // Actually we need a way to set both.
-                // Modify ViewModel to accept explicit SortOrder or just call existing methods if they support it.
-                // Wait, we can't set exact sort order with current `setSort` if it toggles.
-                // But we CAN set filters.
-
-                // We should add a generic "applyFiltersAndSort" to ViewModel, or just call setters.
-                // For now, let's call setters sequentially (not ideal but works if mostly local state).
-                // Actually, best to add `applyFilterSort` to ViewModel.
-                viewModel.applyFilterSort(sortBy, sortOrder, dept, year, status, attendance)
+            onApply = { sortBy, sortOrder, dept, year, status, attendance, incomplete ->
+                viewModel.setSort(sortBy) 
+                viewModel.applyFilterSort(sortBy, sortOrder, dept, year, status, attendance, incomplete)
                 viewModel.toggleFilterExpanded()
             }
         )
@@ -891,7 +886,10 @@ private fun EmptyState(message: String, icon: ImageVector) {
 @Composable
 fun FilterSortSection(
     uiState: ManageUsersUiState,
-    onApply: (SortBy, SortOrder, String?, Int?, String?, Boolean?) -> Unit,
+    isHead: Boolean,
+    hasIncompleteProfiles: Boolean,
+    filterIncomplete: Boolean?,
+    onApply: (SortBy, SortOrder, String?, Int?, String?, Boolean?, Boolean?) -> Unit,
     onClose: () -> Unit
 ) {
     // Local state for deferred application
@@ -901,6 +899,7 @@ fun FilterSortSection(
     var filterYear by remember(uiState.filterYear) { mutableStateOf(uiState.filterYear) }
     var filterStatus by remember(uiState.filterStatus) { mutableStateOf(uiState.filterStatus) }
     var filterAttendance by remember(uiState.filterAttendance) { mutableStateOf(uiState.filterAttendance) }
+    var filterIncomplete by remember(filterIncomplete) { mutableStateOf(filterIncomplete) }
 
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainer,
@@ -969,53 +968,60 @@ fun FilterSortSection(
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Filters", style = MaterialTheme.typography.labelLarge)
 
-                // Dept & Year Row
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                    // Department Text Field
+                if (isHead) {
+                    // Dept & Year Row
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        // Department Text Field
 
-                    // Department Input
-                    Box(modifier = Modifier.weight(1f)) {
-                        val deptValidation = remember(filterDept) {
-                            if (filterDept.isNullOrBlank()) com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Valid
-                            else com.barath.gceshostel.ui.util.InputValidator.validateDept(filterDept!!)
-                        }
-                        OutlinedTextField(
-                            value = filterDept ?: "",
-                            onValueChange = { filterDept = it.ifBlank { null }?.uppercase() },
-                            label = { Text("Department") },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            isError = deptValidation is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid,
-                            supportingText = {
-                                if (deptValidation is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid) {
-                                    Text(deptValidation.reason)
-                                }
+                        // Department Input
+                        Box(modifier = Modifier.weight(1f)) {
+                            val deptValidation = remember(filterDept) {
+                                if (filterDept.isNullOrBlank()) com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Valid
+                                else com.barath.gceshostel.ui.util.InputValidator.validateDept(filterDept!!)
                             }
-                        )
-                    }
-
-                    // Year Dropdown
-                    var yearExpanded by remember { mutableStateOf(false) }
-                    val years = listOf(1, 2, 3, 4)
-                    Box(modifier = Modifier.weight(1f)) {
-                        OutlinedButton(
-                            onClick = { yearExpanded = true },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(if (filterYear != null) "$filterYear Year" else "Year")
-                            Spacer(Modifier.weight(1f))
-                            Icon(Icons.Default.ArrowDropDown, null)
-                        }
-                        DropdownMenu(expanded = yearExpanded, onDismissRequest = { yearExpanded = false }) {
-                            DropdownMenuItem(
-                                text = { Text("All") },
-                                onClick = { filterYear = null; yearExpanded = false }
+                            OutlinedTextField(
+                                value = filterDept ?: "",
+                                onValueChange = { filterDept = it.ifBlank { null }?.uppercase() },
+                                label = { Text("Department") },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true,
+                                isError = deptValidation is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid,
+                                supportingText = {
+                                    if (deptValidation is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid) {
+                                        Text(deptValidation.reason)
+                                    }
+                                }
                             )
-                            years.forEach { year ->
+                        }
+
+                        // Year Dropdown
+                        var yearExpanded by remember { mutableStateOf(false) }
+                        val years = listOf(1, 2, 3, 4)
+                        Box(modifier = Modifier.weight(1f)) {
+                            OutlinedButton(
+                                onClick = { yearExpanded = true },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(if (filterYear != null) "$filterYear Year" else "Year")
+                                Spacer(Modifier.weight(1f))
+                                Icon(Icons.Default.ArrowDropDown, null)
+                            }
+                            DropdownMenu(
+                                expanded = yearExpanded,
+                                onDismissRequest = { yearExpanded = false }) {
                                 DropdownMenuItem(
-                                    text = { Text("$year Year") },
-                                    onClick = { filterYear = year; yearExpanded = false }
+                                    text = { Text("All") },
+                                    onClick = { filterYear = null; yearExpanded = false }
                                 )
+                                years.forEach { year ->
+                                    DropdownMenuItem(
+                                        text = { Text("$year Year") },
+                                        onClick = { filterYear = year; yearExpanded = false }
+                                    )
+                                }
                             }
                         }
                     }
@@ -1044,6 +1050,18 @@ fun FilterSortSection(
                         onClick = { filterAttendance = if (filterAttendance == false) null else false },
                         label = { Text("Absent") }
                     )
+                    
+                    if (hasIncompleteProfiles) {
+                         FilterChip(
+                            selected = filterIncomplete == true,
+                            onClick = { filterIncomplete = if (filterIncomplete == true) null else true },
+                            label = { Text("Incomplete Profiles") },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.errorContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.onErrorContainer
+                            )
+                        )
+                    }
                 }
             }
 
@@ -1056,6 +1074,7 @@ fun FilterSortSection(
                         filterYear = null
                         filterStatus = null
                         filterAttendance = null
+                        filterIncomplete = null
                         sortBy = com.barath.gceshostel.ui.viewmodel.SortBy.NAME
                         sortOrder = com.barath.gceshostel.ui.viewmodel.SortOrder.ASCENDING
                     },
@@ -1065,7 +1084,7 @@ fun FilterSortSection(
                 }
 
                 Button(
-                    onClick = { onApply(sortBy, sortOrder, filterDept, filterYear, filterStatus, filterAttendance) },
+                    onClick = { onApply(sortBy, sortOrder, filterDept, filterYear, filterStatus, filterAttendance, filterIncomplete) },
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                     enabled = (filterDept.isNullOrBlank() || com.barath.gceshostel.ui.util.InputValidator.validateDept(

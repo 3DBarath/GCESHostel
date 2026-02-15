@@ -118,6 +118,7 @@ class MyStatusViewModel @Inject constructor(
 
     init {
         observeUser()
+        observeStatusForMenu()
     }
 
     private fun observeUser() {
@@ -128,14 +129,26 @@ class MyStatusViewModel @Inject constructor(
                     
                     // Load meal planning data
                     refreshData()
+                }
+            }
+        }
+    }
 
-                    // Observe tomorrow's menu reactively
-                    val tomorrowDay = java.time.LocalDate.now().plusDays(1).dayOfWeek.name
-                    launch {
-                        getMenuForDayUseCase(tomorrowDay).collect { menuList ->
-                            _tomorrowMenu.value = menuList
-                        }
+    private fun observeStatusForMenu() {
+        viewModelScope.launch {
+            _dailyStatus.filterNotNull().collectLatest { status ->
+                val dayOfWeek = try {
+                    if (status.plan_date != null) {
+                        java.time.LocalDate.parse(status.plan_date).dayOfWeek.name
+                    } else {
+                        java.time.LocalDate.now().plusDays(1).dayOfWeek.name
                     }
+                } catch (e: Exception) {
+                    java.time.LocalDate.now().plusDays(1).dayOfWeek.name
+                }
+
+                getMenuForDayUseCase(dayOfWeek).collect { menuList ->
+                    _tomorrowMenu.value = menuList
                 }
             }
         }

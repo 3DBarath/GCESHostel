@@ -282,12 +282,21 @@ fun ReviewScreen(
                                 FilterChip(
                                     selected = isSelected,
                                     onClick = {
+                                        val chipWithComma = "$chipText, "
                                         val newComment = if (isSelected) {
-                                            uiState.comment.replace(chipText, "").trim()
-                                                .replace("  ", " ")
+                                            // Try removing with comma first
+                                            var temp = uiState.comment.replace(chipWithComma, "")
+                                            if (temp == uiState.comment) { // If specific comma pattern not found, try raw text
+                                                temp = uiState.comment.replace(chipText, "")
+                                            }
+                                            // Cleanup double spaces if any left
+                                            temp.replace("  ", " ").trim()
                                         } else {
-                                            if (uiState.comment.isBlank()) chipText
-                                            else "${uiState.comment} $chipText"
+                                            if (uiState.comment.isBlank()) "$chipWithComma"
+                                            else {
+                                                val prefix = if (uiState.comment.endsWith(" ")) "" else " "
+                                                "${uiState.comment}$prefix$chipWithComma"
+                                            }
                                         }
                                         onCommentChanged(newComment)
                                     },

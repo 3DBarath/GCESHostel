@@ -61,7 +61,9 @@ data class ManageUsersUiState(
     val deptError: String? = null,
     val yearError: String? = null,
     val startRegError: String? = null,
-    val endRegError: String? = null
+    val endRegError: String? = null,
+    val filterIncomplete: Boolean? = null,
+    val hasIncompleteProfiles: Boolean = false
 )
 
 @HiltViewModel
@@ -99,12 +101,14 @@ class ManageUsersViewModel @Inject constructor(
             combine(
                 _rawStudents,
                 _uiState.map {
-                    FilterParams(it.searchQuery, it.filterDept, it.filterYear, it.filterStatus, it.filterAttendance)
+                    FilterParams(it.searchQuery, it.filterDept, it.filterYear, it.filterStatus, it.filterAttendance, it.filterIncomplete)
                 }.distinctUntilChanged(),
                 _uiState.map { it.viewScope }.distinctUntilChanged(),
                 _uiState.map { it.sortBy }.distinctUntilChanged(),
                 _uiState.map { it.sortOrder }.distinctUntilChanged()
             ) { students, params, _, sortBy, sortOrder ->
+                val hasIncomplete = students.any { !it.isProfileComplete }
+                
                 val filtered = students.filter { student ->
                     val matchDept = params.dept == null || student.dept.equals(params.dept, ignoreCase = true)
                     val matchYear = params.year == null || student.year == params.year
@@ -114,19 +118,21 @@ class ManageUsersViewModel @Inject constructor(
                         else -> true
                     }
                     val matchAttendance = params.attendance == null || student.attendance == params.attendance
+                    val matchIncomplete = params.incomplete == null || !params.incomplete || !student.isProfileComplete
+                    
                     val matchQuery = if (params.query.isBlank()) true else {
                         student.name.contains(params.query, ignoreCase = true) ||
                                 student.id.contains(params.query, ignoreCase = true) ||
                                 (student.dept ?: "").contains(params.query, ignoreCase = true)
                     }
 
-                    matchDept && matchYear && matchStatus && matchAttendance && matchQuery
+                    matchDept && matchYear && matchStatus && matchAttendance && matchIncomplete && matchQuery
                 }
 
-                filtered.sortedWith(getStudentComparator(sortBy, sortOrder))
+                filtered.sortedWith(getStudentComparator(sortBy, sortOrder)) to hasIncomplete
 
-            }.collect { sortedStudents ->
-                _uiState.update { it.copy(students = sortedStudents) }
+            }.collect { (sortedStudents, hasIncomplete) ->
+                _uiState.update { it.copy(students = sortedStudents, hasIncompleteProfiles = hasIncomplete) }
             }
         }
     }
@@ -148,7 +154,8 @@ class ManageUsersViewModel @Inject constructor(
         val dept: String?,
         val year: Int?,
         val status: String?,
-        val attendance: Boolean?
+        val attendance: Boolean?,
+        val incomplete: Boolean?
     )
 
     private fun checkCurrentUserRole() {
@@ -459,7 +466,8 @@ class ManageUsersViewModel @Inject constructor(
         dept: String?,
         year: Int?,
         status: String?,
-        attendance: Boolean?
+        attendance: Boolean?,
+        incomplete: Boolean?
     ) {
         _uiState.value = _uiState.value.copy(
             sortBy = sortBy,
@@ -467,7 +475,8 @@ class ManageUsersViewModel @Inject constructor(
             filterDept = dept,
             filterYear = year,
             filterStatus = status,
-            filterAttendance = attendance
+            filterAttendance = attendance,
+            filterIncomplete = incomplete
         )
         // Reload if filters (dept/year) changed that require API call context
         // Or if we just rely on the 'combine' flow observing these state changes.

@@ -22,16 +22,18 @@ suspend fun <T> safeApiCall(apiCall: suspend () -> T): Result<T> {
     } catch (e: HttpException) {
         if (e.code() == 429) {
             // Rate Limit Exceeded
-            val retryAfter = e.response()?.headers()?.get("Retry-After")
-            val message = if (retryAfter != null) {
+            val retryAfterHeader = e.response()?.headers()?.get("Retry-After")
+                ?: e.response()?.headers()?.get("X-Rate-Limit-Retry-After-Seconds")
+
+            val message = if (retryAfterHeader != null) {
                 try {
-                    val seconds = retryAfter.toLong()
+                    val seconds = retryAfterHeader.toLong()
                     val timeString = when {
                         seconds < 60 -> "$seconds sec"
                         seconds < 3600 -> "${seconds / 60} min"
                         else -> "${seconds / 3600} hr"
                     }
-                    "Limit exceeded. Retry in $timeString."
+                    "You cannot try for $timeString."
                 } catch (ex: Exception) {
                     "Rate limit exceeded. Please try again later."
                 }

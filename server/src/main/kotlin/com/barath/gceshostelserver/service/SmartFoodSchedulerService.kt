@@ -31,14 +31,14 @@ class SmartFoodSchedulerService(
      * This is technically Monday Morning. The "Next Day" relative to "Today" (Mon) is Tuesday.
      * So Mon 00:00 -> Update Next Day to TUESDAY's plan.
      */
-    @Scheduled(cron = "0 55 11 * * *", zone = "Asia/Kolkata")
+    @Scheduled(cron = "0 0 12 * * *", zone = "Asia/Kolkata")
     @Transactional
     fun resetDailyStatus() {
         try {
             val today = LocalDate.now().dayOfWeek
-            val targetDay = today.plus(1)
+            val targetDay = today.plus(2)
 
-            logger.info("Running Midnight Reset. Today is $today. Applying plan for $targetDay.")
+            logger.info("Running Noon Reset. Today is $today. Applying plan for $targetDay.")
 
             when (targetDay) {
                 DayOfWeek.MONDAY -> studentDailyStatusRepository.resetToMonday()

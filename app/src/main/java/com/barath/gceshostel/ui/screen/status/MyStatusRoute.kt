@@ -88,7 +88,7 @@ fun MyStatusScreen(
                     ) {
                         Column(Modifier.padding(16.dp)) {
                             Text(
-                                "Tomorrow's Plan",
+                                text = uiState.dailyStatus?.plan_label ?: "Tomorrow's Plan",
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold
                             )

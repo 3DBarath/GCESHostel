@@ -99,13 +99,21 @@ class SmartFoodController(
         val today = LocalDate.now()
         val tracker = dailyConfirmationRepository.findByUserIdAndConfirmationDate(student.id, today)
 
+        // Logic for 12 PM Cutoff
+        val now = java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Kolkata"))
+        val isAfterNoon = now.hour >= 12
+        val planLabel = if (isAfterNoon) "The Day After Tomorrow" else "Tomorrow's Plan"
+        val planDate = if (isAfterNoon) now.toLocalDate().plusDays(2) else now.toLocalDate().plusDays(1)
+
         return ResponseEntity.ok(
             DailyStatusResponse(
                 next_day_bf = status.next_day_bf,
                 next_day_ln = status.next_day_ln,
                 next_day_dn = status.next_day_dn,
                 confirmationCount = tracker?.confirmationCount ?: 0,
-                hasConfirmedToday = tracker != null
+                hasConfirmedToday = tracker != null,
+                plan_label = planLabel,
+                plan_date = planDate.toString()
             )
         )
     }
@@ -160,13 +168,21 @@ class SmartFoodController(
 
         studentDailyStatusRepository.save(status)
 
+        // Logic for 12 PM Cutoff
+        val now = java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Kolkata"))
+        val isAfterNoon = now.hour >= 12
+        val planLabel = if (isAfterNoon) "The Day After Tomorrow" else "Tomorrow's Plan"
+        val planDate = if (isAfterNoon) now.toLocalDate().plusDays(2) else now.toLocalDate().plusDays(1)
+
         return ResponseEntity.ok(
             DailyStatusResponse(
                 next_day_bf = status.next_day_bf,
                 next_day_ln = status.next_day_ln,
                 next_day_dn = status.next_day_dn,
                 confirmationCount = tracker!!.confirmationCount,
-                hasConfirmedToday = true
+                hasConfirmedToday = true,
+                plan_label = planLabel,
+                plan_date = planDate.toString()
             )
         )
     }
