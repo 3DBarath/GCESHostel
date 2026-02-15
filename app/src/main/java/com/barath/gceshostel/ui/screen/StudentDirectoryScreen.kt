@@ -102,7 +102,6 @@ fun StudentDirectoryScreen(
                     CircularProgressIndicator()
                 }
             } else {
-                // Dashboard view
                 AnimatedVisibility(
                     visible = !effectiveIsViewingList,
                     enter = androidx.compose.animation.fadeIn(),
@@ -493,7 +492,7 @@ fun RichStudentCard(
                 horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    InitialsAvatar(student.name, student.id, size = 48.dp)
+                    InitialsAvatar(student.name, size = 48.dp)
 
                     if (inSelectionMode) {
                         if (isSelected) {
@@ -834,8 +833,12 @@ private fun ContextualTopBar(
 }
 
 @Composable
-private fun InitialsAvatar(name: String, id: String, size: androidx.compose.ui.unit.Dp = 40.dp) {
-    val displayChar = if (name.isNotBlank()) name.first().uppercaseChar() else id.firstOrNull()?.uppercaseChar() ?: '?'
+fun InitialsAvatar(
+    name: String,
+    size: androidx.compose.ui.unit.Dp = 40.dp,
+    style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.titleMedium
+) {
+    val displayChar = if (name.isNotBlank()) name.first().uppercaseChar() else '0'
     val colorIndex = displayChar.code % 5
     val bgColor = when (colorIndex) {
         0 -> Color(0xFFE1BEE7)
@@ -854,9 +857,9 @@ private fun InitialsAvatar(name: String, id: String, size: androidx.compose.ui.u
         Box(contentAlignment = Alignment.Center) {
             Text(
                 text = displayChar.toString(),
-                style = MaterialTheme.typography.titleMedium,
+                style = style,
                 color = textColor,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Medium
             )
         }
     }
@@ -972,7 +975,7 @@ fun FilterSortSection(
 
                     // Department Input
                     Box(modifier = Modifier.weight(1f)) {
-                         val deptValidation = remember(filterDept) {
+                        val deptValidation = remember(filterDept) {
                             if (filterDept.isNullOrBlank()) com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Valid
                             else com.barath.gceshostel.ui.util.InputValidator.validateDept(filterDept!!)
                         }
@@ -1060,12 +1063,14 @@ fun FilterSortSection(
                 ) {
                     Text("Clear")
                 }
-                
+
                 Button(
                     onClick = { onApply(sortBy, sortOrder, filterDept, filterYear, filterStatus, filterAttendance) },
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                    enabled = (filterDept.isNullOrBlank() || com.barath.gceshostel.ui.util.InputValidator.validateDept(filterDept!!).let { it is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Valid })
+                    enabled = (filterDept.isNullOrBlank() || com.barath.gceshostel.ui.util.InputValidator.validateDept(
+                        filterDept!!
+                    ).let { it is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Valid })
                 ) {
                     Text("Apply")
                 }

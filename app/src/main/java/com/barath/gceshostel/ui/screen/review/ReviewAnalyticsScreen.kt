@@ -1,9 +1,16 @@
 package com.barath.gceshostel.ui.screen.review
 
-import androidx.compose.foundation.*
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -22,11 +29,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.dto.FoodAnalyticsDTO
+import com.barath.gceshostel.ui.components.ExpressiveCard
+import com.barath.gceshostel.ui.components.ExpressiveScaffold
+import com.barath.gceshostel.ui.components.StaggeredItem
 import com.barath.gceshostel.ui.screen.LocalInnerPadding
 import kotlinx.coroutines.launch
 
@@ -48,6 +59,11 @@ fun ReviewAnalyticsRoute(
                     .toEpochMilli()
 
                 else -> System.currentTimeMillis()
+            },
+            selectableDates = object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long): Boolean {
+                    return utcTimeMillis <= System.currentTimeMillis()
+                }
             }
         )
 
@@ -108,13 +124,13 @@ fun ReviewAnalyticsScreen(
     var selectedTab by remember { mutableIntStateOf(0) } // 0: Weekly, 1: Performance
     val tabs = listOf("Weekly View", "Performance")
 
-    Scaffold(
+    ExpressiveScaffold(
         topBar = {
             Column(
                 modifier = Modifier
                     .background(MaterialTheme.colorScheme.background)
                     .padding(top = LocalInnerPadding.current.calculateTopPadding())
-                    .padding(horizontal = 20.dp, vertical = 16.dp) // Improved Padding
+                    .padding(horizontal = 20.dp, vertical = 16.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -123,7 +139,7 @@ fun ReviewAnalyticsScreen(
                 ) {
                     Column {
                         Text(
-                            "Mess Verdict",
+                            "Mess Review",
                             style = MaterialTheme.typography.headlineMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onBackground
@@ -157,14 +173,13 @@ fun ReviewAnalyticsScreen(
                 // Segmented Switch
                 TabRow(
                     selectedTabIndex = selectedTab,
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f), // Softer background
+                    containerColor = Color.Transparent,
+                    contentColor = MaterialTheme.colorScheme.primary,
                     indicator = { tabPositions ->
                         if (selectedTab < tabPositions.size) {
                             TabRowDefaults.SecondaryIndicator(
-                                Modifier
-                                    .tabIndicatorOffset(tabPositions[selectedTab])
-                                    .padding(horizontal = 24.dp),
-                                height = 4.dp,
+                                Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
+                                height = 3.dp,
                                 color = MaterialTheme.colorScheme.primary
                             )
                         }
@@ -178,12 +193,12 @@ fun ReviewAnalyticsScreen(
                             text = {
                                 Text(
                                     title,
-                                    style = MaterialTheme.typography.titleSmall,
+                                    style = if (selectedTab == index) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,
                                     fontWeight = if (selectedTab == index) FontWeight.Bold else FontWeight.Medium
                                 )
                             },
                             selectedContentColor = MaterialTheme.colorScheme.primary,
-                            unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                            unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -321,15 +336,19 @@ fun PerformanceDashboard(
         }
     }
 
-    LazyColumn(
+
+
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(minSize = 340.dp),
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 40.dp), // Bottom padding for scroll
-        verticalArrangement = Arrangement.spacedBy(24.dp)
+        contentPadding = PaddingValues(bottom = 100.dp, start = 16.dp, end = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         // Date Range Chips (Always Visible)
-        item {
+        item(span = { GridItemSpan(maxLineSpan) }) {
             LazyRow(
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+                contentPadding = PaddingValues(vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 item {
@@ -387,33 +406,31 @@ fun PerformanceDashboard(
 
         // Loading Indicator
         if (uiState.isLoading) {
-            item {
+            item(span = { GridItemSpan(maxLineSpan) }) {
                 LinearProgressIndicator(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp)
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
         }
 
         if (analytics != null) {
             // Section 1: Hero Metric Card
-            item {
-                PaddingWrapper {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                StaggeredItem(index = 0) {
                     HeroMetricCard(analytics.overallStats, analytics.confidenceScore)
                 }
             }
 
             // Section 2: Alerts
-            item {
-                PaddingWrapper {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                StaggeredItem(index = 1) {
                     AlertSection(analytics.worstItems)
                 }
             }
 
             // Section 3: Quick Stats
-            item {
-                PaddingWrapper {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                StaggeredItem(index = 2) {
                     QuickStatsRow(analytics.bestItems, analytics.worstItems)
                 }
             }
@@ -425,9 +442,9 @@ fun PerformanceDashboard(
 //                }
 //            }
 
-//             Section 5: Item Performance List
-            item {
-                PaddingWrapper {
+            // Section 5: Item Performance List
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                StaggeredItem(index = 3) {
                     Column {
                         Text(
                             "Detailed Breakdown",
@@ -439,46 +456,43 @@ fun PerformanceDashboard(
                 }
             }
 
-            item {
-                PaddingWrapper {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AnalyticsSortOption.entries.forEach { option ->
-                            FilterChip(
-                                selected = sortOption == option,
-                                onClick = { sortOption = option },
-                                label = { Text(option.label) },
-                                leadingIcon = if (sortOption == option) {
-                                    {
-                                        Icon(
-                                            Icons.Default.CheckCircle,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    }
-                                } else null
-                            )
-                        }
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AnalyticsSortOption.entries.forEach { option ->
+                        FilterChip(
+                            selected = sortOption == option,
+                            onClick = { sortOption = option },
+                            label = { Text(option.label) },
+                            leadingIcon = if (sortOption == option) {
+                                {
+                                    Icon(
+                                        Icons.Default.CheckCircle,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            } else null
+                        )
                     }
                 }
             }
 
             items(allItems) { item ->
-                PaddingWrapper {
-                    Column {
+                StaggeredItem(index = 4) {
+                    ExpressiveCard(onClick = {}) {
                         ItemPerformanceRow(item)
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                     }
                 }
             }
 
             // Section 6: Participation Insight
-            item {
-                PaddingWrapper {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                StaggeredItem(index = 5) {
                     ParticipationInsight(analytics.overallStats.participationRate)
                 }
             }
         } else if (!uiState.isLoading) {
-            item {
+            item(span = { GridItemSpan(maxLineSpan) }) {
                 Box(
                     Modifier
                         .fillMaxWidth()
@@ -534,29 +548,21 @@ fun HighlightCard(item: FoodAnalyticsDTO, title: String, color: Color, modifier:
 @Composable
 fun AnalyticsCard(item: FoodAnalyticsDTO) {
     val (ratingColor, containerColor) = when {
-        item.averageRating >= 4.0 -> Color(0xFF2E7D32) to Color(0xFF2E7D32).copy(alpha = 0.1f)
-        item.averageRating < 3.0 -> MaterialTheme.colorScheme.error to MaterialTheme.colorScheme.error.copy(
-            alpha = 0.1f
-        )
-
-        else -> Color(0xFFF9A825) to Color(0xFFF9A825).copy(alpha = 0.1f)
+        item.averageRating >= 4.0 -> MaterialTheme.colorScheme.secondary to MaterialTheme.colorScheme.secondaryContainer
+        item.averageRating < 3.0 -> MaterialTheme.colorScheme.error to MaterialTheme.colorScheme.errorContainer
+        else -> MaterialTheme.colorScheme.tertiary to MaterialTheme.colorScheme.tertiaryContainer
     }
 
-    Card(
+    ExpressiveCard(
+        onClick = {},
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 4.dp, vertical = 6.dp),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface,
-        ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        containerColor = MaterialTheme.colorScheme.surface,
     ) {
         Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
+                .fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -589,7 +595,7 @@ fun AnalyticsCard(item: FoodAnalyticsDTO) {
                 Text(
                     text = item.verdict,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.secondary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
                 )
             }
@@ -758,13 +764,14 @@ fun ConfidenceCard(score: Double) {
 
 @Composable
 fun HeroMetricCard(stats: com.barath.common.dto.RangeSummaryDTO, confidence: Double) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-        elevation = CardDefaults.cardElevation(4.dp),
+    ExpressiveCard(
+        onClick = {},
+        containerColor = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(24.dp),
+            modifier = Modifier.padding(8.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
@@ -823,13 +830,18 @@ fun AlertSection(worstItems: List<com.barath.common.dto.ItemPerformanceDTO>) {
     val criticalItems = worstItems.filter { it.avgRating < 2.8 }
 
     if (criticalItems.isNotEmpty()) {
-        Card(
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+        ExpressiveCard(
+            onClick = {},
+            containerColor = MaterialTheme.colorScheme.errorContainer,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Column(Modifier.padding(16.dp)) {
+            Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                    Icon(
+                        Icons.Default.Warning,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error
+                    )
                     Spacer(Modifier.width(8.dp))
                     Text(
                         "ATTENTION REQUIRED",
@@ -840,43 +852,50 @@ fun AlertSection(worstItems: List<com.barath.common.dto.ItemPerformanceDTO>) {
                 }
                 Spacer(Modifier.height(12.dp))
                 criticalItems.take(3).forEach { item ->
-                    Row(
+                    // Replaced Row with Column to stack the text vertically
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                            .padding(vertical = 6.dp)
                     ) {
                         Text(
-                            "• ${item.itemName}",
+                            text = item.itemName,
                             style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
+
                         Text(
-                            String.format("%.1f", item.avgRating),
-                            style = MaterialTheme.typography.bodyMedium,
+                            text = "Rating: ${String.format("%.1f", item.avgRating)}",
+                            style = MaterialTheme.typography.bodySmall, // Slightly smaller text for the rating
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.error
+                            color = MaterialTheme.colorScheme.error,
+                            // Indents the rating to align with the start of the word, not the bullet
+                            modifier = Modifier.padding(start = 12.dp, top = 2.dp)
                         )
                     }
                 }
             }
+
         }
     } else {
-        Card(
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFE8F5E9)),
+        ExpressiveCard(
+            onClick = {},
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
-                Modifier.padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF2E7D32))
+                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
                 Spacer(Modifier.width(8.dp))
                 Text(
                     "All items performing well",
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF2E7D32)
+                    color = MaterialTheme.colorScheme.onSecondaryContainer
                 )
             }
         }
@@ -899,7 +918,7 @@ fun QuickStatsRow(
             QuickStatCard(
                 title = "BEST",
                 item = best,
-                color = Color(0xFF2E7D32),
+                color = MaterialTheme.colorScheme.secondary,
                 modifier = Modifier.weight(1f)
             )
         }
@@ -916,11 +935,12 @@ fun QuickStatsRow(
 
 @Composable
 fun QuickStatCard(title: String, item: com.barath.common.dto.ItemPerformanceDTO, color: Color, modifier: Modifier) {
-    Card(
+    ExpressiveCard(
+        onClick = {},
         modifier = modifier,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        containerColor = MaterialTheme.colorScheme.surface
     ) {
-        Column(Modifier.padding(12.dp)) {
+        Column {
             Text(title, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = color)
             Spacer(Modifier.height(4.dp))
             Text(
@@ -993,7 +1013,8 @@ fun ItemPerformanceRow(item: com.barath.common.dto.ItemPerformanceDTO) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 12.dp),
+            .padding(vertical = 12.dp)
+            .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
@@ -1001,7 +1022,7 @@ fun ItemPerformanceRow(item: com.barath.common.dto.ItemPerformanceDTO) {
             Text(
                 "${item.mealType} • ${item.totalVotes} votes",
                 style = MaterialTheme.typography.bodySmall,
-                color = Color.Gray
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
 
@@ -1011,9 +1032,9 @@ fun ItemPerformanceRow(item: com.barath.common.dto.ItemPerformanceDTO) {
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 color = when {
-                    item.avgRating >= 4.0 -> Color(0xFF2E7D32)
-                    item.avgRating < 3.0 -> Color(0xFFC62828)
-                    else -> Color(0xFFF9A825)
+                    item.avgRating >= 4.0 -> MaterialTheme.colorScheme.secondary
+                    item.avgRating < 3.0 -> MaterialTheme.colorScheme.error
+                    else -> MaterialTheme.colorScheme.tertiary
                 }
             )
             Icon(
@@ -1024,7 +1045,7 @@ fun ItemPerformanceRow(item: com.barath.common.dto.ItemPerformanceDTO) {
                 },
                 contentDescription = null,
                 modifier = Modifier.size(16.dp),
-                tint = Color.Gray
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
@@ -1032,18 +1053,18 @@ fun ItemPerformanceRow(item: com.barath.common.dto.ItemPerformanceDTO) {
 
 @Composable
 fun ParticipationInsight(rate: Double) {
-    val color = when {
-        rate >= 70 -> Color(0xFF2E7D32)
-        rate >= 40 -> Color(0xFFF9A825)
-        else -> Color(0xFFC62828)
+    val (color, container) = when {
+        rate >= 70 -> MaterialTheme.colorScheme.secondary to MaterialTheme.colorScheme.secondaryContainer
+        rate >= 40 -> MaterialTheme.colorScheme.tertiary to MaterialTheme.colorScheme.tertiaryContainer
+        else -> MaterialTheme.colorScheme.error to MaterialTheme.colorScheme.errorContainer
     }
 
-    Card(
-        colors = CardDefaults.cardColors(containerColor = color.copy(alpha = 0.1f)),
+    ExpressiveCard(
+        onClick = {},
+        containerColor = container,
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
-            Modifier.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(Icons.Default.People, contentDescription = null, tint = color)
@@ -1058,7 +1079,8 @@ fun ParticipationInsight(rate: Double) {
                 Text(
                     "Only ${rate.toInt()}% of students voted",
                     style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
             }
         }

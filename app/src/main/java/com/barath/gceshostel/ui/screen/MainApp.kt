@@ -124,7 +124,7 @@ fun AppBottomBar(isVisible: Boolean, currentRoute: String, user: User?, onNav: (
         ) {
             val items = listOf(
                 Triple(Screen.Home.route, "Home", Icons.Rounded.Home),
-                Triple(Screen.Analytics.route, "Verdict", Icons.Rounded.Reviews),
+                Triple(Screen.Analytics.route, "Review", Icons.Rounded.Reviews),
                 Triple(Screen.Profile.route, "Profile", Icons.Rounded.Person)
             )
             user.let {

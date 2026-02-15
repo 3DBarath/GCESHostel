@@ -2,11 +2,14 @@ package com.barath.gceshostel.ui.screen.menu
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
+import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.barath.common.dto.WeeklyMenuDto
+import com.barath.gceshostel.ui.components.ExpressiveCard
 import java.util.*
 
 // --- Constants ---
@@ -46,14 +49,33 @@ fun DaySelector(
 ) {
     ScrollableTabRow(
         selectedTabIndex = selectedDayIndex,
-        edgePadding = 0.dp,
-        containerColor = MaterialTheme.colorScheme.surface
+        edgePadding = 16.dp,
+        containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.primary,
+        indicator = { tabPositions ->
+            if (selectedDayIndex < tabPositions.size) {
+                TabRowDefaults.SecondaryIndicator(
+                    Modifier.tabIndicatorOffset(tabPositions[selectedDayIndex]),
+                    height = 3.dp,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+        },
+        divider = {}
     ) {
         DAYS_OF_WEEK.forEachIndexed { index, title ->
             Tab(
                 selected = selectedDayIndex == index,
                 onClick = { onDaySelected(index) },
-                text = { Text(title) }
+                text = {
+                    Text(
+                        text = title,
+                        style = if (selectedDayIndex == index) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,
+                        fontWeight = if (selectedDayIndex == index) FontWeight.Bold else FontWeight.Normal
+                    )
+                },
+                selectedContentColor = MaterialTheme.colorScheme.primary,
+                unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
@@ -66,20 +88,19 @@ fun GenericMenuCard(
     isEditable: Boolean = false,
     onValueChange: ((String) -> Unit)? = null
 ) {
-    Card(
+    ExpressiveCard(
+        onClick = {},
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 8.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (isEditable) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceVariant
-        )
+        containerColor = if (isEditable) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainerHigh
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column {
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
+                color = MaterialTheme.colorScheme.onSurface
             )
             Spacer(modifier = Modifier.height(8.dp))
 
@@ -88,12 +109,17 @@ fun GenericMenuCard(
                     value = content,
                     onValueChange = onValueChange,
                     modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("Enter items...") }
+                    placeholder = { Text("Enter items...") },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surface,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                    )
                 )
             } else {
                 Text(
                     text = content,
-                    style = MaterialTheme.typography.bodyLarge
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
             }
         }

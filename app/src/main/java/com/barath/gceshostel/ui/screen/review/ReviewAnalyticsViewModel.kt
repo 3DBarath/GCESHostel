@@ -101,21 +101,27 @@ class ReviewAnalyticsViewModel @Inject constructor(
     }
 
     fun onStartDateSelected(date: java.time.LocalDate) {
+        val today = java.time.LocalDate.now()
+        val validDate = if (date.isAfter(today)) today else date
+
         val currentDate = _uiState.value.selectedEndDate
-        if (date.isAfter(currentDate)) {
-            _uiState.update { it.copy(selectedStartDate = date, selectedEndDate = date) }
+        if (validDate.isAfter(currentDate)) {
+            _uiState.update { it.copy(selectedStartDate = validDate, selectedEndDate = validDate) }
         } else {
-            _uiState.update { it.copy(selectedStartDate = date) }
+            _uiState.update { it.copy(selectedStartDate = validDate) }
         }
         loadPerformanceAnalytics()
     }
 
     fun onEndDateSelected(date: java.time.LocalDate) {
+        val today = java.time.LocalDate.now()
+        val validDate = if (date.isAfter(today)) today else date
+
         val startDate = _uiState.value.selectedStartDate
-        if (date.isBefore(startDate)) {
-            _uiState.update { it.copy(selectedStartDate = date, selectedEndDate = date) }
+        if (validDate.isBefore(startDate)) {
+            _uiState.update { it.copy(selectedStartDate = validDate, selectedEndDate = validDate) }
         } else {
-            _uiState.update { it.copy(selectedEndDate = date) }
+            _uiState.update { it.copy(selectedEndDate = validDate) }
         }
         loadPerformanceAnalytics()
     }

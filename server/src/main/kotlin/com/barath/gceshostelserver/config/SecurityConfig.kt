@@ -92,7 +92,6 @@ class SecurityConfig(
                 auth.requestMatchers(
                     "/api/notifications/send",
                     "/api/get_attendance",
-                    "/api/reviews/analytics/admin",
                     "/api/get_token_subscribers",
                     "/api/get_token_by_year_dept",
                     "/api/admin/**"

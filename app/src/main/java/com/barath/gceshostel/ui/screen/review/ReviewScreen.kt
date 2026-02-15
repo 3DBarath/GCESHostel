@@ -85,13 +85,13 @@ fun ReviewScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
-            Text(
-                text = "Rate Today's $mealTime",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
-                textAlign = TextAlign.Center
-            )
+//            Text(
+//                text = "Rate Today's $mealTime",
+//                style = MaterialTheme.typography.headlineMedium,
+//                fontWeight = FontWeight.Bold,
+//                color = MaterialTheme.colorScheme.primary,
+//                textAlign = TextAlign.Center
+//            )
 
             Card(
                 colors = CardDefaults.cardColors(
@@ -173,45 +173,46 @@ fun ReviewScreen(
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
+                    if (!uiState.hasReviewed) {
 
-                    // Animated Star Rating
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        for (i in 1..5) {
-                            val isSelected = i <= uiState.rating
-                            val scale by animateFloatAsState(
-                                targetValue = if (isSelected) 1.1f else 1f,
-                                animationSpec = spring(
-                                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                                    stiffness = Spring.StiffnessLow
-                                ),
-                                label = "star_scale_$i"
-                            )
 
-                            val color by animateColorAsState(
-                                targetValue = if (isSelected)
-                                    MaterialTheme.colorScheme.tertiary
-                                else
-                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
-                                label = "star_color_$i"
-                            )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            for (i in 1..5) {
+                                val isSelected = i <= uiState.rating
+                                val scale by animateFloatAsState(
+                                    targetValue = if (isSelected) 1.1f else 1f,
+                                    animationSpec = spring(
+                                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                                        stiffness = Spring.StiffnessLow
+                                    ),
+                                    label = "star_scale_$i"
+                                )
 
-                            Icon(
-                                imageVector = if (isSelected) Icons.Filled.Star else Icons.Outlined.StarBorder,
-                                contentDescription = "Star $i",
-                                tint = color,
-                                modifier = Modifier
-                                    .size(56.dp)
-                                    .scale(scale)
-                                    .clickable(enabled = !uiState.hasReviewed) { onRatingChanged(i) }
-                                    .padding(4.dp)
-                            )
+                                val color by animateColorAsState(
+                                    targetValue = if (isSelected)
+                                        MaterialTheme.colorScheme.tertiary
+                                    else
+                                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
+                                    label = "star_color_$i"
+                                )
+
+                                Icon(
+                                    imageVector = if (isSelected) Icons.Filled.Star else Icons.Outlined.StarBorder,
+                                    contentDescription = "Star $i",
+                                    tint = color,
+                                    modifier = Modifier
+                                        .size(56.dp)
+                                        .scale(scale)
+                                        .clickable(enabled = !uiState.hasReviewed) { onRatingChanged(i) }
+                                        .padding(4.dp)
+                                )
+                            }
                         }
                     }
-
                     // Rating description
                     AnimatedVisibility(
                         visible = uiState.rating > 0,
@@ -361,42 +362,44 @@ fun ReviewScreen(
             }
 
             Spacer(Modifier.height(8.dp))
+            if (!uiState.hasReviewed) {
 
-            // Submit Button
-            Button(
-                onClick = onSubmit,
-                enabled = !uiState.isLoading && uiState.rating > 0 && !uiState.hasReviewed,
 
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp),
-                shape = AppShapes.large,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (uiState.rating > 0)
-                        MaterialTheme.colorScheme.primary
-                    else
-                        MaterialTheme.colorScheme.surfaceVariant,
-                    contentColor = if (uiState.rating > 0)
-                        MaterialTheme.colorScheme.onPrimary
-                    else
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            ) {
-                if (uiState.isLoading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(24.dp),
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        strokeWidth = 2.dp
+                // Submit Button
+                Button(
+                    onClick = onSubmit,
+                    enabled = !uiState.isLoading && uiState.rating > 0 && !uiState.hasReviewed,
+
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp),
+                    shape = AppShapes.large,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (uiState.rating > 0)
+                            MaterialTheme.colorScheme.primary
+                        else
+                            MaterialTheme.colorScheme.surfaceVariant,
+                        contentColor = if (uiState.rating > 0)
+                            MaterialTheme.colorScheme.onPrimary
+                        else
+                            MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                } else {
-                    Text(
-                        if (uiState.hasReviewed) "Review Submitted" else "Submit Review",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
+                ) {
+                    if (uiState.isLoading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(24.dp),
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Text(
+                            if (uiState.hasReviewed) "Review Submitted" else "Submit Review",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             }
-
             Spacer(Modifier.height(16.dp))
         }
     }

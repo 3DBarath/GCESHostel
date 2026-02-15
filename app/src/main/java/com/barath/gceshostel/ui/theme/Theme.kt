@@ -41,9 +41,9 @@ val DarkColorScheme = darkColorScheme(
     inverseSurface = Color(0xFFE1E2E1),
     inverseOnSurface = Color(0xFF2E3132),
 
-    error = Color(0xFFBA1A1A),
-    onError = Color.White,
-    errorContainer = Color(0xFFF89288),
+    error = Color(0xFFFFB4AB),
+    onError = Color(0xFF690005),
+    errorContainer = Color(0xFF93000A),
     onErrorContainer = Color(0xFFFFDAD6),
 
     outline = Color(0xFF8A9296),
@@ -52,11 +52,11 @@ val DarkColorScheme = darkColorScheme(
 
     surfaceBright = Color(0xFF37393A),
     surfaceDim = Color(0xFF111415),
-    surfaceContainer = Color(0xFF1E1E1E), // Default Surface
-    surfaceContainerHigh = Color(0xFF282A2B),
-    surfaceContainerHighest = Color(0xFF333536),
-    surfaceContainerLow = Color(0xFF1A1C1D),
-    surfaceContainerLowest = Color(0xFF0C0F10),
+    surfaceContainer = Color(0xFF1D2022), // Balanced Slate
+    surfaceContainerHigh = Color(0xFF272A2C), // Slightly lighter
+    surfaceContainerHighest = Color(0xFF323537), // Lighter still
+    surfaceContainerLow = Color(0xFF191C1E), // Slightly darker
+    surfaceContainerLowest = Color(0xFF0C0F11), // Darkest slate
 
     primaryFixed = Color(0xFFC3E7FF),
     onPrimaryFixed = Color(0xFF001E2D),
@@ -178,9 +178,9 @@ val FemaleDarkColorScheme = darkColorScheme(
     inverseOnSurface = Color(0xFF362F32),
 
     // Error
-    error = Color(0xFFCE1D29),
+    error = Color(0xFFFFB4AB),
     onError = Color(0xFF690005),
-    errorContainer = Color(0xFFFFB4AB),
+    errorContainer = Color(0xFF93000A),
     onErrorContainer = Color(0xFFFFDAD6),
 
     // Outline

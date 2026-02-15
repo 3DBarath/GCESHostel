@@ -35,7 +35,7 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
         fun createRoute(mealTime: String) = "add_review/$mealTime"
     }
 
-    data object Analytics : Screen("analytics", "The Verdict")
+    data object Analytics : Screen("analytics", "The Analysis")
 
 
     data object MyStatus : Screen("myStatus", "Attendance", icon = Icons.Default.HistoryToggleOff)

@@ -11,6 +11,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.dto.WeeklyMenuDto
+import com.barath.gceshostel.ui.components.ExpressiveScaffold
+import com.barath.gceshostel.ui.components.StaggeredItem
 import com.barath.gceshostel.ui.screen.LocalOnBack
 import com.barath.gceshostel.ui.screen.NavBackTopBar
 
@@ -48,7 +50,7 @@ fun MenuScreen(
         derived
     }
 
-    Scaffold(
+    ExpressiveScaffold(
         floatingActionButton = {
             if (uiState.canEdit && !isEditing) {
                 FloatingActionButton(onClick = { isEditing = true }) {
@@ -132,11 +134,24 @@ fun MenuDisplayContent(weeklyMenu: List<WeeklyMenuDto>) {
 
         LazyColumn(
             contentPadding = PaddingValues(16.dp),
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            item { GenericMenuCard("Breakfast", getValue("BREAKFAST")) }
-            item { GenericMenuCard("Lunch", getValue("LUNCH")) }
-            item { GenericMenuCard("Dinner", getValue("DINNER")) }
+            item {
+                StaggeredItem(index = 0) {
+                    GenericMenuCard("Breakfast", getValue("BREAKFAST"))
+                }
+            }
+            item {
+                StaggeredItem(index = 1) {
+                    GenericMenuCard("Lunch", getValue("LUNCH"))
+                }
+            }
+            item {
+                StaggeredItem(index = 2) {
+                    GenericMenuCard("Dinner", getValue("DINNER"))
+                }
+            }
         }
     }
 }
@@ -174,42 +189,42 @@ fun MenuEditContent(
             // Actually, GenericMenuCard as defined in MenuComponents.kt takes `content` and `onValueChange`. 
             // It does NOT have internal state for the text. So the parent must supply the correct current value.
 
-            LazyColumn(contentPadding = PaddingValues(16.dp)) {
+            LazyColumn(
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
                 item {
                     val type = "BREAKFAST"
-                    // Read directly from mutable map logic? 
-                    // MutableMap isn't a State<T>, so standard observability might fail unless `editState` itself is stable/observed 
-                    // or we force recompose. `editState` was passed from `remember` block in parent.
-                    // Compose might not auto-recompose when MutableMap contents change unless we use SnapshotStateMap.
-                    // The original code used `editState` which was a `MutableMap`.
-                    // And `EditableMenuCard` used `remember(dayKey) { mutableStateOf(initialValue) }`.
-
-                    // To be safe and simple: wrapper composable that holds temporary local state for the field
-                    // ensuring smooth typing, and updates the map on change.
-                    StatefulEditableCard(
-                        title = "Breakfast",
-                        value = editState[type]?.get(selectedKey) ?: "",
-                        onValueChange = { updateItem(type, selectedKey, it) },
-                        key = selectedKey // Pass key to reset state on day change
-                    )
+                    StaggeredItem(index = 0) {
+                        StatefulEditableCard(
+                            title = "Breakfast",
+                            value = editState[type]?.get(selectedKey) ?: "",
+                            onValueChange = { updateItem(type, selectedKey, it) },
+                            key = selectedKey // Pass key to reset state on day change
+                        )
+                    }
                 }
                 item {
                     val type = "LUNCH"
-                    StatefulEditableCard(
-                        title = "Lunch",
-                        value = editState[type]?.get(selectedKey) ?: "",
-                        onValueChange = { updateItem(type, selectedKey, it) },
-                        key = selectedKey
-                    )
+                    StaggeredItem(index = 1) {
+                        StatefulEditableCard(
+                            title = "Lunch",
+                            value = editState[type]?.get(selectedKey) ?: "",
+                            onValueChange = { updateItem(type, selectedKey, it) },
+                            key = selectedKey
+                        )
+                    }
                 }
                 item {
                     val type = "DINNER"
-                    StatefulEditableCard(
-                        title = "Dinner",
-                        value = editState[type]?.get(selectedKey) ?: "",
-                        onValueChange = { updateItem(type, selectedKey, it) },
-                        key = selectedKey
-                    )
+                    StaggeredItem(index = 2) {
+                        StatefulEditableCard(
+                            title = "Dinner",
+                            value = editState[type]?.get(selectedKey) ?: "",
+                            onValueChange = { updateItem(type, selectedKey, it) },
+                            key = selectedKey
+                        )
+                    }
                 }
             }
         }
