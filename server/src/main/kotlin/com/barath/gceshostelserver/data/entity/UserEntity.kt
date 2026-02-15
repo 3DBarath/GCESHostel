@@ -65,6 +65,7 @@ open class StudentEntity(
     var year: Int,
     var gender: String,
     var attendance: Boolean = false,
+    @Column(name = "admin_level")
     var admin_level: String,
     isProfileComplete: Boolean = true,
     @ManyToMany(fetch = FetchType.LAZY)

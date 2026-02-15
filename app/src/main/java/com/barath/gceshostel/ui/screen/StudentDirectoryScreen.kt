@@ -465,7 +465,6 @@ private fun DirectoryTopBar(
         TopAppBar(
             title = {
                 if (isHead) {
-                    // Custom pill switcher for Head
                     Row(
                         modifier = Modifier
                             .height(32.dp)
@@ -541,7 +540,6 @@ private fun DirectoryTopBar(
             val filterStatus = uiStateValue.filterStatus
             val filterAttendance = uiStateValue.filterAttendance
 
-            // --- ACCOUNT STATUS CHIPS ---
             FilterChip(
                 selected = filterStatus == null,
                 onClick = { viewModel.setFilterStatus(null) },
@@ -572,7 +570,6 @@ private fun DirectoryTopBar(
                 )
             )
 
-            // --- VISUAL DIVIDER ---
             Spacer(Modifier.width(4.dp))
             Box(
                 modifier = Modifier
@@ -582,7 +579,6 @@ private fun DirectoryTopBar(
             )
             Spacer(Modifier.width(4.dp))
 
-            // --- ATTENDANCE CHIPS ---
             FilterChip(
                 selected = filterAttendance == true,
                 onClick = { viewModel.setFilterAttendance(if (filterAttendance == true) null else true) },
@@ -642,9 +638,6 @@ private fun ContextualTopBar(
             }
         },
         actions = {
-            TextButton(onClick = onSelectAll) {
-                Text("Select All")
-            }
             TextButton(onClick = onSelectAll) {
                 Text("Select All")
             }
@@ -727,7 +720,9 @@ fun FilterSheetContent(
 
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             val deptValidation =
-                if (dept.isNotBlank()) InputValidator.validateDept(dept) else InputValidator.ValidationResult.Valid
+                if (dept.isNotBlank()) {
+                    InputValidator.validateDept(dept)
+                } else InputValidator.ValidationResult.Valid
             val isDeptError =
                 dept.isNotBlank() && deptValidation is InputValidator.ValidationResult.Invalid
 
@@ -788,12 +783,11 @@ fun FilterSheetContent(
                     if (deptValidation is InputValidator.ValidationResult.Invalid ||
                         yearValidation is InputValidator.ValidationResult.Invalid
                     ) {
-                        // Invalid, do nothing (Button should be disabled anyway)
                         return@Button
                     }
 
                     onApply(
-                        if (dept.isBlank()) null else dept,
+                        dept.ifBlank { null },
                         year.toIntOrNull()
                     )
                 },
@@ -822,36 +816,86 @@ private fun PromoteYearDialog(
         title = { Text("Promote Students") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val fromYearValidation =
+                    if (fromYear.isNotBlank()) InputValidator.validateYear(fromYear) else InputValidator.ValidationResult.Valid
+                val isFromYearError =
+                    fromYear.isNotBlank() && fromYearValidation is InputValidator.ValidationResult.Invalid
+
                 OutlinedTextField(
                     value = fromYear,
-                    onValueChange = { fromYear = it },
+                    onValueChange = { if (it.all { c -> c.isDigit() }) fromYear = it },
                     label = { Text("From Year") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true
+                    singleLine = true,
+                    isError = isFromYearError,
+                    supportingText = {
+                        if (isFromYearError) {
+                            Text(
+                                (fromYearValidation as InputValidator.ValidationResult.Invalid).reason,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
                 )
+
+                val toYearValidation =
+                    if (toYear.isNotBlank()) InputValidator.validateYear(toYear) else InputValidator.ValidationResult.Valid
+                val isToYearError =
+                    toYear.isNotBlank() && toYearValidation is InputValidator.ValidationResult.Invalid
+
                 OutlinedTextField(
                     value = toYear,
-                    onValueChange = { toYear = it },
+                    onValueChange = { if (it.all { c -> c.isDigit() }) toYear = it },
                     label = { Text("To Year") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true
+                    singleLine = true,
+                    isError = isToYearError,
+                    supportingText = {
+                        if (isToYearError) {
+                            Text(
+                                (toYearValidation as InputValidator.ValidationResult.Invalid).reason,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
                 )
+
                 if (isHead) {
+                    val deptValidation =
+                        if (dept.isNotBlank()) InputValidator.validateDept(dept) else InputValidator.ValidationResult.Valid
+                    val isDeptError =
+                        dept.isNotBlank() && deptValidation is InputValidator.ValidationResult.Invalid
+
                     OutlinedTextField(
                         value = dept,
                         onValueChange = { dept = it.uppercase() },
                         label = { Text("Dept (Optional)") },
-                        singleLine = true
+                        singleLine = true,
+                        isError = isDeptError,
+                        supportingText = {
+                            if (isDeptError) {
+                                Text(
+                                    (deptValidation as InputValidator.ValidationResult.Invalid).reason,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
+                        }
                     )
                 }
             }
         },
         confirmButton = {
+            val isFormValid = fromYear.isNotBlank() &&
+                    toYear.isNotBlank() &&
+                    InputValidator.validateYear(fromYear) is InputValidator.ValidationResult.Valid &&
+                    InputValidator.validateYear(toYear) is InputValidator.ValidationResult.Valid &&
+                    (dept.isBlank() || InputValidator.validateDept(dept) is InputValidator.ValidationResult.Valid)
+
             Button(
                 onClick = {
                     onConfirm(fromYear.toIntOrNull() ?: 0, toYear.toIntOrNull() ?: 0, dept.ifBlank { null })
                 },
-                enabled = fromYear.isNotBlank() && toYear.isNotBlank()
+                enabled = isFormValid
             ) {
                 Text("Promote")
             }

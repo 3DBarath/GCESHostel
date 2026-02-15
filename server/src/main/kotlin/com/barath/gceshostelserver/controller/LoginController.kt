@@ -9,7 +9,6 @@ import com.barath.gceshostelserver.repository.UserRepository
 import com.barath.gceshostelserver.service.FCMService
 import org.springframework.http.ResponseEntity
 import org.springframework.security.crypto.password.PasswordEncoder
-import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
@@ -75,25 +74,21 @@ class LoginController(
                             }
                         }
 
-                        // Create new session
                         val newSession = SessionEntity(
                             userId = userEntity.id,
                             deviceId = loginRequest.deviceId ?: "unknown",
-                            accessToken = "", // Will be set after token generation
+                            accessToken = "",
                             isActive = true
                         )
                         val savedSession = sessionRepository.save(newSession)
 
-                        // Update FCM token if provided
                         if (!loginRequest.fcmToken.isNullOrBlank()) {
                             userEntity.fcmToken = loginRequest.fcmToken
                         }
 
-                        // Update last login timestamp
                         userEntity.lastLogin = java.time.LocalDateTime.now()
                         repository.save(userEntity)
 
-                        // Generate JWT Token with sessionId
                         val token = jwtUtils.generateToken(
                             userId = userEntity.id,
                             role = userEntity.admin_level,
@@ -102,7 +97,6 @@ class LoginController(
                         if (savedSession.sessionId == null) {
                             throw IllegalStateException("SessionId must not be null after session creation")
                         }
-                        // Generate refresh token
                         val refreshToken = java.util.UUID.randomUUID().toString()
                         val refreshTokenEntity = com.barath.gceshostelserver.entity.RefreshTokenEntity(
                             token = refreshToken,
@@ -111,7 +105,6 @@ class LoginController(
                         )
                         refreshTokenRepository.save(refreshTokenEntity)
 
-                        // Update session with token
                         savedSession.accessToken = token
                         sessionRepository.save(savedSession)
 
@@ -134,7 +127,6 @@ class LoginController(
             }
         }
 
-        // Execute queued notifications outside the transaction
         notificationsToSend.forEach { it.run() }
 
         return response!!
