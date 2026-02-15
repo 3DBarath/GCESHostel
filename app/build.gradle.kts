@@ -6,6 +6,7 @@ plugins {
     alias(libs.plugins.ksp)
     kotlin("plugin.serialization") version "2.2.0"
     id("com.google.gms.google-services")
+    id("com.google.firebase.crashlytics")
 }
 
 android {
@@ -88,6 +89,8 @@ dependencies {
     implementation("androidx.graphics:graphics-shapes:1.1.0")
     implementation(platform("com.google.firebase:firebase-bom:34.8.0"))
     implementation("com.google.firebase:firebase-analytics")
+
+    implementation("com.google.firebase:firebase-crashlytics")
     implementation("com.google.firebase:firebase-messaging")
 
 

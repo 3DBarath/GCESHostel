@@ -49,8 +49,6 @@ class FCMService(
                     .setBody(body)
                     .build()
             )
-            // Optional: Add click_action or other data if needed for navigation
-            .putData("click_action", "FLUTTER_NOTIFICATION_CLICK")
             .build()
 
         try {
@@ -81,7 +79,7 @@ class FCMService(
             .putAllData(data)
             .setAndroidConfig(
                 AndroidConfig.builder()
-                    .setPriority(AndroidConfig.Priority.HIGH) // High priority ensures delivery in Doze mode
+                    .setPriority(AndroidConfig.Priority.HIGH)
                     .build()
             )
             .build()
@@ -135,11 +133,9 @@ class FCMService(
         if (!isFirebaseEnabled()) return
         if (tokens.isEmpty()) return
 
-        // Filter out empty/blank tokens before sending
         val validTokens = tokens.filter { it.isNotBlank() }
         if (validTokens.isEmpty()) return
 
-        // FCM Multicast allows max 500 tokens per batch
         val batches = validTokens.chunked(500)
 
         batches.forEach { batchTokens ->
@@ -165,7 +161,6 @@ class FCMService(
                 .build()
 
             try {
-                // sendEachForMulticast returns a BatchResponse containing results for every token
                 val batchResponse = FirebaseMessaging.getInstance().sendEachForMulticast(message)
                 handleBatchResponse(batchResponse, batchTokens)
             } catch (e: Exception) {
@@ -173,10 +168,6 @@ class FCMService(
             }
         }
     }
-
-    // ==========================================
-    // PRIVATE HELPER METHODS
-    // ==========================================
 
     private fun isFirebaseEnabled(): Boolean {
         if (firebaseApp == null) {
@@ -205,7 +196,6 @@ class FCMService(
                     )
                 }"
             )
-            // If we have userId, use it (faster), otherwise lookup by token
             if (userId != null) {
                 invalidateTokenByUserId(userId, token)
             } else {
@@ -224,7 +214,6 @@ class FCMService(
         if (response.failureCount > 0) {
             val invalidTokens = mutableListOf<String>()
 
-            // The response list order matches the token list order
             response.responses.forEachIndexed { index, sendResponse ->
                 if (!sendResponse.isSuccessful) {
                     val exception = sendResponse.exception

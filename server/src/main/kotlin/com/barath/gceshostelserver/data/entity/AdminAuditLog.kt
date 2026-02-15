@@ -11,13 +11,13 @@ class AdminAuditLog(
     val id: Long = 0,
 
     @Column(name = "actor_id")
-    val actorId: String, // Admin who performed the action
+    val actorId: String,
 
     @Column(name = "target_id")
-    val targetId: String, // Student being edited
+    val targetId: String,
 
     @Column(name = "action_type")
-    val actionType: String, // ROLE_CHANGE, ATTENDANCE_EDIT, WEEKLY_PLAN_EDIT
+    val actionType: String,
 
     @Column(name = "previous_value", columnDefinition = "TEXT")
     val previousValue: String? = null,
@@ -32,6 +32,6 @@ class AdminAuditLog(
     val ipAddress: String? = null,
 
     @Column(name = "acknowledged")
-    var acknowledged: Boolean = false // Student can clear this
+    var acknowledged: Boolean = false
 )
 

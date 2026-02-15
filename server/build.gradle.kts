@@ -23,7 +23,7 @@ dependencies {
     implementation(libs.spring.boot.starter.web)
     implementation(libs.flyway.core)
     implementation(libs.flyway.database.postgresql)
-    implementation(libs.spring.boot.devtools)
+    // implementation(libs.spring.boot.devtools)
     implementation(libs.spring.boot.starter.security)
     implementation(libs.kotlin.reflect)
     implementation(libs.jackson.module.kotlin)
