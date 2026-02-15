@@ -34,6 +34,7 @@ fun BulkDisableClassDialog(
     )
 
     AlertDialog(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         onDismissRequest = onDismiss,
         title = {
             Text("Bulk Class Management")

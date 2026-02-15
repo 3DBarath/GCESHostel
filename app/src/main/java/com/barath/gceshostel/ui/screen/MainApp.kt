@@ -2,7 +2,6 @@ package com.barath.gceshostel.ui.screen
 
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,11 +14,9 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Reviews
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -31,7 +28,6 @@ import com.barath.common.data.Staff
 import com.barath.common.data.Student
 import com.barath.common.data.User
 import com.barath.gceshostel.NavGraph
-import com.barath.gceshostel.R
 import com.barath.gceshostel.Screen
 import com.barath.gceshostel.ui.components.RateLimitIndicator
 import com.barath.gceshostel.ui.viewmodel.MainViewModel
@@ -50,15 +46,27 @@ fun MainApp(deepLinkDestination: String? = null) {
 //    val currentRoute = navController.currentDestination?.route
     val currentBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = currentBackStackEntry?.destination?.route
-    val showBottomBar = listOf(
-        Screen.Home.route,
-        Screen.Profile.route,
-        Screen.Analytics.route
-    )
+
+    val showBottomBar = remember {
+        listOf(
+            Screen.Home.route,
+            Screen.Profile.route,
+            Screen.Analytics.route
+        )
+    }
+
     val onBack: () -> Unit = remember(navController) {
         {
             navController.navigateUp()
         }
+    }
+
+    val onNavBottomBar: (String) -> Unit = remember(navController) {
+        { route -> navController.navigateSingleTopTo(route) }
+    }
+
+    val onShowToast: (String) -> Unit = remember(context) {
+        { message -> Toast.makeText(context, message, Toast.LENGTH_SHORT).show() }
     }
 
     // Check if user needs to complete profile
@@ -83,7 +91,8 @@ fun MainApp(deepLinkDestination: String? = null) {
                     isVisible = currentRoute in showBottomBar,
                     currentRoute = currentRoute ?: startDestination!!,
                     user = user,
-                    onNav = { navController.navigateSingleTopTo(it) })
+                    onNav = onNavBottomBar
+                )
             },
         ) { innerPadding ->
             RateLimitIndicator()
@@ -95,23 +104,15 @@ fun MainApp(deepLinkDestination: String? = null) {
                 NavGraph(
                     navController = navController,
                     startDestination = startDestination!!,
-                    onShowToast = {
-                        Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
-                    })
+                    onShowToast = onShowToast
+                )
             }
         }
     } else {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background), contentAlignment = Alignment.Center
-        ) {
-            Image(
-                painter = painterResource(R.drawable.ic_launcher_foreground),
-                contentDescription = "",
-                Modifier.fillMaxSize(0.45f)
-            )
-        }
+        // Keep background empty while system splash is active
+        Box(Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background))
     }
 }
 

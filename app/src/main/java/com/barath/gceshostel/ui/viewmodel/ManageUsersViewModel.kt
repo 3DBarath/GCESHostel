@@ -50,7 +50,8 @@ data class ManageUsersUiState(
     val countScope: String = "",
     val showDeleteFinalYearDialog: Boolean = false,
     val showBulkDisableClassDialog: Boolean = false,
-
+    val showPromoteDialog: Boolean = false,
+    val showCascadePromoteDialog: Boolean = false,
     val selectedStudent: com.barath.common.dto.StudentDetailsDTO? = null,
     val studentDetailsLoading: Boolean = false,
 
@@ -297,8 +298,8 @@ class ManageUsersViewModel @Inject constructor(
 
     // Role Update
     fun updateUserRole(userId: String, newRole: AdminLevel) {
-        launchDataOperation({ adminRepository.updateUserRole(userId, newRole) }) {
-            _uiState.value = _uiState.value.copy(successMessage = "Role updated successfully")
+        launchDataOperation({ adminRepository.updateUserRole(userId, newRole) }) { _ ->
+            _uiState.value = _uiState.value.copy(successMessage = "User role updated successfully.")
             reloadWithCurrentFilters()
         }
     }
@@ -398,8 +399,58 @@ class ManageUsersViewModel @Inject constructor(
     }
 
     fun toggleSortOrder() {
-        val newOrder = if (_uiState.value.sortOrder == SortOrder.ASCENDING) SortOrder.DESCENDING else SortOrder.ASCENDING
+        val newOrder =
+            if (_uiState.value.sortOrder == SortOrder.ASCENDING) SortOrder.DESCENDING else SortOrder.ASCENDING
         _uiState.value = _uiState.value.copy(sortOrder = newOrder)
+    }
+
+    fun promoteYear(fromYear: Int, toYear: Int, dept: String? = null) {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoading = true)
+            adminRepository.promoteStudents(fromYear, toYear, dept).fold(
+                onSuccess = {
+                    _uiState.value =
+                        _uiState.value.copy(isLoading = false, successMessage = it, showPromoteDialog = false)
+                    reloadWithCurrentFilters()
+                },
+                onFailure = {
+                    _uiState.value =
+                        _uiState.value.copy(isLoading = false, error = it.message, showPromoteDialog = false)
+                }
+            )
+        }
+    }
+
+    fun promoteCascade(dept: String? = null, confirmation: String) {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoading = true)
+            adminRepository.promoteCascade(dept, confirmation).fold(
+                onSuccess = { message ->
+                    _uiState.value = _uiState.value.copy(
+                        isLoading = false,
+                        successMessage = message,
+                        showCascadePromoteDialog = false
+                    )
+                    loadStudentCounts(dept)
+                    reloadWithCurrentFilters()
+                },
+                onFailure = { e: Throwable ->
+                    _uiState.value = _uiState.value.copy(
+                        isLoading = false,
+                        error = e.message ?: "Failed to cascade promote",
+                        showCascadePromoteDialog = false
+                    )
+                }
+            )
+        }
+    }
+
+    fun toggleCascadePromoteDialog(show: Boolean) {
+        _uiState.value = _uiState.value.copy(showCascadePromoteDialog = show)
+    }
+
+    fun showPromoteDialog(show: Boolean) {
+        _uiState.value = _uiState.value.copy(showPromoteDialog = show)
     }
 
     fun applyFilterSort(
@@ -426,10 +477,11 @@ class ManageUsersViewModel @Inject constructor(
         // It DOES NOT trigger a fetch.
         // We need to trigger `loadStudents` IF the API filters (dept/year) are significant enough?
         // Actually, our `loadStudents` uses those filters for API calls.
-        
+
         // If we want to support server-side filtering properly:
         loadStudents(dept, year)
-    }    
+    }
+
     fun toggleFilterExpanded() {
         _uiState.update { it.copy(isFilterExpanded = !it.isFilterExpanded) }
     }

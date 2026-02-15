@@ -471,7 +471,7 @@ fun RichStudentCard(
     else
         MaterialTheme.colorScheme.surfaceContainer
 
-    val statusColor = if (student.isEnabled) Color(0xFF4CAF50) else MaterialTheme.colorScheme.error
+    val statusColor = if (student.isEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
     val statusText = if (student.isEnabled) "Active" else "Disabled"
 
     Card(
@@ -599,8 +599,8 @@ fun RichStudentCard(
                     } else {
                         Badge(
                             text = "Active",
-                            color = Color(0xFFE8F5E9), // Soft Green
-                            textColor = Color(0xFF2E7D32)
+                            color = MaterialTheme.colorScheme.secondaryContainer, // Soft Green mapped to SecondaryContainer
+                            textColor = MaterialTheme.colorScheme.onSecondaryContainer
                         )
                     }
                 }

@@ -11,6 +11,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -25,7 +26,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.gceshostel.ui.screen.MainApp
 import com.barath.gceshostel.ui.theme.GCESHostelTheme
@@ -47,8 +47,11 @@ class MainActivity : ComponentActivity() {
         hasNotificationPermission = isGranted
     }
 
+    private val viewModel: MainViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
 
         NotificationHelper.createNotificationChannel(this)
         notifiationSubscribe()
@@ -56,7 +59,6 @@ class MainActivity : ComponentActivity() {
 
         enableEdgeToEdge()
         setContent {
-            val viewModel: MainViewModel = hiltViewModel()
             val user by viewModel.user.collectAsStateWithLifecycle()
             val isFemale = (user as? com.barath.common.data.Student)?.gender == com.barath.common.data.Gender.FEMALE
 

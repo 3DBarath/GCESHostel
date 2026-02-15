@@ -12,7 +12,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.barath.common.dto.ManagedStudentDTO
@@ -245,10 +244,10 @@ private fun StudentItemWithCheckbox(
                     Surface(
                         shape = RoundedCornerShape(4.dp),
                         color = when (student.adminLevel) {
-                            "HEAD" -> Color(0xFFFFD700).copy(alpha = 0.3f) // Gold
-                            "HEAD_DEPT" -> Color(0xFF2196F3).copy(alpha = 0.3f) // Blue
-                            "NORMAL" -> Color(0xFF009688).copy(alpha = 0.3f) // Teal
-                            else -> Color.Gray.copy(alpha = 0.3f)
+                            "HEAD" -> MaterialTheme.colorScheme.tertiaryContainer
+                            "HEAD_DEPT" -> MaterialTheme.colorScheme.primaryContainer
+                            "NORMAL" -> MaterialTheme.colorScheme.secondaryContainer
+                            else -> MaterialTheme.colorScheme.surfaceVariant
                         },
                         modifier = Modifier.padding(vertical = 2.dp)
                     ) {
@@ -257,10 +256,10 @@ private fun StudentItemWithCheckbox(
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = when (student.adminLevel) {
-                                "HEAD" -> Color(0xFFB8860B) // Dark gold
-                                "HEAD_DEPT" -> Color(0xFF1976D2) // Dark blue
-                                "NORMAL" -> Color(0xFF00796B) // Dark teal
-                                else -> Color.DarkGray
+                                "HEAD" -> MaterialTheme.colorScheme.onTertiaryContainer
+                                "HEAD_DEPT" -> MaterialTheme.colorScheme.onPrimaryContainer
+                                "NORMAL" -> MaterialTheme.colorScheme.onSecondaryContainer
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant
                             },
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )

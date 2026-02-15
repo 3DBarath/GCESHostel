@@ -42,6 +42,25 @@ import com.barath.gceshostel.ui.screen.LocalInnerPadding
 import kotlinx.coroutines.launch
 
 
+@Composable
+fun getRatingColor(rating: Double): Color {
+    return when {
+        rating >= 4.0 -> MaterialTheme.colorScheme.secondary
+        rating < 3.0 -> MaterialTheme.colorScheme.error
+        else -> MaterialTheme.colorScheme.tertiary
+    }
+}
+
+@Composable
+fun getRatingContainerColor(rating: Double): Color {
+    return when {
+        rating >= 4.0 -> MaterialTheme.colorScheme.secondaryContainer
+        rating < 3.0 -> MaterialTheme.colorScheme.errorContainer
+        else -> MaterialTheme.colorScheme.tertiaryContainer
+    }
+}
+
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReviewAnalyticsRoute(
@@ -236,7 +255,7 @@ fun WeeklyPlanView(uiState: AnalyticsUiState) {
         return
     }
 
-    val days = listOf("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY")
+    val days = remember { listOf("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY") }
     val dayPagerState = rememberPagerState(pageCount = { days.size })
     val scope = rememberCoroutineScope()
 
@@ -247,10 +266,13 @@ fun WeeklyPlanView(uiState: AnalyticsUiState) {
             containerColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.primary,
             indicator = { tabPositions ->
-                TabRowDefaults.Indicator(
-                    Modifier.tabIndicatorOffset(tabPositions[dayPagerState.currentPage]),
-                    color = MaterialTheme.colorScheme.primary
-                )
+                if (dayPagerState.currentPage < tabPositions.size) {
+                    TabRowDefaults.SecondaryIndicator(
+                        Modifier.tabIndicatorOffset(tabPositions[dayPagerState.currentPage]),
+                        height = 3.dp,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
             }
         ) {
             days.forEachIndexed { index, title ->
@@ -264,7 +286,8 @@ fun WeeklyPlanView(uiState: AnalyticsUiState) {
 
         HorizontalPager(state = dayPagerState) { page ->
             val day = days[page]
-            val dailyItems = uiState.analytics.filter { it.day == day }
+            // Optimized: Direct map lookup instead of filtering list
+            val dailyItems = uiState.groupedAnalytics[day] ?: emptyList()
 
             if (dailyItems.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -499,9 +522,10 @@ fun PerformanceDashboard(
                         .height(200.dp), contentAlignment = Alignment.Center
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("No data available for this range", style = MaterialTheme.typography.bodyLarge)
                         if (uiState.error != null) {
-                            Text("Error: ${uiState.error}", color = MaterialTheme.colorScheme.error)
+                            Text(uiState.error, color = MaterialTheme.colorScheme.error)
+                        } else {
+                            Text("No data available for this range", style = MaterialTheme.typography.bodyLarge)
                         }
                     }
                 }
@@ -547,11 +571,8 @@ fun HighlightCard(item: FoodAnalyticsDTO, title: String, color: Color, modifier:
 
 @Composable
 fun AnalyticsCard(item: FoodAnalyticsDTO) {
-    val (ratingColor, containerColor) = when {
-        item.averageRating >= 4.0 -> MaterialTheme.colorScheme.secondary to MaterialTheme.colorScheme.secondaryContainer
-        item.averageRating < 3.0 -> MaterialTheme.colorScheme.error to MaterialTheme.colorScheme.errorContainer
-        else -> MaterialTheme.colorScheme.tertiary to MaterialTheme.colorScheme.tertiaryContainer
-    }
+    val ratingColor = getRatingColor(item.averageRating)
+    val containerColor = getRatingContainerColor(item.averageRating)
 
     ExpressiveCard(
         onClick = {},
@@ -712,7 +733,7 @@ fun GlobalStatsCard(stats: com.barath.common.dto.RangeSummaryDTO) {
 fun ItemPerformanceCard(item: com.barath.common.dto.ItemPerformanceDTO, isPositive: Boolean) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = if (isPositive) Color(0xFFE8F5E9) else Color(0xFFFFEBEE))
+        colors = CardDefaults.cardColors(containerColor = if (isPositive) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.errorContainer)
     ) {
         Row(
             Modifier
@@ -724,7 +745,7 @@ fun ItemPerformanceCard(item: com.barath.common.dto.ItemPerformanceDTO, isPositi
                     item.itemName,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = Color.Black
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
                     "${item.mealType} • ${item.totalVotes} votes",
@@ -737,7 +758,7 @@ fun ItemPerformanceCard(item: com.barath.common.dto.ItemPerformanceDTO, isPositi
                     String.format("%.1f", item.avgRating),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
-                    color = if (isPositive) Color(0xFF2E7D32) else Color(0xFFC62828)
+                    color = if (isPositive) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error
                 )
                 Text(item.trend.name, style = MaterialTheme.typography.labelSmall, color = Color.Gray)
             }
@@ -827,7 +848,7 @@ fun MetricStat(label: String, value: String) {
 
 @Composable
 fun AlertSection(worstItems: List<com.barath.common.dto.ItemPerformanceDTO>) {
-    val criticalItems = worstItems.filter { it.avgRating < 2.8 }
+    val criticalItems = worstItems.filter { it.avgRating < 3.0 }
 
     if (criticalItems.isNotEmpty()) {
         ExpressiveCard(
@@ -918,7 +939,7 @@ fun QuickStatsRow(
             QuickStatCard(
                 title = "BEST",
                 item = best,
-                color = MaterialTheme.colorScheme.secondary,
+                color = getRatingColor(best.avgRating),
                 modifier = Modifier.weight(1f)
             )
         }
@@ -926,7 +947,7 @@ fun QuickStatsRow(
             QuickStatCard(
                 title = "WORST",
                 item = worst,
-                color = MaterialTheme.colorScheme.error,
+                color = getRatingColor(worst.avgRating),
                 modifier = Modifier.weight(1f)
             )
         }
@@ -974,6 +995,10 @@ fun TrendGraphSection(dailyTrend: List<com.barath.common.dto.DailyRating>) {
                     Text("No trend data available", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
                 }
             } else {
+                val secondaryColor = MaterialTheme.colorScheme.secondary
+                val errorColor = MaterialTheme.colorScheme.error
+                val tertiaryColor = MaterialTheme.colorScheme.tertiary
+
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val points = dailyTrend.map { it.avgRating.toFloat() }
                     val max = 5f
@@ -989,9 +1014,7 @@ fun TrendGraphSection(dailyTrend: List<com.barath.common.dto.DailyRating>) {
                         if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
 
                         drawCircle(
-                            color = if (rating >= 3.5) Color(0xFF2E7D32) else if (rating < 2.5) Color(0xFFC62828) else Color(
-                                0xFFF9A825
-                            ),
+                            color = if (rating >= 4.0) secondaryColor else if (rating < 3.0) errorColor else tertiaryColor,
                             radius = 4.dp.toPx(),
                             center = androidx.compose.ui.geometry.Offset(x, y)
                         )
@@ -1031,11 +1054,7 @@ fun ItemPerformanceRow(item: com.barath.common.dto.ItemPerformanceDTO) {
                 String.format("%.1f", item.avgRating),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
-                color = when {
-                    item.avgRating >= 4.0 -> MaterialTheme.colorScheme.secondary
-                    item.avgRating < 3.0 -> MaterialTheme.colorScheme.error
-                    else -> MaterialTheme.colorScheme.tertiary
-                }
+                color = getRatingColor(item.avgRating)
             )
             Icon(
                 imageVector = when (item.trend) {

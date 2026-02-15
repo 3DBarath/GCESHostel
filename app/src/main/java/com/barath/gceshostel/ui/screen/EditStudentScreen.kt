@@ -484,6 +484,7 @@ fun DisableUserDialog(
     }
 
     AlertDialog(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         onDismissRequest = onDismiss,
         title = { Text(if (isEnabled) "Disable User" else "Enable User") },
         text = {

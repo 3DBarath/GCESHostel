@@ -1,13 +1,17 @@
 package com.barath.gceshostel
 
-import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.rounded.GroupAdd
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -145,10 +149,13 @@ fun NavGraph(
     onShowToast: (String) -> Unit
 ) {
     val multiScreen = "Multi Screen"
-    val enterTransition: EnterTransition = fadeIn(animationSpec = tween(300)) +
-            slideInHorizontally(animationSpec = tween(300)) { it / 4 }
-    val exitTransition: ExitTransition = fadeOut(animationSpec = tween(300)) +
-            slideOutHorizontally(animationSpec = tween(300)) { -it / 4 }
+
+    val enterTransition = remember {
+        fadeIn(animationSpec = tween(300)) + slideInHorizontally(animationSpec = tween(300)) { it / 4 }
+    }
+    val exitTransition = remember {
+        fadeOut(animationSpec = tween(300)) + slideOutHorizontally(animationSpec = tween(300)) { -it / 4 }
+    }
 
     NavHost(
         navController = navController,

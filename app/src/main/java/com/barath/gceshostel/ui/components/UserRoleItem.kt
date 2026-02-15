@@ -9,7 +9,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.barath.common.data.AdminLevel
@@ -30,10 +29,10 @@ fun UserRoleItem(
 
     // Color Coding
     val chipColor = when (currentRole) {
-        AdminLevel.HEAD -> Color(0xFFFFD700) // Gold
-        AdminLevel.HEAD_DEPT -> Color(0xFF2196F3) // Blue
-        AdminLevel.NORMAL -> Color(0xFF009688) // Teal
-        AdminLevel.NONE -> Color.Gray
+        AdminLevel.HEAD -> MaterialTheme.colorScheme.tertiary // Gold-ish
+        AdminLevel.HEAD_DEPT -> MaterialTheme.colorScheme.primary // Blue-ish
+        AdminLevel.NORMAL -> MaterialTheme.colorScheme.secondary // Teal-ish
+        AdminLevel.NONE -> MaterialTheme.colorScheme.surfaceVariant
     }
 
     val isHead = currentRole == AdminLevel.HEAD
@@ -118,10 +117,10 @@ fun UserRoleItem(
                                         text = role.name,
                                         fontWeight = if (role == AdminLevel.HEAD) FontWeight.Bold else FontWeight.Normal,
                                         color = when (role) {
-                                            AdminLevel.HEAD -> Color(0xFFFFD700) // Gold (darker for text?)
-                                            AdminLevel.HEAD_DEPT -> Color(0xFF2196F3)
-                                            AdminLevel.NORMAL -> Color(0xFF009688)
-                                            AdminLevel.NONE -> Color.Gray
+                                            AdminLevel.HEAD -> MaterialTheme.colorScheme.tertiary
+                                            AdminLevel.HEAD_DEPT -> MaterialTheme.colorScheme.primary
+                                            AdminLevel.NORMAL -> MaterialTheme.colorScheme.secondary
+                                            AdminLevel.NONE -> MaterialTheme.colorScheme.onSurface
                                         }
                                     )
                                 },

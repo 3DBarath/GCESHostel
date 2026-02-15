@@ -15,7 +15,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -211,6 +210,7 @@ fun ViewStudentsScreen(
 
     showDeleteDialog?.let { regno ->
         AlertDialog(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { showDeleteDialog = null },
             title = { Text("Remove Student") },
             text = { Text("Are you sure you want to remove student $regno? They will be logged out immediately.") },
@@ -319,10 +319,10 @@ private fun StudentItem(
                             Surface(
                                 shape = RoundedCornerShape(4.dp),
                                 color = when (student.adminLevel) {
-                                    "HEAD" -> Color(0xFFFFD700).copy(alpha = 0.3f)
-                                    "HEAD_DEPT" -> Color(0xFF2196F3).copy(alpha = 0.3f)
-                                    "NORMAL" -> Color(0xFF009688).copy(alpha = 0.3f)
-                                    else -> Color.Gray.copy(alpha = 0.3f)
+                                    "HEAD" -> MaterialTheme.colorScheme.tertiaryContainer
+                                    "HEAD_DEPT" -> MaterialTheme.colorScheme.primaryContainer
+                                    "NORMAL" -> MaterialTheme.colorScheme.secondaryContainer
+                                    else -> MaterialTheme.colorScheme.surfaceVariant
                                 }
                             ) {
                                 Text(
@@ -330,10 +330,10 @@ private fun StudentItem(
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = when (student.adminLevel) {
-                                        "HEAD" -> Color(0xFFB8860B)
-                                        "HEAD_DEPT" -> Color(0xFF1976D2)
-                                        "NORMAL" -> Color(0xFF00796B)
-                                        else -> Color.DarkGray
+                                        "HEAD" -> MaterialTheme.colorScheme.onTertiaryContainer
+                                        "HEAD_DEPT" -> MaterialTheme.colorScheme.onPrimaryContainer
+                                        "NORMAL" -> MaterialTheme.colorScheme.onSecondaryContainer
+                                        else -> MaterialTheme.colorScheme.onSurfaceVariant
                                     },
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                 )

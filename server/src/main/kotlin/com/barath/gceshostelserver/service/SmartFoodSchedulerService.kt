@@ -32,35 +32,31 @@ class SmartFoodSchedulerService(
      * So Mon 00:00 -> Update Next Day to TUESDAY's plan.
      */
     @Scheduled(cron = "0 0 0 * * *", zone = "Asia/Kolkata")
+    @Transactional
     fun resetDailyStatus() {
         try {
-            resetDailyStatusInternal()
+            val today = LocalDate.now().dayOfWeek
+            val targetDay = today.plus(1)
+
+            logger.info("Running Midnight Reset. Today is $today. Applying plan for $targetDay.")
+
+            when (targetDay) {
+                DayOfWeek.MONDAY -> studentDailyStatusRepository.resetToMonday()
+                DayOfWeek.TUESDAY -> studentDailyStatusRepository.resetToTuesday()
+                DayOfWeek.WEDNESDAY -> studentDailyStatusRepository.resetToWednesday()
+                DayOfWeek.THURSDAY -> studentDailyStatusRepository.resetToThursday()
+                DayOfWeek.FRIDAY -> studentDailyStatusRepository.resetToFriday()
+                DayOfWeek.SATURDAY -> studentDailyStatusRepository.resetToSaturday()
+                DayOfWeek.SUNDAY -> studentDailyStatusRepository.resetToSunday()
+            }
+
+            studentDailyStatusRepository.resetIsVerified()
             logger.info("Midnight reset completed successfully")
         } catch (e: Exception) {
             logger.error("CRITICAL: Midnight reset failed!", e)
             alertAdmins("Daily Reset Failed", "Midnight reset job failed. Manual intervention required.")
             throw e
         }
-    }
-
-    @Transactional
-    private fun resetDailyStatusInternal() {
-        val today = LocalDate.now().dayOfWeek
-        val targetDay = today.plus(1)
-
-        logger.info("Running Midnight Reset. Today is $today. Applying plan for $targetDay.")
-
-        when (targetDay) {
-            DayOfWeek.MONDAY -> studentDailyStatusRepository.resetToMonday()
-            DayOfWeek.TUESDAY -> studentDailyStatusRepository.resetToTuesday()
-            DayOfWeek.WEDNESDAY -> studentDailyStatusRepository.resetToWednesday()
-            DayOfWeek.THURSDAY -> studentDailyStatusRepository.resetToThursday()
-            DayOfWeek.FRIDAY -> studentDailyStatusRepository.resetToFriday()
-            DayOfWeek.SATURDAY -> studentDailyStatusRepository.resetToSaturday()
-            DayOfWeek.SUNDAY -> studentDailyStatusRepository.resetToSunday()
-        }
-
-        studentDailyStatusRepository.resetIsVerified()
     }
 
     /**
@@ -206,7 +202,7 @@ class SmartFoodSchedulerService(
                     tokens = tokens,
                     title = "Dinner Reminder",
                     body = "Verify your food status for tomorrow ($dayOfWeek).",
-                    data = mapOf("screen" to "dailycount")
+                    data = mapOf("screen" to "myStatus")
                 )
                 logger.info("Evening reminder sent to ${tokens.size} students")
             } catch (e: Exception) {
@@ -224,7 +220,6 @@ class SmartFoodSchedulerService(
     @Scheduled(cron = "0 0 10 * * *", zone = "Asia/Kolkata")
     fun sendReminderToUnverified() {
         val tokens = studentRepository.findUnverifiedPresentTokens()
-            .filterNotNull()
             .filter { it.isNotBlank() }
 
         if (tokens.isNotEmpty()) {
@@ -233,7 +228,7 @@ class SmartFoodSchedulerService(
                     tokens = tokens,
                     title = "Action Required",
                     body = "You haven't verified your food status for tomorrow. Please confirm now.",
-                    data = mapOf("screen" to "dailycount")
+                    data = mapOf("screen" to "myStatus")
                 )
                 logger.info("Unverified reminder sent to ${tokens.size} students")
             } catch (e: Exception) {
@@ -245,7 +240,6 @@ class SmartFoodSchedulerService(
     private fun alertAdmins(title: String, body: String) {
         try {
             val adminTokens = studentRepository.findAllAdminTokens()
-                .filterNotNull()
                 .filter { it.isNotBlank() }
 
             if (adminTokens.isNotEmpty()) {

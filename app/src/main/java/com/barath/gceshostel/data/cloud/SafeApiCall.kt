@@ -45,11 +45,11 @@ suspend fun <T> safeApiCall(apiCall: suspend () -> T): Result<T> {
         }
     } catch (e: IOException) {
         // Network errors (no internet, timeout, etc.)
-        Result.failure(Exception("Network error. Please check your internet connection."))
+        Result.failure(Exception("Please check your internet connection."))
     } catch (e: Exception) {
         // Rethrow CancellationException to support coroutine cancellation
         if (e is kotlinx.coroutines.CancellationException) throw e
-        
+
         // Generic unknown errors - but preserve message if it exists (for logic errors like "Incorrect Password")
         val message = e.message ?: "An unexpected error occurred. Please try again."
         Result.failure(Exception(message))
@@ -81,7 +81,7 @@ suspend fun <T> safeApiRequest(apiCall: suspend () -> ApiResponse<T>): Result<T>
     } catch (e: HttpException) {
         Result.failure(Exception(parseErrorBody(e)))
     } catch (e: IOException) {
-        Result.failure(Exception("Network error. Please check your internet connection."))
+        Result.failure(Exception("Please check your internet connection."))
     } catch (e: Exception) {
         // Rethrow CancellationException
         if (e is kotlinx.coroutines.CancellationException) throw e
@@ -102,7 +102,7 @@ suspend fun safeApiMessage(apiCall: suspend () -> ApiResponse<String>): Result<S
     } catch (e: HttpException) {
         Result.failure(Exception(parseErrorBody(e)))
     } catch (e: IOException) {
-        Result.failure(Exception("Network error. Please check your internet connection."))
+        Result.failure(Exception("Please check your internet connection."))
     } catch (e: Exception) {
         // Rethrow CancellationException
         if (e is kotlinx.coroutines.CancellationException) throw e

@@ -73,8 +73,7 @@ class AdminService(
             dept = targetDept,
             year = targetYear,
             gender = targetGender
-        )
-
+        ).filter { it.id != headId }
         val classInfo = when {
             head.admin_level == "HEAD" && scope != "class" -> {
                 val d = targetDept ?: "All Depts"
@@ -391,28 +390,22 @@ class AdminService(
             )
         }
 
-        // Find students to promote
-        // Logic: Promote NONE admins. 
-        val studentsToPromote = userRepository.findAllStudents()
-            .filter { student ->
-                student.year == fromYear &&
-                        student.gender == targetGender &&
-                        (head.admin_level == "HEAD" && dept == null || student.dept == targetDept)
-                // Admins are now promoted too - they keep their admin role, just change year
-            }
+        // Find students to promote (IDs only) for Audit Log
+        val studentsToPromoteIds = if (head.admin_level == "HEAD" && dept == null) {
+            studentRepository.findStudentIdsForPromotionGlobal(fromYear, targetGender)
+        } else {
+            studentRepository.findStudentIdsForPromotionByDept(fromYear, targetGender, targetDept)
+        }
 
-        if (studentsToPromote.isEmpty()) {
+        if (studentsToPromoteIds.isEmpty()) {
             return "No students found matching criteria (Year $fromYear${if (targetDept != null) ", $targetDept" else ""})"
         }
 
-        // Promote students
-        var promotedCount = 0
-        val promotedStudentIds = mutableListOf<String>()
-        studentsToPromote.forEach { student ->
-            student.year = toYear
-            userRepository.save(student)
-            promotedCount++
-            promotedStudentIds.add(student.id)
+        // Promote students (Bulk Update)
+        val promotedCount = if (head.admin_level == "HEAD" && dept == null) {
+            studentRepository.bulkPromoteStudentsGlobal(fromYear, toYear, targetGender)
+        } else {
+            studentRepository.bulkPromoteStudentsByDept(fromYear, toYear, targetGender, targetDept)
         }
 
         // Audit Log: Record bulk promotion
@@ -420,7 +413,7 @@ class AdminService(
             actorId = headId,
             targetId = "",  // Bulk operation, no single target
             actionType = "BULK_PROMOTE",
-            previousValue = "Year $fromYear: ${promotedStudentIds.joinToString(",")}",
+            previousValue = "Year $fromYear: ${studentsToPromoteIds.joinToString(",")}",
             newValue = "Year $toYear",
             ipAddress = null
         )

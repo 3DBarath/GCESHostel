@@ -28,6 +28,20 @@ object ExpressiveTokens {
         rounding = CornerRounding(radius = 0.2f)
     )
 
+    // A smooth, organic wavy shape (Soft Pentagon)
+    val ShapeOrganic = RoundedPolygon.star(
+        numVerticesPerRadius = 5,
+        innerRadius = 0.75f,
+        rounding = CornerRounding(radius = 1f) // Max rounding for blob effect
+    )
+
+    // A softer 5-point star
+    val ShapeStarSoft = RoundedPolygon.star(
+        numVerticesPerRadius = 5,
+        innerRadius = 0.4f,
+        rounding = CornerRounding(radius = 0.3f)
+    )
+
     // --- Spatial Motion (Springs) ---
     // For Enter/Exit transitions (Spatial)
     val SpringSpatial = spring<Float>(

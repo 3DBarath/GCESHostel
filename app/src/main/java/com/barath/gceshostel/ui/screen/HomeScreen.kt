@@ -139,7 +139,7 @@ fun HomeScreen(
                         drawPath(path = finalPath, color = primaryColor, style = Fill)
                     }
 
-                    // Actual Header Content
+                    // Actual Header Content (Text)
                     Column(
                         modifier = Modifier
                             .align(Alignment.BottomStart)

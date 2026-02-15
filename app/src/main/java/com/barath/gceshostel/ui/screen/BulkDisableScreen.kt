@@ -23,20 +23,18 @@ fun BulkDisableScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val scrollState = rememberScrollState()
 
-    var selectedTab by remember { mutableIntStateOf(0) } // 0: Class, 1: Year
+    var isAllDepartments by remember { mutableStateOf(false) }
 
-    // Form State
     var dept by remember { mutableStateOf("") }
     var year by remember { mutableStateOf("") }
-    var isEnabled by remember { mutableStateOf(false) } // false = Disable, true = Enable
+    var isEnabled by remember { mutableStateOf(false) }
     var disableOption by remember { mutableStateOf(DisableOption.UNTIL_CHANGED) }
     var customDateIso by remember { mutableStateOf<String?>(null) }
     var reason by remember { mutableStateOf("") }
 
-    // Date Picker State
     var showDatePicker by remember { mutableStateOf(false) }
     val datePickerState = rememberDatePickerState(
-        initialSelectedDateMillis = System.currentTimeMillis() + 86400000 // Default tomorrow
+        initialSelectedDateMillis = System.currentTimeMillis() + 86400000
     )
 
     // Handle Success/Error
@@ -75,21 +73,7 @@ fun BulkDisableScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            // Scope Selection
-            TabRow(selectedTabIndex = selectedTab) {
-                Tab(
-                    selected = selectedTab == 0,
-                    onClick = { selectedTab = 0 },
-                    text = { Text("By Class") }
-                )
-                Tab(
-                    selected = selectedTab == 1,
-                    onClick = { selectedTab = 1 },
-                    text = { Text("By Year") }
-                )
-            }
 
-            // Action Selection & Form
             Card(
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant
@@ -111,20 +95,36 @@ fun BulkDisableScreen(
                 }
             }
 
-            // Target Selection
             OutlinedTextField(
                 value = year,
                 onValueChange = { if (it.all { char -> char.isDigit() }) year = it },
-                label = { Text("Year (e.g. 1, 2, 3, 4)") },
+                label = { Text("Year") },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true
             )
 
-            if (selectedTab == 0) {
+            Row(
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp)
+            ) {
+                Checkbox(
+                    checked = isAllDepartments,
+                    onCheckedChange = { isAllDepartments = it }
+                )
+                Text(
+                    text = "All Departments",
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.padding(start = 8.dp)
+                )
+            }
+
+            if (!isAllDepartments) {
                 OutlinedTextField(
                     value = dept,
                     onValueChange = { dept = it },
-                    label = { Text("Department (e.g. CSE)") },
+                    label = { Text("Department") },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true
                 )
@@ -139,7 +139,7 @@ fun BulkDisableScreen(
                         onShowToast("Please enter a valid year")
                         return@Button
                     }
-                    if (selectedTab == 0 && dept.isBlank()) {
+                    if (!isAllDepartments && dept.isBlank()) {
                         onShowToast("Please enter a department")
                         return@Button
                     }
@@ -149,7 +149,7 @@ fun BulkDisableScreen(
                         return@Button
                     }
 
-                    if (selectedTab == 0) {
+                    if (!isAllDepartments) {
                         viewModel.disableClass(
                             dept = dept,
                             year = yearInt,
@@ -177,7 +177,7 @@ fun BulkDisableScreen(
                         color = MaterialTheme.colorScheme.onPrimary
                     )
                 } else {
-                    Text(if (selectedTab == 0) "Update Class Status" else "Update Year Status")
+                    Text(if (!isAllDepartments) "Update Class Status" else "Update Year Status")
                 }
             }
         }

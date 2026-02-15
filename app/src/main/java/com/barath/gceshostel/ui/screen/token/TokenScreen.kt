@@ -87,7 +87,7 @@ fun TokenScreen(
                         isAlways = isAlways,
                         isLoading = isMainLoading,
                         isBadgeLoading = isBadgeLoading,
-                        primaryColor = Color(0xFFFFD600),
+                        primaryColor = MaterialTheme.colorScheme.tertiary,
                         icon = Icons.Default.Fastfood,
                         onToggleTaken = { onDailyToggle(token.key, it) },
                         onToggleAlways = { onSubscriptionToggle(token.key, it) }

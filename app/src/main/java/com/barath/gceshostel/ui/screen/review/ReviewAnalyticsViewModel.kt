@@ -15,6 +15,7 @@ import javax.inject.Inject
 data class AnalyticsUiState(
     val isLoading: Boolean = false,
     val analytics: List<FoodAnalyticsDTO> = emptyList(),
+    val groupedAnalytics: Map<String, List<FoodAnalyticsDTO>> = emptyMap(), // Optimized access
     val error: String? = null,
     
     // Performance Analytics State
@@ -50,7 +51,14 @@ class ReviewAnalyticsViewModel @Inject constructor(
             _uiState.update { it.copy(isLoading = true, error = null) }
             repository.getAnalytics()
                 .onSuccess { data ->
-                    _uiState.update { it.copy(isLoading = false, analytics = data) }
+                    val grouped = data.groupBy { it.day }
+                    _uiState.update { 
+                        it.copy(
+                            isLoading = false, 
+                            analytics = data,
+                            groupedAnalytics = grouped
+                        ) 
+                    }
                 }
                 .onFailure { e ->
                     _uiState.update { it.copy(isLoading = false, error = e.message) }

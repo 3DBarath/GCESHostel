@@ -161,4 +161,19 @@ interface StudentRepository : JpaRepository<StudentEntity, String> {
     @Query("SELECT s FROM StudentEntity s WHERE s.id = :id AND s.gender = :gender")
     fun findByIdAndGender(id: String, gender: String): StudentEntity?
 
+    // Bulk Promotion Support
+    @Query("SELECT s.id FROM StudentEntity s WHERE s.year = :year AND s.gender = :gender")
+    fun findStudentIdsForPromotionGlobal(year: Int, gender: String): List<String>
+
+    @Query("SELECT s.id FROM StudentEntity s WHERE s.year = :year AND s.gender = :gender AND s.dept = :dept")
+    fun findStudentIdsForPromotionByDept(year: Int, gender: String, dept: String): List<String>
+
+    @org.springframework.data.jpa.repository.Modifying
+    @Query("UPDATE StudentEntity s SET s.year = :toYear WHERE s.year = :fromYear AND s.gender = :gender")
+    fun bulkPromoteStudentsGlobal(fromYear: Int, toYear: Int, gender: String): Int
+
+    @org.springframework.data.jpa.repository.Modifying
+    @Query("UPDATE StudentEntity s SET s.year = :toYear WHERE s.year = :fromYear AND s.gender = :gender AND s.dept = :dept")
+    fun bulkPromoteStudentsByDept(fromYear: Int, toYear: Int, gender: String, dept: String): Int
+
 }

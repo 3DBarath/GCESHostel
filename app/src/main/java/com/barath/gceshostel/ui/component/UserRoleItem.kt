@@ -92,6 +92,7 @@ fun UserRoleItem(
 
     if (showConfirmDialog != null) {
         AlertDialog(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { showConfirmDialog = null },
             title = { Text("Confirm Role Change") },
             text = { Text("Are you sure you want to change ${userName}'s role to ${showConfirmDialog?.name}? This ensures administrative access.") },
