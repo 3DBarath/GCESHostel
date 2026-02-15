@@ -398,9 +398,38 @@ class ManageUsersViewModel @Inject constructor(
     }
 
     fun toggleSortOrder() {
-        _uiState.update { it.copy(sortOrder = if (it.sortOrder == SortOrder.ASCENDING) SortOrder.DESCENDING else SortOrder.ASCENDING) }
+        val newOrder = if (_uiState.value.sortOrder == SortOrder.ASCENDING) SortOrder.DESCENDING else SortOrder.ASCENDING
+        _uiState.value = _uiState.value.copy(sortOrder = newOrder)
     }
 
+    fun applyFilterSort(
+        sortBy: SortBy,
+        sortOrder: SortOrder,
+        dept: String?,
+        year: Int?,
+        status: String?,
+        attendance: Boolean?
+    ) {
+        _uiState.value = _uiState.value.copy(
+            sortBy = sortBy,
+            sortOrder = sortOrder,
+            filterDept = dept,
+            filterYear = year,
+            filterStatus = status,
+            filterAttendance = attendance
+        )
+        // Reload if filters (dept/year) changed that require API call context
+        // Or if we just rely on the 'combine' flow observing these state changes.
+        // Since we updated 'filterDept' and 'filterYear' in state, the 'loadStudents' might not trigger automatically
+        // IF we only rely on the combine flow for LOCAL filtering.
+        // BUT 'combine' observes _uiState.filterDept/Year.
+        // It DOES NOT trigger a fetch.
+        // We need to trigger `loadStudents` IF the API filters (dept/year) are significant enough?
+        // Actually, our `loadStudents` uses those filters for API calls.
+        
+        // If we want to support server-side filtering properly:
+        loadStudents(dept, year)
+    }    
     fun toggleFilterExpanded() {
         _uiState.update { it.copy(isFilterExpanded = !it.isFilterExpanded) }
     }

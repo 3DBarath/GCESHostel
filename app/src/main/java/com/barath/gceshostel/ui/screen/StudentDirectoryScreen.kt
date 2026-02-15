@@ -8,7 +8,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
@@ -20,14 +19,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.dto.ManagedStudentDTO
 import com.barath.gceshostel.ui.components.ExpressiveScaffold
-import com.barath.gceshostel.ui.util.InputValidator
 import com.barath.gceshostel.ui.viewmodel.*
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -178,17 +175,20 @@ fun StudentDirectoryScreen(
     ) {
         FilterSortSection(
             uiState = uiState,
-            onSortChange = viewModel::setSort,
-            onOrderToggle = viewModel::toggleSortOrder,
-            onFilterChange = { dept, year -> viewModel.loadStudents(filterDept = dept, filterYear = year) },
-            onStatusChange = viewModel::setFilterStatus,
-            onAttendanceChange = viewModel::setFilterAttendance,
-            onClear = {
-                viewModel.loadStudents(null, null)
-                viewModel.setFilterStatus(null)
-                viewModel.setFilterAttendance(null)
-            },
-            isHead = isHead
+            onClose = viewModel::toggleFilterExpanded,
+            onApply = { sortBy, sortOrder, dept, year, status, attendance ->
+                viewModel.setSort(sortBy) // simplified as we don't have setSort(sortBy, order) yet, but setSort logic might toggle order.
+                // Actually we need a way to set both.
+                // Modify ViewModel to accept explicit SortOrder or just call existing methods if they support it.
+                // Wait, we can't set exact sort order with current `setSort` if it toggles.
+                // But we CAN set filters.
+
+                // We should add a generic "applyFiltersAndSort" to ViewModel, or just call setters.
+                // For now, let's call setters sequentially (not ideal but works if mostly local state).
+                // Actually, best to add `applyFilterSort` to ViewModel.
+                viewModel.applyFilterSort(sortBy, sortOrder, dept, year, status, attendance)
+                viewModel.toggleFilterExpanded()
+            }
         )
     }
 
@@ -811,7 +811,7 @@ fun ScopeOption(text: String, isSelected: Boolean, onClick: () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ContextualTopBar(
-    count: Int, // Added back explicitly if it was missing or inferred
+    count: Int,
     onClear: () -> Unit,
     onSelectAll: () -> Unit
 ) {
@@ -888,173 +888,187 @@ private fun EmptyState(message: String, icon: ImageVector) {
 @Composable
 fun FilterSortSection(
     uiState: ManageUsersUiState,
-    onSortChange: (SortBy) -> Unit,
-    onOrderToggle: () -> Unit,
-    onFilterChange: (String?, Int?) -> Unit,
-    onStatusChange: (String?) -> Unit,
-    onAttendanceChange: (Boolean?) -> Unit,
-    onClear: () -> Unit,
-    isHead: Boolean
+    onApply: (SortBy, SortOrder, String?, Int?, String?, Boolean?) -> Unit,
+    onClose: () -> Unit
 ) {
-    var dept by remember { mutableStateOf(uiState.filterDept ?: "") }
-    var year by remember { mutableStateOf(uiState.filterYear?.toString() ?: "") }
-    var expandedSort by remember { mutableStateOf(false) }
+    // Local state for deferred application
+    var sortBy by remember(uiState.sortBy) { mutableStateOf(uiState.sortBy) }
+    var sortOrder by remember(uiState.sortOrder) { mutableStateOf(uiState.sortOrder) }
+    var filterDept by remember(uiState.filterDept) { mutableStateOf(uiState.filterDept) }
+    var filterYear by remember(uiState.filterYear) { mutableStateOf(uiState.filterYear) }
+    var filterStatus by remember(uiState.filterStatus) { mutableStateOf(uiState.filterStatus) }
+    var filterAttendance by remember(uiState.filterAttendance) { mutableStateOf(uiState.filterAttendance) }
 
-    val deptValidation = InputValidator.validateDept(dept)
-    val yearValidation = InputValidator.validateYear(year)
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-            .padding(16.dp)
-            .padding(top = LocalInnerPadding.current.calculateTopPadding())
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shadowElevation = 8.dp,
+        // shape = RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp) // Optional styling
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp)
+                .navigationBarsPadding(),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text("Sort by:", style = MaterialTheme.typography.titleSmall)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                ExposedDropdownMenuBox(
-                    expanded = expandedSort,
-                    onExpandedChange = { expandedSort = !expandedSort }
+            // Header with Close Button
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Filter & Sort", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                IconButton(onClick = onClose) {
+                    Icon(Icons.Default.Close, "Close")
+                }
+            }
+
+            HorizontalDivider()
+
+            // 1. Sorting Options
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    OutlinedTextField(
-                        value = uiState.sortBy.name,
-                        onValueChange = {},
-                        readOnly = true,
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedSort) },
-                        modifier = Modifier.menuAnchor()
-                    )
-                    ExposedDropdownMenu(
-                        expanded = expandedSort,
-                        onDismissRequest = { expandedSort = false }
-                    ) {
-                        SortBy.entries.forEach { sortOption ->
-                            DropdownMenuItem(
-                                text = { Text(sortOption.name) },
-                                onClick = {
-                                    onSortChange(sortOption)
-                                    expandedSort = false
+                    Text("Sort By", style = MaterialTheme.typography.labelLarge)
+                    IconButton(onClick = {
+                        sortOrder = if (sortOrder == com.barath.gceshostel.ui.viewmodel.SortOrder.ASCENDING)
+                            com.barath.gceshostel.ui.viewmodel.SortOrder.DESCENDING
+                        else
+                            com.barath.gceshostel.ui.viewmodel.SortOrder.ASCENDING
+                    }) {
+                        Icon(
+                            imageVector = if (sortOrder == com.barath.gceshostel.ui.viewmodel.SortOrder.ASCENDING) Icons.Default.ArrowUpward else Icons.Default.ArrowDownward,
+                            contentDescription = "Toggle Order"
+                        )
+                    }
+                }
+
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    com.barath.gceshostel.ui.viewmodel.SortBy.entries.forEach { item ->
+                        FilterChip(
+                            selected = sortBy == item,
+                            onClick = { sortBy = item },
+                            label = { Text(item.name.lowercase().replaceFirstChar { it.uppercase() }) },
+                            leadingIcon = if (sortBy == item) {
+                                { Icon(Icons.Default.Check, null) }
+                            } else null
+                        )
+                    }
+                }
+            }
+
+            HorizontalDivider()
+
+            // 2. Filters
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Filters", style = MaterialTheme.typography.labelLarge)
+
+                // Dept & Year Row
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                    // Department Text Field
+
+                    // Department Input
+                    Box(modifier = Modifier.weight(1f)) {
+                         val deptValidation = remember(filterDept) {
+                            if (filterDept.isNullOrBlank()) com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Valid
+                            else com.barath.gceshostel.ui.util.InputValidator.validateDept(filterDept!!)
+                        }
+                        OutlinedTextField(
+                            value = filterDept ?: "",
+                            onValueChange = { filterDept = it.ifBlank { null }?.uppercase() },
+                            label = { Text("Department") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            isError = deptValidation is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid,
+                            supportingText = {
+                                if (deptValidation is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid) {
+                                    Text(deptValidation.reason)
                                 }
+                            }
+                        )
+                    }
+
+                    // Year Dropdown
+                    var yearExpanded by remember { mutableStateOf(false) }
+                    val years = listOf(1, 2, 3, 4)
+                    Box(modifier = Modifier.weight(1f)) {
+                        OutlinedButton(
+                            onClick = { yearExpanded = true },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(if (filterYear != null) "$filterYear Year" else "Year")
+                            Spacer(Modifier.weight(1f))
+                            Icon(Icons.Default.ArrowDropDown, null)
+                        }
+                        DropdownMenu(expanded = yearExpanded, onDismissRequest = { yearExpanded = false }) {
+                            DropdownMenuItem(
+                                text = { Text("All") },
+                                onClick = { filterYear = null; yearExpanded = false }
                             )
+                            years.forEach { year ->
+                                DropdownMenuItem(
+                                    text = { Text("$year Year") },
+                                    onClick = { filterYear = year; yearExpanded = false }
+                                )
+                            }
                         }
                     }
                 }
-                IconButton(onClick = onOrderToggle) {
-                    Icon(
-                        if (uiState.sortOrder == SortOrder.ASCENDING) Icons.Default.ArrowUpward else Icons.Default.ArrowDownward,
-                        contentDescription = "Toggle order"
+
+                // Status Chips
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = filterStatus == "ACTIVE",
+                        onClick = { filterStatus = if (filterStatus == "ACTIVE") null else "ACTIVE" },
+                        label = { Text("Active") }
+                    )
+                    FilterChip(
+                        selected = filterStatus == "DISABLED",
+                        onClick = { filterStatus = if (filterStatus == "DISABLED") null else "DISABLED" },
+                        label = { Text("Disabled") },
+                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.errorContainer)
+                    )
+                    FilterChip(
+                        selected = filterAttendance == true,
+                        onClick = { filterAttendance = if (filterAttendance == true) null else true },
+                        label = { Text("Present") }
+                    )
+                    FilterChip(
+                        selected = filterAttendance == false,
+                        onClick = { filterAttendance = if (filterAttendance == false) null else false },
+                        label = { Text("Absent") }
                     )
                 }
             }
-        }
 
-        Spacer(Modifier.height(16.dp))
-
-        // Filter by Dept and Year
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(
-                value = dept,
-                onValueChange = { dept = it.uppercase() },
-                label = { Text("Department") },
-                isError = dept.isNotBlank() && deptValidation is InputValidator.ValidationResult.Invalid,
-                supportingText = {
-                    if (dept.isNotBlank() && deptValidation is InputValidator.ValidationResult.Invalid) {
-                        Text(deptValidation.reason, color = MaterialTheme.colorScheme.error)
-                    }
-                },
-                modifier = Modifier.weight(1f)
-            )
-            OutlinedTextField(
-                value = year,
-                onValueChange = { year = it.filter { char -> char.isDigit() } },
-                label = { Text("Year") },
-                isError = year.isNotBlank() && yearValidation is InputValidator.ValidationResult.Invalid,
-                supportingText = {
-                    if (year.isNotBlank() && yearValidation is InputValidator.ValidationResult.Invalid) {
-                        Text(yearValidation.reason, color = MaterialTheme.colorScheme.error)
-                    }
-                },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.weight(1f)
-            )
-        }
-
-        Spacer(Modifier.height(16.dp))
-
-        // Status Filter Chips
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            FilterChip(
-                selected = uiState.filterStatus == null,
-                onClick = { onStatusChange(null) },
-                label = { Text("All") }
-            )
-            FilterChip(
-                selected = uiState.filterStatus == "ACTIVE",
-                onClick = { onStatusChange("ACTIVE") },
-                label = { Text("Active") }
-            )
-            FilterChip(
-                selected = uiState.filterStatus == "DISABLED",
-                onClick = { onStatusChange("DISABLED") },
-                label = { Text("Disabled") }
-            )
-        }
-
-        Spacer(Modifier.height(8.dp))
-
-        // Attendance Filter Chips
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            FilterChip(
-                selected = uiState.filterAttendance == null,
-                onClick = { onAttendanceChange(null) },
-                label = { Text("Any") }
-            )
-            FilterChip(
-                selected = uiState.filterAttendance == true,
-                onClick = { onAttendanceChange(true) },
-                label = { Text("Present") }
-            )
-            FilterChip(
-                selected = uiState.filterAttendance == false,
-                onClick = { onAttendanceChange(false) },
-                label = { Text("Absent") }
-            )
-        }
-
-        Spacer(Modifier.height(16.dp))
-
-        // Apply and Clear buttons
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(
-                onClick = onClear,
-                modifier = Modifier.weight(1f)
-            ) {
-                Text("Clear")
-            }
-            Button(
-                onClick = {
-                    // Validate before applying
-                    val deptValid = dept.isBlank() || deptValidation is InputValidator.ValidationResult.Valid
-                    val yearValid = year.isBlank() || yearValidation is InputValidator.ValidationResult.Valid
-                    if (deptValid && yearValid) {
-                        onFilterChange(dept.ifBlank { null }, year.toIntOrNull())
-                    }
-                },
-                modifier = Modifier.weight(1f),
-                enabled = (dept.isBlank() || deptValidation is InputValidator.ValidationResult.Valid) &&
-                        (year.isBlank() || yearValidation is InputValidator.ValidationResult.Valid)
-            ) {
-                Text("Apply")
+            // Actions
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                OutlinedButton(
+                    onClick = {
+                        // Reset local state to defaults/nulls
+                        filterDept = null
+                        filterYear = null
+                        filterStatus = null
+                        filterAttendance = null
+                        sortBy = com.barath.gceshostel.ui.viewmodel.SortBy.NAME
+                        sortOrder = com.barath.gceshostel.ui.viewmodel.SortOrder.ASCENDING
+                    },
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text("Clear")
+                }
+                
+                Button(
+                    onClick = { onApply(sortBy, sortOrder, filterDept, filterYear, filterStatus, filterAttendance) },
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                    enabled = (filterDept.isNullOrBlank() || com.barath.gceshostel.ui.util.InputValidator.validateDept(filterDept!!).let { it is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Valid })
+                ) {
+                    Text("Apply")
+                }
             }
         }
     }
@@ -1092,3 +1106,4 @@ private fun BulkDeleteDialog(
         }
     )
 }
+            
