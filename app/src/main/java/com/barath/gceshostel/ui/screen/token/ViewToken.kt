@@ -30,6 +30,7 @@ fun ViewTokenRoute(onShowToast: (String) -> Unit) {
         onTabSelected = { token -> viewModel.onTokenTabSelected(tokenName = token, onShowToast = onShowToast) })
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ViewTokenScreen(uiState: ViewTokenUiState, onTabSelected: (String) -> Unit) {
     Scaffold(

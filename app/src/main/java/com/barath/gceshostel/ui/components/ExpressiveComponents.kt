@@ -113,7 +113,6 @@ fun ExpressiveButton(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ExpressiveHeroCard(
     title: String,

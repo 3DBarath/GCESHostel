@@ -12,6 +12,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import androidx.compose.material3.windowsizeclass.WindowSizeClass
+import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,14 +36,15 @@ fun StudentDirectoryScreen(
     onNavigateBack: () -> Unit,
     onNavigateToEdit: (String) -> Unit,
     onShowToast: (String) -> Unit,
-    viewModel: StudentDirectoryViewModel = hiltViewModel()
+    viewModel: StudentDirectoryViewModel = hiltViewModel(),
+    windowSizeClass: WindowSizeClass
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val isHead = uiState.userRole == "HEAD"
     val selectionMode = uiState.isSelectionMode
     val isViewingList = uiState.isViewingList
     val selectedCount = uiState.selectedStudents.size
-    
+
     val selectedStudentsList = remember(uiState.students, uiState.selectedStudents) {
         uiState.students.filter { it.id in uiState.selectedStudents }
     }
@@ -123,7 +126,8 @@ fun StudentDirectoryScreen(
                         isHead = isHead,
                         onViewAllClick = { viewModel.setIsViewingList(true) },
                         onBulkDisableClick = { viewModel.showBulkDisableClassDialog(true) },
-                        onFilterClick = viewModel::toggleFilterExpanded
+                        onFilterClick = viewModel::toggleFilterExpanded,
+                        windowSizeClass = windowSizeClass
                     )
                 }
 
@@ -263,8 +267,11 @@ fun DashboardContent(
     isHead: Boolean,
     onViewAllClick: () -> Unit,
     onBulkDisableClick: () -> Unit,
-    onFilterClick: () -> Unit
+    onFilterClick: () -> Unit,
+    windowSizeClass: WindowSizeClass
 ) {
+    val isExpanded = windowSizeClass.widthSizeClass != WindowWidthSizeClass.Compact
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -272,18 +279,19 @@ fun DashboardContent(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
-        SummaryMetrics(students)
+        SummaryMetrics(students, isExpanded)
         QuickActionsGrid(
             isHead = isHead,
             onViewAllClick = onViewAllClick,
             onBulkDisableClick = onBulkDisableClick,
-            onFilterClick = onFilterClick
+            onFilterClick = onFilterClick,
+            isExpanded = isExpanded
         )
     }
 }
 
 @Composable
-fun SummaryMetrics(students: List<ManagedStudentDTO>) {
+fun SummaryMetrics(students: List<ManagedStudentDTO>, isExpanded: Boolean) {
     val totalStudents = students.size
     val activeStudents = students.count { it.isEnabled }
     val disabledStudents = totalStudents - activeStudents
@@ -298,107 +306,214 @@ fun SummaryMetrics(students: List<ManagedStudentDTO>) {
             color = MaterialTheme.colorScheme.onSurface
         )
 
-
-        ElevatedCard(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.elevatedCardColors(
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-            )
-        ) {
-            Box(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier
-                        .padding(24.dp)
-                        .align(Alignment.CenterStart)
+        if (isExpanded) {
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                ElevatedCard(
+                    modifier = Modifier.weight(1f),
+                    colors = CardDefaults.elevatedCardColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
                 ) {
-                    Text("Total Students", style = MaterialTheme.typography.labelLarge)
-                    Text(
-                        text = totalStudents.toString(),
-                        style = MaterialTheme.typography.displayLarge,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier
+                                .padding(24.dp)
+                                .align(Alignment.CenterStart)
+                        ) {
+                            Text("Total Students", style = MaterialTheme.typography.labelLarge)
+                            Text(
+                                text = totalStudents.toString(),
+                                style = MaterialTheme.typography.displayLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.Default.Groups,
+                            contentDescription = null,
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .size(96.dp)
+                                .offset(x = 16.dp, y = 16.dp),
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.1f)
+                        )
+                    }
                 }
-                Icon(
-                    imageVector = Icons.Default.Groups,
-                    contentDescription = null,
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .size(96.dp)
-                        .offset(x = 16.dp, y = 16.dp),
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.1f)
-                )
-            }
-        }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                ElevatedCard(
+                    modifier = Modifier.weight(1f),
+                    colors = CardDefaults.elevatedCardColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                ) {
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier
+                                .padding(16.dp)
+                                .align(Alignment.CenterStart)
+                        ) {
+                            Text(
+                                "Status",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Text("Active: $activeStudents", style = MaterialTheme.typography.bodyMedium)
+                            Text("Disabled: $disabledStudents", style = MaterialTheme.typography.bodyMedium)
+                        }
+                        Icon(
+                            imageVector = Icons.Default.VerifiedUser,
+                            contentDescription = null,
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .size(64.dp)
+                                .offset(x = 8.dp, y = 8.dp),
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.1f)
+                        )
+                    }
+                }
+
+
+                ElevatedCard(
+                    modifier = Modifier.weight(1f),
+                    colors = CardDefaults.elevatedCardColors(
+                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+                    )
+                ) {
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier
+                                .padding(16.dp)
+                                .align(Alignment.CenterStart)
+                        ) {
+                            Text(
+                                "Attendance",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Text("Present: $presentStudents", style = MaterialTheme.typography.bodyMedium)
+                            Text("Absent: $absentStudents", style = MaterialTheme.typography.bodyMedium)
+                        }
+                        Icon(
+                            imageVector = Icons.Default.Event,
+                            contentDescription = null,
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .size(64.dp)
+                                .offset(x = 8.dp, y = 8.dp),
+                            tint = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.1f)
+                        )
+                    }
+                }
+            }
+        } else {
+            // Original Column-based layout for Compact screens
+
 
             ElevatedCard(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.elevatedCardColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                 )
             ) {
                 Box(modifier = Modifier.fillMaxWidth()) {
                     Column(
                         modifier = Modifier
-                            .padding(16.dp)
+                            .padding(24.dp)
                             .align(Alignment.CenterStart)
                     ) {
+                        Text("Total Students", style = MaterialTheme.typography.labelLarge)
                         Text(
-                            "Status",
-                            style = MaterialTheme.typography.titleMedium,
+                            text = totalStudents.toString(),
+                            style = MaterialTheme.typography.displayLarge,
                             fontWeight = FontWeight.Bold
                         )
-                        Spacer(Modifier.height(8.dp))
-                        Text("Active: $activeStudents", style = MaterialTheme.typography.bodyMedium)
-                        Text("Disabled: $disabledStudents", style = MaterialTheme.typography.bodyMedium)
                     }
                     Icon(
-                        imageVector = Icons.Default.VerifiedUser,
+                        imageVector = Icons.Default.Groups,
                         contentDescription = null,
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
-                            .size(64.dp)
-                            .offset(x = 8.dp, y = 8.dp),
-                        tint = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.1f)
+                            .size(96.dp)
+                            .offset(x = 16.dp, y = 16.dp),
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.1f)
                     )
                 }
             }
 
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
 
-            ElevatedCard(
-                modifier = Modifier.weight(1f),
-                colors = CardDefaults.elevatedCardColors(
-                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer
-                )
-            ) {
-                Box(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier
-                            .padding(16.dp)
-                            .align(Alignment.CenterStart)
-                    ) {
-                        Text(
-                            "Attendance",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Text("Present: $presentStudents", style = MaterialTheme.typography.bodyMedium)
-                        Text("Absent: $absentStudents", style = MaterialTheme.typography.bodyMedium)
-                    }
-                    Icon(
-                        imageVector = Icons.Default.Event,
-                        contentDescription = null,
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .size(64.dp)
-                            .offset(x = 8.dp, y = 8.dp),
-                        tint = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.1f)
+                ElevatedCard(
+                    modifier = Modifier.weight(1f),
+                    colors = CardDefaults.elevatedCardColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
                     )
+                ) {
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier
+                                .padding(16.dp)
+                                .align(Alignment.CenterStart)
+                        ) {
+                            Text(
+                                "Status",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Text("Active: $activeStudents", style = MaterialTheme.typography.bodyMedium)
+                            Text("Disabled: $disabledStudents", style = MaterialTheme.typography.bodyMedium)
+                        }
+                        Icon(
+                            imageVector = Icons.Default.VerifiedUser,
+                            contentDescription = null,
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .size(64.dp)
+                                .offset(x = 8.dp, y = 8.dp),
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.1f)
+                        )
+                    }
+                }
+
+
+                ElevatedCard(
+                    modifier = Modifier.weight(1f),
+                    colors = CardDefaults.elevatedCardColors(
+                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+                    )
+                ) {
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier
+                                .padding(16.dp)
+                                .align(Alignment.CenterStart)
+                        ) {
+                            Text(
+                                "Attendance",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Text("Present: $presentStudents", style = MaterialTheme.typography.bodyMedium)
+                            Text("Absent: $absentStudents", style = MaterialTheme.typography.bodyMedium)
+                        }
+                        Icon(
+                            imageVector = Icons.Default.Event,
+                            contentDescription = null,
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .size(64.dp)
+                                .offset(x = 8.dp, y = 8.dp),
+                            tint = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.1f)
+                        )
+                    }
                 }
             }
         }
@@ -410,7 +525,8 @@ fun QuickActionsGrid(
     isHead: Boolean,
     onViewAllClick: () -> Unit,
     onBulkDisableClick: () -> Unit,
-    onFilterClick: () -> Unit
+    onFilterClick: () -> Unit,
+    isExpanded: Boolean
 ) {
     if (isHead) {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -422,7 +538,7 @@ fun QuickActionsGrid(
 
 
             LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
+                columns = if (isExpanded) GridCells.Adaptive(minSize = 150.dp) else GridCells.Fixed(2),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 modifier = Modifier.height(120.dp),
@@ -697,7 +813,7 @@ fun SelectionBottomBar(
                         Text("Enable")
                     }
                 }
-                
+
                 Button(
                     onClick = onDelete,
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
@@ -711,7 +827,7 @@ fun SelectionBottomBar(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DirectoryTopBar(
+fun DirectoryTopBar(
     onBack: () -> Unit,
     searchQuery: String,
     onSearchChange: (String) -> Unit,
@@ -811,7 +927,8 @@ private fun DirectoryTopBar(
 @Composable
 fun ScopeOption(text: String, isSelected: Boolean, onClick: () -> Unit) {
     val bgColor = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent
-    val textColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+    val textColor =
+        if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
 
     Box(
         modifier = Modifier
@@ -832,7 +949,7 @@ fun ScopeOption(text: String, isSelected: Boolean, onClick: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ContextualTopBar(
+fun ContextualTopBar(
     count: Int,
     onClear: () -> Unit,
     onSelectAll: () -> Unit
@@ -889,7 +1006,7 @@ fun InitialsAvatar(
 }
 
 @Composable
-private fun EmptyState(message: String, icon: ImageVector) {
+fun EmptyState(message: String, icon: ImageVector) {
     Column(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.Center,

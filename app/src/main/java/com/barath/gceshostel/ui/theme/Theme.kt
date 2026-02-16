@@ -1,6 +1,5 @@
 @file:OptIn(
-    androidx.compose.material3.ExperimentalMaterial3Api::class,
-    androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class
+    ExperimentalMaterial3Api::class,
 )
 
 package com.barath.gceshostel.ui.theme
@@ -57,21 +56,6 @@ val DarkColorScheme = darkColorScheme(
     surfaceContainerHighest = Color(0xFF323537),
     surfaceContainerLow = Color(0xFF191C1E),
     surfaceContainerLowest = Color(0xFF0C0F11),
-
-    primaryFixed = Color(0xFFC3E7FF),
-    onPrimaryFixed = Color(0xFF001E2D),
-    primaryFixedDim = Color(0xFF81D4FA),
-    onPrimaryFixedVariant = Color(0xFF004B5F),
-
-    secondaryFixed = Color(0xFF9DECE1),
-    onSecondaryFixed = Color(0xFF00201C),
-    secondaryFixedDim = Color(0xFF80CBC4),
-    onSecondaryFixedVariant = Color(0xFF004F45),
-
-    tertiaryFixed = Color(0xFFFFDCC1),
-    onTertiaryFixed = Color(0xFF2E1500),
-    tertiaryFixedDim = Color(0xFFFFCC80),
-    onTertiaryFixedVariant = Color(0xFF6C4000),
 )
 
 val LightColorScheme = lightColorScheme(
@@ -123,22 +107,6 @@ val LightColorScheme = lightColorScheme(
     surfaceContainerHighest = Color(0xFFE2E2E2),
     surfaceContainerLow = Color(0xFFF3F3F3),
     surfaceContainerLowest = Color(0xFFFFFFFF),
-
-
-    primaryFixed = Color(0xFFD1E4FF),
-    onPrimaryFixed = Color(0xFF001D36),
-    primaryFixedDim = Color(0xFF81D4FA),
-    onPrimaryFixedVariant = Color(0xFF004B5F),
-
-    secondaryFixed = Color(0xFFC4E7E3),
-    onSecondaryFixed = Color(0xFF00201C),
-    secondaryFixedDim = Color(0xFF80CBC4),
-    onSecondaryFixedVariant = Color(0xFF004F45),
-
-    tertiaryFixed = Color(0xFFFFDCC1),
-    onTertiaryFixed = Color(0xFF321200),
-    tertiaryFixedDim = Color(0xFFFFCC80),
-    onTertiaryFixedVariant = Color(0xFF6C4000),
 )
 
 
@@ -197,22 +165,7 @@ val FemaleDarkColorScheme = darkColorScheme(
     surfaceContainerLow = Color(0xFF201A1D),
     surfaceContainerLowest = Color(0xFF120D10),
 
-
-    primaryFixed = Color(0xFFFFD8EC),
-    onPrimaryFixed = Color(0xFF37072A),
-    primaryFixedDim = Color(0xFFFFAFD6),
-    onPrimaryFixedVariant = Color(0xFF701C59),
-
-    secondaryFixed = Color(0xFFEADDFF),
-    onSecondaryFixed = Color(0xFF230F30),
-    secondaryFixedDim = Color(0xFFD0BCFF),
-    onSecondaryFixedVariant = Color(0xFF4F378B),
-
-    tertiaryFixed = Color(0xFFFFEE9D),
-    onTertiaryFixed = Color(0xFF231B00),
-    tertiaryFixedDim = Color(0xFFE4C54D),
-    onTertiaryFixedVariant = Color(0xFF635500),
-)
+    )
 
 val FemaleLightColorScheme = lightColorScheme(
 
@@ -268,24 +221,9 @@ val FemaleLightColorScheme = lightColorScheme(
     surfaceContainerLow = Color(0xFFFEF1F3),
     surfaceContainerLowest = Color(0xFFFFFFFF),
 
+    )
 
-    primaryFixed = Color(0xFFFFD8EC),
-    onPrimaryFixed = Color(0xFF37072A),
-    primaryFixedDim = Color(0xFFFFAFD6),
-    onPrimaryFixedVariant = Color(0xFF701C59),
-
-    secondaryFixed = Color(0xFFEADDFF),
-    onSecondaryFixed = Color(0xFF230F30),
-    secondaryFixedDim = Color(0xFFD0BCFF),
-    onSecondaryFixedVariant = Color(0xFF4F378B),
-
-    tertiaryFixed = Color(0xFFFFEE9D),
-    onTertiaryFixed = Color(0xFF231B00),
-    tertiaryFixedDim = Color(0xFFE4C54D),
-    onTertiaryFixedVariant = Color(0xFF635500),
-)
-
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GCESHostelTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),

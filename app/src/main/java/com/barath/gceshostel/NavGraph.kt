@@ -8,6 +8,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.rounded.GroupAdd
+import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -136,7 +137,8 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
 fun NavGraph(
     navController: NavHostController,
     startDestination: String,
-    onShowToast: (String) -> Unit
+    onShowToast: (String) -> Unit,
+    windowSizeClass: WindowSizeClass
 ) {
     val multiScreen = "Multi Screen"
 
@@ -217,7 +219,8 @@ fun NavGraph(
                 viewModel = viewModel,
                 onNavigateToManageUsers = { routes ->
                     onMultiRoutes(routes, navController = navController, title = "Manage Students", isColumn = null)
-                }
+                },
+                windowSizeClass = windowSizeClass
             )
         }
 
@@ -229,11 +232,12 @@ fun NavGraph(
             val mealTime = backStackEntry.arguments?.getString("mealTime") ?: "LUNCH"
             ReviewRoute(
                 mealTime = mealTime,
-                onShowToast = onShowToast
+                onShowToast = onShowToast,
+                windowSizeClass = windowSizeClass
             )
         }
         composable(Screen.Analytics.route) {
-            ReviewAnalyticsRoute()
+            ReviewAnalyticsRoute(windowSizeClass = windowSizeClass)
         }
 
 
@@ -261,7 +265,8 @@ fun NavGraph(
                 onNavigateBack = { navController.popBackStack() },
                 onNavigateToEdit = { studentId -> navController.navigate(Screen.EditStudent.createRoute(studentId)) },
                 onShowToast = onShowToast,
-                viewModel = viewModel
+                viewModel = viewModel,
+                windowSizeClass = windowSizeClass
             )
         }
 

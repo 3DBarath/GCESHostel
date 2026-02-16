@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.barath.common.dto.DisableOption
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BulkDisableSelectionDialog(
     count: Int,
