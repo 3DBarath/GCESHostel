@@ -173,7 +173,7 @@ interface ApiService {
     suspend fun updateRole(
         @Header("Authorization") token: String,
         @Body request: com.barath.gceshostel.data.model.RoleUpdateRequest
-    ): ApiResponse<String>
+    ): retrofit2.Response<Unit>
 
     @POST("/api/admin/profile/complete")
     suspend fun completeProfile(

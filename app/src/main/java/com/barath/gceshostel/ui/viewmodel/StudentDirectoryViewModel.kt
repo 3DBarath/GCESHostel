@@ -49,7 +49,8 @@ data class StudentDirectoryUiState(
     val hasIncompleteProfiles: Boolean = false,
     val filterIncomplete: Boolean? = null,
     val showBulkDeleteDialog: Boolean = false,
-    val showBulkDisableClassDialog: Boolean = false
+    val showBulkDisableClassDialog: Boolean = false,
+    val showBulkDisableSelectDialog: Boolean = false
 )
 
 @HiltViewModel
@@ -58,6 +59,7 @@ class StudentDirectoryViewModel @Inject constructor(
     private val searchStudentsUseCase: SearchStudentsUseCase,
     private val manageStudentUseCase: ManageStudentUseCase,
     private val bulkActionUseCase: BulkActionUseCase,
+    private val updateStudentUseCase: com.barath.gceshostel.domain.usecase.admin.UpdateStudentUseCase,
     private val sessionManager: com.barath.gceshostel.data.local.SessionManager
 ) : ViewModel() {
 
@@ -338,6 +340,60 @@ class StudentDirectoryViewModel @Inject constructor(
 
     fun showBulkDisableClassDialog(show: Boolean) {
         _uiState.update { it.copy(showBulkDisableClassDialog = show) }
+    }
+
+    fun showBulkDisableSelectDialog(show: Boolean) {
+        _uiState.update { it.copy(showBulkDisableSelectDialog = show) }
+    }
+
+    fun disableSelectedStudents(
+        enabled: Boolean,
+        option: com.barath.common.dto.DisableOption?,
+        date: String?,
+        reason: String?
+    ) {
+        val selected = _uiState.value.selectedStudents.toList()
+        if (selected.isEmpty()) return
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, error = null) }
+            var successCount = 0
+            var failureCount = 0
+            val errors = mutableListOf<String>()
+
+            selected.forEach { studentId ->
+                updateStudentUseCase.toggleUserStatus(studentId, enabled, option, date, reason).fold(
+                    onSuccess = { successCount++ },
+                    onFailure = {
+                        failureCount++
+                        errors.add(it.message ?: "Unknown error")
+                    }
+                )
+            }
+
+            if (failureCount == 0) {
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        successMessage = "Successfully updated $successCount students",
+                        showBulkDisableSelectDialog = false,
+                        selectedStudents = emptySet(),
+                        isSelectionMode = false
+                    )
+                }
+                loadStudents(forceRefresh = true)
+            } else {
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        successMessage = if (successCount > 0) "Updated $successCount students. Failed: $failureCount" else null,
+                        error = if (errors.isNotEmpty()) "Errors: ${errors.take(3).joinToString(", ")}" else "Some updates failed",
+                        showBulkDisableSelectDialog = false
+                    )
+                }
+                loadStudents(forceRefresh = true)
+            }
+        }
     }
 
     fun disableClass(

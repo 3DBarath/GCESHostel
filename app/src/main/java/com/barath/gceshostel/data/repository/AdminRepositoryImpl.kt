@@ -17,13 +17,29 @@ class AdminRepositoryImpl @Inject constructor(
 ) : AdminRepository {
 
     override suspend fun updateUserRole(targetUserId: String, newRole: AdminLevel): Result<Unit> {
-        return com.barath.gceshostel.data.cloud.safeApiCall {
+        return try {
             val token = sessionManager.getToken() ?: throw Exception("No token found")
             val request = RoleUpdateRequest(targetUserId, newRole)
             val response = apiService.updateRole("Bearer $token", request)
-            if (!response.success) {
-                throw Exception(response.message ?: "Failed to update role")
+
+            if (response.isSuccessful) {
+                Result.success(Unit)
+            } else {
+                val errorBody = response.errorBody()?.string()
+                val message = try {
+                    if (errorBody != null) {
+                        val match = "\"message\"\\s*:\\s*\"(.*?)\"".toRegex().find(errorBody)
+                        match?.groupValues?.get(1) ?: "Failed to update role: ${response.code()}"
+                    } else {
+                        "Failed to update role: ${response.code()}"
+                    }
+                } catch (e: Exception) {
+                    "Failed to update role: ${response.code()}"
+                }
+                Result.failure(Exception(message))
             }
+        } catch (e: Exception) {
+            Result.failure(e)
         }
 
     }

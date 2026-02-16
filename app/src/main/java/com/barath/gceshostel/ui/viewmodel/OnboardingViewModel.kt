@@ -9,8 +9,10 @@ import com.barath.gceshostel.data.local.SessionManager
 import com.barath.gceshostel.domain.repository.AuthRepository
 import com.barath.gceshostel.ui.common.BaseViewModel
 import com.barath.gceshostel.ui.common.UiState
+import com.google.firebase.messaging.FirebaseMessaging
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 import javax.inject.Inject
 
 sealed class OnboardingResult {
@@ -68,7 +70,13 @@ class OnboardingViewModel @Inject constructor(
 
                 val result = authRepository.completeOnboarding(token, request)
 
-                result.onSuccess {
+                result.onSuccess { (user, _) ->
+                    try {
+                        val fcmToken = FirebaseMessaging.getInstance().token.await()
+                        authRepository.syncFcmToken(user.id, fcmToken)
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                    }
                     setState(UiState.Success(OnboardingResult.Success))
                 }.onFailure { e ->
                     setState(UiState.Error(e.message ?: "Onboarding failed", e))

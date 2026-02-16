@@ -41,6 +41,16 @@ fun StudentDirectoryScreen(
     val selectionMode = uiState.isSelectionMode
     val isViewingList = uiState.isViewingList
     val selectedCount = uiState.selectedStudents.size
+    
+    val selectedStudentsList = remember(uiState.students, uiState.selectedStudents) {
+        uiState.students.filter { it.id in uiState.selectedStudents }
+    }
+    val allActive = remember(selectedStudentsList) {
+        selectedStudentsList.isNotEmpty() && selectedStudentsList.all { it.isEnabled }
+    }
+    val allDisabled = remember(selectedStudentsList) {
+        selectedStudentsList.isNotEmpty() && selectedStudentsList.all { !it.isEnabled }
+    }
 
 
     val effectiveIsViewingList = isViewingList || uiState.searchQuery.isNotEmpty()
@@ -198,7 +208,10 @@ fun StudentDirectoryScreen(
         ) {
             SelectionBottomBar(
                 count = selectedCount,
-                onDisable = { viewModel.showBulkDisableClassDialog(true) },
+                allActive = allActive,
+                allDisabled = allDisabled,
+                onDisable = { viewModel.showBulkDisableSelectDialog(true) },
+                onEnable = { viewModel.showBulkDisableSelectDialog(true) },
                 onDelete = { viewModel.showBulkDeleteDialog(true) },
                 onClear = { viewModel.clearSelection() }
             )
@@ -228,6 +241,17 @@ fun StudentDirectoryScreen(
             onConfirm = { dept, year, enabled, option, date, reason ->
                 viewModel.disableClass(dept, year, enabled, option, date, reason)
                 viewModel.showBulkDisableClassDialog(false)
+            }
+        )
+    }
+
+    if (uiState.showBulkDisableSelectDialog) {
+        com.barath.gceshostel.ui.components.BulkDisableSelectionDialog(
+            count = selectedCount,
+            initialEnabled = allDisabled, // If they are all disabled, we are opening dialog to Enable them
+            onDismiss = { viewModel.showBulkDisableSelectDialog(false) },
+            onConfirm = { enabled, option, date, reason ->
+                viewModel.disableSelectedStudents(enabled, option, date, reason)
             }
         )
     }
@@ -624,7 +648,10 @@ fun Badge(text: String, color: Color, textColor: Color) {
 @Composable
 fun SelectionBottomBar(
     count: Int,
+    allActive: Boolean,
+    allDisabled: Boolean,
     onDisable: () -> Unit,
+    onEnable: () -> Unit,
     onDelete: () -> Unit,
     onClear: () -> Unit
 ) {
@@ -655,12 +682,22 @@ fun SelectionBottomBar(
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
-                    onClick = onDisable,
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)
-                ) {
-                    Text("Disable")
+                if (allActive) {
+                    Button(
+                        onClick = onDisable,
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)
+                    ) {
+                        Text("Disable")
+                    }
+                } else if (allDisabled) {
+                    Button(
+                        onClick = onEnable,
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                    ) {
+                        Text("Enable")
+                    }
                 }
+                
                 Button(
                     onClick = onDelete,
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
