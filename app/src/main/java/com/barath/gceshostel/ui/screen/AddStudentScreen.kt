@@ -14,7 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.barath.gceshostel.ui.viewmodel.ManageUsersViewModel
+import com.barath.gceshostel.ui.viewmodel.StudentAdjustmentViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -22,7 +22,7 @@ fun AddStudentScreen(
     userId: String,
     onNavigateBack: () -> Unit,
     onShowToast: (String) -> Unit,
-    viewModel: ManageUsersViewModel = hiltViewModel()
+    viewModel: StudentAdjustmentViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var regnoInput by remember { mutableStateOf("") }
@@ -208,7 +208,7 @@ fun AddStudentScreen(
                                             genderInput
                                         )
                                     } else {
-                                        viewModel.addStudent(regnoInput.trim())
+                                        viewModel.addSkeletonUser(regnoInput.trim())
                                     }
                                     regnoInput = ""
                                 }
@@ -253,7 +253,7 @@ fun AddStudentScreen(
 
 @Composable
 private fun AddStudentBulkSection(
-    uiState: com.barath.gceshostel.ui.viewmodel.ManageUsersUiState,
+    uiState: com.barath.gceshostel.ui.viewmodel.StudentAdjustmentUiState,
     isLoading: Boolean,
     onBulkAdd: (start: String, end: String, dept: String, year: Int, gender: String) -> Unit
 ) {

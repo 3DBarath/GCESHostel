@@ -16,15 +16,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.barath.common.dto.ManagedStudentDTO
 import com.barath.gceshostel.ui.components.BulkDisableClassDialog
-import com.barath.gceshostel.ui.viewmodel.ManageUsersUiState
-import com.barath.gceshostel.ui.viewmodel.ManageUsersViewModel
+import com.barath.gceshostel.ui.viewmodel.StudentDirectoryUiState
+import com.barath.gceshostel.ui.viewmodel.StudentDirectoryViewModel
 import com.barath.gceshostel.ui.viewmodel.ViewScope
 
 @Composable
 fun StudentsTab(
     userId: String,
-    uiState: ManageUsersUiState,
-    viewModel: ManageUsersViewModel,
+    uiState: StudentDirectoryUiState,
+    viewModel: StudentDirectoryViewModel,
     isHead: Boolean,
     onEditStudent: (String) -> Unit
 ) {
@@ -59,7 +59,7 @@ fun StudentsTab(
                 )
                 Button(
                     onClick = {
-                        viewModel.loadStudents(
+                        viewModel.updateFilters(
                             if (deptInput.isBlank()) null else deptInput,
                             yearInput.toIntOrNull()
                         )
@@ -73,7 +73,7 @@ fun StudentsTab(
 
             OutlinedTextField(
                 value = uiState.searchQuery,
-                onValueChange = { viewModel.searchStudents(it) },
+                onValueChange = { viewModel.onSearchQueryChanged(it) },
                 label = { Text("Search RegNo/Name") },
                 modifier = Modifier.fillMaxWidth(),
                 leadingIcon = { Icon(Icons.Default.Search, null) },
@@ -183,10 +183,10 @@ fun StudentsTab(
             BulkDisableClassDialog(
                 initialDept = uiState.filterDept,
                 initialYear = uiState.filterYear,
-                onDismiss = { viewModel.toggleBulkDisableClassDialog(false) },
+                onDismiss = { viewModel.showBulkDisableClassDialog(false) },
                 onConfirm = { dept, year, enabled, option, date, reason ->
                     viewModel.disableClass(dept, year, enabled, option, date, reason)
-                    viewModel.toggleBulkDisableClassDialog(false)
+                    viewModel.showBulkDisableClassDialog(false)
                 }
             )
         }

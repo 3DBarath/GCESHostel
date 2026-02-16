@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.dto.ManagedStudentDTO
-import com.barath.gceshostel.ui.viewmodel.ManageUsersViewModel
+import com.barath.gceshostel.ui.viewmodel.StudentDirectoryViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -29,7 +29,7 @@ fun ViewStudentsScreen(
     onNavigateBack: () -> Unit,
     onNavigateToAdd: () -> Unit,
     onShowToast: (String) -> Unit,
-    viewModel: ManageUsersViewModel = hiltViewModel()
+    viewModel: StudentDirectoryViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var showDeleteDialog by remember { mutableStateOf<String?>(null) }
@@ -108,7 +108,7 @@ fun ViewStudentsScreen(
                         Text("Filters (HEAD Only)", style = MaterialTheme.typography.labelSmall)
                         if (uiState.filterDept != null || uiState.filterYear != null) {
                             TextButton(
-                                onClick = { viewModel.loadStudents(null, null) },
+                                onClick = { viewModel.updateFilters(null, null) },
                                 contentPadding = PaddingValues(horizontal = 8.dp)
                             ) {
                                 Text("Clear Filters", style = MaterialTheme.typography.labelSmall)
@@ -142,7 +142,7 @@ fun ViewStudentsScreen(
                             onClick = {
                                 val y = filterYearInput.toIntOrNull()
                                 val d = if (filterDeptInput.isBlank()) null else filterDeptInput
-                                viewModel.loadStudents(d, y)
+                                viewModel.updateFilters(d, y)
                             },
                             modifier = Modifier.align(Alignment.CenterVertically),
                             enabled = !uiState.isLoading

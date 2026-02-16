@@ -13,10 +13,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.barath.common.dto.ManagedStudentDTO
-import com.barath.gceshostel.ui.viewmodel.ManageUsersUiState
+import com.barath.gceshostel.ui.viewmodel.StudentDirectoryUiState
 
 @Composable
-fun StudentView(uiState: ManageUsersUiState) {
+fun StudentView(uiState: StudentDirectoryUiState) {
     Column(
         modifier = Modifier
             .fillMaxSize()

@@ -22,7 +22,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.data.AdminLevel
 import com.barath.gceshostel.ui.screen.daily_count.WeeklyPlanDialog
-import com.barath.gceshostel.ui.viewmodel.ManageUsersViewModel
+import com.barath.gceshostel.ui.viewmodel.StudentDetailViewModel
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -30,8 +30,9 @@ fun EditStudentScreen(
     studentId: String,
     onNavigateBack: () -> Unit,
     onShowToast: (String) -> Unit,
-    viewModel: ManageUsersViewModel = hiltViewModel()
+    viewModel: StudentDetailViewModel = hiltViewModel()
 ) {
+
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val studentDetails = uiState.selectedStudent
 
@@ -47,12 +48,11 @@ fun EditStudentScreen(
         viewModel.loadStudentDetails(studentId)
     }
 
-
     LaunchedEffect(studentDetails) {
         if (studentDetails != null && !isInitialized) {
             localAttendance = studentDetails.attendance
             isInitialized = true
-        } else if (studentDetails == null && !uiState.studentDetailsLoading && isInitialized) {
+        } else if (studentDetails == null && !uiState.isLoading && isInitialized) {
             onShowToast("Student not found.")
             onNavigateBack()
         }
@@ -110,7 +110,7 @@ fun EditStudentScreen(
                 )
         }
     ) { padding ->
-        if (uiState.studentDetailsLoading || !isInitialized) {
+        if (uiState.isLoading || !isInitialized) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }

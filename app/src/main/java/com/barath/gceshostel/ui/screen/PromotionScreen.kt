@@ -20,13 +20,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.barath.gceshostel.ui.viewmodel.ManageUsersViewModel
+import com.barath.gceshostel.ui.viewmodel.PromotionViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PromotionScreen(
     onNavigateBack: () -> Unit,
-    viewModel: ManageUsersViewModel = hiltViewModel()
+    viewModel: PromotionViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -86,7 +86,7 @@ fun PromotionScreen(
                         counts = uiState.studentCounts,
                         total = uiState.totalStudentCount,
                         scope = uiState.countScope,
-                        onRefresh = { viewModel.loadStudentCounts(if (targetDept.isBlank()) null else targetDept) }
+                        onRefresh = { viewModel.loadStudentCounts(targetDept.ifBlank { null }) }
                     )
                 }
 
@@ -118,7 +118,7 @@ fun PromotionScreen(
                                 }
                             )
                             Text(
-                                "Operations below will apply to: ${if (targetDept.isBlank()) "ALL Departments" else targetDept}",
+                                "Operations below will apply to: ${targetDept.ifBlank { "ALL Departments" }}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

@@ -38,12 +38,7 @@ class RoleManagementViewModel @Inject constructor(
     fun onRoleSelected(user: Student, newRole: AdminLevel) {
 
         if (user.admin_level == AdminLevel.fromString(newRole.name)) return
-
-
-
-
-
-
+        
         _dialogState.value = RoleDialogState.ConfirmRoleChange(user, newRole)
     }
 

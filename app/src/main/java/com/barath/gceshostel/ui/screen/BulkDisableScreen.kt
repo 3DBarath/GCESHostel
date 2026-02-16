@@ -9,17 +9,18 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.dto.DisableOption
 import com.barath.gceshostel.ui.components.ExpressiveScaffold
-import com.barath.gceshostel.ui.viewmodel.ManageUsersViewModel
+import com.barath.gceshostel.ui.viewmodel.BulkActionViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BulkDisableScreen(
     onNavigateBack: () -> Unit,
     onShowToast: (String) -> Unit,
-    viewModel: ManageUsersViewModel
+    viewModel: BulkActionViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val scrollState = rememberScrollState()

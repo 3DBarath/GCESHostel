@@ -25,7 +25,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.dto.ManagedStudentDTO
 import com.barath.gceshostel.ui.components.ExpressiveScaffold
-import com.barath.gceshostel.ui.viewmodel.*
+import com.barath.gceshostel.ui.viewmodel.StudentDirectoryViewModel
+import com.barath.gceshostel.ui.viewmodel.ViewScope
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -33,7 +34,7 @@ fun StudentDirectoryScreen(
     onNavigateBack: () -> Unit,
     onNavigateToEdit: (String) -> Unit,
     onShowToast: (String) -> Unit,
-    viewModel: ManageUsersViewModel = hiltViewModel()
+    viewModel: StudentDirectoryViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val isHead = uiState.userRole == "HEAD"
@@ -875,11 +876,11 @@ private fun EmptyState(message: String, icon: ImageVector) {
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun FilterSortSection(
-    uiState: ManageUsersUiState,
+    uiState: com.barath.gceshostel.ui.viewmodel.StudentDirectoryUiState,
     isHead: Boolean,
     hasIncompleteProfiles: Boolean,
     filterIncomplete: Boolean?,
-    onApply: (SortBy, SortOrder, String?, Int?, String?, Boolean?, Boolean?) -> Unit,
+    onApply: (com.barath.gceshostel.ui.viewmodel.SortBy, com.barath.gceshostel.ui.viewmodel.SortOrder, String?, Int?, String?, Boolean?, Boolean?) -> Unit,
     onClose: () -> Unit
 ) {
 

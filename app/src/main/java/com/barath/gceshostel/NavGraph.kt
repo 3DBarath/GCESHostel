@@ -255,8 +255,7 @@ fun NavGraph(
 
 
         composable(Screen.StudentList.route) {
-            val viewModel: ManageUsersViewModel =
-                hiltViewModel()
+            val viewModel: StudentDirectoryViewModel = hiltViewModel()
 
             StudentDirectoryScreen(
                 onNavigateBack = { navController.popBackStack() },
@@ -267,7 +266,7 @@ fun NavGraph(
         }
 
         composable(Screen.AddStudent.route) {
-            val viewModel: ManageUsersViewModel = hiltViewModel()
+            val viewModel: StudentAdjustmentViewModel = hiltViewModel()
 
             AddStudentScreen(
                 userId = "",
@@ -282,8 +281,7 @@ fun NavGraph(
             arguments = listOf(navArgument("studentId") { type = NavType.StringType })
         ) { backStackEntry ->
             val studentId = backStackEntry.arguments?.getString("studentId") ?: ""
-            val viewModel: ManageUsersViewModel =
-                hiltViewModel()
+            val viewModel: StudentDetailViewModel = hiltViewModel()
 
             EditStudentScreen(
                 studentId = studentId,
@@ -294,8 +292,7 @@ fun NavGraph(
         }
 
         composable(Screen.PromotionScreen.route) {
-            val viewModel: ManageUsersViewModel =
-                hiltViewModel()
+            val viewModel: PromotionViewModel = hiltViewModel()
 
             PromotionScreen(
                 onNavigateBack = { navController.popBackStack() },
@@ -316,7 +313,7 @@ fun NavGraph(
         }
 
         composable(Screen.BulkDisable.route) {
-            val viewModel: ManageUsersViewModel = hiltViewModel()
+            val viewModel: BulkActionViewModel = hiltViewModel()
             BulkDisableScreen(
                 onNavigateBack = { navController.popBackStack() },
                 onShowToast = onShowToast,

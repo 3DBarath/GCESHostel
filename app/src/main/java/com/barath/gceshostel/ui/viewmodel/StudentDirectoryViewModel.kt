@@ -1,0 +1,440 @@
+package com.barath.gceshostel.ui.viewmodel
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.barath.common.data.AdminLevel
+import com.barath.common.dto.ManagedStudentDTO
+import com.barath.gceshostel.domain.usecase.admin.BulkActionUseCase
+import com.barath.gceshostel.domain.usecase.admin.GetStudentsUseCase
+import com.barath.gceshostel.domain.usecase.admin.ManageStudentUseCase
+import com.barath.gceshostel.domain.usecase.admin.SearchStudentsUseCase
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+enum class ViewScope {
+    MY_CLASS,
+    GLOBAL
+}
+
+enum class SortBy { NAME, REG_NO, DEPT, YEAR, STATUS, ATTENDANCE }
+enum class SortOrder { ASCENDING, DESCENDING }
+
+data class StudentDirectoryUiState(
+    val students: List<ManagedStudentDTO> = emptyList(),
+    val selectedStudents: Set<String> = emptySet(),
+    val classInfo: String = "",
+
+    val viewScope: ViewScope = ViewScope.MY_CLASS,
+    val filterDept: String? = null,
+    val filterYear: Int? = null,
+    val filterStatus: String? = null,
+    val filterAttendance: Boolean? = null,
+    val searchQuery: String = "",
+    val sortBy: SortBy = SortBy.NAME,
+    val sortOrder: SortOrder = SortOrder.ASCENDING,
+    val isFilterExpanded: Boolean = false,
+
+    val userRole: String = "NONE",
+    val isAdminMode: Boolean = false,
+
+    val isSelectionMode: Boolean = false,
+    val isViewingList: Boolean = false, // Maybe deprecated or specific to ViewStudentsScreen
+
+    val isLoading: Boolean = false,
+    val error: String? = null,
+    val successMessage: String? = null,
+
+    val hasIncompleteProfiles: Boolean = false,
+    val filterIncomplete: Boolean? = null,
+    val showBulkDeleteDialog: Boolean = false,
+    val showBulkDisableClassDialog: Boolean = false
+)
+
+@HiltViewModel
+class StudentDirectoryViewModel @Inject constructor(
+    private val getStudentsUseCase: GetStudentsUseCase,
+    private val searchStudentsUseCase: SearchStudentsUseCase,
+    private val manageStudentUseCase: ManageStudentUseCase,
+    private val bulkActionUseCase: BulkActionUseCase,
+    private val sessionManager: com.barath.gceshostel.data.local.SessionManager
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(StudentDirectoryUiState())
+    val uiState: StateFlow<StudentDirectoryUiState> = _uiState.asStateFlow()
+
+    private val _rawStudents = MutableStateFlow<List<ManagedStudentDTO>>(emptyList())
+
+    init {
+        viewModelScope.launch {
+            sessionManager.getUser().collect { user ->
+                if (user is com.barath.common.data.Student) {
+                    val isAdmin = user.admin_level == AdminLevel.HEAD || user.admin_level == AdminLevel.HEAD_DEPT
+                    _uiState.update {
+                        it.copy(
+                            userRole = user.admin_level.name,
+                            isAdminMode = isAdmin
+                        )
+                    }
+                }
+            }
+        }
+
+        loadStudents()
+
+        viewModelScope.launch {
+            combine(
+                _rawStudents,
+                _uiState.map {
+                    FilterParams(
+                        it.searchQuery,
+                        it.filterDept,
+                        it.filterYear,
+                        it.filterStatus,
+                        it.filterAttendance,
+                        it.filterIncomplete
+                    )
+                }.distinctUntilChanged(),
+                _uiState.map { it.sortBy }.distinctUntilChanged(),
+                _uiState.map { it.sortOrder }.distinctUntilChanged()
+            ) { students, params, sortBy, sortOrder ->
+                val hasIncomplete = students.any { !it.isProfileComplete }
+
+                val filtered = students.filter { student ->
+                    val matchDept = params.dept == null || student.dept.equals(params.dept, ignoreCase = true)
+                    val matchYear = params.year == null || student.year == params.year
+                    val matchStatus = when (params.status) {
+                        "ACTIVE" -> student.isEnabled
+                        "DISABLED" -> !student.isEnabled
+                        else -> true
+                    }
+                    val matchAttendance = params.attendance == null || student.attendance == params.attendance
+                    val matchIncomplete = params.incomplete == null || !params.incomplete || !student.isProfileComplete
+
+                    val matchQuery = if (params.query.isBlank()) true else {
+                        student.name.contains(params.query, ignoreCase = true) ||
+                                student.id.contains(params.query, ignoreCase = true) ||
+                                student.dept.contains(params.query, ignoreCase = true)
+                    }
+
+                    matchDept && matchYear && matchStatus && matchAttendance && matchIncomplete && matchQuery
+                }
+
+                filtered.sortedWith(getStudentComparator(sortBy, sortOrder)) to hasIncomplete
+            }.collect { (sortedStudents, hasIncomplete) ->
+                _uiState.update { it.copy(students = sortedStudents, hasIncompleteProfiles = hasIncomplete) }
+            }
+        }
+    }
+
+    private data class FilterParams(
+        val query: String,
+        val dept: String?,
+        val year: Int?,
+        val status: String?,
+        val attendance: Boolean?,
+        val incomplete: Boolean?
+    )
+
+    fun loadStudents(forceRefresh: Boolean = false) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, error = null) }
+
+            val scopeStr = if (_uiState.value.viewScope == ViewScope.GLOBAL) "global" else "class"
+
+            getStudentsUseCase(
+                scope = scopeStr,
+                filterDept = _uiState.value.filterDept,
+                filterYear = _uiState.value.filterYear,
+                forceRefresh = forceRefresh
+            ).fold(
+                onSuccess = { response ->
+                    _rawStudents.value = response.students
+                    _uiState.update {
+                        it.copy(
+                            classInfo = response.classInfo,
+                            isLoading = false
+                        )
+                    }
+                },
+                onFailure = { exception ->
+                    _uiState.update {
+                        it.copy(
+                            error = exception.message ?: "Failed to load students",
+                            isLoading = false
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    fun onSearchQueryChanged(query: String) {
+        _uiState.update { it.copy(searchQuery = query) }
+        if (_uiState.value.viewScope == ViewScope.GLOBAL && query.length > 2) {
+            searchStudents(query)
+        }
+    }
+
+    private fun searchStudents(query: String) {
+        if (query.isBlank()) {
+            loadStudents()
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, error = null) }
+            searchStudentsUseCase(query).fold(
+                onSuccess = { response ->
+                    _rawStudents.value = response.students
+                    _uiState.update { it.copy(classInfo = response.classInfo, isLoading = false) }
+                },
+                onFailure = { e ->
+                    _uiState.update { it.copy(isLoading = false, error = e.message) }
+                }
+            )
+        }
+    }
+
+    fun setScope(scope: ViewScope) {
+        if (_uiState.value.viewScope != scope) {
+            _uiState.update { it.copy(viewScope = scope) }
+            loadStudents()
+        }
+    }
+
+    fun toggleScope(isGlobal: Boolean) {
+        setScope(if (isGlobal) ViewScope.GLOBAL else ViewScope.MY_CLASS)
+    }
+
+    fun setSort(sortBy: SortBy) {
+        _uiState.update { it.copy(sortBy = sortBy) }
+    }
+
+    fun toggleSortOrder() {
+        _uiState.update {
+            it.copy(sortOrder = if (it.sortOrder == SortOrder.ASCENDING) SortOrder.DESCENDING else SortOrder.ASCENDING)
+        }
+    }
+
+    fun toggleFilterExpanded() {
+        _uiState.update { it.copy(isFilterExpanded = !it.isFilterExpanded) }
+    }
+
+    fun applyFilterSort(
+        sortBy: SortBy,
+        sortOrder: SortOrder,
+        dept: String?,
+        year: Int?,
+        status: String?,
+        attendance: Boolean?,
+        incomplete: Boolean?
+    ) {
+        _uiState.update {
+            it.copy(
+                sortBy = sortBy,
+                sortOrder = sortOrder,
+                filterDept = dept,
+                filterYear = year,
+                filterStatus = status,
+                filterAttendance = attendance,
+                filterIncomplete = incomplete
+            )
+        }
+        // If needed, reload from backend for certain filters if not handled locally
+        // But logic in init block handles filtering of _rawStudents
+        // However, if we need to fetch new data based on filters (like year/dept which might be passed to API)
+        // loadStudents handles filterDept and filterYear if passed to it, but currently loadStudents uses state values.
+        // The loadStudents call in init or manual refresh uses state.
+        // We should probably reload if dept/year changes and we are not in global search mode (or depends on API).
+        // The original code called loadStudents(dept, year)
+        loadStudents()
+    }
+
+    fun toggleStudentSelection(regno: String) {
+        _uiState.update { state ->
+            val currentSelected = state.selectedStudents.toMutableSet()
+            if (currentSelected.contains(regno)) {
+                currentSelected.remove(regno)
+            } else {
+                currentSelected.add(regno)
+            }
+            state.copy(
+                selectedStudents = currentSelected,
+                isSelectionMode = currentSelected.isNotEmpty()
+            )
+        }
+    }
+
+    fun selectAll() {
+        val allStudents = _uiState.value.students
+        val allIds = allStudents.map { it.id }.toSet()
+        val currentSelected = _uiState.value.selectedStudents
+        val allSelected = currentSelected.containsAll(allIds)
+
+        if (allSelected) {
+            clearSelection()
+        } else {
+            _uiState.update {
+                it.copy(
+                    selectedStudents = allIds,
+                    isSelectionMode = true
+                )
+            }
+        }
+    }
+
+    fun clearSelection() {
+        _uiState.update {
+            it.copy(
+                selectedStudents = emptySet(),
+                isSelectionMode = false
+            )
+        }
+    }
+
+    fun deleteSelected() {
+        val selected = _uiState.value.selectedStudents.toList()
+        if (selected.isEmpty()) return
+
+        viewModelScope.launch {
+            val currentUserId = sessionManager.getUserId()
+            val safeSelected = if (currentUserId != null) {
+                selected.filter { it != currentUserId }
+            } else {
+                selected
+            }
+
+            if (safeSelected.size < selected.size) {
+                _uiState.update { it.copy(error = "Caution: You cannot delete your own account. Other selections processed.") }
+            }
+
+            if (safeSelected.isEmpty()) return@launch
+
+            _uiState.update { it.copy(isLoading = true, error = null) }
+
+            bulkActionUseCase.bulkDeleteStudents(regnos = safeSelected).fold(
+                onSuccess = {
+                    _uiState.update { state ->
+                        state.copy(
+                            isLoading = false,
+                            successMessage = it,
+                            selectedStudents = emptySet(),
+                            isSelectionMode = false
+                        )
+                    }
+                    loadStudents(forceRefresh = true)
+                },
+                onFailure = { e ->
+                    _uiState.update { it.copy(isLoading = false, error = e.message) }
+                }
+            )
+        }
+    }
+
+    fun showBulkDeleteDialog(show: Boolean) {
+        _uiState.update { it.copy(showBulkDeleteDialog = show) }
+    }
+
+    fun showBulkDisableClassDialog(show: Boolean) {
+        _uiState.update { it.copy(showBulkDisableClassDialog = show) }
+    }
+
+    fun disableClass(
+        dept: String,
+        year: Int,
+        enabled: Boolean,
+        disableOption: com.barath.common.dto.DisableOption?,
+        customDate: String?,
+        reason: String?
+    ) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, error = null) }
+            bulkActionUseCase.disableClass(dept, year, enabled, disableOption, customDate, reason).fold(
+                onSuccess = { response ->
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            successMessage = response.message,
+                            showBulkDisableClassDialog = false
+                        )
+                    }
+                    loadStudents(forceRefresh = true)
+                },
+                onFailure = { e ->
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            error = e.message ?: "Failed to disable class",
+                            showBulkDisableClassDialog = false
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    fun removeStudent(regno: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, error = null) }
+            manageStudentUseCase.removeStudent(regno).fold(
+                onSuccess = { message ->
+                    _uiState.update { it.copy(isLoading = false, successMessage = message) }
+                    loadStudents(forceRefresh = true)
+                },
+                onFailure = { e ->
+                    _uiState.update { it.copy(isLoading = false, error = e.message) }
+                }
+            )
+        }
+    }
+
+    fun bulkDeleteByFilter(year: Int? = null, dept: String? = null) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true) }
+            bulkActionUseCase.bulkDeleteStudents(year, dept, null).fold(
+                onSuccess = {
+                    _uiState.update { state ->
+                        state.copy(isLoading = false, successMessage = it, showBulkDeleteDialog = false)
+                    }
+                    loadStudents(forceRefresh = true)
+                },
+                onFailure = { e ->
+                    _uiState.update { state ->
+                        state.copy(isLoading = false, error = e.message, showBulkDeleteDialog = false)
+                    }
+                }
+            )
+        }
+    }
+
+    fun clearMessages() {
+        _uiState.update { it.copy(error = null, successMessage = null) }
+    }
+
+    fun updateFilters(dept: String?, year: Int?) {
+        _uiState.update {
+            it.copy(
+                filterDept = dept,
+                filterYear = year
+            )
+        }
+        loadStudents()
+    }
+
+    fun setIsViewingList(isViewingList: Boolean) {
+        _uiState.update { it.copy(isViewingList = isViewingList) }
+    }
+
+    private fun getStudentComparator(sortBy: SortBy, sortOrder: SortOrder): Comparator<ManagedStudentDTO> {
+        val baseComparator = when (sortBy) {
+            SortBy.NAME -> compareBy<ManagedStudentDTO> { it.name.lowercase() }
+            SortBy.REG_NO -> compareBy { it.id }
+            SortBy.DEPT -> compareBy { it.dept }
+            SortBy.YEAR -> compareBy { it.year }
+            SortBy.STATUS -> compareBy { it.isEnabled }
+            SortBy.ATTENDANCE -> compareBy { it.attendance }
+        }
+        return if (sortOrder == SortOrder.ASCENDING) baseComparator else baseComparator.reversed()
+    }
+}
