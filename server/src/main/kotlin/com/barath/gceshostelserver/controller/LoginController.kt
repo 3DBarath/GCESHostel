@@ -61,7 +61,6 @@ class LoginController(
 
                             existingSessions.forEach { oldSession ->
 
-
                             }
                         }
 

@@ -315,7 +315,7 @@ class AdminService(
         val head = userRepository.getStudentOrThrow(headId)
 
 
-        if (fromYear < 1 || fromYear > 4 || toYear < 1 || toYear > 4) {
+        if (fromYear !in 1..4 || toYear < 1 || toYear > 4) {
             throw ValidationException("Year must be between 1 and 4")
         }
 
@@ -324,14 +324,13 @@ class AdminService(
         }
 
 
-        val targetDept: String
-        val targetGender: String = head.gender
+        val targetDept: String?
 
 
 
 
         if (head.admin_level == "HEAD") {
-            targetDept = dept ?: head.dept
+            targetDept = dept 
         } else if (head.admin_level == "HEAD_DEPT") {
 
             if (dept != null && dept != head.dept) {
@@ -346,29 +345,35 @@ class AdminService(
         }
 
 
+        val queryStr = StringBuilder("SELECT s FROM StudentEntity s WHERE s.year = :year")
+        if (targetDept != null) {
+            queryStr.append(" AND s.dept = :dept")
+        }
+        
         val lockQuery = entityManager.createQuery(
-            "SELECT s FROM StudentEntity s WHERE s.year = :year AND s.dept = :dept AND s.gender = :gender",
+            queryStr.toString(),
             StudentEntity::class.java
         )
         lockQuery.setParameter("year", toYear)
-        lockQuery.setParameter("dept", targetDept)
-        lockQuery.setParameter("gender", targetGender)
+        if (targetDept != null) {
+            lockQuery.setParameter("dept", targetDept)
+        }
         lockQuery.setLockMode(LockModeType.PESSIMISTIC_WRITE)
         val lockedStudents = lockQuery.resultList
 
         if (lockedStudents.isNotEmpty()) {
-            val scopeDesc = if (head.admin_level == "HEAD" && dept == null) "All Departments" else targetDept
+            val scopeDesc = targetDept ?: "All Departments"
             throw ValidationException(
-                "Cannot promote Year $fromYear to Year $toYear. Year $toYear already contains ${lockedStudents.size} students ($scopeDesc - $targetGender). " +
+                "Cannot promote Year $fromYear to Year $toYear. Year $toYear already contains ${lockedStudents.size} students ($scopeDesc). " +
                         "Please delete or promote existing Year $toYear students first."
             )
         }
 
 
-        val studentsToPromoteIds = if (head.admin_level == "HEAD" && dept == null) {
-            studentRepository.findStudentIdsForPromotionGlobal(fromYear, targetGender)
+        val studentsToPromoteIds = if (targetDept == null) {
+            studentRepository.findStudentIdsForPromotionGlobal(fromYear)
         } else {
-            studentRepository.findStudentIdsForPromotionByDept(fromYear, targetGender, targetDept)
+            studentRepository.findStudentIdsForPromotionByDept(fromYear, targetDept)
         }
 
         if (studentsToPromoteIds.isEmpty()) {
@@ -376,10 +381,10 @@ class AdminService(
         }
 
 
-        val promotedCount = if (head.admin_level == "HEAD" && dept == null) {
-            studentRepository.bulkPromoteStudentsGlobal(fromYear, toYear, targetGender)
+        val promotedCount = if (targetDept == null) {
+            studentRepository.bulkPromoteStudentsGlobal(fromYear, toYear)
         } else {
-            studentRepository.bulkPromoteStudentsByDept(fromYear, toYear, targetGender, targetDept)
+            studentRepository.bulkPromoteStudentsByDept(fromYear, toYear, targetDept)
         }
 
 
@@ -393,7 +398,21 @@ class AdminService(
         )
         auditLogRepository.save(auditLog)
 
-        val scopeMsg = if (head.admin_level == "HEAD" && dept == null) "All Departments" else targetDept
+        // Send Notification
+        val tokens = studentRepository.findTokensByUserIds(studentsToPromoteIds)
+        if (tokens.isNotEmpty()) {
+            fcmService.sendMulticastNotification(
+                tokens = tokens,
+                title = "Congratulation you have been promoted", // As requested by user
+                body = "You have been promoted to Year $toYear. Please reload or wait for auto-update.",
+                data = mapOf(
+                    "action" to "PROMOTION",
+                    "newYear" to toYear.toString()
+                )
+            )
+        }
+
+        val scopeMsg = targetDept ?: "All Departments"
         return "Promoted $promotedCount students from Year $fromYear to Year $toYear ($scopeMsg)"
     }
 

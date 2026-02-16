@@ -140,7 +140,6 @@ class SmartFoodSchedulerService(
 
 
         val tokens = studentRepository.findAllAdminTokens()
-            .filterNotNull()
             .filter { it.isNotBlank() }
 
         if (tokens.isNotEmpty()) {
@@ -172,7 +171,7 @@ class SmartFoodSchedulerService(
             try {
                 fcmService.sendMulticastNotification(
                     tokens = tokens,
-                    title = "Dinner Reminder",
+                    title = "Food Confirmation Reminder",
                     body = "Verify your food status for tomorrow ($dayOfWeek).",
                     data = mapOf("screen" to "myStatus")
                 )

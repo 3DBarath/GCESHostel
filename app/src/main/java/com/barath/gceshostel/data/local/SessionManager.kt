@@ -199,6 +199,22 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
         }
     }
 
+    suspend fun updateUserYear(newYear: Int) {
+        dataStore.edit { prefs ->
+            val jsonString = prefs[USER_DATA] ?: return@edit
+            try {
+                val user = json.decodeFromString<User>(jsonString)
+                if (user is Student) {
+                    val updatedUser = user.copy(year = newYear)
+                    prefs[USER_DATA] = json.encodeToString<User>(updatedUser)
+                    Log.d("SessionManager", "Updated user year to $newYear")
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
+
 
     fun isUserEnabled(): Flow<Boolean> = dataStore.data.map {
         val jsonString = it[USER_DATA]

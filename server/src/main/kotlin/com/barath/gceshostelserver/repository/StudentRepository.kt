@@ -33,8 +33,8 @@ interface StudentRepository : JpaRepository<StudentEntity, String> {
                SUM(CASE WHEN (w.meal_preferences->'monday'->>'dinner')::boolean = true THEN 1 ELSE 0 END),
                COUNT(s)
         FROM students s 
-        JOIN weekly_diet_plans w ON s.id = w.student_id
-        WHERE s.id NOT IN (
+        JOIN weekly_diet_plans w ON s.user_id = w.student_id
+        WHERE s.user_id NOT IN (
             SELECT d.student_id FROM student_daily_status d 
             WHERE d.is_verified = true
         )
@@ -52,8 +52,8 @@ interface StudentRepository : JpaRepository<StudentEntity, String> {
                SUM(CASE WHEN (w.meal_preferences->'tuesday'->>'dinner')::boolean = true THEN 1 ELSE 0 END),
                COUNT(s)
         FROM students s 
-        JOIN weekly_diet_plans w ON s.id = w.student_id
-        WHERE s.id NOT IN (
+        JOIN weekly_diet_plans w ON s.user_id = w.student_id
+        WHERE s.user_id NOT IN (
             SELECT d.student_id FROM student_daily_status d 
             WHERE d.is_verified = true
         )
@@ -71,8 +71,8 @@ interface StudentRepository : JpaRepository<StudentEntity, String> {
                SUM(CASE WHEN (w.meal_preferences->'wednesday'->>'dinner')::boolean = true THEN 1 ELSE 0 END),
                COUNT(s)
         FROM students s 
-        JOIN weekly_diet_plans w ON s.id = w.student_id
-        WHERE s.id NOT IN (
+        JOIN weekly_diet_plans w ON s.user_id = w.student_id
+        WHERE s.user_id NOT IN (
             SELECT d.student_id FROM student_daily_status d 
             WHERE d.is_verified = true
         )
@@ -90,8 +90,8 @@ interface StudentRepository : JpaRepository<StudentEntity, String> {
                SUM(CASE WHEN (w.meal_preferences->'thursday'->>'dinner')::boolean = true THEN 1 ELSE 0 END),
                COUNT(s)
         FROM students s 
-        JOIN weekly_diet_plans w ON s.id = w.student_id
-        WHERE s.id NOT IN (
+        JOIN weekly_diet_plans w ON s.user_id = w.student_id
+        WHERE s.user_id NOT IN (
             SELECT d.student_id FROM student_daily_status d 
             WHERE d.is_verified = true
         )
@@ -109,8 +109,8 @@ interface StudentRepository : JpaRepository<StudentEntity, String> {
                SUM(CASE WHEN (w.meal_preferences->'friday'->>'dinner')::boolean = true THEN 1 ELSE 0 END),
                COUNT(s)
         FROM students s 
-        JOIN weekly_diet_plans w ON s.id = w.student_id
-        WHERE s.id NOT IN (
+        JOIN weekly_diet_plans w ON s.user_id = w.student_id
+        WHERE s.user_id NOT IN (
             SELECT d.student_id FROM student_daily_status d 
             WHERE d.is_verified = true
         )
@@ -128,8 +128,8 @@ interface StudentRepository : JpaRepository<StudentEntity, String> {
                SUM(CASE WHEN (w.meal_preferences->'saturday'->>'dinner')::boolean = true THEN 1 ELSE 0 END),
                COUNT(s)
         FROM students s 
-        JOIN weekly_diet_plans w ON s.id = w.student_id
-        WHERE s.id NOT IN (
+        JOIN weekly_diet_plans w ON s.user_id = w.student_id
+        WHERE s.user_id NOT IN (
             SELECT d.student_id FROM student_daily_status d 
             WHERE d.is_verified = true
         )
@@ -147,8 +147,8 @@ interface StudentRepository : JpaRepository<StudentEntity, String> {
                SUM(CASE WHEN (w.meal_preferences->'sunday'->>'dinner')::boolean = true THEN 1 ELSE 0 END),
                COUNT(s)
         FROM students s 
-        JOIN weekly_diet_plans w ON s.id = w.student_id
-        WHERE s.id NOT IN (
+        JOIN weekly_diet_plans w ON s.user_id = w.student_id
+        WHERE s.user_id NOT IN (
             SELECT d.student_id FROM student_daily_status d 
             WHERE d.is_verified = true
         )
@@ -182,6 +182,15 @@ interface StudentRepository : JpaRepository<StudentEntity, String> {
     @Query("SELECT s.id FROM StudentEntity s WHERE s.year = :year AND s.gender = :gender AND s.dept = :dept")
     fun findStudentIdsForPromotionByDept(year: Int, gender: String, dept: String): List<String>
 
+    @Query("SELECT s.fcmToken FROM StudentEntity s WHERE s.id IN :ids AND s.fcmToken IS NOT NULL")
+    fun findTokensByUserIds(ids: List<String>): List<String>
+
+    @Query("SELECT s.id FROM StudentEntity s WHERE s.year = :year")
+    fun findStudentIdsForPromotionGlobal(year: Int): List<String>
+
+    @Query("SELECT s.id FROM StudentEntity s WHERE s.year = :year AND s.dept = :dept")
+    fun findStudentIdsForPromotionByDept(year: Int, dept: String): List<String>
+
     @org.springframework.data.jpa.repository.Modifying
     @Query("UPDATE StudentEntity s SET s.year = :toYear WHERE s.year = :fromYear AND s.gender = :gender")
     fun bulkPromoteStudentsGlobal(fromYear: Int, toYear: Int, gender: String): Int
@@ -189,5 +198,13 @@ interface StudentRepository : JpaRepository<StudentEntity, String> {
     @org.springframework.data.jpa.repository.Modifying
     @Query("UPDATE StudentEntity s SET s.year = :toYear WHERE s.year = :fromYear AND s.gender = :gender AND s.dept = :dept")
     fun bulkPromoteStudentsByDept(fromYear: Int, toYear: Int, gender: String, dept: String): Int
+
+    @org.springframework.data.jpa.repository.Modifying
+    @Query("UPDATE StudentEntity s SET s.year = :toYear WHERE s.year = :fromYear")
+    fun bulkPromoteStudentsGlobal(fromYear: Int, toYear: Int): Int
+
+    @org.springframework.data.jpa.repository.Modifying
+    @Query("UPDATE StudentEntity s SET s.year = :toYear WHERE s.year = :fromYear AND s.dept = :dept")
+    fun bulkPromoteStudentsByDept(fromYear: Int, toYear: Int, dept: String): Int
 
 }

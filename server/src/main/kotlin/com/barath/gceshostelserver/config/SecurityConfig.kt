@@ -64,7 +64,7 @@ class SecurityConfig(
                     "/api/debug/notify/1",
                     "/api/debug/notify/2",
                     "/api/debug/notify/3",
-                    "/api/trigger/snap",
+                    "/api/debug/trigger/snap",
                     "/api/auth/refresh",
                     "/api/auth/logout"
                 ).permitAll()

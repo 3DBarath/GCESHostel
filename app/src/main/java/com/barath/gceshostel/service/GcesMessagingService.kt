@@ -92,6 +92,20 @@ class GcesMessagingService : FirebaseMessagingService() {
                 }
             }
         }
+        
+        if (action == "PROMOTION" || action == "PROMOTED") {
+            CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    val newYear = message.data["newYear"]?.toIntOrNull()
+                    if (newYear != null) {
+                        sessionManager.updateUserYear(newYear)
+                        Log.d("FCM", "User promoted to year $newYear")
+                    }
+                } catch (e: Exception) {
+                    Log.e("FCM", "Failed to update year from promotion notification", e)
+                }
+            }
+        }
 
         val screen = message.data["screen"]
         com.barath.gceshostel.utils.NotificationHelper.showNotification(applicationContext, title, body, screen)
