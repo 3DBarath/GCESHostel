@@ -51,9 +51,7 @@ class CompleteProfileViewModel @Inject constructor(
     }
 }
 
-/**
- * Non-dismissible dialog shown on first login for skeleton users to enter their name
- */
+
 @Composable
 fun CompleteProfileDialog(
     userId: String,
@@ -65,7 +63,7 @@ fun CompleteProfileDialog(
     val isLoading by viewModel.isLoading.collectAsState()
 
     Dialog(
-        onDismissRequest = { /* Non-dismissible */ },
+        onDismissRequest = { },
         properties = DialogProperties(
             dismissOnBackPress = false,
             dismissOnClickOutside = false

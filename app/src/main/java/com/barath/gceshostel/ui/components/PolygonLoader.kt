@@ -29,7 +29,7 @@ fun PolygonLoader(
 ) {
     val infiniteTransition = rememberInfiniteTransition(label = "PolygonLoader")
 
-    // Rotation Animation
+
     val rotation by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
@@ -40,7 +40,7 @@ fun PolygonLoader(
         label = "Rotation"
     )
 
-    // Scale/Pulse Animation
+
     val scale by infiniteTransition.animateFloat(
         initialValue = 0.8f,
         targetValue = 1.1f,
@@ -51,7 +51,7 @@ fun PolygonLoader(
         label = "Scale"
     )
 
-    // Create Polygon (Soft Star)
+
     val polygon = remember {
         RoundedPolygon.star(
             numVerticesPerRadius = 12,
@@ -61,30 +61,26 @@ fun PolygonLoader(
     }
 
     Canvas(modifier = modifier.size(size)) {
-        // Convert graphics-shapes Polygon to Compose Path
-        // In alpha05+, toPath() is efficient. Use drawWithCache ideally but simple Canvas acceptable for loader.
+
+
         val path = polygon.toPath().asComposePath()
 
-        // Center and Scale the Path to fit the canvas size
-        // The Polygon is normalized 0..1 centered? No, typically unit circle.
-        // We need to scale it to size.
 
-        // Calculate scale factor to fit
         val minDimension = size.toPx()
         val matrix = Matrix()
 
         withTransform({
             rotate(rotation)
             scale(scale, scale)
-            // Center is (size/2, size/2)
-            // Polygon center is typically (0,0) or (0.5, 0.5) depending on creation. 
-            // RoundedPolygon.star creates centered at 0,0 with radius 1 usually? 
-            // Actually it resides in a unit square usually?
-            // Let's assume bounds are ~[-1, 1] or [0, 1]. Debugging required usually.
-            // Documentation says: Center is 0,0. Radius 1.
+
+
+
+
+
+
 
             translate(left = minDimension / 2, top = minDimension / 2)
-            scale(minDimension / 2, minDimension / 2) // Scale 1.0 -> 24.0 (half size)
+            scale(minDimension / 2, minDimension / 2)
         }) {
             drawPath(
                 path = path,

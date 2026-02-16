@@ -9,10 +9,7 @@ import com.barath.gceshostelserver.service.UserDisableService
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.*
 
-/**
- * Controller for admin/class representative user management operations.
- * Accessible by HEAD_DEPT, HEAD_HOSTEL, and MR admin levels.
- */
+
 @RestController
 @RequestMapping("/api/admin/manage")
 class AdminController(
@@ -27,20 +24,7 @@ class AdminController(
         return jwtUtils.getUserIdFromToken(token)
     }
 
-    /**
-     * Get all students managed by a HEAD (same year, dept, gender).
-     * Only shows regular students (admin_level = NONE).
-     *
-     * @param userId The ID of the HEAD user
-     * @return List of managed students with class info
-     */
-    /**
-     * Get all students managed by a HEAD (same year, dept, gender).
-     * Only shows regular students (admin_level = NONE).
-     *
-     * @param userId The ID of the HEAD user
-     * @return List of managed students with class info
-     */
+
     @GetMapping("/students")
     fun getMyStudents(
         @RequestHeader("Authorization") authHeader: String,
@@ -53,12 +37,7 @@ class AdminController(
         return ResponseEntity.ok(ApiResponse(success = true, data = response))
     }
 
-    /**
-     * Add a skeleton student with profile inherited from HEAD.
-     */
-    /**
-     * Add a skeleton student with profile inherited from HEAD.
-     */
+
     @PostMapping("/add")
     fun addSkeletonUser(
         @RequestHeader("Authorization") authHeader: String,
@@ -69,9 +48,6 @@ class AdminController(
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
     }
 
-    /**
-     * Add a single student with full details.
-     */
     @PostMapping("/add-single")
     fun addSingleStudent(
         @RequestHeader("Authorization") authHeader: String,
@@ -89,9 +65,6 @@ class AdminController(
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
     }
 
-    /**
-     * Bulk add students in a range.
-     */
     @PostMapping("/add-bundle")
     fun addBundleUser(
         @RequestHeader("Authorization") authHeader: String,
@@ -109,15 +82,7 @@ class AdminController(
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
     }
 
-    /**
-     * Remove a student from the system.
-     * Security: Only allows deletion if student belongs to HEAD's class.
-     * Cannot delete users with admin privileges.
-     *
-     * @param headUserId The ID of the HEAD user performing the deletion
-     * @param regno The registration number of the student to remove
-     * @return Success message
-     */
+
     @DeleteMapping("/remove/{regno}")
     fun removeStudent(
         @RequestHeader("Authorization") authHeader: String,
@@ -128,28 +93,17 @@ class AdminController(
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
     }
 
-    /**
-     * Complete user profile on first login.
-     * Updates the placeholder name with actual user name and sets isProfileComplete = true.
-     *
-     * @param request Profile completion request with userId and name
-     * @return Success message
-     */
+
     @PostMapping("/complete-profile")
     fun completeProfile(@RequestBody request: CompleteProfileRequest): ResponseEntity<ApiResponse<String>> {
         val message = adminService.completeUserProfile(request.userId, request.name)
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
     }
 
-    /**
-     * Check if a user's profile needs completion (for first login check).
-     *
-     * @param userId The user ID to check
-     * @return isProfileComplete status
-     */
+
     @GetMapping("/profile-status/{userId}")
     fun getProfileStatus(@PathVariable userId: String): ResponseEntity<ApiResponse<Boolean>> {
-        // This could be optimized with a dedicated service method if needed
+
         val response = adminService.getStudentsForHead(userId)
         val student = response.students.find { it.id == userId }
         val isComplete = student?.isProfileComplete ?: true
@@ -157,13 +111,7 @@ class AdminController(
         return ResponseEntity.ok(ApiResponse(success = true, data = isComplete))
     }
 
-    /**
-     * Promote students to next academic year.
-     * SECURITY: Only HEAD can use this endpoint.
-     *
-     * @param request PromoteYearRequest with headId, fromYear, toYear, optional dept
-     * @return Success message with count of promoted students
-     */
+
     @PutMapping("/students/promote-year")
     fun promoteYear(
         @RequestHeader("Authorization") authHeader: String,
@@ -179,13 +127,7 @@ class AdminController(
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
     }
 
-    /**
-     * Bulk delete students by filters or selected list.
-     * SECURITY: Only HEAD can use this endpoint.
-     *
-     * @param request BulkDeleteRequest with filters or specific student IDs
-     * @return Success message with count of deleted students
-     */
+
     @DeleteMapping("/students/bulk")
     fun bulkDelete(
         @RequestHeader("Authorization") authHeader: String,
@@ -316,9 +258,7 @@ class AdminController(
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
     }
 
-    /**
-     * Toggle individual user enabled status
-     */
+
     @PostMapping("/toggle-user-status")
     fun toggleUserStatus(
         @RequestHeader("Authorization") authHeader: String,
@@ -336,10 +276,7 @@ class AdminController(
         return ResponseEntity.ok(ApiResponse(success = true, data = response))
     }
 
-    /**
-     * Disable entire class (dept + year, both genders)
-     * Only HEAD can use this
-     */
+
     @PostMapping("/disable-class")
     fun disableClass(
         @RequestHeader("Authorization") authHeader: String,
@@ -358,10 +295,7 @@ class AdminController(
         return ResponseEntity.ok(ApiResponse(success = true, data = response))
     }
 
-    /**
-     * Disable entire year (all depts, both genders)
-     * Only HEAD can use this
-     */
+
     @PostMapping("/disable-year")
     fun disableYear(
         @RequestHeader("Authorization") authHeader: String,

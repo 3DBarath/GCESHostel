@@ -45,18 +45,6 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
     data object MyStatus : Screen("myStatus", "Attendance", icon = Icons.Default.HistoryToggleOff)
     data object ViewStatus : Screen("viewStatus", "View Status", icon = Icons.Default.Dashboard)
 
-    // Old screens - kept for backwards compatibility, will be removed
-//    @Deprecated("Use MyStatus instead")
-//    data object Attendance : Screen("attendance", "Attendance", icon = Icons.Default.HistoryToggleOff)
-//
-//    @Deprecated("Use ViewStatus instead")
-//    data object ViewAttendance : Screen("viewAttendance", "View Attendance", icon = Icons.Default.Receipt)
-//
-//    @Deprecated("Use MyStatus instead")
-//    data object Count : Screen("count", "Count", icon = Icons.Default.Timeline)
-//
-//    @Deprecated("Use ViewStatus instead")
-//    data object ViewCount : Screen("viewcount", "View Count", icon = Icons.Default.Timeline)
 
     data object Login : Screen("login", "Login")
 
@@ -81,13 +69,14 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
     data object BulkDisable : Screen("bulk_disable", "Bulk Disable", icon = Icons.Default.Block)
 
 
-    // TODO FUTURE
-//    data object Complaint : Screen("complaint", "Complaint")
-//    data object Token : Screen("token", "Token", icon = Icons.Default.DeveloperBoard)
-//    data object ViewToken : Screen("viewToken", "View Token", icon = Icons.Default.Receipt)
-//    data object Announcement : Screen("announcement", "Announcement")
+    /*    data object Complaint : Screen("complaint", "Complaint")
+        data object Token : Screen("token", "Token", icon = Icons.Default.DeveloperBoard)
+        data object ViewToken : Screen("viewToken", "View Token", icon = Icons.Default.Receipt)
+        data object Announcement : Screen("announcement", "Announcement")
+
+     */
     data object MultiView : Screen(
-        // Use '&' to separate parameters after the first '?'
+
         route = "multiView?ids={ids}&title={title}&isColumn={isColumn}",
         title = "Multi View"
     ) {
@@ -118,11 +107,12 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
                 MultiView,
                 Onboarding,
                 StudentList,
-                // TODO FUTURE RELEASE
-//                Token,
-//                ViewToken,
-//                Announcement,
-//                Complaint,
+                /* TODO FUTURE RELEASE
+                Token,
+                ViewToken,
+                Announcement,
+                Complaint,
+*/
                 PromotionScreen,
                 PassAdminAccess,
                 PromotionScreen,
@@ -259,22 +249,10 @@ fun NavGraph(
             ViewStatusRoute(onShowToast = onShowToast)
         }
 
-        // Old routes - kept for backwards compatibility, will be removed later
-//        composable(Screen.Attendance.route) {
-//            AttendanceRoute(onShowToast = onShowToast)
-//        }
-//        composable(Screen.ViewAttendance.route) {
-//            ViewAttendanceRoute(onShowToast = onShowToast)
-//        }
         composable(Screen.Menu.route) {
             MenuRoute(onShowToast = onShowToast)
         }
-//        composable(Screen.Count.route) {
-//            DailyCountRoute(onShowToast = onShowToast)
-//        }
-//        composable(Screen.ViewCount.route) {
-//            ViewCountRoute()
-//        }
+
 
         composable(Screen.StudentList.route) {
             val viewModel: ManageUsersViewModel =
@@ -329,7 +307,7 @@ fun NavGraph(
             PassAdminAccessScreen(
                 onNavigateBack = { navController.popBackStack() },
                 onTransferComplete = {
-                    // Transfer complete - force logout and return to login
+
                     navController.navigate(Screen.Login.route) {
                         popUpTo(0) { inclusive = true }
                     }
@@ -346,20 +324,22 @@ fun NavGraph(
             )
         }
 
-        //TODO FUTURE RELEASE
-//        composable(Screen.Complaint.route) {
-//            ComplaintScreen()
-//        }
-//        composable(Screen.Token.route) {
-//            TokenRoute(onShowToast = onShowToast)
-//        }
-//        composable(Screen.ViewToken.route) {
-//            ViewTokenRoute(onShowToast = onShowToast)
-//        }
-//
-//        composable(Screen.Announcement.route) {
-//            AnnouncementScreen(onShowToast = onShowToast)
-//        }
+        /* TODO FUTURE RELEASE
+        composable(Screen.Complaint.route) {
+            ComplaintScreen()
+        }
+        composable(Screen.Token.route) {
+            TokenRoute(onShowToast = onShowToast)
+        }
+        composable(Screen.ViewToken.route) {
+            ViewTokenRoute(onShowToast = onShowToast)
+        }
+
+        composable(Screen.Announcement.route) {
+            AnnouncementScreen(onShowToast = onShowToast)
+        }
+
+         */
         composable(
             route = Screen.MultiView.route,
             arguments = listOf(
@@ -414,12 +394,12 @@ fun onMultiRoutes(
     navController: NavHostController
 ) {
     if (routes.size > 1) {
-        // Multi-view mode
+
         navController.navigate(
             Screen.MultiView.createRoute(routes, title = title, isColumn = isColumn)
         )
     } else if (routes.isNotEmpty()) {
-        // Single view mode - Safer check
+
         navController.navigate(routes[0])
     } else {
         throw InvalidParameterException()

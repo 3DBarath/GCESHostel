@@ -100,18 +100,18 @@ fun AttendanceTabContent(
                 var selectedGender by remember { mutableStateOf("All") }
                 val options = listOf("All", "Male", "Female")
 
-                // Filter logic
+
                 val filteredData = remember(attendanceData, selectedGender) {
                     if (selectedGender == "All") attendanceData
                     else attendanceData.filter { it.gender.equals(selectedGender, ignoreCase = true) }
                 }
 
-                // Stats calculation
+
                 val stats = remember(filteredData, attendanceData) {
                     val total = filteredData.sumOf { it.totalDeptWise }
                     val grandTotal = attendanceData.sumOf { it.totalDeptWise }
 
-                    // Prevent DivisionByZero
+
                     val percentage = if (grandTotal > 0) (total.toFloat() / grandTotal * 100) else 0f
 
                     val byYear = filteredData.groupBy { it.year }
@@ -141,8 +141,8 @@ fun AttendanceTabContent(
                     }
 
                     item {
-                        // UPDATED: grandTotal now uses stats.first (filtered total)
-                        // to match the selected tab/segment.
+
+
                         HeroStatsCard(
                             total = stats.first,
                             grandTotal = stats.first,
@@ -157,7 +157,7 @@ fun AttendanceTabContent(
                                 year = year,
                                 yearTotal = stats.third.second[year] ?: 0,
                                 departments = depts,
-                                totalStudents = stats.first // Pass filtered total for relative percentages
+                                totalStudents = stats.first
                             )
                         }
                     }
@@ -169,7 +169,7 @@ fun AttendanceTabContent(
     }
 }
 
-// --- Food Count Tab ---
+
 @Composable
 fun FoodCountTabContent(
     stats: DailyMessStatsDto?,
@@ -226,7 +226,7 @@ fun StatsContent(stats: DailyMessStatsDto) {
             }
         }
 
-        // Helper to simplify call sites
+
         val meals = listOf(
             Triple("Breakfast", Icons.Filled.FreeBreakfast, stats.total_bf) to Triple(
                 stats.male_bf to stats.female_bf,
@@ -263,7 +263,7 @@ fun StatsContent(stats: DailyMessStatsDto) {
     }
 }
 
-// --- Helper Composables ---
+
 @Composable
 fun HeroStatsCard(total: Int, grandTotal: Int, percentage: Float, selectedGender: String) {
     Card(

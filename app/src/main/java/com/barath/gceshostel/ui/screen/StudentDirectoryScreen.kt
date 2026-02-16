@@ -116,7 +116,7 @@ fun StudentDirectoryScreen(
                     )
                 }
 
-                // List view
+
                 AnimatedVisibility(
                     visible = effectiveIsViewingList,
                     enter = androidx.compose.animation.fadeIn(),
@@ -179,7 +179,7 @@ fun StudentDirectoryScreen(
             filterIncomplete = uiState.filterIncomplete,
             onClose = viewModel::toggleFilterExpanded,
             onApply = { sortBy, sortOrder, dept, year, status, attendance, incomplete ->
-                viewModel.setSort(sortBy) 
+                viewModel.setSort(sortBy)
                 viewModel.applyFilterSort(sortBy, sortOrder, dept, year, status, attendance, incomplete)
                 viewModel.toggleFilterExpanded()
             }
@@ -204,7 +204,7 @@ fun StudentDirectoryScreen(
         }
     }
 
-    // Dialogs
+
     if (uiState.showBulkDeleteDialog) {
         val deleteCount = if (selectionMode) selectedCount else uiState.students.size
         BulkDeleteDialog(
@@ -273,7 +273,7 @@ fun SummaryMetrics(students: List<ManagedStudentDTO>) {
             color = MaterialTheme.colorScheme.onSurface
         )
 
-        // Total Students Card
+
         ElevatedCard(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.elevatedCardColors(
@@ -307,7 +307,7 @@ fun SummaryMetrics(students: List<ManagedStudentDTO>) {
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            // Active vs Disabled
+
             ElevatedCard(
                 modifier = Modifier.weight(1f),
                 colors = CardDefaults.elevatedCardColors(
@@ -342,7 +342,7 @@ fun SummaryMetrics(students: List<ManagedStudentDTO>) {
                 }
             }
 
-            // Attendance
+
             ElevatedCard(
                 modifier = Modifier.weight(1f),
                 colors = CardDefaults.elevatedCardColors(
@@ -512,7 +512,7 @@ fun RichStudentCard(
                             }
                         }
                     } else {
-                        // Status Dot
+
                         Surface(
                             shape = CircleShape,
                             color = statusColor,
@@ -556,17 +556,7 @@ fun RichStudentCard(
                     )
                 }
 
-//                // 3. Quick Action
-//                IconButton(
-//                    onClick = onEditClick,
-//                    modifier = Modifier.size(32.dp)
-//                ) {
-//                    Icon(
-//                        Icons.Default.Edit,
-//                        contentDescription = "Edit",
-//                        tint = MaterialTheme.colorScheme.primary
-//                    )
-//                }
+
             }
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -594,7 +584,7 @@ fun RichStudentCard(
                     } else {
                         Badge(
                             text = "Active",
-                            color = MaterialTheme.colorScheme.secondaryContainer, // Soft Green mapped to SecondaryContainer
+                            color = MaterialTheme.colorScheme.secondaryContainer,
                             textColor = MaterialTheme.colorScheme.onSecondaryContainer
                         )
                     }
@@ -892,7 +882,7 @@ fun FilterSortSection(
     onApply: (SortBy, SortOrder, String?, Int?, String?, Boolean?, Boolean?) -> Unit,
     onClose: () -> Unit
 ) {
-    // Local state for deferred application
+
     var sortBy by remember(uiState.sortBy) { mutableStateOf(uiState.sortBy) }
     var sortOrder by remember(uiState.sortOrder) { mutableStateOf(uiState.sortOrder) }
     var filterDept by remember(uiState.filterDept) { mutableStateOf(uiState.filterDept) }
@@ -904,8 +894,8 @@ fun FilterSortSection(
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainer,
         shadowElevation = 8.dp,
-        // shape = RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp) // Optional styling
-    ) {
+
+        ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -913,7 +903,7 @@ fun FilterSortSection(
                 .navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Header with Close Button
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -927,7 +917,7 @@ fun FilterSortSection(
 
             HorizontalDivider()
 
-            // 1. Sorting Options
+
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -964,19 +954,18 @@ fun FilterSortSection(
 
             HorizontalDivider()
 
-            // 2. Filters
+
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Filters", style = MaterialTheme.typography.labelLarge)
 
                 if (isHead) {
-                    // Dept & Year Row
+
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        // Department Text Field
 
-                        // Department Input
+
                         Box(modifier = Modifier.weight(1f)) {
                             val deptValidation = remember(filterDept) {
                                 if (filterDept.isNullOrBlank()) com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Valid
@@ -997,7 +986,7 @@ fun FilterSortSection(
                             )
                         }
 
-                        // Year Dropdown
+
                         var yearExpanded by remember { mutableStateOf(false) }
                         val years = listOf(1, 2, 3, 4)
                         Box(modifier = Modifier.weight(1f)) {
@@ -1027,7 +1016,7 @@ fun FilterSortSection(
                     }
                 }
 
-                // Status Chips
+
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
                         selected = filterStatus == "ACTIVE",
@@ -1050,9 +1039,9 @@ fun FilterSortSection(
                         onClick = { filterAttendance = if (filterAttendance == false) null else false },
                         label = { Text("Absent") }
                     )
-                    
+
                     if (hasIncompleteProfiles) {
-                         FilterChip(
+                        FilterChip(
                             selected = filterIncomplete == true,
                             onClick = { filterIncomplete = if (filterIncomplete == true) null else true },
                             label = { Text("Incomplete Profiles") },
@@ -1065,11 +1054,11 @@ fun FilterSortSection(
                 }
             }
 
-            // Actions
+
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 OutlinedButton(
                     onClick = {
-                        // Reset local state to defaults/nulls
+
                         filterDept = null
                         filterYear = null
                         filterStatus = null
@@ -1084,7 +1073,17 @@ fun FilterSortSection(
                 }
 
                 Button(
-                    onClick = { onApply(sortBy, sortOrder, filterDept, filterYear, filterStatus, filterAttendance, filterIncomplete) },
+                    onClick = {
+                        onApply(
+                            sortBy,
+                            sortOrder,
+                            filterDept,
+                            filterYear,
+                            filterStatus,
+                            filterAttendance,
+                            filterIncomplete
+                        )
+                    },
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                     enabled = (filterDept.isNullOrBlank() || com.barath.gceshostel.ui.util.InputValidator.validateDept(

@@ -1,6 +1,6 @@
 package com.barath.gceshostel.ui.screen
 
-// Add these imports
+
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.ManageAccounts
 import androidx.compose.material.icons.filled.RestaurantMenu
 import androidx.compose.material.icons.filled.Star
@@ -22,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.graphicsLayer
@@ -61,7 +63,7 @@ fun HomeRoute(
     val user by viewModel.user.collectAsStateWithLifecycle()
     val statsState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    // Handle events (toasts, etc.)
+
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
             when (event) {
@@ -93,33 +95,33 @@ fun HomeScreen(
     onNav: (List<String>) -> Unit
 ) {
     val menuItems = remember(user) { getDashBoardItems(user = user) }
-    // Removed auto-scroll LaunchedEffect to keep user at top
+
 
     ExpressiveScaffold(
         modifier = Modifier.fillMaxSize()
     ) { innerPadding ->
         LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = 150.dp), // Adaptive Layout
+            columns = GridCells.Adaptive(minSize = 150.dp),
             contentPadding = PaddingValues(
-                top = innerPadding.calculateTopPadding(), // Minimal top padding
-                bottom = innerPadding.calculateBottomPadding() + 16.dp, // Dynamic Bottom Padding
+                top = innerPadding.calculateTopPadding(),
+                bottom = innerPadding.calculateBottomPadding() + 16.dp,
                 start = 16.dp,
                 end = 16.dp
             ),
-            userScrollEnabled = false, // Disable user scrolling as requested
+            userScrollEnabled = false,
             verticalArrangement = Arrangement.spacedBy(16.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier.fillMaxSize()
         ) {
-            // Header / Greeting
+
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 8.dp) // Minimal bottom padding
-                        .height(110.dp) // Compact Height (fits text + shapes)
+                        .padding(bottom = 8.dp)
+                        .height(110.dp)
                 ) {
-                    // Decorative Background Polygon
+
                     val primaryColor = MaterialTheme.colorScheme.primaryContainer
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         val path = ExpressiveTokens.ShapeHero.toPath().asComposePath()
@@ -135,11 +137,11 @@ fun HomeScreen(
                         finalPath.addPath(path)
                         finalPath.transform(matrix)
 
-                        // Draw
+
                         drawPath(path = finalPath, color = primaryColor, style = Fill)
                     }
 
-                    // Actual Header Content (Text)
+
                     Column(
                         modifier = Modifier
                             .align(Alignment.BottomStart)
@@ -158,11 +160,11 @@ fun HomeScreen(
                         )
                     }
 
-                    // Decorative Polygon Shape (Visual)
+
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
-                            .size(80.dp) // Smaller decor
+                            .size(80.dp)
                             .offset(x = 10.dp, y = (-10).dp)
                             .graphicsLayer {
                                 rotationZ = 15f
@@ -177,7 +179,7 @@ fun HomeScreen(
             }
 
             item(span = { GridItemSpan(maxLineSpan) }) {
-                // Animate the Review Card in first
+
                 StaggeredItem(index = 0) {
                     AddReviewCard(stats, isLoadingStats, onNav)
                 }
@@ -205,11 +207,11 @@ fun StaggeredItem(
     index: Int,
     content: @Composable () -> Unit
 ) {
-    val offset = remember { Animatable(20f) } // Very subtle offset (20dp)
+    val offset = remember { Animatable(20f) }
     val alphaAnim = remember { Animatable(0f) }
 
     LaunchedEffect(Unit) {
-        // Standard, subtle entrance
+
         launch {
             offset.animateTo(
                 0f,
@@ -224,7 +226,7 @@ fun StaggeredItem(
                 1f,
                 tween(
                     durationMillis = 200,
-                    delayMillis = 0 // Instant start for alpha
+                    delayMillis = 0
                 )
             )
         }
@@ -253,11 +255,29 @@ fun AddReviewCard(stats: DailyReviewStats?, isLoading: Boolean, onNav: (List<Str
         Pair("Dinner", dinnerRating)
     )
 
+
+    fun isMealOpen(meal: String): Boolean {
+        val calendar = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Asia/Kolkata"))
+        val hour = calendar.get(java.util.Calendar.HOUR_OF_DAY)
+        val minute = calendar.get(java.util.Calendar.MINUTE)
+        val currentMinutes = hour * 60 + minute
+
+        val (minHour, minMinute) = when (meal.uppercase()) {
+            "BREAKFAST" -> 7 to 30
+            "LUNCH" -> 12 to 30
+            "DINNER" -> 19 to 30
+            else -> 0 to 0
+        }
+
+        val allowedMinutes = minHour * 60 + minMinute
+        return currentMinutes >= allowedMinutes
+    }
+
     ExpressiveCard(
-        onClick = {}, // Non-clickable container, internal buttons are clickable
+        onClick = {},
         containerColor = MaterialTheme.colorScheme.primaryContainer,
         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        elevation = 0.dp // Flat on container
+        elevation = 0.dp
     ) {
         Column(
             Modifier.fillMaxWidth(),
@@ -270,7 +290,7 @@ fun AddReviewCard(stats: DailyReviewStats?, isLoading: Boolean, onNav: (List<Str
             ) {
                 Text(
                     "Today's Menu",
-                    style = MaterialTheme.typography.headlineSmall, // Expressive
+                    style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold
                 )
                 if (isLoading) {
@@ -292,12 +312,12 @@ fun AddReviewCard(stats: DailyReviewStats?, isLoading: Boolean, onNav: (List<Str
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            i.key.uppercase(), // Expressive All Caps
+                            i.key.uppercase(),
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
                         )
                         if (isLoading) {
-                            // Small placeholder for rating
+
                             Box(
                                 Modifier
                                     .size(width = 40.dp, height = 20.dp)
@@ -318,25 +338,42 @@ fun AddReviewCard(stats: DailyReviewStats?, isLoading: Boolean, onNav: (List<Str
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 listOf("Breakfast", "Lunch", "Dinner").forEach { meal ->
+                    val isOpen = isMealOpen(meal)
                     ExpressiveButton(
                         onClick = {
-                            onNav(listOf(Screen.AddReview.createRoute(meal.uppercase())))
+                            if (isOpen) {
+                                onNav(listOf(Screen.AddReview.createRoute(meal.uppercase())))
+                            }
                         },
+                        enabled = isOpen,
                         modifier = Modifier
                             .weight(1f)
                             .border(
                                 width = 1.dp,
-                                color = MaterialTheme.colorScheme.surfaceTint,
+                                color = if (isOpen) MaterialTheme.colorScheme.surfaceTint else Color.Transparent,
                                 shape = RoundedCornerShape(16.dp)
                             ),
                         containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        contentPadding = PaddingValues(vertical = 8.dp) // Compact
+                        contentPadding = PaddingValues(vertical = 8.dp)
                     ) {
-                        Text(
-                            meal.uppercase(),
-                            style = MaterialTheme.typography.labelSmall
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            if (!isOpen) {
+                                Icon(
+                                    Icons.Default.Lock,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                                Spacer(Modifier.width(4.dp))
+                            }
+                            Text(
+                                meal.uppercase(),
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
                     }
                 }
             }
@@ -370,7 +407,7 @@ fun Review(value: Float) {
 fun getDashBoardItems(user: User): List<DashboardItem> {
     val items = mutableListOf<DashboardItem>()
 
-    // New unified "My Status" for students (combines attendance + daily count)
+
     if (user.permission.attendanceCap.canPost || user.permission.countPermission.canEnter) {
         items.add(
             DashboardItem(
@@ -381,7 +418,7 @@ fun getDashBoardItems(user: User): List<DashboardItem> {
         )
     }
 
-    // New unified "View Status" for admins (combines view attendance + view count)
+
     if (user.permission.attendanceCap.viewLevel == AttendanceLevel.FULL || user.permission.countPermission.canView) {
         items.add(
             DashboardItem(
@@ -405,27 +442,27 @@ fun getDashBoardItems(user: User): List<DashboardItem> {
             items.add(DashboardItem("Menu", Icons.Default.RestaurantMenu, listOf(Screen.Menu.route)))
         }
     }
-    // TODO FUTURE RELEASE
-//    if (user.permission.complaintCapabilities.sendLevel != ComplaintType.NONE || user.permission.complaintCapabilities.receiveLevel.isNotEmpty()) items.add(
-//        DashboardItem("Complaint", Icons.Filled.Build, listOf(Screen.Complaint.route))
-//    )
-//    if (user.permission.announcementCapabilities.canSend || user.permission.announcementCapabilities.canReceive) items.add(
-//        DashboardItem("Announcement", Icons.Default.RecordVoiceOver, listOf(Screen.Announcement.route))
-//    )
-//    if (user.permission.tokenCap.canPost) {
-//        val routes = mutableListOf(Screen.Token.route)
-//        if (user.permission.tokenCap.canView) {
-//            routes.add(Screen.ViewToken.route)
-//        }
-//        items.add(
-//            DashboardItem(
-//                "Token",
-//                Icons.Default.Egg,
-//                routes.toList()
-//            )
-//        )
-//
-//    }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     if (user is com.barath.common.data.Student && (user.admin_level == com.barath.common.data.AdminLevel.HEAD || user.admin_level == com.barath.common.data.AdminLevel.HEAD_DEPT)) {
         items.add(
             DashboardItem(

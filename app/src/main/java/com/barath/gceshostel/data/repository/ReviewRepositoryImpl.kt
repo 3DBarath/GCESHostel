@@ -12,16 +12,16 @@ class ReviewRepositoryImpl @Inject constructor(
     private val sessionManager: com.barath.gceshostel.data.local.SessionManager
 ) : ReviewRepository {
 
-    // In-memory cache for frequently accessed but volatile data
+
     private var cachedTodayStats: com.barath.common.dto.DailyReviewStats? = null
 
     override suspend fun submitReview(request: ReviewRequest): Result<String> {
         return com.barath.gceshostel.data.cloud.safeApiCall {
             val response = apiService.submitReview(request)
             if (response.success && response.data != null) {
-                // Invalidate Cache on new review so stats update
+
                 sessionManager.invalidateAnalytics()
-                cachedTodayStats = null // Invalidate in-memory cache
+                cachedTodayStats = null
                 response.data!!
             } else {
                 throw Exception(response.message ?: "Failed to submit review")
@@ -42,7 +42,7 @@ class ReviewRepositoryImpl @Inject constructor(
 
     override suspend fun getAnalytics(): Result<List<com.barath.common.dto.FoodAnalyticsDTO>> {
         return com.barath.gceshostel.data.cloud.safeApiCall {
-            // 1. Check Cache
+
             val cached = sessionManager.getAnalytics().firstOrNull()
             if (!cached.isNullOrEmpty()) {
                 cached
@@ -52,11 +52,11 @@ class ReviewRepositoryImpl @Inject constructor(
                     sessionManager.saveAnalytics(response.data!!)
                     response.data!!
                 } else {
-                     if (!cached.isNullOrEmpty()) {
+                    if (!cached.isNullOrEmpty()) {
                         cached
-                     } else {
+                    } else {
                         throw Exception(response.message ?: "Failed to fetch analytics")
-                     }
+                    }
                 }
             }
         }
@@ -64,7 +64,7 @@ class ReviewRepositoryImpl @Inject constructor(
 
     override suspend fun getTodayReviewStats(): Result<com.barath.common.dto.DailyReviewStats> {
         if (cachedTodayStats != null) return Result.success(cachedTodayStats!!)
-        
+
         return com.barath.gceshostel.data.cloud.safeApiCall {
             val response = apiService.getTodayReviewStats()
             if (response.success && response.data != null) {

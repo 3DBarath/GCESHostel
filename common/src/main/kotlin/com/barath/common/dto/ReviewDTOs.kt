@@ -5,9 +5,9 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class ReviewRequest(
     val studentId: String,
-    val mealTime: String, // BREAKFAST, LUNCH, DINNER
-    val reviewDate: String, // YYYY-MM-DD
-    val rating: Int, // 1-5
+    val mealTime: String,
+    val reviewDate: String,
+    val rating: Int,
     val comment: String? = null
 )
 
@@ -19,12 +19,12 @@ data class ReviewSummary(
 
 @Serializable
 data class FoodAnalyticsDTO(
-    val day: String,       // "MONDAY"
-    val mealType: String,  // "LUNCH"
-    val foodName: String,  // "Veg Biryani"
+    val day: String,
+    val mealType: String,
+    val foodName: String,
     val averageRating: Double,
     val totalReviews: Long,
-    val verdict: String    // "Student Favorite" vs "Needs Improvement"
+    val verdict: String
 )
 
 @Serializable
@@ -36,12 +36,11 @@ data class DailyReviewStats(
     val dinnerStats: ReviewSummary
 )
 
-// ===== NEW: Range-Based Analytics DTOs =====
 
 @Serializable
 data class DateRangeRequest(
-    val startDate: String, // YYYY-MM-DD
-    val endDate: String     // YYYY-MM-DD
+    val startDate: String,
+    val endDate: String
 )
 
 @Serializable
@@ -56,7 +55,7 @@ data class RangeSummaryDTO(
     val weightedScore: Double,
     val trend: TrendDirection,
     val verdict: String,
-    val participationRate: Double // percentage of eligible students who reviewed
+    val participationRate: Double
 )
 
 @Serializable
@@ -106,8 +105,8 @@ data class AdminAnalyticsDTO(
     val worstItems: List<ItemPerformanceDTO>,
     val mealBreakdown: List<MealPerformanceDTO>,
     val participationTrend: List<ParticipationPoint>,
-    val dailyTrend: List<DailyRating> = emptyList(), // Added daily trend for graph
-    val confidenceScore: Double // 0-100 based on vote counts
+    val dailyTrend: List<DailyRating> = emptyList(),
+    val confidenceScore: Double
 )
 
 

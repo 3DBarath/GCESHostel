@@ -29,7 +29,7 @@ class MenuController(
     @PostMapping("/weekly")
     fun updateWeeklyMenu(@RequestBody request: WeeklyMenuUpdateRequest): ResponseEntity<ApiResponse<String>> {
         val user = userRepository.getOrThrow(request.userId, "User").toDomain()
-        
+
         if (!user.permission.menuPermission.canEdit) {
             throw PermissionDeniedException("Permission Denied: Only HEAD students can edit the menu")
         }
@@ -54,7 +54,7 @@ class MenuController(
 
     @GetMapping("/{date}")
     fun getMenuForDate(@PathVariable date: String): ResponseEntity<ApiResponse<List<MenuResponse>>> {
-        val localDate = LocalDate.parse(date) // DateTimeParseException caught by GlobalExceptionHandler
+        val localDate = LocalDate.parse(date)
         val menus = menuService.getMenuForDate(localDate)
         return ResponseEntity.ok(ApiResponse(success = true, data = menus))
     }

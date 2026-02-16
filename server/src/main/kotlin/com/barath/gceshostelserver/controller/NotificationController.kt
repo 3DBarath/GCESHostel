@@ -21,7 +21,7 @@ class NotificationController(
     fun sendNotification(
         @RequestBody request: NotificationRequest
     ): ResponseEntity<ApiResponse<String>> {
-        // TODO: Add Admin check here
+
         fcmService.sendNotification(request.targetUserId, request.title, request.body)
         return ResponseEntity.ok(ApiResponse(success = true, message = "Notification sent"))
     }
@@ -34,8 +34,8 @@ class NotificationController(
 
         val roles = request.roles?.map { it.uppercase() } ?: emptyList()
 
-        // 1. Fetch Student Tokens
-        // If "roles" is null/empty OR contains "STUDENT", we check student filters
+
+
         if (roles.isEmpty() || roles.contains("STUDENT")) {
             val studentTokens = userRepository.findTokensByListCriteria(
                 years = request.years,
@@ -45,9 +45,9 @@ class NotificationController(
             allTokens.addAll(studentTokens)
         }
 
-        // 2. Fetch Staff Tokens
+
         if (roles.contains("STAFF")) {
-            // Note: Staff don't have year/dept filters in this simple implementation
+
             val staffTokens = userRepository.findAllStaffTokens()
             allTokens.addAll(staffTokens)
         }

@@ -23,8 +23,10 @@ data class ReviewUiState(
     val submitSuccess: Boolean = false,
     val error: String? = null,
     val comment: String = "",
-    val rating: Int = 0, // 0 means not selected
-    val hasReviewed: Boolean = false
+    val rating: Int = 0,
+    val hasReviewed: Boolean = false,
+    val isTimeValid: Boolean = true,
+    val timeError: String? = null
 )
 
 @HiltViewModel
@@ -48,13 +50,46 @@ class ReviewViewModel @Inject constructor(
         return SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
     }
 
+    private fun checkTimeValidity(mealTime: String): Boolean {
+        val calendar = Calendar.getInstance(TimeZone.getTimeZone("Asia/Kolkata"))
+        val hour = calendar.get(Calendar.HOUR_OF_DAY)
+        val minute = calendar.get(Calendar.MINUTE)
+        val currentMinutes = hour * 60 + minute
+
+        val (minHour, minMinute) = when (mealTime.uppercase()) {
+            "BREAKFAST" -> 7 to 30
+            "LUNCH" -> 12 to 30
+            "DINNER" -> 19 to 30
+            else -> 0 to 0
+        }
+
+        val allowedMinutes = minHour * 60 + minMinute
+        val isValid = currentMinutes >= allowedMinutes
+
+        if (!isValid) {
+            val timeString = String.format("%02d:%02d", minHour, minMinute)
+            val period = if (minHour < 12) "AM" else "PM"
+            _uiState.update {
+                it.copy(
+                    isTimeValid = false,
+                    timeError = "${mealTime.lowercase().capitalize()} review opens at $timeString $period"
+                )
+            }
+        } else {
+            _uiState.update { it.copy(isTimeValid = true, timeError = null) }
+        }
+        return isValid
+    }
+
     fun fetchStats(mealTime: String) {
         viewModelScope.launch {
+            if (!checkTimeValidity(mealTime)) return@launch
+
             val date = getTodayDate()
             val alreadyReviewed = sessionManager.hasReviewed(mealTime, date)
-            
+
             _uiState.update { it.copy(isLoading = true, error = null, hasReviewed = alreadyReviewed) }
-            
+
             reviewRepository.getReviewStats(date, mealTime)
                 .onSuccess { stats ->
                     _uiState.update { it.copy(isLoading = false, stats = stats) }
@@ -67,7 +102,7 @@ class ReviewViewModel @Inject constructor(
 
     fun updateRating(rating: Int) {
         if (!_uiState.value.hasReviewed) {
-             _uiState.update { it.copy(rating = rating) }
+            _uiState.update { it.copy(rating = rating) }
         }
     }
 
@@ -79,17 +114,21 @@ class ReviewViewModel @Inject constructor(
 
     fun submitReview(mealTime: String, onResult: (String) -> Unit) {
         if (_uiState.value.isLoading) return
+        if (!checkTimeValidity(mealTime)) {
+            onResult(_uiState.value.timeError ?: "Review not yet open")
+            return
+        }
         if (_uiState.value.hasReviewed) {
             onResult("You have already reviewed this meal today.")
             return
         }
-        
+
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null, submitSuccess = false) }
             val date = getTodayDate()
             val request = ReviewRequest(
                 studentId = _uiState.value.userId,
-                mealTime = mealTime, // e.g., "LUNCH"
+                mealTime = mealTime,
                 reviewDate = date,
                 rating = _uiState.value.rating,
                 comment = _uiState.value.comment.takeIf { it.isNotBlank() }
@@ -97,18 +136,18 @@ class ReviewViewModel @Inject constructor(
 
             reviewRepository.submitReview(request)
                 .onSuccess { msg ->
-                    // LOCAL UPDATE
+
                     sessionManager.setReviewed(mealTime, date)
-                    
+
                     _uiState.update { it.copy(isLoading = false, submitSuccess = true, hasReviewed = true) }
-                    fetchStats(mealTime) // Refresh stats
+                    fetchStats(mealTime)
                     onResult(msg)
                 }
                 .onFailure { e ->
-                    // Handle duplicate error from server just in case
+
                     if ((e.message ?: "").contains("already reviewed", ignoreCase = true)) {
-                         sessionManager.setReviewed(mealTime, date)
-                         _uiState.update { it.copy(isLoading = false, hasReviewed = true) }
+                        sessionManager.setReviewed(mealTime, date)
+                        _uiState.update { it.copy(isLoading = false, hasReviewed = true) }
                     }
                     val errorMsg = e.message ?: "Submission Failed"
                     _uiState.update { it.copy(isLoading = false, error = errorMsg) }

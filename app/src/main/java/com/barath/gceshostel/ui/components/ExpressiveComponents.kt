@@ -27,9 +27,7 @@ import com.barath.gceshostel.ui.theme.AppShapes
 import com.barath.gceshostel.ui.theme.MotionTokens
 import kotlinx.coroutines.launch
 
-/**
- * A highly interactive card with physics-based press scaling and tonal elevation.
- */
+
 @Composable
 fun ExpressiveCard(
     onClick: () -> Unit,
@@ -37,13 +35,13 @@ fun ExpressiveCard(
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
     shape: Shape = AppShapes.large,
-    elevation: Dp = 0.dp, // Tonal elevation preferred over shadow
+    elevation: Dp = 0.dp,
     content: @Composable BoxScope.() -> Unit
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
-    // Physics-based scale animation
+
     val scale by animateFloatAsState(
         targetValue = if (isPressed) 0.96f else 1f,
         animationSpec = MotionTokens.SpringStiff,
@@ -59,7 +57,7 @@ fun ExpressiveCard(
             .border(width = 1.dp, color = MaterialTheme.colorScheme.surfaceTint, shape = shape)
             .clickable(
                 interactionSource = interactionSource,
-                indication = null // We handle scale instead of ripple, or combine? Let's use scale + ripple? No, custom scale implies custom feedback.
+                indication = null
             ) { onClick() },
         shape = shape,
         color = containerColor,
@@ -70,14 +68,13 @@ fun ExpressiveCard(
     }
 }
 
-/**
- * An expressive button with organic shapes and scale interaction.
- */
+
 @Composable
 fun ExpressiveButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    shape: Shape = AppShapes.medium, // Can swap for Organic shapes
+    enabled: Boolean = true,
+    shape: Shape = AppShapes.medium,
     containerColor: Color = MaterialTheme.colorScheme.primaryContainer,
     contentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
@@ -94,6 +91,7 @@ fun ExpressiveButton(
 
     Button(
         onClick = onClick,
+        enabled = enabled,
         modifier = modifier
             .graphicsLayer {
                 scaleX = scale
@@ -102,7 +100,9 @@ fun ExpressiveButton(
         shape = shape,
         colors = ButtonDefaults.buttonColors(
             containerColor = containerColor,
-            contentColor = contentColor
+            contentColor = contentColor,
+            disabledContainerColor = containerColor.copy(alpha = 0.5f),
+            disabledContentColor = contentColor.copy(alpha = 0.5f)
         ),
         interactionSource = interactionSource,
         contentPadding = contentPadding
@@ -150,7 +150,7 @@ fun ExpressiveHeroCard(
             verticalArrangement = Arrangement.spacedBy(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // --- ICON SECTION (Cleaned up as requested) ---
+
             if (icon != null) {
                 Box(
                     modifier = Modifier.size(58.dp),
@@ -164,7 +164,7 @@ fun ExpressiveHeroCard(
                 }
             }
 
-            // --- TEXT SECTION ---
+
             Column(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
@@ -189,16 +189,14 @@ fun ExpressiveHeroCard(
     }
 }
 
-/**
- * A scaffold that enforces the Expressive design system's background color.
- */
+
 @Composable
 fun ExpressiveScaffold(
     modifier: Modifier = Modifier,
     topBar: @Composable () -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
     floatingActionButton: @Composable () -> Unit = {},
-    containerColor: Color = MaterialTheme.colorScheme.background, // Default to background
+    containerColor: Color = MaterialTheme.colorScheme.background,
     content: @Composable (PaddingValues) -> Unit
 ) {
     androidx.compose.material3.Scaffold(
@@ -216,11 +214,11 @@ fun StaggeredItem(
     index: Int,
     content: @Composable () -> Unit
 ) {
-    val offset = remember { Animatable(20f) } // Very subtle offset (20dp)
+    val offset = remember { Animatable(20f) }
     val alphaAnim = remember { Animatable(0f) }
 
     LaunchedEffect(Unit) {
-        // Standard, subtle entrance
+
         launch {
             offset.animateTo(
                 0f,
@@ -235,7 +233,7 @@ fun StaggeredItem(
                 1f,
                 tween(
                     durationMillis = 200,
-                    delayMillis = 0 // Instant start for alpha
+                    delayMillis = 0
                 )
             )
         }

@@ -19,14 +19,14 @@ import com.barath.gceshostel.ui.components.ExpressiveHeroCard
 fun MultiScreen(
     title: String = "Multi Screen",
     ids: List<String>,
-    isColumn: Boolean? = null, // true = List, false = Grid, null = Auto
+    isColumn: Boolean? = null,
     onNav: (List<String>) -> Unit
 ) {
     val screens = ids.map { id ->
         Screen.getById(id) ?: Screen.Error
     }
 
-    // Determine layout strategy
+
     val useListLayout = isColumn == true || (isColumn == null && screens.size <= 2)
     val columns = if (useListLayout) GridCells.Fixed(1) else GridCells.Fixed(2)
 
@@ -38,7 +38,7 @@ fun MultiScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .padding(horizontal = 16.dp) // Outer padding for the grid
+                .padding(horizontal = 16.dp)
                 .padding(top = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp)
@@ -49,10 +49,10 @@ fun MultiScreen(
                     val isLastItem = index == screens.lastIndex
                     val isOddCount = screens.size % 2 != 0
 
-                    // Span logic:
-                    // 1. If it's a forced list, always span max (1 column).
-                    // 2. If Auto mode (null) AND it's a grid AND it's the last item of an odd set -> Span 2 (full width).
-                    // 3. Otherwise (Standard Grid or even count), span 1.
+
+
+
+
                     if (useListLayout || (isColumn == null && isLastItem && isOddCount)) {
                         GridItemSpan(maxLineSpan)
                     } else {
@@ -77,7 +77,7 @@ fun MultiScreen(
                 )
             }
 
-            // Add bottom spacer
+
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Spacer(Modifier.height(16.dp))
             }

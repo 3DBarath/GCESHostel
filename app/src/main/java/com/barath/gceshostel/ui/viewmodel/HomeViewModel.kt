@@ -10,10 +10,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
-/**
- * Refactored HomeViewModel using BaseViewModel pattern.
- * Fixes broken toast logic and uses UiState for review stats.
- */
+
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     sessionManager: SessionManager,
@@ -30,7 +27,7 @@ class HomeViewModel @Inject constructor(
     private fun fetchDailyStats() {
         launchWithState {
             val result = reviewRepository.getTodayReviewStats()
-            result.getOrThrow() // Throws exception on failure, caught by BaseViewModel
+            result.getOrThrow()
         }
     }
 

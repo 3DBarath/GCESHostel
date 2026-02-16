@@ -10,6 +10,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.*
@@ -85,13 +86,7 @@ fun ReviewScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
-//            Text(
-//                text = "Rate Today's $mealTime",
-//                style = MaterialTheme.typography.headlineMedium,
-//                fontWeight = FontWeight.Bold,
-//                color = MaterialTheme.colorScheme.primary,
-//                textAlign = TextAlign.Center
-//            )
+
 
             Card(
                 colors = CardDefaults.cardColors(
@@ -152,101 +147,138 @@ fun ReviewScreen(
                 }
             }
 
-            // Your Rating Section
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer
-                ),
-                shape = AppShapes.extraLarge,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+
+            if (!uiState.isTimeValid) {
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer
+                    ),
+                    shape = AppShapes.extraLarge,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(
-                        if (uiState.hasReviewed) "You Rated" else "Your Rating",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    if (!uiState.hasReviewed) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Lock,
+                            contentDescription = "Locked",
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(48.dp)
+                        )
+                        Text(
+                            text = "Review Locked",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                        Text(
+                            text = uiState.timeError ?: "Review not yet open",
+                            style = MaterialTheme.typography.bodyLarge,
+                            textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.8f)
+                        )
+                    }
+                }
+            } else {
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer
+                    ),
+                    shape = AppShapes.extraLarge,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        Text(
+                            if (uiState.hasReviewed) "You Rated" else "Your Rating",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        if (!uiState.hasReviewed) {
 
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            for (i in 1..5) {
-                                val isSelected = i <= uiState.rating
-                                val scale by animateFloatAsState(
-                                    targetValue = if (isSelected) 1.1f else 1f,
-                                    animationSpec = spring(
-                                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                                        stiffness = Spring.StiffnessLow
-                                    ),
-                                    label = "star_scale_$i"
-                                )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                for (i in 1..5) {
+                                    val isSelected = i <= uiState.rating
+                                    val scale by animateFloatAsState(
+                                        targetValue = if (isSelected) 1.1f else 1f,
+                                        animationSpec = spring(
+                                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                                            stiffness = Spring.StiffnessLow
+                                        ),
+                                        label = "star_scale_$i"
+                                    )
 
-                                val color by animateColorAsState(
-                                    targetValue = if (isSelected)
-                                        MaterialTheme.colorScheme.tertiary
-                                    else
-                                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
-                                    label = "star_color_$i"
-                                )
+                                    val color by animateColorAsState(
+                                        targetValue = if (isSelected)
+                                            MaterialTheme.colorScheme.tertiary
+                                        else
+                                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
+                                        label = "star_color_$i"
+                                    )
 
-                                Icon(
-                                    imageVector = if (isSelected) Icons.Filled.Star else Icons.Outlined.StarBorder,
-                                    contentDescription = "Star $i",
-                                    tint = color,
-                                    modifier = Modifier
-                                        .size(56.dp)
-                                        .scale(scale)
-                                        .clickable(enabled = !uiState.hasReviewed) { onRatingChanged(i) }
-                                        .padding(4.dp)
-                                )
+                                    Icon(
+                                        imageVector = if (isSelected) Icons.Filled.Star else Icons.Outlined.StarBorder,
+                                        contentDescription = "Star $i",
+                                        tint = color,
+                                        modifier = Modifier
+                                            .size(56.dp)
+                                            .scale(scale)
+                                            .clickable(enabled = !uiState.hasReviewed) { onRatingChanged(i) }
+                                            .padding(4.dp)
+                                    )
+                                }
                             }
                         }
-                    }
-                    // Rating description
-                    AnimatedVisibility(
-                        visible = uiState.rating > 0,
-                        enter = fadeIn() + expandVertically(),
-                        exit = fadeOut() + shrinkVertically()
-                    ) {
-                        val ratingText = when (uiState.rating) {
-                            1 -> "Poor"
-                            2 -> "Fair"
-                            3 -> "Average"
-                            4 -> "Good"
-                            5 -> "Excellent"
-                            else -> ""
-                        }
 
-                        Surface(
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            shape = RoundedCornerShape(12.dp)
+                        AnimatedVisibility(
+                            visible = uiState.rating > 0,
+                            enter = fadeIn() + expandVertically(),
+                            exit = fadeOut() + shrinkVertically()
                         ) {
-                            Text(
-                                text = ratingText,
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                            )
+                            val ratingText = when (uiState.rating) {
+                                1 -> "Poor"
+                                2 -> "Fair"
+                                3 -> "Average"
+                                4 -> "Good"
+                                5 -> "Excellent"
+                                else -> ""
+                            }
+
+                            Surface(
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Text(
+                                    text = ratingText,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                                )
+                            }
                         }
                     }
                 }
             }
 
-            // Preset Comment Chips
+
             AnimatedVisibility(
-                visible = uiState.rating > 0 && !uiState.hasReviewed,
+                visible = uiState.rating > 0 && !uiState.hasReviewed && uiState.isTimeValid,
                 enter = fadeIn() + expandVertically(),
                 exit = fadeOut() + shrinkVertically()
             ) {
@@ -270,7 +302,7 @@ fun ReviewScreen(
                             color = MaterialTheme.colorScheme.onSurface
                         )
 
-                        // Chip flow layout
+
                         val chips = presetComments[uiState.rating] ?: emptyList()
                         FlowRow(
                             modifier = Modifier.fillMaxWidth(),
@@ -284,12 +316,12 @@ fun ReviewScreen(
                                     onClick = {
                                         val chipWithComma = "$chipText, "
                                         val newComment = if (isSelected) {
-                                            // Try removing with comma first
+
                                             var temp = uiState.comment.replace(chipWithComma, "")
-                                            if (temp == uiState.comment) { // If specific comma pattern not found, try raw text
+                                            if (temp == uiState.comment) {
                                                 temp = uiState.comment.replace(chipText, "")
                                             }
-                                            // Cleanup double spaces if any left
+
                                             temp.replace("  ", " ").trim()
                                         } else {
                                             if (uiState.comment.isBlank()) "$chipWithComma"
@@ -319,8 +351,8 @@ fun ReviewScreen(
                 }
             }
 
-            // Custom Comment Field
-            if (!uiState.hasReviewed) {
+
+            if (!uiState.hasReviewed && uiState.isTimeValid) {
                 OutlinedTextField(
                     value = uiState.comment,
                     onValueChange = {
@@ -353,7 +385,7 @@ fun ReviewScreen(
                     }
                 )
             } else if (uiState.comment.isNotBlank()) {
-                // Show submitted comment read-only
+
                 OutlinedTextField(
                     value = uiState.comment,
                     onValueChange = {},
@@ -371,10 +403,9 @@ fun ReviewScreen(
             }
 
             Spacer(Modifier.height(8.dp))
-            if (!uiState.hasReviewed) {
+            if (!uiState.hasReviewed && uiState.isTimeValid) {
 
 
-                // Submit Button
                 Button(
                     onClick = onSubmit,
                     enabled = !uiState.isLoading && uiState.rating > 0 && !uiState.hasReviewed,

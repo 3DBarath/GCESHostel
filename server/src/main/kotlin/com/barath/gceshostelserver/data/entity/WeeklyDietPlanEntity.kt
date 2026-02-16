@@ -17,7 +17,7 @@ class WeeklyDietPlanEntity(
     @com.fasterxml.jackson.annotation.JsonBackReference
     val student: StudentEntity,
 
-    // Stored as JSONB in PostgreSQL
+
     @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
     @Column(name = "meal_preferences", columnDefinition = "jsonb")
     var mealPreferences: com.barath.gceshostelserver.data.entity.json.WeeklyDietPlanJson = com.barath.gceshostelserver.data.entity.json.WeeklyDietPlanJson()

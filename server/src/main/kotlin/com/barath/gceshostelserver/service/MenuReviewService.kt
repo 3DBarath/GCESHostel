@@ -25,12 +25,33 @@ class MenuReviewService(
         }
 
         if (repository.existsByStudentIdAndReviewDateAndMealTime(request.studentId, date, type)) {
-            // Option: Update existing? Or throw. For now, strict policy: One vote per meal.
+
             throw IllegalArgumentException("You have already reviewed this meal.")
         }
 
-        // Sanitize comment to prevent XSS
-        val sanitizedComment = request.comment?.replace(Regex("<[^>]*>"), "")?.trim() // Basic HTML stripping
+
+        val now = java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Kolkata"))
+        val today = now.toLocalDate()
+        val currentTime = now.toLocalTime()
+
+
+        if (date == today) {
+            val allowedTime = when (type) {
+                MealTime.BREAKFAST -> java.time.LocalTime.of(7, 30)
+                MealTime.LUNCH -> java.time.LocalTime.of(12, 30)
+                MealTime.DINNER -> java.time.LocalTime.of(19, 30)
+            }
+            if (currentTime.isBefore(allowedTime)) {
+                throw IllegalArgumentException("${type.name} review opens at ${allowedTime}")
+            }
+        }
+
+        if (date.isAfter(today)) {
+            throw IllegalArgumentException("Cannot review future meals.")
+        }
+
+
+        val sanitizedComment = request.comment?.replace(Regex("<[^>]*>"), "")?.trim()
 
         val entity = MenuReviewEntity(
             studentId = request.studentId,
@@ -63,20 +84,19 @@ class MenuReviewService(
 
     fun getAnalytics(): List<com.barath.common.dto.FoodAnalyticsDTO> {
         val rawStats = repository.getAggregatedStats()
-        // ... (existing analytics logic) ...
-        // rawStats: [0]=MealTime, [1]=DayName(String), [2]=Avg(Double), [3]=Count(Long)
 
-        val menus = menuRepository.findAll() // List<WeeklyMenuEntity>
-        // Map: MealTime -> Entity
+
+        val menus = menuRepository.findAll()
+
         val menuMap = menus.associateBy { it.mealTime }
 
         return rawStats.map { row ->
             val mealTime = row[0] as MealTime
-            val dayName = (row[1] as String).trim().uppercase() // "MONDAY"
+            val dayName = (row[1] as String).trim().uppercase()
             val avgRating = (row[2] as Number).toDouble()
             val count = (row[3] as Number).toLong()
 
-            // Find Food Name
+
             val menuEntity = menuMap[mealTime]
             val foodName = when (dayName) {
                 "MONDAY" -> menuEntity?.monday

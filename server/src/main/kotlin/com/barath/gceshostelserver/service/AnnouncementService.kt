@@ -19,7 +19,7 @@ class AnnouncementService(
 ) {
 
     fun sendAnnouncement(request: AnnouncementRequest): String {
-        // 0. Validate Permissions
+
         val user = userRepository.getOrThrow(request.userId, "User").toDomain()
         val caps = user.permission.announcementCapabilities
 
@@ -31,7 +31,7 @@ class AnnouncementService(
             throw PermissionDeniedException("Permission Denied: You can only send 'ALL' (Broadcast) announcements.")
         }
 
-        // 1. Save to Database
+
         val entity = AnnouncementEntity(
             userId = request.userId,
             title = request.title,
@@ -44,7 +44,7 @@ class AnnouncementService(
         )
         announcementRepository.save(entity)
 
-        // 2. Dispatch Notification
+
         when (request.level) {
             AnnouncementLevel.ALL -> {
                 fcmService.sendTopicNotification(
@@ -56,7 +56,7 @@ class AnnouncementService(
 
             AnnouncementLevel.FULL -> {
                 val yearInt = request.targetFilters.year?.toIntOrNull()
-                // Retrieve tokens for filtered users
+
                 val tokens = userRepository.findFcmTokensByCriteria(
                     dept = request.targetFilters.dept,
                     year = yearInt,
@@ -73,7 +73,7 @@ class AnnouncementService(
             }
 
             AnnouncementLevel.NONE -> {
-                // Just saved to DB, no notification
+
             }
         }
 
@@ -83,7 +83,7 @@ class AnnouncementService(
     fun getAnnouncements(userId: String): List<com.barath.common.dto.AnnouncementResponse> {
         val user = userRepository.getOrThrow(userId, "User").toDomain()
 
-        // Find Student details if available
+
         var dept: String? = null
         var year: String? = null
         var gender: String? = null
@@ -95,8 +95,7 @@ class AnnouncementService(
             gender = student.gender
         }
 
-        // Fetch all announcements and filter in memory (or use a complex Custom Query)
-        // For simplicity, fetching all and filtering in Kotlin. Ideally, use @Query.
+
         val allAnnouncements = announcementRepository.findAll()
 
         return allAnnouncements.filter { entity ->
@@ -104,8 +103,7 @@ class AnnouncementService(
                 AnnouncementLevel.ALL -> true
                 AnnouncementLevel.NONE -> false
                 AnnouncementLevel.FULL -> {
-                    // Check logic: If filter is present in entity, User must match it.
-                    // If filter is null in entity, it targets everyone in that category.
+
 
                     val matchesDept = entity.targetDept.isNullOrBlank() || entity.targetDept == dept
                     val matchesYear = entity.targetYear.isNullOrBlank() || entity.targetYear == year
@@ -114,7 +112,7 @@ class AnnouncementService(
                     matchesDept && matchesYear && matchesGender
                 }
             }
-            // Also show announcements created by the user themselves
+
             matchLevel || entity.userId == userId
         }.map { entity ->
             com.barath.common.dto.AnnouncementResponse(
@@ -122,7 +120,7 @@ class AnnouncementService(
                 title = entity.title,
                 message = entity.message,
                 date = java.time.Instant.ofEpochMilli(entity.timestamp).toString(),
-                senderName = "Admin", // TODO: Fetch real sender name if needed
+                senderName = "Admin",
                 level = entity.level
             )
         }.sortedByDescending { it.id }

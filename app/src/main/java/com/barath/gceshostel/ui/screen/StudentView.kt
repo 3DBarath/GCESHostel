@@ -29,14 +29,14 @@ fun StudentView(uiState: ManageUsersUiState) {
             fontWeight = FontWeight.Bold
         )
 
-        // Simple list
+
         LazyColumn(
             verticalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(16.dp)
         ) {
             items(
                 items = uiState.students,
-                key = { it.id }  // Stable key for better performance
+                key = { it.id }
             ) { student ->
                 StudentItemSimple(student)
             }

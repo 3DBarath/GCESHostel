@@ -95,11 +95,11 @@ class SmartFoodController(
             StudentDailyStatusEntity(student.id, student)
         )
 
-        // Get confirmation status
+
         val today = LocalDate.now()
         val tracker = dailyConfirmationRepository.findByUserIdAndConfirmationDate(student.id, today)
 
-        // Logic for 12 PM Cutoff
+
         val now = java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Kolkata"))
         val isAfterNoon = now.hour >= 12
         val planLabel = if (isAfterNoon) "The Day After Tomorrow" else "Tomorrow's Plan"
@@ -128,7 +128,7 @@ class SmartFoodController(
 
         val student = userOpt.get() as? StudentEntity ?: return ResponseEntity.status(403).build()
 
-        // Rate limit check
+
         val today = LocalDate.now()
         var tracker = dailyConfirmationRepository.findByUserIdAndConfirmationDate(student.id, today)
 
@@ -141,7 +141,7 @@ class SmartFoodController(
                     confirmationCount = 5,
                     hasConfirmedToday = true
                 )
-            ) // Signal limit reached, frontend should handle this but just in case
+            )
         }
 
         if (tracker == null) {
@@ -152,7 +152,7 @@ class SmartFoodController(
             )
         }
 
-        // Update counts
+
         tracker!!.confirmationCount += 1
         tracker!!.lastConfirmedAt = Instant.now()
         dailyConfirmationRepository.save(tracker!!)
@@ -168,7 +168,7 @@ class SmartFoodController(
 
         studentDailyStatusRepository.save(status)
 
-        // Logic for 12 PM Cutoff
+
         val now = java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Kolkata"))
         val isAfterNoon = now.hour >= 12
         val planLabel = if (isAfterNoon) "The Day After Tomorrow" else "Tomorrow's Plan"
@@ -197,7 +197,7 @@ class SmartFoodController(
         val lnStats = studentDailyStatusRepository.countNextDayLunchByGender()
         val dnStats = studentDailyStatusRepository.countNextDayDinnerByGender()
 
-        // Verified Stats
+
         val bfVerifiedStats = studentDailyStatusRepository.countVerifiedNextDayBreakfastByGender()
         val lnVerifiedStats = studentDailyStatusRepository.countVerifiedNextDayLunchByGender()
         val dnVerifiedStats = studentDailyStatusRepository.countVerifiedNextDayDinnerByGender()
@@ -209,7 +209,7 @@ class SmartFoodController(
                 ?.get(1).toString().toLongOrNull() ?: 0L
         }
 
-        // Totals
+
         val m_bf = getCount(bfStats, "MALE")
         val f_bf = getCount(bfStats, "FEMALE")
         val m_ln = getCount(lnStats, "MALE")
@@ -217,7 +217,7 @@ class SmartFoodController(
         val m_dn = getCount(dnStats, "MALE")
         val f_dn = getCount(dnStats, "FEMALE")
 
-        // Verified
+
         val m_bf_ver = getCount(bfVerifiedStats, "MALE")
         val f_bf_ver = getCount(bfVerifiedStats, "FEMALE")
         val m_ln_ver = getCount(lnVerifiedStats, "MALE")

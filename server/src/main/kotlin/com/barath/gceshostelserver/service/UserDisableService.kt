@@ -12,11 +12,7 @@ import org.springframework.transaction.support.TransactionTemplate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
-/**
- * Service for user enable/disable operations.
- * Refactored to eliminate code clones and utilize higher-order functions for bulk operations.
- * Updated to handle transactions programmatically to avoid holding DB locks during FCM calls.
- */
+
 @Service
 class UserDisableService(
     private val userRepository: UserRepository,
@@ -37,12 +33,12 @@ class UserDisableService(
             val admin = userRepository.getStudentOrThrow(adminId)
             val targetUser = userRepository.getStudentOrThrow(targetUserId)
 
-            // Permission check: HEAD or HEAD_DEPT
+
             if (admin.admin_level !in listOf("HEAD", "HEAD_DEPT")) {
                 throw PermissionDeniedException("Only HEAD or HEAD_DEPT can enable/disable users")
             }
 
-            // Scope validation
+
             if (admin.admin_level == "HEAD" && targetUser.gender != admin.gender) {
                 throw PermissionDeniedException("Cannot disable user from different gender block")
             } else if (admin.admin_level == "HEAD_DEPT") {
@@ -53,7 +49,7 @@ class UserDisableService(
 
             val computedDisabledUntil = calculateDisabledUntil(enabled, disableOption, customDate)
 
-            // Update user status
+
             targetUser.isEnabled = enabled
             targetUser.disabledUntil = computedDisabledUntil
             targetUser.disableReason = if (!enabled) reason else null
@@ -61,7 +57,7 @@ class UserDisableService(
 
             userRepository.save(targetUser)
 
-            // Audit log
+
             val auditLog = com.barath.gceshostelserver.data.entity.AdminAuditLog(
                 actorId = adminId,
                 targetId = targetUserId,
@@ -82,7 +78,7 @@ class UserDisableService(
             )
         }!!
 
-        // Send push notification outside transaction
+
         sendStatusNotification(targetUserId, enabled, disabledUntil, reason)
 
         return response
@@ -107,7 +103,7 @@ class UserDisableService(
             actionPrefix = "BULK_CLASS",
             dept = dept,
             year = year,
-            gender = null // Will be set from admin's gender in performBulkDisable
+            gender = null
         )
     }
 
@@ -136,7 +132,7 @@ class UserDisableService(
     fun autoEnableExpiredUsers(): Int {
         val now = LocalDateTime.now()
 
-        // Use TransactionTemplate to separate DB access from Notification
+
         val usersToEnable = transactionTemplate.execute {
             val users = userRepository.findExpiredStudents(now)
 
@@ -162,12 +158,7 @@ class UserDisableService(
         return usersToEnable.size
     }
 
-    // --- PRIVATE HELPER ABSTRACTIONS ---
 
-    /**
-     * Reusable logic for applying bulk database updates and logging based on a custom lambda filter.
-     * Note: Ensure the parameter type in `studentFilter` matches the entity returned by `findAllStudents()`.
-     */
     private fun performBulkDisable(
         adminId: String,
         enabled: Boolean,
@@ -181,7 +172,7 @@ class UserDisableService(
         gender: String?
     ): BulkDisableResponse {
 
-        // 1. Perform DB update in transaction and return affected users (IDs mapped to handle detachment)
+
         val result = transactionTemplate.execute {
             val admin = userRepository.getStudentOrThrow(adminId)
 
@@ -191,13 +182,12 @@ class UserDisableService(
 
             val disabledUntil = calculateDisabledUntil(enabled, disableOption, customDate)
 
-            // OPTIMIZATION: Use specific query with PESSIMISTIC_WRITE lock to prevent concurrent modification
-            // Also filters by admin's gender to ensure scoping rules
+
             val studentsToUpdate = userRepository.findStudentsForBulkUpdate(
                 dept = dept,
                 year = year,
-                gender = admin.gender // Force gender match with admin
-            ).filter { it.id != adminId } // Still filter out self just in case
+                gender = admin.gender
+            ).filter { it.id != adminId }
 
             if (studentsToUpdate.isEmpty()) {
                 return@execute Triple(0, emptyList<String>(), disabledUntil)
@@ -222,7 +212,7 @@ class UserDisableService(
             )
             auditLogRepository.save(auditLog)
 
-            // Return size and IDs for notification 
+
             Triple(studentsToUpdate.size, studentsToUpdate.map { it.id }, disabledUntil)
         }!!
 
@@ -232,7 +222,7 @@ class UserDisableService(
             return BulkDisableResponse(true, 0, "No students found in $scopeName")
         }
 
-        // 2. Send Notifications (Outside transaction)
+
         studentIds.forEach { studentId ->
             sendStatusNotification(studentId, enabled, disabledUntil, reason)
         }
@@ -244,9 +234,7 @@ class UserDisableService(
         )
     }
 
-    /**
-     * Centralized date parsing logic to prevent duplicated try-catch blocks.
-     */
+
     private fun calculateDisabledUntil(
         enabled: Boolean,
         disableOption: DisableOption?,
@@ -271,9 +259,7 @@ class UserDisableService(
         }
     }
 
-    /**
-     * Standardized FCM payload generator to ensure all notifications map to the same data structure.
-     */
+
     private fun sendStatusNotification(
         targetUserId: String,
         enabled: Boolean,

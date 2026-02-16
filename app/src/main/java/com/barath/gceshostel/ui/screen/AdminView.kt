@@ -15,9 +15,8 @@ fun AdminView(
     onEditStudent: (String) -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
-        // TabRow and AddImportTab removed. Dashboard style now.
-        // We just show StudentsTab which contains list, search, filters.
-        // Check if user has global/head access
+
+
         val isHead = uiState.userRole == "HEAD"
         StudentsTab(
             userId = userId,

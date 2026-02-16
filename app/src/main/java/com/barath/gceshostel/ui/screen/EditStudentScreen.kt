@@ -62,7 +62,7 @@ fun EditStudentScreen(
         uiState.successMessage?.let {
             onShowToast(it)
             viewModel.clearMessages()
-            // Reload student details after successful update
+
             viewModel.loadStudentDetails(studentId)
         }
     }
@@ -79,7 +79,10 @@ fun EditStudentScreen(
             TopAppBar(
                 title = {
                     Column {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             Text(studentDetails?.name ?: "Loading...", style = MaterialTheme.typography.titleMedium)
                             if (studentDetails?.adminLevel != "NONE") {
                                 Icon(
@@ -102,10 +105,9 @@ fun EditStudentScreen(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
                     }
                 },
-                //    colors = TopAppBarDefaults.topAppBarColors(
-                //      containerColor = MaterialTheme.colorScheme.surface
-                //)
-            )
+
+
+                )
         }
     ) { padding ->
         if (uiState.studentDetailsLoading || !isInitialized) {
@@ -121,7 +123,7 @@ fun EditStudentScreen(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // 1. Personal Details Card
+
                 Card(colors = cardColors, shape = cardShape) {
                     Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         SectionHeader("Personal Details", Icons.Default.Badge)
@@ -138,7 +140,7 @@ fun EditStudentScreen(
                         }
                     }
                 }
-                // Weekly Food Plan Card
+
                 var nextDayBf by remember(studentDetails) { mutableStateOf(studentDetails.next_day_bf) }
                 var nextDayLn by remember(studentDetails) { mutableStateOf(studentDetails.next_day_ln) }
                 var nextDayDn by remember(studentDetails) { mutableStateOf(studentDetails.next_day_dn) }
@@ -152,7 +154,7 @@ fun EditStudentScreen(
                     Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         SectionHeader("Daily Management", Icons.Default.Today)
 
-                        // Attendance Toggle
+
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                             headlineContent = { Text("Hostel Presence", style = MaterialTheme.typography.bodyLarge) },
@@ -176,7 +178,7 @@ fun EditStudentScreen(
 
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
-                        // Meal Selection - Only if Present
+
                         if (localAttendance) {
                             Text("Tomorrow's Plan", style = MaterialTheme.typography.labelLarge)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -252,7 +254,7 @@ fun EditStudentScreen(
                         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                             SectionHeader("Administrative Control", Icons.Default.AdminPanelSettings)
 
-                            // Role Management - Collapsible
+
                             if (uiState.userRole == "HEAD" || uiState.userRole == "HEAD_DEPT") {
                                 var isAdminExpanded by remember { mutableStateOf(false) }
 
@@ -262,7 +264,11 @@ fun EditStudentScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column {
-                                        Text("Current Role", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                                        Text(
+                                            "Current Role",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
                                         Text(
                                             text = when (studentDetails.adminLevel) {
                                                 "NONE" -> "Student"
@@ -274,20 +280,26 @@ fun EditStudentScreen(
                                         )
                                     }
                                     IconButton(onClick = { isAdminExpanded = !isAdminExpanded }) {
-                                        Icon(if (isAdminExpanded) Icons.Default.ExpandLess else Icons.Default.Edit, "Edit Role")
+                                        Icon(
+                                            if (isAdminExpanded) Icons.Default.ExpandLess else Icons.Default.Edit,
+                                            "Edit Role"
+                                        )
                                     }
                                 }
 
                                 AnimatedVisibility(visible = isAdminExpanded) {
                                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                                        
+                                        HorizontalDivider(
+                                            modifier = Modifier.padding(vertical = 8.dp),
+                                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                        )
+
                                         var selectedRole by remember(studentDetails) { mutableStateOf(studentDetails.adminLevel) }
-                                        
+
                                         val availableRoles = if (uiState.userRole == "HEAD") {
                                             AdminLevel.entries.filter { it.name != "HEAD" }
                                         } else {
-                                            // HEAD_DEPT can only toggle between NONE and NORMAL (Mess Committee)
+
                                             listOf(AdminLevel.NONE, AdminLevel.NORMAL)
                                         }
 
@@ -328,7 +340,7 @@ fun EditStudentScreen(
                                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                             }
 
-                            // Account Status Display
+
                             val statusColor =
                                 if (studentDetails.isEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
                             Row(
@@ -379,7 +391,7 @@ fun EditStudentScreen(
         }
     }
 
-    // Weekly Plan Dialog
+
     if (showWeeklyDialog && studentDetails != null) {
         WeeklyPlanDialog(
             initialPlan = null,

@@ -40,7 +40,7 @@ fun AttendanceStatusCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Left side: Icon and Status Text
+
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.weight(1f)
@@ -60,7 +60,7 @@ fun AttendanceStatusCard(
                 )
             }
 
-            // Right side: Toggle Switch
+
             if (isLoading) {
                 CircularProgressIndicator(
                     modifier = Modifier.size(32.dp),
@@ -71,14 +71,9 @@ fun AttendanceStatusCard(
                 Switch(
                     checked = isPresent,
                     onCheckedChange = onToggleAttendance,
-//                    colors = SwitchDefaults.colors(
-//                        checkedThumbColor = MaterialTheme.colorScheme.primary,
-//                        checkedTrackColor = MaterialTheme.colorScheme.primaryContainer,
-//                        checkedBorderColor = MaterialTheme.colorScheme.background,
-//                        uncheckedThumbColor = MaterialTheme.colorScheme.error,
-//                        uncheckedTrackColor = MaterialTheme.colorScheme.errorContainer
-//                    )
-                )
+
+
+                    )
             }
         }
     }

@@ -14,7 +14,7 @@ data class DailyMessStatsDto(
     val male_dn: Long = 0,
     val female_dn: Long = 0,
 
-    // Verified Breakdowns
+
     val male_bf_verified: Long = 0,
     val male_bf_auto: Long = 0,
     val female_bf_verified: Long = 0,

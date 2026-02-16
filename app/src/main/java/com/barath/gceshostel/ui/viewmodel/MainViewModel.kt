@@ -47,7 +47,7 @@ class MainViewModel @Inject constructor(
 
     fun refreshUserStatus() {
         val currentTime = System.currentTimeMillis()
-        if (currentTime - lastRefreshTime < 10000) { // 10 seconds cooldown
+        if (currentTime - lastRefreshTime < 10000) {
             return
         }
         lastRefreshTime = currentTime
@@ -57,12 +57,12 @@ class MainViewModel @Inject constructor(
     private fun checkDisableStatus() {
         viewModelScope.launch {
             _isRefreshing.value = true
-            // Always sync profile on startup to ensure local state matches server
-            // This handles manual re-enables, timezone differences, and expiration
+
+
             authRepository.getProfile()
                 .onFailure {
-                    // If call fails (e.g. no internet), we fall back to local data logic
-                    // The local flows (isUserEnabled, disabledUntil) will still drive the UI
+
+
                 }
             _isRefreshing.value = false
         }

@@ -27,11 +27,11 @@ fun UserRoleItem(
         AdminLevel.NONE
     }
 
-    // Color Coding
+
     val chipColor = when (currentRole) {
-        AdminLevel.HEAD -> MaterialTheme.colorScheme.tertiary // Gold-ish
-        AdminLevel.HEAD_DEPT -> MaterialTheme.colorScheme.primary // Blue-ish
-        AdminLevel.NORMAL -> MaterialTheme.colorScheme.secondary // Teal-ish
+        AdminLevel.HEAD -> MaterialTheme.colorScheme.tertiary
+        AdminLevel.HEAD_DEPT -> MaterialTheme.colorScheme.primary
+        AdminLevel.NORMAL -> MaterialTheme.colorScheme.secondary
         AdminLevel.NONE -> MaterialTheme.colorScheme.surfaceVariant
     }
 
@@ -52,7 +52,7 @@ fun UserRoleItem(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Left: User Info
+
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = student.name,
@@ -66,7 +66,7 @@ fun UserRoleItem(
                 )
             }
 
-            // Right: Role Chip with Dropdown
+
             Box {
                 Surface(
                     shape = RoundedCornerShape(16.dp),
@@ -83,7 +83,7 @@ fun UserRoleItem(
                     ) {
                         Text(
                             text = currentRole.name,
-                            color = if (currentRole == AdminLevel.NONE) MaterialTheme.colorScheme.onSurface else chipColor, // Better contrast for Gray
+                            color = if (currentRole == AdminLevel.NONE) MaterialTheme.colorScheme.onSurface else chipColor,
                             fontWeight = fontWeight,
                             style = MaterialTheme.typography.labelLarge
                         )
@@ -103,12 +103,7 @@ fun UserRoleItem(
                     onDismissRequest = { expanded = false }
                 ) {
                     AdminLevel.values().forEach { role ->
-                        // Defensive UI: Filter options? 
-                        // Prompt: "The UI must never show a 'Demote' option for a user who is already NONE"
-                        // This implies if current is NONE, we shouldn't show "NONE" again? Or maybe logic "Demote" implies going down.
-                        // Actually, if they are NONE, they can only be Promoted.
-                        // If they are HEAD, they can be Demoted (but wait, Suicide prevention? UI shouldn't allow if self).
-                        // Let's just show all distinct roles for now except maybe current?
+
 
                         if (role != currentRole) {
                             DropdownMenuItem(

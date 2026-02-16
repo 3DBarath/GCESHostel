@@ -38,7 +38,7 @@ fun BulkDisableScreen(
         initialSelectedDateMillis = System.currentTimeMillis() + 86400000
     )
 
-    // Handle Success/Error
+
     LaunchedEffect(uiState.successMessage) {
         uiState.successMessage?.let {
             onShowToast(it)

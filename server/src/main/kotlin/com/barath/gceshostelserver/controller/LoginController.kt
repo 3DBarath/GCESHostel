@@ -28,8 +28,8 @@ class LoginController(
 
     @PostMapping("/login")
     fun login(@RequestBody loginRequest: LoginRequest): ResponseEntity<AuthResponse> {
-        // List to hold post-commit actions (e.g., notifications)
-        // We use a var here so that if the transaction retries, we only execute the actions from the LAST (successful) attempt.
+
+
         var postCommitActions: List<Runnable> = emptyList()
 
         val response = transactionTemplate.execute {
@@ -60,11 +60,8 @@ class LoginController(
                             sessionRepository.invalidateAllUserSessions(userEntity.id)
 
                             existingSessions.forEach { oldSession ->
-                                // We do not send SESSION_REVOKED notification here because:
-                                // 1. The UserEntity only stores one FCM token.
-                                // 2. We just updated (or are about to update) that token to the CURRENT device's token.
-                                // 3. Sending a notification to userId now targets the CURRENT device, causing an immediate logout loop.
-                                // The old session will naturally fail with 401 on next request.
+
+
                             }
                         }
 
@@ -102,7 +99,7 @@ class LoginController(
                         savedSession.accessToken = token
                         sessionRepository.save(savedSession)
 
-                        // Queue Welcome Notification
+
                         localNotifications.add {
                             try {
                                 fcmService.sendNotification(
@@ -114,8 +111,8 @@ class LoginController(
                                 println("Failed to send welcome notification: ${e.message}")
                             }
                         }
-                        
-                        // Assign local actions to outer var before returning
+
+
                         postCommitActions = localNotifications
 
                         return@execute ResponseEntity.ok(

@@ -25,7 +25,7 @@ class AnnouncementEntity(
     @Column(name = "level", nullable = false)
     val level: AnnouncementLevel,
 
-    // Targeting Filters (for FULL level)
+
     val targetDept: String? = null,
     val targetYear: String? = null,
     val targetGender: String? = null,

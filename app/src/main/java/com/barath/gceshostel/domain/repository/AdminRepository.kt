@@ -49,30 +49,33 @@ interface AdminRepository {
     suspend fun getStudentCounts(dept: String? = null): Result<StudentCountResponse>
     suspend fun deleteFinalYearStudents(dept: String? = null, confirmation: String): Result<String>
     suspend fun promoteCascade(dept: String? = null, confirmation: String): Result<String>
-    
+
     suspend fun completeProfile(userId: String, name: String): Result<String>
     suspend fun getProfileStatus(userId: String): Result<Boolean>
-    
+
     suspend fun transferAdminAccess(targetUserId: String, confirmation: String): Result<String>
-    
-    // New methods for student details and admin edits
+
+
     suspend fun getStudentDetails(studentId: String): Result<com.barath.common.dto.StudentDetailsDTO>
     suspend fun updateStudentAttendance(
         targetUserId: String,
         attendance: Boolean
     ): Result<String>
+
     suspend fun updateStudentWeeklyPlan(
         targetUserId: String,
         weeklyPlan: com.barath.common.dto.WeeklyDietPlanRequest
     ): Result<String>
+
     suspend fun updateStudentNextDayMeals(
         targetUserId: String,
         nextDayMeals: com.barath.common.dto.DailyStatusRequest
     ): Result<String>
+
     suspend fun getAdminLogs(studentId: String): Result<List<com.barath.common.dto.AdminLogEntryDTO>>
     suspend fun clearAdminLog(logId: Long): Result<String>
 
-    // Disable/Enable operations
+
     suspend fun toggleUserStatus(
         targetUserId: String,
         enabled: Boolean,

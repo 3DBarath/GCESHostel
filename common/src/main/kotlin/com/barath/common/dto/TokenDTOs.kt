@@ -7,7 +7,7 @@ data class TokenItemDTO(
     val id: Long,
     val name: String,
     val mealType: String,
-    val day: String = "" // Added for Weekly View
+    val day: String = ""
 )
 
 @Serializable

@@ -101,7 +101,7 @@ fun TokenScreen(
 @Composable
 fun FoodTile(
     label: String,
-    day: String, // Kept for weekly view
+    day: String,
     isTaken: Boolean,
     isAlways: Boolean,
     isLoading: Boolean,
@@ -159,7 +159,7 @@ fun FoodTile(
                     fontWeight = FontWeight.SemiBold,
                     color = contentColor
                 )
-                // Displaying the Day
+
                 Text(
                     text = day,
                     style = MaterialTheme.typography.bodySmall,
@@ -191,7 +191,7 @@ fun SubscriptionBadge(
             0.4f
         )
     )
-//    val bgColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(0.1f)
+
     val iconColor by animateColorAsState(if (isAlways) activeColor else MaterialTheme.colorScheme.surface.copy(0.5f))
 
     Surface(

@@ -20,42 +20,42 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-// UI Events for toast messages
+
 sealed interface MyStatusUiEvent {
     data class ShowToast(val message: String) : MyStatusUiEvent
 }
 
-// Unified UI State combining attendance and meal planning
+
 data class MyStatusUiState(
-    // Attendance
+
     val attendanceState: Boolean = true,
     val attendanceLoading: Boolean = false,
-    
-    // Meal Planning
+
+
     val dailyStatus: DailyStatusResponse? = null,
     val weeklyPlan: WeeklyDietPlanRequest? = null,
     val tomorrowMenu: List<MenuResponse> = emptyList(),
     val planLoading: Boolean = false,
-    
-    // Confirmation State
+
+
     val confirmationCount: Int = 0,
     val hasConfirmedToday: Boolean = false,
     val canEdit: Boolean = true,
-    
-    // General
+
+
     val error: String? = null,
     val user: User? = null,
-    
-    // Pull-to-Refresh
+
+
     val isRefreshing: Boolean = false
 )
 
 @HiltViewModel
 class MyStatusViewModel @Inject constructor(
-    // Attendance dependencies
+
     private val getUserUseCase: GetUserUseCase,
     private val updateAttendanceUseCase: UpdateAttendanceUseCase,
-    // Meal planning dependencies
+
     private val smartFoodRepository: SmartFoodRepository,
     private val menuRepository: MenuRepository,
     private val getMenuForDayUseCase: GetMenuForDayUseCase,
@@ -67,7 +67,7 @@ class MyStatusViewModel @Inject constructor(
 
     private val _attendanceLoading = MutableStateFlow(false)
     private val _planLoading = MutableStateFlow(false)
-    
+
     private val _dailyStatus = MutableStateFlow<DailyStatusResponse?>(null)
     private val _weeklyPlan = MutableStateFlow<WeeklyDietPlanRequest?>(null)
     private val _tomorrowMenu = MutableStateFlow<List<MenuResponse>>(emptyList())
@@ -75,7 +75,7 @@ class MyStatusViewModel @Inject constructor(
 
     private var currentUserId: String? = null
 
-    // Unified UI State combining attendance and meal planning states
+
     val uiState: StateFlow<MyStatusUiState> = combine(
         getUserUseCase(),
         _attendanceLoading,
@@ -90,13 +90,14 @@ class MyStatusViewModel @Inject constructor(
         val planLoading = flows[2] as Boolean
         val dailyStatus = flows[3] as? DailyStatusResponse
         val weeklyPlan = flows[4] as? WeeklyDietPlanRequest
+
         @Suppress("UNCHECKED_CAST")
         val tomorrowMenu = flows[5] as List<MenuResponse>
         val error = flows[6] as? String
-        
+
         val confirmCount = dailyStatus?.confirmationCount ?: 0
         val isConfirmed = dailyStatus?.hasConfirmedToday ?: false
-        
+
         MyStatusUiState(
             user = user,
             attendanceState = (user as? Student)?.attendance ?: true,
@@ -126,8 +127,8 @@ class MyStatusViewModel @Inject constructor(
             sessionManager.getUser().collect { user ->
                 if (user != null) {
                     currentUserId = user.id
-                    
-                    // Load meal planning data
+
+
                     refreshData()
                 }
             }
@@ -154,8 +155,7 @@ class MyStatusViewModel @Inject constructor(
         }
     }
 
-    // ===== ATTENDANCE FUNCTIONS (from AttendanceViewModel) =====
-    
+
     fun onToggleAttendance(isPresent: Boolean) {
         _attendanceLoading.value = true
         viewModelScope.launch {
@@ -172,21 +172,20 @@ class MyStatusViewModel @Inject constructor(
         }
     }
 
-    // ===== MEAL PLANNING FUNCTIONS (from CountViewModel) =====
 
     fun refreshData() {
         val userId = currentUserId ?: return
         viewModelScope.launch {
             _planLoading.value = true
 
-            // Load daily status and weekly plan
+
             val statusResult = smartFoodRepository.getNextDayStatus(userId)
             val planResult = smartFoodRepository.getWeeklyPlan(userId)
 
-            // Prime the menu cache
+
             menuRepository.getWeeklyMenu()
 
-            // Update state
+
             statusResult.onSuccess { _dailyStatus.value = it }
                 .onFailure { _error.value = it.message }
 
@@ -196,13 +195,11 @@ class MyStatusViewModel @Inject constructor(
             _planLoading.value = false
         }
     }
-    
-    /**
-     * Pull-to-refresh: Reloads student's daily status and weekly plan
-     */
+
+
     fun refresh() {
         viewModelScope.launch {
-            refreshData() // This already exists, reuse it
+            refreshData()
         }
     }
 

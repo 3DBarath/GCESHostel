@@ -21,7 +21,7 @@ class TokenController(
     @GetMapping("/tokens/available")
     fun getAvailableTokens(@RequestParam date: String): ResponseEntity<ApiResponse<AvailableTokensResponse>> {
         val localDate = LocalDate.parse(date)
-        val dayOfWeek = localDate.dayOfWeek.name // MONDAY, TUESDAY...
+        val dayOfWeek = localDate.dayOfWeek.name
 
         println("Debug: Fetching tokens for Date: $date, Day: $dayOfWeek")
         val allTokens = MealTime.entries.flatMap { mealTime ->
@@ -122,9 +122,9 @@ class TokenController(
             }
             student.activeTokens = active
 
-            // Permanent Tokens Logic (ID based)
+
             val permanent = student.permanentTokens.toMutableList()
-            val tokenKey = tokenId.toString() // Store ID as key in legacy list
+            val tokenKey = tokenId.toString()
             if (request.isAlwaysToken) {
                 if (!permanent.contains(tokenKey)) permanent.add(tokenKey)
             } else {

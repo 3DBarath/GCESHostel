@@ -49,7 +49,6 @@ class MenuReviewController(
         return ResponseEntity.ok(ApiResponse(success = true, data = stats))
     }
 
-    // ===== NEW: Admin Analytics Endpoint =====
 
     @PostMapping("/analytics/admin")
     fun getAdminAnalytics(
@@ -58,14 +57,14 @@ class MenuReviewController(
         return try {
             val startDate = LocalDate.parse(request.startDate)
             val endDate = LocalDate.parse(request.endDate)
-            
-            // Validate date range
+
+
             if (endDate.isBefore(startDate)) {
                 return ResponseEntity.badRequest().body(
                     ApiResponse(success = false, message = "End date must be after start date", data = null)
                 )
             }
-            
+
             val analytics = analyticsService.getAdminAnalytics(startDate, endDate)
             ResponseEntity.ok(ApiResponse(success = true, data = analytics))
         } catch (e: Exception) {

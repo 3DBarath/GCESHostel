@@ -34,7 +34,7 @@ fun MenuScreen(
 ) {
     var isEditing by remember { mutableStateOf(false) }
 
-    // Hoist the edit, keyed by isEditing so it resets on cancel/save
+
     val editState = remember(uiState.weeklyMenu, isEditing) {
         val derived = uiState.weeklyMenu.associate { dto ->
             dto.mealType to mutableMapOf(
@@ -102,7 +102,7 @@ fun MenuScreen(
             }
 
             if (isEditing) {
-                // Pass the hoisted state
+
                 MenuEditContent(
                     editState = editState
                 )
@@ -115,7 +115,7 @@ fun MenuScreen(
 
 @Composable
 fun MenuDisplayContent(weeklyMenu: List<WeeklyMenuDto>) {
-    // Default to current day
+
     var selectedDayIndex by remember { mutableIntStateOf(getTodayDayIndex().coerceIn(0..6)) }
 
     Column {
@@ -124,10 +124,10 @@ fun MenuDisplayContent(weeklyMenu: List<WeeklyMenuDto>) {
             onDaySelected = { selectedDayIndex = it }
         )
 
-        // Pivot Data for Selected Day
+
         val selectedKey = DAY_KEYS[selectedDayIndex]
 
-        // Helper to find DTO and get value
+
         fun getValue(type: String): String {
             return getMenuValueForDay(weeklyMenu.find { it.mealType == type }, selectedKey)
         }
@@ -179,15 +179,15 @@ fun MenuEditContent(
 
             val selectedKey = DAY_KEYS[selectedDayIndex]
 
-            // We need to check if the dayKey changed to force recomposition of the text field's internal state
-            // if we were using a stateful component. 
-            // GenericMenuCard (if stateless) should just take the value.
-            // But `GenericMenuCard` uses `OutlinedTextField` which is stateless if we pass value/onValueChange.
-            // However, in EditableMenuCard previously, we had `var text by remember(dayKey)`.
-            // Let's replicate that behavior by hoisting or keying.
 
-            // Actually, GenericMenuCard as defined in MenuComponents.kt takes `content` and `onValueChange`. 
-            // It does NOT have internal state for the text. So the parent must supply the correct current value.
+
+
+
+
+
+
+
+
 
             LazyColumn(
                 contentPadding = PaddingValues(16.dp),
@@ -200,7 +200,7 @@ fun MenuEditContent(
                             title = "Breakfast",
                             value = editState[type]?.get(selectedKey) ?: "",
                             onValueChange = { updateItem(type, selectedKey, it) },
-                            key = selectedKey // Pass key to reset state on day change
+                            key = selectedKey
                         )
                     }
                 }
@@ -238,8 +238,8 @@ private fun StatefulEditableCard(
     onValueChange: (String) -> Unit,
     key: Any
 ) {
-    // Local state to prevent typing lag and ensure update
-    // Reset when 'key' (day) changes
+
+
     var text by remember(key) { mutableStateOf(value) }
 
     GenericMenuCard(

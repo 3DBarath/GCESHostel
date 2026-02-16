@@ -18,11 +18,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
 import javax.inject.Inject
 
-/**
- * Global rate limit indicator that shows:
- * 1. Remaining requests when approaching limit
- * 2. Countdown timer when banned
- */
+
 @Composable
 fun RateLimitIndicator(
     rateLimitManager: RateLimitManager = hiltViewModel<RateLimitViewModel>().rateLimitManager
@@ -31,10 +27,10 @@ fun RateLimitIndicator(
     val retryAfter by rateLimitManager.retryAfterSeconds.collectAsState()
     val isBanned by rateLimitManager.isBanned.collectAsState()
 
-    // Countdown state for banned timer
+
     var countdown by remember { mutableStateOf(retryAfter ?: 0L) }
 
-    // Update countdown every second
+
     LaunchedEffect(retryAfter) {
         countdown = retryAfter ?: 0L
         while (countdown > 0) {
@@ -52,7 +48,7 @@ fun RateLimitIndicator(
             .padding(horizontal = 16.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
-        // Show ban countdown (high priority)
+
         AnimatedVisibility(
             visible = isBanned && countdown > 0,
             enter = fadeIn(),
@@ -93,7 +89,7 @@ fun RateLimitIndicator(
             }
         }
 
-        // Show low limit warning (lower priority)
+
         AnimatedVisibility(
             visible = !isBanned && remaining != null && remaining!! in 1..10,
             enter = fadeIn(),
@@ -129,9 +125,7 @@ fun RateLimitIndicator(
     }
 }
 
-/**
- * Format countdown seconds into human-readable format
- */
+
 private fun formatCountdown(seconds: Long): String {
     return when {
         seconds < 60 -> "${seconds}s"
@@ -140,9 +134,7 @@ private fun formatCountdown(seconds: Long): String {
     }
 }
 
-/**
- * Simple ViewModel to inject RateLimitManager
- */
+
 @HiltViewModel
 class RateLimitViewModel @Inject constructor(
     val rateLimitManager: RateLimitManager

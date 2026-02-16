@@ -35,7 +35,7 @@ fun StudentsTab(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Filters row
+
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth()
@@ -70,17 +70,17 @@ fun StudentsTab(
                 }
             }
 
-            // Search
+
             OutlinedTextField(
-                value = uiState.searchQuery, // Use state value
-                onValueChange = { viewModel.searchStudents(it) }, // Use ViewModel method
+                value = uiState.searchQuery,
+                onValueChange = { viewModel.searchStudents(it) },
                 label = { Text("Search RegNo/Name") },
                 modifier = Modifier.fillMaxWidth(),
                 leadingIcon = { Icon(Icons.Default.Search, null) },
                 singleLine = true
             )
 
-            // Student count
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -109,7 +109,7 @@ fun StudentsTab(
                     }
                 }
 
-                if (uiState.students.isNotEmpty() && isHead) { // Selection allowed only for HEAD (for delete)
+                if (uiState.students.isNotEmpty() && isHead) {
                     TextButton(onClick = {
                         if (uiState.isSelectionMode) {
                             viewModel.clearSelection()
@@ -122,7 +122,7 @@ fun StudentsTab(
                 }
             }
 
-            // Student list
+
             LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.weight(1f)
@@ -145,7 +145,7 @@ fun StudentsTab(
             }
         }
 
-        // Bottom action bar for selected students
+
         if (uiState.isSelectionMode && uiState.selectedStudents.isNotEmpty() && isHead) {
             Card(
                 modifier = Modifier
@@ -167,7 +167,7 @@ fun StudentsTab(
                         fontWeight = FontWeight.Bold
                     )
                     Button(
-                        onClick = { viewModel.deleteSelected() }, // Removed userId arg
+                        onClick = { viewModel.deleteSelected() },
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                     ) {
                         Icon(Icons.Default.Delete, null, Modifier.size(18.dp))
@@ -178,7 +178,7 @@ fun StudentsTab(
             }
         }
 
-        // Dialogs
+
         if (uiState.showBulkDisableClassDialog) {
             BulkDisableClassDialog(
                 initialDept = uiState.filterDept,
@@ -239,7 +239,7 @@ private fun StudentItemWithCheckbox(
                 Text(student.dept, style = MaterialTheme.typography.labelSmall)
                 Text("Year ${student.year}", style = MaterialTheme.typography.labelSmall)
 
-                // Admin badge
+
                 if (student.adminLevel != null && student.adminLevel != "NONE") {
                     Surface(
                         shape = RoundedCornerShape(4.dp),

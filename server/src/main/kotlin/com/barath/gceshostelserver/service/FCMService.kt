@@ -14,10 +14,7 @@ class FCMService(
 ) {
     private val logger = LoggerFactory.getLogger(FCMService::class.java)
 
-    /**
-     * Updates the FCM token for a user.
-     * Uses pessimistic locking to prevent race conditions during concurrent logins.
-     */
+
     @Transactional
     fun updateFcmToken(userId: String, token: String) {
         val user = userRepository.findByIdForUpdate(userId).orElseThrow {
@@ -28,10 +25,7 @@ class FCMService(
         logger.info("Updated FCM token for user: $userId")
     }
 
-    /**
-     * Sends a standard visible notification to a single user.
-     * Automatically handles and removes invalid tokens.
-     */
+
     fun sendNotification(targetUserId: String, title: String, body: String) {
         if (!isFirebaseEnabled()) return
 
@@ -61,10 +55,7 @@ class FCMService(
         }
     }
 
-    /**
-     * Sends a data-only notification (silent push).
-     * Used for background tasks like forced logout or syncing.
-     */
+
     fun sendDataNotification(targetUserId: String, data: Map<String, String>) {
         if (!isFirebaseEnabled()) return
 
@@ -94,9 +85,7 @@ class FCMService(
         }
     }
 
-    /**
-     * Sends a notification to a Topic (e.g. "all_students", "menu_updates").
-     */
+
     fun sendTopicNotification(topic: String, title: String, body: String) {
         if (!isFirebaseEnabled()) return
 
@@ -120,10 +109,7 @@ class FCMService(
         }
     }
 
-    /**
-     * Robust multicast send for broadcasting to a list of specific tokens.
-     * Batches requests (500 max) and cleans up any individual tokens that fail.
-     */
+
     fun sendMulticastNotification(
         tokens: List<String>,
         title: String,
@@ -177,10 +163,7 @@ class FCMService(
         return true
     }
 
-    /**
-     * Handles exceptions for single-message sends.
-     * If the token is invalid (UNREGISTERED), it removes it from the DB.
-     */
+
     private fun handleFcmException(e: FirebaseMessagingException, token: String, userId: String?) {
         val errorCode = e.messagingErrorCode
         val httpCode = e.httpResponse?.statusCode ?: 0
@@ -206,10 +189,7 @@ class FCMService(
         }
     }
 
-    /**
-     * Analyzes the batch response from Multicast.
-     * Identifies exactly which tokens failed and removes them.
-     */
+
     private fun handleBatchResponse(response: BatchResponse, tokens: List<String>) {
         if (response.failureCount > 0) {
             val invalidTokens = mutableListOf<String>()

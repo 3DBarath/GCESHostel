@@ -18,11 +18,11 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 fun SkeletonHomeScreen() {
-    // Mimic the padding and layout of the real HomeScreen
+
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
         contentPadding = PaddingValues(
-            top = 16.dp, // Adjust based on your status bar needs or use WindowInsets
+            top = 16.dp,
             bottom = 100.dp,
             start = 16.dp,
             end = 16.dp
@@ -31,21 +31,21 @@ fun SkeletonHomeScreen() {
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         modifier = Modifier.fillMaxSize()
     ) {
-        // 1. Header Area (Spans 2 columns)
-        // Mimics the 180dp height Hero/Greeting section
+
+
         item(span = { GridItemSpan(2) }) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(180.dp)
             ) {
-                // Mimic the "Hello, Name" text at bottom start
+
                 Column(
                     modifier = Modifier
                         .align(androidx.compose.ui.Alignment.BottomStart)
                         .padding(16.dp)
                 ) {
-                    // "Hello," placeholder
+
                     Box(
                         modifier = Modifier
                             .width(100.dp)
@@ -54,7 +54,7 @@ fun SkeletonHomeScreen() {
                             .clip(RoundedCornerShape(8.dp))
                             .shimmerEffect()
                     )
-                    // Name placeholder
+
                     Box(
                         modifier = Modifier
                             .width(180.dp)
@@ -66,18 +66,18 @@ fun SkeletonHomeScreen() {
             }
         }
 
-        // 2. Review Card Area (Spans 2 columns)
-        // Mimics the "Today's Menu" AddReviewCard
+
+
         item(span = { GridItemSpan(2) }) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(24.dp)) // Match ExpressiveCard shape
-                    .background(Color.LightGray.copy(alpha = 0.1f)) // Container background
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(Color.LightGray.copy(alpha = 0.1f))
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // Title Row
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -97,7 +97,7 @@ fun SkeletonHomeScreen() {
                     )
                 }
 
-                // 3 Meal Rows
+
                 repeat(3) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -120,7 +120,7 @@ fun SkeletonHomeScreen() {
                     }
                 }
 
-                // Buttons Row
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -138,8 +138,8 @@ fun SkeletonHomeScreen() {
             }
         }
 
-        // 3. Dashboard Items (Standard 1 column span)
-        // Mimics the ExpressiveHeroCards (height 140dp)
+
+
         items(6) {
             Box(
                 modifier = Modifier

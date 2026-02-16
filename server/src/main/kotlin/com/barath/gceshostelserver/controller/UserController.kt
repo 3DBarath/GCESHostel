@@ -23,12 +23,12 @@ class UserController(
         val user = userRepository.findById(userId).orElse(null)
             ?: return ResponseEntity.badRequest().body(ApiResponse(false, message = "User not found"))
 
-        // We return UserEntity, but ideally we should map to domain User or DTO.
-        // However, looking at other controllers, they often return DTOs.
-        // But AuthResponse uses User (domain).
-        // Let's return ApiResponse<User>. Wait, ApiResponse is generic.
-        // UserEntity is internal to server.
-        // Let's use UserMapper if available.
+
+
+
+
+
+
         return ResponseEntity.ok(ApiResponse(true, message = "Profile Fetched", data = user))
     }
 

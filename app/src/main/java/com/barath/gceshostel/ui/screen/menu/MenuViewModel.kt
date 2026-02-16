@@ -19,8 +19,8 @@ import javax.inject.Inject
 
 data class MenuUiState(
     val isLoading: Boolean = false,
-    val menus: List<MenuResponse> = emptyList(), // For displaying today/tomorrow
-    val weeklyMenu: List<WeeklyMenuDto> = emptyList(), // For Admin editing
+    val menus: List<MenuResponse> = emptyList(),
+    val weeklyMenu: List<WeeklyMenuDto> = emptyList(),
     val error: String? = null,
     val canEdit: Boolean = false,
     val userId: String = ""

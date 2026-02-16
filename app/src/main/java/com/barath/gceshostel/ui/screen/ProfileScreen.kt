@@ -60,12 +60,8 @@ fun ProfileScreen(
     val padding = LocalInnerPadding.current
     Scaffold(
         topBar = {
-            CenterAlignedTopAppBar(
-                title = { Text("Profile") },
-                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
-                )
-            )
+
+
         },
         containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
@@ -73,7 +69,8 @@ fun ProfileScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(bottom = padding.calculateBottomPadding())
+                .padding(padding)
+
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp),
@@ -83,7 +80,6 @@ fun ProfileScreen(
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
-            // Personal Information
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 SectionTitle("Personal Information")
 
@@ -133,7 +129,7 @@ fun ProfileScreen(
                 }
             }
 
-            // Admin Actions
+
             val u = user as? Student
             if (u != null && (u.admin_level == AdminLevel.HEAD)) {
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -190,7 +186,7 @@ fun ProfileScreen(
 
             Spacer(Modifier.height(8.dp))
 
-            // Logout
+
             OutlinedButton(
                 onClick = {
                     onLogout()

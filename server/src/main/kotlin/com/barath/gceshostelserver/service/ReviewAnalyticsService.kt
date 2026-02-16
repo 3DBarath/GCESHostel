@@ -18,12 +18,10 @@ class ReviewAnalyticsService(
 
     private val dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
 
-    /**
-     * Get comprehensive summary for a date range
-     */
+
     fun getRangeSummary(startDate: LocalDate, endDate: LocalDate): RangeSummaryDTO {
         val reviews = reviewRepository.findByDateRange(startDate, endDate)
-        
+
         if (reviews.isEmpty()) {
             return RangeSummaryDTO(
                 avgRating = 0.0,
@@ -39,8 +37,8 @@ class ReviewAnalyticsService(
         val totalVotes = reviews.size.toLong()
         val weightedScore = calculateWeightedScore(avgRating, totalVotes)
         val verdict = getVerdict(avgRating)
-        
-        // Calculate trend
+
+
         val dailyTrend = reviewRepository.getDailyTrend(startDate, endDate)
         val trend = detectTrend(dailyTrend.map { row ->
             DailyRating(
@@ -50,8 +48,8 @@ class ReviewAnalyticsService(
             )
         })
 
-        // Calculate participation rate
-        val totalEligibleStudents = userRepository.count() // All students
+
+        val totalEligibleStudents = userRepository.count()
         val uniqueParticipants = reviews.map { it.studentId }.distinct().size
         val participationRate = if (totalEligibleStudents > 0) {
             (uniqueParticipants.toDouble() / totalEligibleStudents.toDouble()) * 100
@@ -67,17 +65,15 @@ class ReviewAnalyticsService(
         )
     }
 
-    /**
-     * Get performance metrics for a specific food item
-     */
+
     fun getItemPerformance(itemName: String, startDate: LocalDate, endDate: LocalDate): ItemPerformanceDTO? {
         val reviews = reviewRepository.findByDateRange(startDate, endDate)
         val menus = menuRepository.findAll()
-        
-        // Find reviews for this specific item by matching menu
+
+
         val itemReviews = reviews.filter { review ->
             val menu = menus.find { it.mealTime == review.mealTime }
-            menu?.let { 
+            menu?.let {
                 val dayFood = getDayFood(menu, review.reviewDate)
                 dayFood == itemName
             } ?: false
@@ -91,7 +87,7 @@ class ReviewAnalyticsService(
         val verdict = getVerdict(avgRating)
         val mealType = itemReviews.firstOrNull()?.mealTime?.name ?: "UNKNOWN"
 
-        // Daily breakdown
+
         val dailyBreakdown = itemReviews.groupBy { it.reviewDate }
             .map { (date, reviews) ->
                 DailyRating(
@@ -115,9 +111,7 @@ class ReviewAnalyticsService(
         )
     }
 
-    /**
-     * Get performance metrics for a specific meal type (BREAKFAST, LUNCH, DINNER)
-     */
+
     fun getMealPerformance(mealType: MealTime, startDate: LocalDate, endDate: LocalDate): MealPerformanceDTO {
         val reviews = reviewRepository.findByDateRange(startDate, endDate)
             .filter { it.mealTime == mealType }
@@ -140,7 +134,7 @@ class ReviewAnalyticsService(
         val weightedScore = calculateWeightedScore(avgRating, totalVotes)
         val verdict = getVerdict(avgRating)
 
-        // Calculate trend
+
         val dailyTrend = reviews.groupBy { it.reviewDate }
             .map { (date, dayReviews) ->
                 DailyRating(
@@ -152,7 +146,7 @@ class ReviewAnalyticsService(
 
         val trend = detectTrend(dailyTrend)
 
-        // Find top and worst items
+
         val menus = menuRepository.findAll()
         val itemRatings = reviews.groupBy { review ->
             val menu = menus.find { it.mealTime == review.mealTime }
@@ -175,15 +169,13 @@ class ReviewAnalyticsService(
         )
     }
 
-    /**
-     * Get comprehensive admin analytics for dashboard
-     */
+
     fun getAdminAnalytics(startDate: LocalDate, endDate: LocalDate): AdminAnalyticsDTO {
         val overallStats = getRangeSummary(startDate, endDate)
         val reviews = reviewRepository.findByDateRange(startDate, endDate)
         val menus = menuRepository.findAll()
 
-        // Get all unique food items with their performance
+
         val itemPerformances = getAllItemPerformances(reviews, menus, startDate, endDate)
 
         val bestItems = itemPerformances
@@ -195,18 +187,18 @@ class ReviewAnalyticsService(
             .sortedBy { it.avgRating }
             .take(50)
 
-        // Meal breakdown
+
         val mealBreakdown = MealTime.entries.map { mealType ->
             getMealPerformance(mealType, startDate, endDate)
         }
 
-        // Participation trend
+
         val participationTrend = getParticipationTrend(startDate, endDate)
 
-        // Confidence score (0-100) based on total votes and consistency
+
         val confidenceScore = calculateConfidenceScore(reviews, startDate, endDate)
 
-        // Trend graph data
+
         val dailyTrendRaw = reviewRepository.getDailyTrend(startDate, endDate)
         val dailyTrend = dailyTrendRaw.map { row ->
             DailyRating(
@@ -229,7 +221,6 @@ class ReviewAnalyticsService(
 
     }
 
-    // ===== HELPER METHODS =====
 
     private fun calculateWeightedScore(avgRating: Double, totalVotes: Long): Double {
         if (totalVotes == 0L) return 0.0
@@ -284,7 +275,7 @@ class ReviewAnalyticsService(
         startDate: LocalDate,
         endDate: LocalDate
     ): List<ItemPerformanceDTO> {
-        // Group reviews by item
+
         val itemReviewsMap = reviews.groupBy { review ->
             val menu = menus.find { it.mealTime == review.mealTime }
             val itemName = menu?.let { getDayFood(menu, review.reviewDate) } ?: "Unknown"
@@ -325,8 +316,8 @@ class ReviewAnalyticsService(
     private fun getParticipationTrend(startDate: LocalDate, endDate: LocalDate): List<ParticipationPoint> {
         val eligibleStudents = userRepository.count()
         val rangeStats = reviewRepository.getParticipantCountByRange(startDate, endDate)
-        
-        // Convert DB result to map for easy lookup
+
+
         val statsMap = rangeStats.associate { row ->
             (row[0] as LocalDate) to (row[1] as Number).toLong()
         }
@@ -334,7 +325,7 @@ class ReviewAnalyticsService(
         val points = mutableListOf<ParticipationPoint>()
         var currentDate = startDate
 
-        // Fill in all dates in range, using 0 for missing data
+
         while (!currentDate.isAfter(endDate)) {
             val participantCount = statsMap[currentDate] ?: 0L
             val rate = if (eligibleStudents > 0) {
@@ -366,9 +357,7 @@ class ReviewAnalyticsService(
         val avgReviewsPerDay = reviews.size.toDouble() / dayCount.toDouble()
         val eligibleStudents = userRepository.count()
 
-        // Confidence based on:
-        // 1. Average reviews per day (max 50 points)
-        // 2. Participation rate (max 50 points)
+
         val reviewScore = minOf(50.0, (avgReviewsPerDay / 10.0) * 50.0)
         val participationScore = if (eligibleStudents > 0) {
             minOf(50.0, (reviews.map { it.studentId }.distinct().size.toDouble() / eligibleStudents.toDouble()) * 50.0)

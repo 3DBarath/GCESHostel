@@ -14,7 +14,7 @@ class DailyMessStatsEntity(
     @Id
     val date: LocalDate,
 
-    // Stored as JSONB in PostgreSQL
+
     @org.hibernate.annotations.JdbcTypeCode(JSON)
     @Column(name = "stats", columnDefinition = "jsonb")
     var stats: DailyMessStatsJson = DailyMessStatsJson()

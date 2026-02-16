@@ -75,7 +75,7 @@ interface ApiService {
     @GET("/api/smart/stats/tomorrow")
     suspend fun getTomorrowStats(): DailyMessStatsDto
 
-    // Review Endpoints
+
     @POST("/api/reviews")
     suspend fun submitReview(@Body request: ReviewRequest): ApiResponse<String>
 
@@ -190,7 +190,7 @@ interface ApiService {
         @Body request: TransferAdminAccessRequest
     ): ApiResponse<String>
 
-    // New endpoints for student details and admin edits
+
     @GET("/api/admin/manage/student/{id}/details")
     suspend fun getStudentDetails(
         @Path("id") studentId: String

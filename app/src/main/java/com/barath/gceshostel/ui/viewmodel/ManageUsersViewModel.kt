@@ -101,14 +101,21 @@ class ManageUsersViewModel @Inject constructor(
             combine(
                 _rawStudents,
                 _uiState.map {
-                    FilterParams(it.searchQuery, it.filterDept, it.filterYear, it.filterStatus, it.filterAttendance, it.filterIncomplete)
+                    FilterParams(
+                        it.searchQuery,
+                        it.filterDept,
+                        it.filterYear,
+                        it.filterStatus,
+                        it.filterAttendance,
+                        it.filterIncomplete
+                    )
                 }.distinctUntilChanged(),
                 _uiState.map { it.viewScope }.distinctUntilChanged(),
                 _uiState.map { it.sortBy }.distinctUntilChanged(),
                 _uiState.map { it.sortOrder }.distinctUntilChanged()
             ) { students, params, _, sortBy, sortOrder ->
                 val hasIncomplete = students.any { !it.isProfileComplete }
-                
+
                 val filtered = students.filter { student ->
                     val matchDept = params.dept == null || student.dept.equals(params.dept, ignoreCase = true)
                     val matchYear = params.year == null || student.year == params.year
@@ -119,7 +126,7 @@ class ManageUsersViewModel @Inject constructor(
                     }
                     val matchAttendance = params.attendance == null || student.attendance == params.attendance
                     val matchIncomplete = params.incomplete == null || !params.incomplete || !student.isProfileComplete
-                    
+
                     val matchQuery = if (params.query.isBlank()) true else {
                         student.name.contains(params.query, ignoreCase = true) ||
                                 student.id.contains(params.query, ignoreCase = true) ||
@@ -159,13 +166,11 @@ class ManageUsersViewModel @Inject constructor(
     )
 
     private fun checkCurrentUserRole() {
-        // Load initial data
+
         loadStudents(forceRefresh = true)
     }
 
-    /**
-     * Pull-to-refresh: Forces fresh data from API
-     */
+
     fun refresh() {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isRefreshing = true)
@@ -181,23 +186,7 @@ class ManageUsersViewModel @Inject constructor(
     fun setFilterAttendance(isPresent: Boolean?) {
         _uiState.value = _uiState.value.copy(filterAttendance = isPresent)
     }
-
-    /*    // Helper data class for combine (Updated)
-        private data class FilterParams(
-            val query: String,
-            val dept: String?,
-            val year: Int?,
-            val status: String?,
-            val attendance: Boolean?
-        )
-
-        private fun checkCurrentUserRole() {
-            // ... (Keep existing logic or placeholder)
-            // For now, we trigger initial load
-            // Trigger initial load with force refresh to ensure fresh data
-            loadStudents(forceRefresh = true)
-        }
-    */
+    
     fun setScope(scope: ViewScope) {
         if (_uiState.value.viewScope != scope) {
             _uiState.value = _uiState.value.copy(viewScope = scope)
@@ -241,7 +230,7 @@ class ManageUsersViewModel @Inject constructor(
         }
     }
 
-    // Explicit API Search
+
     fun searchStudents(query: String) {
         if (query.isBlank()) {
             loadStudents()
@@ -251,12 +240,10 @@ class ManageUsersViewModel @Inject constructor(
             _uiState.value = _uiState.value.copy(isLoading = true, error = null)
             adminRepository.searchStudents(query).fold(
                 onSuccess = { response ->
-                    // If we are in MY_CLASS scope, we probably shouldn't use Global Search API 
-                    // unless we filter it.
-                    // But if backend 'searchStudents' is global only, we must filter.
+
 
                     val results = if (_uiState.value.viewScope == ViewScope.MY_CLASS) {
-                        // Best-effort filter for "My Class" (could be improved with backend support)
+
                         response.students
                     } else {
                         response.students
@@ -276,12 +263,12 @@ class ManageUsersViewModel @Inject constructor(
         }
     }
 
-    // Deprecated: use setScope
+
     fun toggleScope(isGlobal: Boolean) {
         setScope(if (isGlobal) ViewScope.GLOBAL else ViewScope.MY_CLASS)
     }
 
-    // Generic Helper for Data Operations
+
     private fun <T> launchDataOperation(
         operation: suspend () -> Result<T>,
         onSuccess: (T) -> Unit
@@ -303,7 +290,7 @@ class ManageUsersViewModel @Inject constructor(
         }
     }
 
-    // Role Update
+
     fun updateUserRole(userId: String, newRole: AdminLevel) {
         launchDataOperation({ adminRepository.updateUserRole(userId, newRole) }) { _ ->
             _uiState.value = _uiState.value.copy(successMessage = "User role updated successfully.")
@@ -316,9 +303,9 @@ class ManageUsersViewModel @Inject constructor(
         loadStudents(currentFilters.filterDept, currentFilters.filterYear)
     }
 
-    // Wrappers for other actions (simplified to use reload)
+
     fun addSkeletonUser(regno: String) {
-        // ... implementation using repo ...
+
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true)
             adminRepository.addSkeletonUser(regno).fold(
@@ -332,7 +319,7 @@ class ManageUsersViewModel @Inject constructor(
     }
 
     fun addBundleStudent(startReg: String, endReg: String, dept: String, year: Int, gender: String) {
-        // Reset errors
+
         _uiState.value = _uiState.value.copy(
             startRegError = null,
             endRegError = null,
@@ -387,7 +374,7 @@ class ManageUsersViewModel @Inject constructor(
         }
     }
 
-    // Simplified Selection Logic
+
     fun toggleStudentSelection(regno: String) {
         val currentSelected = _uiState.value.selectedStudents.toMutableSet()
         if (currentSelected.contains(regno)) {
@@ -478,16 +465,16 @@ class ManageUsersViewModel @Inject constructor(
             filterAttendance = attendance,
             filterIncomplete = incomplete
         )
-        // Reload if filters (dept/year) changed that require API call context
-        // Or if we just rely on the 'combine' flow observing these state changes.
-        // Since we updated 'filterDept' and 'filterYear' in state, the 'loadStudents' might not trigger automatically
-        // IF we only rely on the combine flow for LOCAL filtering.
-        // BUT 'combine' observes _uiState.filterDept/Year.
-        // It DOES NOT trigger a fetch.
-        // We need to trigger `loadStudents` IF the API filters (dept/year) are significant enough?
-        // Actually, our `loadStudents` uses those filters for API calls.
 
-        // If we want to support server-side filtering properly:
+
+
+
+
+
+
+
+
+
         loadStudents(dept, year)
     }
 
@@ -500,7 +487,7 @@ class ManageUsersViewModel @Inject constructor(
         val allIds = allStudents.map { it.id }.toSet()
         val currentSelected = _uiState.value.selectedStudents
 
-        // If all currently visible students are selected, unselect them (toggle off)
+
         val allSelected = currentSelected.containsAll(allIds)
 
         if (allSelected) {
@@ -540,7 +527,7 @@ class ManageUsersViewModel @Inject constructor(
             if (safeSelected.isEmpty()) return@launch
 
             _uiState.value = _uiState.value.copy(isLoading = true, error = null)
-            // Use bulkDelete with explicit regnos
+
             adminRepository.bulkDeleteStudents(regnos = safeSelected).fold(
                 onSuccess = {
                     _uiState.value = _uiState.value.copy(
@@ -593,7 +580,7 @@ class ManageUsersViewModel @Inject constructor(
             return
         }
 
-        // Use new single add route to avoid ID truncation
+
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true)
             adminRepository.addSingleStudent(regno, "", dept, year, gender).fold(
@@ -606,7 +593,7 @@ class ManageUsersViewModel @Inject constructor(
         }
     }
 
-    // Now creates strict distinction based on classInfo response pattern
+
     private fun determineUserRole(classInfo: String): String {
         return if (classInfo.contains("Global View", ignoreCase = true) || classInfo.contains(
                 "viewing:",
@@ -725,7 +712,7 @@ class ManageUsersViewModel @Inject constructor(
                         successMessage = message,
                         showDeleteFinalYearDialog = false
                     )
-                    // Reload counts
+
                     loadStudentCounts(dept)
                     reloadWithCurrentFilters()
                 },
@@ -746,7 +733,6 @@ class ManageUsersViewModel @Inject constructor(
     }
 
 
-    // New methods for student details and admin edits
     fun loadStudentDetails(studentId: String) {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(studentDetailsLoading = true)

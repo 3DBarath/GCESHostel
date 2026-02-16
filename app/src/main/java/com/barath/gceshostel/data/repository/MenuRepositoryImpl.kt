@@ -26,9 +26,8 @@ class MenuRepositoryImpl @Inject constructor(
     }
 
     override suspend fun getWeeklyMenu(): Result<List<WeeklyMenuDto>> {
-        // Complex logic with cache: safeApiCall normally wraps single call.
-        // But we can wrap the whole logic or just the network part.
-        // If we wrap whole logic, we catch exceptions from DB too, which is good.
+
+
         return com.barath.gceshostel.data.cloud.safeApiCall {
             val needsUpdate = sessionManager.isMenuUpdateNeeded().firstOrNull() ?: true
             val cachedMenu = sessionManager.getWeeklyMenu().firstOrNull()
@@ -85,6 +84,6 @@ class MenuRepositoryImpl @Inject constructor(
     }
 
     override fun clearCache() {
-        // No in-memory cache to clear; relies on SessionManager
+
     }
 }

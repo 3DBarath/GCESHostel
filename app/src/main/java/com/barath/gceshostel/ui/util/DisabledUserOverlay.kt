@@ -17,10 +17,7 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 
-/**
- * Full-screen overlay for disabled users
- * Blocks all interaction with the app and shows disable information
- */
+
 @Composable
 fun DisabledUserOverlay(
     modifier: Modifier = Modifier,
@@ -56,7 +53,7 @@ fun DisabledUserOverlay(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // Icon
+
                 if (isRefreshing) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(64.dp),
@@ -95,7 +92,7 @@ fun DisabledUserOverlay(
                     }
                 }
 
-                // Time remaining (if timed disable)
+
                 if (!isRefreshing && !disabledUntil.isNullOrBlank()) {
                     var timeText: String? = null
                     try {
@@ -115,7 +112,7 @@ fun DisabledUserOverlay(
                             timeText = "Time expired. Please refresh status."
                         }
                     } catch (e: Exception) {
-                        // Invalid date format, ignore
+
                     }
 
                     if (timeText != null) {
@@ -127,7 +124,7 @@ fun DisabledUserOverlay(
                     }
                 }
 
-                // Contact message
+
                 if (!isRefreshing) {
                     Text(
                         text = "Please contact your class representative or hostel admin for more information",
@@ -143,7 +140,7 @@ fun DisabledUserOverlay(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // Refresh Button
+
                     Button(
                         onClick = onRefresh,
                         enabled = !isRefreshing,
@@ -155,7 +152,7 @@ fun DisabledUserOverlay(
                         Text(if (isRefreshing) "Checking..." else "Check Status")
                     }
 
-                    // Logout button
+
                     Button(
                         onClick = onLogout,
                         modifier = Modifier.weight(1f),

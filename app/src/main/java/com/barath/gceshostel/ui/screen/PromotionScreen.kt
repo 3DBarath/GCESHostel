@@ -31,10 +31,10 @@ fun PromotionScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
-    // Local state for immediate "Quick Scope" logic
+
     var targetDept by remember { mutableStateOf("") }
 
-    // Load counts on init and when dept changes
+
     LaunchedEffect(Unit) {
         viewModel.loadStudentCounts(if (targetDept.isBlank()) null else targetDept)
     }
@@ -43,7 +43,7 @@ fun PromotionScreen(
         viewModel.loadStudentCounts(if (targetDept.isBlank()) null else targetDept)
     }
 
-    // Show Toast for success/error messages
+
     LaunchedEffect(uiState.successMessage) {
         uiState.successMessage?.let {
             Toast.makeText(context, it, Toast.LENGTH_LONG).show()
@@ -80,7 +80,7 @@ fun PromotionScreen(
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // 1. Dashboard / Counts
+
                 item {
                     StudentCountsCard(
                         counts = uiState.studentCounts,
@@ -90,7 +90,7 @@ fun PromotionScreen(
                     )
                 }
 
-                // 2. Scope Controls
+
                 item {
                     Card(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
@@ -126,7 +126,7 @@ fun PromotionScreen(
                     }
                 }
 
-                // 3. Global Actions (Cascade & Delete Final Year)
+
                 item {
                     Text("Batch Actions", style = MaterialTheme.typography.titleMedium)
                 }
@@ -136,7 +136,7 @@ fun PromotionScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        // Cascade Promotion
+
                         Button(
                             onClick = { viewModel.toggleCascadePromoteDialog(true) },
                             modifier = Modifier.weight(1f),
@@ -147,7 +147,7 @@ fun PromotionScreen(
                             Text("Promote All")
                         }
 
-                        // Delete Final Year
+
                         OutlinedButton(
                             onClick = { viewModel.toggleDeleteFinalYearDialog(true) },
                             modifier = Modifier.weight(1f),
@@ -160,7 +160,7 @@ fun PromotionScreen(
                     }
                 }
 
-                // 4. Individual Batch Promotions
+
                 item {
                     Text("Individual Batch Promotion", style = MaterialTheme.typography.titleMedium)
                 }
@@ -172,7 +172,7 @@ fun PromotionScreen(
                 )
 
                 items(batches) { batch ->
-                    // Find count for this batch
+
                     val count = uiState.studentCounts.find { it.year == batch.fromYear }?.count ?: 0
 
                     PromotionCard(
@@ -181,8 +181,8 @@ fun PromotionScreen(
                         targetDept = targetDept,
                         isLoading = uiState.isLoading,
                         onPromote = {
-                            // Trigger single promotion logic (existing)
-                            // For now, we reuse the existing confirmation dialog logic but adapted
+
+
                             viewModel.promoteYear(
                                 batch.fromYear,
                                 batch.toYear,
@@ -193,7 +193,7 @@ fun PromotionScreen(
                 }
             }
 
-            // Full-screen loading overlay with dimmed background
+
             if (uiState.isLoading) {
                 Box(
                     modifier = Modifier
@@ -227,9 +227,9 @@ fun PromotionScreen(
             }
         }
 
-        // --- DIALOGS ---
 
-        // 1. Delete Final Year Dialog
+
+
         if (uiState.showDeleteFinalYearDialog) {
             DeleteConfirmationDialog(
                 title = "Delete Final Year Students?",
@@ -243,7 +243,7 @@ fun PromotionScreen(
             )
         }
 
-        // 2. Cascade Promotion Dialog
+
         if (uiState.showCascadePromoteDialog) {
             DeleteConfirmationDialog(
                 title = "Start New Academic Year?",
@@ -263,16 +263,7 @@ fun PromotionScreen(
             )
         }
 
-        // Note: Single promotion validation alerts are handled by the ViewModel emitting 'error' state
-        // which is shown in Snackbar. If users want a specific Alert Dialog for validation failure,
-        // we'd need a specific error state type, but Snackbar is usually standard for "Action Failed".
-        // "Validation errors from backend in a user-friendly alert dialog" was in the plan.
-        // Let's rely on the error message being descriptive enough in the snackbar for now,
-        // to avoid over-engineering the error state unless strictly requested again.
-        // Actually, looking at the plan: "Show validation errors from backend in a user-friendly alert dialog"
-        // Okay, let's stick to Snackbar as it's cleaner for now, unless the error text is huge.
-        // The backend error message is: "Cannot promote Year X... Year Y already contains...".
-        // This fits in a multi-line snackbar or we can use a simple error dialog if `uiState.error` is present.
+
     }
 }
 

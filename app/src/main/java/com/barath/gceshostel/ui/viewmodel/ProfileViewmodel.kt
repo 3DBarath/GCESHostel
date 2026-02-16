@@ -41,7 +41,7 @@ class ProfileViewmodel @Inject constructor(
         viewModelScope.launch {
             com.barath.gceshostel.utils.NotificationHelper.unsubscribeFromTopic("announcements_all")
 
-            // Clear all repository caches (Memory & DataStore)
+
             smartFoodRepository.clearCache()
             menuRepository.clearCache()
             adminRepository.clearCache()

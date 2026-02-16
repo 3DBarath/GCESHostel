@@ -12,16 +12,15 @@ import com.barath.common.dto.WeeklyMenuDto
 import com.barath.gceshostel.ui.components.ExpressiveCard
 import java.util.*
 
-// --- Constants ---
+
 val DAYS_OF_WEEK = listOf("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN")
 val DAY_KEYS = listOf("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
-// --- Helpers ---
 
 fun getTodayDayIndex(): Int {
     val calendar = Calendar.getInstance()
-    // Calendar.DAY_OF_WEEK: Sun=1, Mon=2, ... Sat=7
-    // Convert to 0-6 (Mon-Sun): (day + 5) % 7
+
+
     val day = calendar.get(Calendar.DAY_OF_WEEK)
     return (day + 5) % 7
 }
@@ -40,7 +39,6 @@ fun getMenuValueForDay(dto: WeeklyMenuDto?, dayKey: String): String {
     }
 }
 
-// --- Composables ---
 
 @Composable
 fun DaySelector(

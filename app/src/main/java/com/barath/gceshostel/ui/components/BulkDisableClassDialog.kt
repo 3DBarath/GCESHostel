@@ -22,15 +22,15 @@ fun BulkDisableClassDialog(
 ) {
     var dept by remember { mutableStateOf(initialDept ?: "") }
     var year by remember { mutableStateOf(initialYear?.toString() ?: "") }
-    var isEnabled by remember { mutableStateOf(false) } // false = Disable, true = Enable
+    var isEnabled by remember { mutableStateOf(false) }
     var disableOption by remember { mutableStateOf(DisableOption.UNTIL_CHANGED) }
     var customDateIso by remember { mutableStateOf<String?>(null) }
     var reason by remember { mutableStateOf("") }
 
-    // Date Picker State
+
     var showDatePicker by remember { mutableStateOf(false) }
     val datePickerState = rememberDatePickerState(
-        initialSelectedDateMillis = System.currentTimeMillis() + 86400000 // Default tomorrow
+        initialSelectedDateMillis = System.currentTimeMillis() + 86400000
     )
 
     AlertDialog(

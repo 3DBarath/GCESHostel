@@ -53,7 +53,7 @@ fun PassAdminAccessScreen(
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            // Warning Card
+
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
@@ -91,7 +91,7 @@ fun PassAdminAccessScreen(
                 }
             }
 
-            // Requirements Card
+
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
@@ -109,7 +109,7 @@ fun PassAdminAccessScreen(
                 }
             }
 
-            // Target User Input
+
             OutlinedTextField(
                 value = targetRegNo,
                 onValueChange = { targetRegNo = it },
@@ -126,7 +126,7 @@ fun PassAdminAccessScreen(
                 }
             )
 
-            // Confirmation Text Input
+
             OutlinedTextField(
                 value = confirmText,
                 onValueChange = { confirmText = it },
@@ -141,7 +141,7 @@ fun PassAdminAccessScreen(
                 )
             )
 
-            // Error Message
+
             uiState.error?.let { error ->
                 Text(
                     text = error,
@@ -153,7 +153,7 @@ fun PassAdminAccessScreen(
 
             Spacer(Modifier.weight(1f))
 
-            // Transfer Button
+
             Button(
                 onClick = { showWarningDialog = true },
                 modifier = Modifier.fillMaxWidth(),
@@ -177,7 +177,7 @@ fun PassAdminAccessScreen(
         }
     }
 
-    // Final confirmation dialog
+
     if (showWarningDialog) {
         AlertDialog(
             onDismissRequest = { showWarningDialog = false },

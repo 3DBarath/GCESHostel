@@ -17,8 +17,8 @@ object NotificationHelper {
 
     private const val CHANNEL_ID = "gces_hostel_channel"
     private const val CHANNEL_NAME = "GCES Hostel Notifications"
-    
-    // Using centralized constant from AppConfig
+
+
     const val FCM_TOPIC_ALL = AppConfig.TOPIC_ANNOUNCEMENTS_ALL
 
     fun showNotification(context: Context, title: String, body: String, targetScreen: String? = null) {
@@ -28,7 +28,7 @@ object NotificationHelper {
                 putExtra("TARGET_SCREEN", targetScreen)
             }
         }
-        
+
         val pendingIntent = PendingIntent.getActivity(
             context, System.currentTimeMillis().toInt(), intent,
             PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_IMMUTABLE
@@ -36,9 +36,9 @@ object NotificationHelper {
 
         val channelId = CHANNEL_ID
         val defaultSoundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-        
+
         val notificationBuilder = NotificationCompat.Builder(context, channelId)
-            .setSmallIcon(R.mipmap.ic_launcher) // Ensure this resource exists, or use a default one like R.drawable.ic_notification if you have one
+            .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle(title)
             .setContentText(body)
             .setAutoCancel(true)
@@ -48,7 +48,7 @@ object NotificationHelper {
 
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
-        // Since android Oreo notification channel is needed.
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 channelId,

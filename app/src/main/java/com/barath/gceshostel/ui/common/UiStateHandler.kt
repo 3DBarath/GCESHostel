@@ -12,16 +12,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
-/**
- * Reusable Composable to render UI based on UiState.
- * Eliminates boilerplate when/is checks in screens.
- *
- * @param state The current UiState
- * @param onIdle Content to show when state is Idle (optional)
- * @param onLoading Content to show when state is Loading (default: centered spinner)
- * @param onError Content to show when state is Error (receives error message)
- * @param onSuccess Content to show when state is Success (receives data)
- */
+
 @Composable
 fun <T> UiStateHandler(
     state: UiState<T>,

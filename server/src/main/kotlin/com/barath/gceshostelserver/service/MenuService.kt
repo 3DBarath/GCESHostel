@@ -21,7 +21,7 @@ class MenuService(
     @Transactional(readOnly = true)
     fun getWeeklyMenu(): List<WeeklyMenuDto> {
         val entities = weeklyMenuRepository.findAll()
-        // If empty, return default empty template for 3 meal types
+
         val log = LoggerFactory.getLogger(MenuService::class.java)
         log.info("Entity", entities.toList())
         if (entities.isEmpty()) {
@@ -56,17 +56,17 @@ class MenuService(
 
     fun updateWeeklyMenu(request: WeeklyMenuUpdateRequest): String {
         request.updates.forEach { dto ->
-            // Convert String mealType to Enum
+
             val mealTimeEntry = try {
                 MealTime.valueOf(dto.mealType)
             } catch (e: Exception) {
-                return@forEach // Skip invalid types
+                return@forEach
             }
 
-            // Find or Default
+
             val entity = weeklyMenuRepository.findById(mealTimeEntry).orElse(WeeklyMenuEntity(mealTimeEntry))
 
-            // Update columns
+
             entity.apply {
                 monday = dto.mon
                 tuesday = dto.tue
@@ -78,7 +78,7 @@ class MenuService(
             }
             weeklyMenuRepository.save(entity)
 
-            // Sync Tokens for each day
+
             syncTokensForDay(dto.mon, "MONDAY", mealTimeEntry)
             syncTokensForDay(dto.tue, "TUESDAY", mealTimeEntry)
             syncTokensForDay(dto.wed, "WEDNESDAY", mealTimeEntry)
@@ -88,7 +88,7 @@ class MenuService(
             syncTokensForDay(dto.sun, "SUNDAY", mealTimeEntry)
         }
 
-        // Notify Users
+
         fcmService.sendTopicNotification(
             topic = "menu_updates",
             title = "Fresh Menu Arrived! \uD83C\uDF7D\uFE0F",
@@ -99,20 +99,20 @@ class MenuService(
     }
 
     private fun syncTokensForDay(text: String, day: String, mealTime: MealTime) {
-        // 1. Parse tokens from text: Matches words between $$ like $Chicken$
+
         val regex = Regex("\\$(\\w+)\\$")
         val foundTokens = regex.findAll(text).map { it.groupValues[1] }.toList()
 
         if (foundTokens.isEmpty()) {
-            // Clean up: If no tokens in text, remove any existing for this slot
+
             menuTokenRepository.deleteByDayAndMealTime(day, mealTime)
             return
         }
 
-        // 2. Remove orphans (Tokens in DB but not in current text)
+
         menuTokenRepository.deleteByDayAndMealTimeAndTokenNameNotIn(day, mealTime, foundTokens)
 
-        // 3. Upsert found tokens
+
         foundTokens.forEach { tokenName ->
             val existing = menuTokenRepository.findByDayAndMealTimeAndTokenName(day, mealTime, tokenName)
             if (existing == null) {
@@ -128,10 +128,10 @@ class MenuService(
     }
 
     fun getMenuForDate(date: LocalDate): List<MenuResponse> {
-        val dayOfWeek = date.dayOfWeek.name // MONDAY, TUESDAY...
+        val dayOfWeek = date.dayOfWeek.name
         val allMenus = weeklyMenuRepository.findAll()
 
-        // Ensure we have 3 rows if empty (lazy init or just return empty)
+
         val entities = if (allMenus.isEmpty()) {
             MealTime.entries.map { WeeklyMenuEntity(it) }
         } else {

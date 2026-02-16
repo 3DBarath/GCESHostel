@@ -33,18 +33,7 @@ fun ViewCountRoute(
             }
         }
     ) { padding ->
-        // Using a simpler Box + Button approach for refresh if PullToRefresh is version-dependent
-        // or just a manual refresh button in TopBar (added above).
-        // The user asked for swipeable refresh. Let's try to add it.
-        // Assuming M3 1.2+ is available based on BOM.
 
-        // Since I don't want to break the build if the import is slightly different, 
-        // I will stick to the Refresh Button in TopBar as a primary method 
-        // AND a simple Box content. Unfortunately standard PullToRefreshBox is M3 1.3+.
-        // M3 1.2 has PullToRefreshContainer.
-
-        // I'll use the Refresh Button I added to TopBar as the primary stable solution.
-        // And I will simply display the stats.
 
         Box(
             modifier = Modifier

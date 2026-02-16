@@ -13,7 +13,7 @@ class GetMenuForDayUseCase @Inject constructor(
     operator fun invoke(dayOfWeek: String): Flow<List<MenuResponse>> {
         return getWeeklyMenuUseCase().map { weeklyMenu ->
             weeklyMenu.mapNotNull { dto ->
-                // Map the specific day's content from the DTO
+
                 val items = when (dayOfWeek.uppercase()) {
                     "MONDAY" -> dto.mon
                     "TUESDAY" -> dto.tue
@@ -35,7 +35,7 @@ class GetMenuForDayUseCase @Inject constructor(
 
                 MenuResponse(
                     id = "${dto.mealType}_$dayOfWeek",
-                    date = LocalDate.now().toString(), // Approximate, as we just need the day items
+                    date = LocalDate.now().toString(),
                     mealTime = type,
                     items = listOf(items),
                     specialItems = emptyList()

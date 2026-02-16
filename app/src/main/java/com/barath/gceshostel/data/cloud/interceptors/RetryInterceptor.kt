@@ -16,9 +16,6 @@ class RetryInterceptor @Inject constructor() : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
 
-        // Only retry idempotent methods or read operations to be safe
-        // POST is not typically safe to retry automatically unless we know it's idempotent
-        // But for mobile resilience, often we retry anyway on network errors (not server errors)
 
         var currentRetry = 0
         var response: Response? = null
@@ -28,13 +25,13 @@ class RetryInterceptor @Inject constructor() : Interceptor {
             try {
                 response = chain.proceed(request)
 
-                // If success or client error (4xx), do not retry
-                // Only retry on server error (5xx)
+
+
                 if (response.isSuccessful || response.code in 400..499) {
                     return response
                 }
 
-                // If 5xx, consume body and retry
+
                 response.close()
 
             } catch (e: IOException) {
@@ -53,7 +50,7 @@ class RetryInterceptor @Inject constructor() : Interceptor {
             }
         }
 
-        // Return the last response if available, or throw the last exception
+
         if (response != null) {
             return response
         }

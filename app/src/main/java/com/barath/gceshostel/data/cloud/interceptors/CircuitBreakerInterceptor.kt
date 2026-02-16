@@ -11,12 +11,12 @@ import javax.inject.Singleton
 class CircuitBreakerInterceptor @Inject constructor() : Interceptor {
 
     private val failureThreshold = 5
-    private val cooldownMillis = 30_000L // 30 seconds
+    private val cooldownMillis = 30_000L
 
-    // Host -> FailureCount
+
     private val failureCounts = ConcurrentHashMap<String, Int>()
 
-    // Host -> LastFailureTimestamp
+
     private val lastFailureTimes = ConcurrentHashMap<String, Long>()
 
     override fun intercept(chain: Interceptor.Chain): Response {
@@ -24,7 +24,7 @@ class CircuitBreakerInterceptor @Inject constructor() : Interceptor {
         val host = request.url.host
 
         if (isOpen(host)) {
-            // User-friendly message instead of "Circuit Breaker OPEN"
+
             throw IOException("Service is currently unavailable, please try again later.")
         }
 
@@ -36,7 +36,7 @@ class CircuitBreakerInterceptor @Inject constructor() : Interceptor {
             } else if (response.code >= 500) {
                 recordFailure(host)
             }
-            // 4xx are not considered system failures for circuit breaking
+
 
             return response
         } catch (e: Exception) {
@@ -52,10 +52,10 @@ class CircuitBreakerInterceptor @Inject constructor() : Interceptor {
         if (failures >= failureThreshold) {
             val now = System.currentTimeMillis()
             return if (now - (lastFailureToken ?: 0L) < cooldownMillis) {
-                true // Still cooling down
+                true
             } else {
-                // Half-open: Allow one request to pass through
-                // We typically just let it pass, if it fails it resets timer
+
+
                 false
             }
         }

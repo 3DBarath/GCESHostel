@@ -13,10 +13,7 @@ import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.security.web.SecurityFilterChain
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext
 
-/**
- * Security configuration providing password encoding bean
- * and disabling default security to allow open API access
- */
+
 @Configuration
 @EnableWebSecurity
 class SecurityConfig(
@@ -36,9 +33,7 @@ class SecurityConfig(
         return BCryptPasswordEncoder()
     }
 
-    /**
-     * Disable all default Spring Security to keep endpoints open
-     */
+
     @Bean
     fun securityFilterChain(
         http: HttpSecurity,
@@ -81,7 +76,6 @@ class SecurityConfig(
                     "/api/admin/students/promote-cascade",
                     "/api/admin/transfer-access",
                     "/api/notifications/broadcast",
-                    "/api/menu/weekly"
                 ).access(headAuthManager)
 
                 auth.requestMatchers(

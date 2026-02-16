@@ -27,7 +27,7 @@ class JwtAuthenticationFilter(
         filterChain: FilterChain
     ) {
         try {
-            // Skip JWT validation for refresh endpoint (it's public and handles expired access tokens)
+
             if (request.requestURI.contains("/api/auth/refresh")) {
                 filterChain.doFilter(request, response)
                 return
@@ -35,32 +35,32 @@ class JwtAuthenticationFilter(
 
             val jwt = parseJwt(request)
 
-            // No JWT provided - continue without authentication
+
             if (jwt == null) {
                 filterChain.doFilter(request, response)
                 return
             }
 
             try {
-                // Validate token and throw ExpiredJwtException if expired
+
                 jwtUtils.validateTokenAndThrow(jwt)
 
                 val userId = jwtUtils.getUserIdFromToken(jwt)
                 val role = jwtUtils.getRoleFromToken(jwt)
                 val sessionId = jwtUtils.getSessionIdFromToken(jwt)
 
-                // Skip session check for temp tokens (onboarding)
+
                 if (jwtUtils.isTempToken(jwt)) {
-                    // Allow temp tokens to pass through without session validation
+
                     val authorities = listOf(SimpleGrantedAuthority("TEMP"))
                     val authentication = UsernamePasswordAuthenticationToken(userId, null, authorities)
                     SecurityContextHolder.getContext().authentication = authentication
                 } else if (sessionId != null) {
-                    // Validate session is active in database
+
                     val session = sessionRepository.findById(sessionId)
 
                     if (session.isEmpty || !session.get().isActive) {
-                        // Session has been revoked - send custom error
+
                         sendErrorResponse(
                             response,
                             HttpServletResponse.SC_UNAUTHORIZED,
@@ -70,22 +70,22 @@ class JwtAuthenticationFilter(
                         return
                     }
 
-                    // Session is valid - proceed with authentication
+
                     val authorities = listOf(SimpleGrantedAuthority(role))
                     val authentication = UsernamePasswordAuthenticationToken(userId, null, authorities)
                     SecurityContextHolder.getContext().authentication = authentication
                 } else {
-                    // ⚠️ NEW: Token without sessionId - instead of rejecting, log a warning
-                    // This can happen with old tokens or during migration
+
+
                     logger.warn("Token without sessionId detected for user: $userId. This should be refreshed.")
-                    // Allow request to proceed; client will handle if needed
+
                     val authorities = listOf(SimpleGrantedAuthority(role))
                     val authentication = UsernamePasswordAuthenticationToken(userId, null, authorities)
                     SecurityContextHolder.getContext().authentication = authentication
                 }
             } catch (e: ExpiredJwtException) {
-                // ⚠️ CRITICAL FIX: Send a SPECIFIC code for expired tokens
-                // Client's AuthInterceptor will recognize this and trigger refresh
+
+
                 logger.debug("Token expired for user. Client should refresh token.")
                 sendErrorResponse(
                     response,

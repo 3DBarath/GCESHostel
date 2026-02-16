@@ -56,8 +56,7 @@ class AuthControllerTest {
     @MockitoBean
     private lateinit var sessionRepository: SessionRepository
 
-    // Mock beans required by SecurityConfig or other potential auto-configured components
-    // even if not directly used in AuthController to prevent load context failure
+
     @MockitoBean
     private lateinit var securityService: SecurityService
 
@@ -68,13 +67,10 @@ class AuthControllerTest {
     private val authHeader = "Bearer $validToken"
     private val userId = "user-123"
 
-    // --------------------------------------------------------------------------------
-    // 1. Refresh Token Tests
-    // --------------------------------------------------------------------------------
 
     @Test
     fun `refreshToken executes successfully when token is valid`() {
-        // Arrange
+
         val request = RefreshTokenRequest(refreshToken = "valid-refresh-token")
         val refreshTokenEntity = RefreshTokenEntity(
             token = request.refreshToken,
@@ -105,7 +101,7 @@ class AuthControllerTest {
         `when`(sessionRepository.findByUserIdAndIsActive(userId, true)).thenReturn(listOf(sessionEntity))
         `when`(jwtUtils.generateToken(userId, "NONE", "session-123")).thenReturn(newAccessToken)
 
-        // Act & Assert
+
         mockMvc.perform(
             post("/api/auth/refresh")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -141,7 +137,7 @@ class AuthControllerTest {
         val expiredEntity = RefreshTokenEntity(
             token = request.refreshToken,
             userId = userId,
-            expiresAt = LocalDateTime.now().minusDays(1), // Expired
+            expiresAt = LocalDateTime.now().minusDays(1),
             isRevoked = false
         )
         `when`(refreshTokenRepository.findByToken(request.refreshToken)).thenReturn(expiredEntity)
@@ -162,7 +158,7 @@ class AuthControllerTest {
             token = request.refreshToken,
             userId = userId,
             expiresAt = LocalDateTime.now().plusDays(1),
-            isRevoked = true // Revoked
+            isRevoked = true
         )
         `when`(refreshTokenRepository.findByToken(request.refreshToken)).thenReturn(revokedEntity)
 
@@ -186,7 +182,7 @@ class AuthControllerTest {
         )
 
         `when`(refreshTokenRepository.findByToken(request.refreshToken)).thenReturn(refreshTokenEntity)
-        // User exists but has no active session
+
         `when`(userRepository.findById(userId)).thenReturn(
             Optional.of(
                 StudentEntity(
@@ -211,9 +207,6 @@ class AuthControllerTest {
             .andExpect(jsonPath("$.message").value("Session expired or revoked"))
     }
 
-    // --------------------------------------------------------------------------------
-    // 2. Logout Tests
-    // --------------------------------------------------------------------------------
 
     @Test
     fun `logout executes successfully with valid token`() {
@@ -240,7 +233,7 @@ class AuthControllerTest {
             .andExpect(jsonPath("$.message").value("Logged out successfully"))
 
         verify(refreshTokenRepository).deleteByUserId(userId)
-        // Verify FCM token clearing logic if applicable
+
         verify(userRepository).save(org.mockito.Mockito.any(com.barath.gceshostelserver.data.entity.UserEntity::class.java))
     }
 
@@ -248,7 +241,7 @@ class AuthControllerTest {
     fun `logout fails when no token provided`() {
         mockMvc.perform(
             post("/api/auth/logout")
-            // No Authorization header
+
         )
             .andExpect(status().isUnauthorized)
             .andExpect(jsonPath("$.message").value("No token provided"))

@@ -37,7 +37,7 @@ class AnnouncementViewModel @Inject constructor(
             _uiState.value = _uiState.value.copy(
                 userCapabilities = caps
             )
-            // Default level selection logic
+
             if (caps.sendAccessControl == AnnouncementLevel.ALL) {
                 _uiState.value = _uiState.value.copy(level = AnnouncementLevel.ALL)
             }
@@ -74,7 +74,7 @@ class AnnouncementViewModel @Inject constructor(
             val user = getUserUseCase().firstOrNull() ?: return@launch
 
             val request = AnnouncementRequest(
-                userId = user.id, // Assuming User has ID
+                userId = user.id,
                 title = _uiState.value.title,
                 message = _uiState.value.message,
                 level = _uiState.value.level,
@@ -89,7 +89,7 @@ class AnnouncementViewModel @Inject constructor(
                 .onSuccess {
                     _uiState.value = _uiState.value.copy(isLoading = false)
                     onSuccess()
-                    loadAnnouncements() // Refresh list after sending
+                    loadAnnouncements()
                 }
                 .onFailure {
                     _uiState.value = _uiState.value.copy(isLoading = false, error = it.message)

@@ -1,16 +1,16 @@
 package com.barath.gceshostel.ui.util
 
 object InputValidator {
-    // Regex Patterns
+
     private val REGNO_PATTERN = Regex("^[0-9]{2}[A-Z]{2,4}[0-9]{3}$")
     private val DEPT_PATTERN = Regex("^[A-Z]{2,5}$")
     private val YEAR_PATTERN = Regex("^[1-4]$")
 
-    // Added standard Email Regex
+
     private val EMAIL_PATTERN = Regex("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}\$")
 
     sealed class ValidationResult {
-        // Removed 'data' to prevent Kotlin version conflicts
+
         object Valid : ValidationResult()
         data class Invalid(val reason: String) : ValidationResult()
     }
@@ -47,12 +47,12 @@ object InputValidator {
         return if (year in 1..4) {
             ValidationResult.Valid
         } else {
-            // Fixed the error message to match the range
+
             ValidationResult.Invalid("Invalid year")
         }
     }
 
-    // Added the required Email Validation
+
     fun validateEmail(email: String): ValidationResult {
         if (email.isBlank()) return ValidationResult.Invalid("Email cannot be empty")
         return if (EMAIL_PATTERN.matches(email.trim())) {

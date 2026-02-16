@@ -161,7 +161,7 @@ fun AnnouncementCard(announcement: com.barath.common.dto.AnnouncementResponse) {
             Spacer(modifier = Modifier.height(12.dp))
 
             Text(
-                text = announcement.date, // Format date if needed
+                text = announcement.date,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.outline
             )
@@ -197,7 +197,7 @@ fun CreateAnnouncementDialog(
                     fontWeight = FontWeight.Bold
                 )
 
-                // Title
+
                 OutlinedTextField(
                     value = uiState.title,
                     onValueChange = viewModel::onTitleChange,
@@ -205,7 +205,7 @@ fun CreateAnnouncementDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                // Message Body
+
                 OutlinedTextField(
                     value = uiState.message,
                     onValueChange = viewModel::onMessageChange,
@@ -215,7 +215,7 @@ fun CreateAnnouncementDialog(
                         .height(120.dp)
                 )
 
-                // Level Selection logic 
+
                 val userCaps = uiState.userCapabilities
                 val canSendFull = userCaps?.sendAccessControl == AnnouncementLevel.FULL
                 var showLevelDropdown by remember { mutableStateOf(false) }
@@ -255,7 +255,7 @@ fun CreateAnnouncementDialog(
                     }
                 }
 
-                // Filters (Visible only if FULL)
+
                 if (uiState.level == AnnouncementLevel.FULL) {
                     Text(
                         "Targeting Filters",

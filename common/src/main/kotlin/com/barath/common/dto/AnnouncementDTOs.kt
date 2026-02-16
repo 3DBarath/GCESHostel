@@ -25,7 +25,7 @@ data class AnnouncementResponse(
     val id: Long,
     val title: String,
     val message: String,
-    val date: String, // ISO format or formatted string
+    val date: String,
     val senderName: String,
     val level: AnnouncementLevel
 )

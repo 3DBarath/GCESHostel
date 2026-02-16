@@ -30,13 +30,7 @@ class AdminService(
     private val entityManager: EntityManager
 ) {
 
-    /**
-     * Get all students managed by a HEAD (same year, dept, gender)
-     */
-    /**
-     * Get students with optional filtering.
-     * Use filters to view students from other classes if HEAD.
-     */
+
     @Transactional(readOnly = true)
     fun getStudentsForHead(
         headId: String,
@@ -46,25 +40,22 @@ class AdminService(
     ): ManagedStudentsResponse {
         val head = userRepository.getStudentOrThrow(headId)
 
-        // Verify Admin Level
+
         if (head.admin_level !in listOf("HEAD", "HEAD_DEPT")) {
             throw PermissionDeniedException("Insufficient permissions to view managed students")
         }
 
-        // Scope Logic
-        // HEAD: Can toggle between GLOBAL (default?) and CLASS.
-        // HEAD_DEPT: Forced to CLASS.
 
         val targetDept: String?
         val targetYear: Int?
-        val targetGender: String = head.gender // Always restricted to block
+        val targetGender: String = head.gender
 
         if (head.admin_level == "HEAD" && scope != "class") {
-            // GLOBAL VIEW
+
             targetDept = filterDept
             targetYear = filterYear
         } else {
-            // CLASS VIEW (Forced for HEAD_DEPT, or explicit for HEAD)
+
             targetDept = head.dept
             targetYear = head.year
         }
@@ -90,33 +81,31 @@ class AdminService(
         )
     }
 
-    /**
-     * Add a skeleton student with inherited profile from HEAD
-     */
+
     @Transactional
     fun addSkeletonStudent(headId: String, regno: String): String {
         val head = userRepository.getStudentOrThrow(headId)
 
-        // Verify HEAD has appropriate admin level
+
         if (head.admin_level != "HEAD_DEPT" && head.admin_level != "HEAD") {
             throw PermissionDeniedException("Only HEAD_DEPT or higher can add users")
         }
 
-        // Validate regno format
+
         if (regno.isBlank()) {
             throw ValidationException("Registration number cannot be empty")
         }
 
-        // Check if user already exists
+
         if (userRepository.existsById(regno)) {
             throw ValidationException("User with RegNo $regno already exists")
         }
 
-        // Create skeleton student with inherited attributes
+
         val skeletonStudent = StudentEntity(
             id = regno,
-            name = "Student $regno",  // Placeholder name
-            password = passwordEncoder.encode(regno),  // Default password = regno
+            name = "Student $regno",
+            password = passwordEncoder.encode(regno),
             dept = head.dept,
             year = head.year,
             gender = head.gender,
@@ -129,10 +118,7 @@ class AdminService(
         return "Student $regno added successfully. Default password: $regno"
     }
 
-    /**
-     * Add a single student with full details (for HEAD admins)
-     * Avoids ID truncation by handling regno as string
-     */
+
     @Transactional
     fun addSingleStudent(
         headId: String,
@@ -144,31 +130,31 @@ class AdminService(
     ): String {
         val head = userRepository.getStudentOrThrow(headId)
 
-        // Validation: HEAD only
+
         if (head.admin_level != "HEAD") {
             throw PermissionDeniedException("Only HEAD can add students with full details")
         }
 
-        // Scope Validation: Gender Must Match
+
         if (gender != head.gender) {
             throw ValidationException("Cannot add student to a different gender block")
         }
 
-        // Validate regno format (basic check)
+
         if (regno.isBlank()) {
             throw ValidationException("Registration number cannot be empty")
         }
 
-        // Check availability
+
         if (userRepository.existsById(regno)) {
             throw ValidationException("User with RegNo $regno already exists")
         }
 
-        // Create student
+
         val student = StudentEntity(
             id = regno,
             name = name.ifBlank { "Student $regno" },
-            password = passwordEncoder.encode(regno), // Default pwd = regno
+            password = passwordEncoder.encode(regno),
             dept = dept,
             year = year,
             gender = gender,
@@ -181,9 +167,7 @@ class AdminService(
         return "Student $regno added successfully"
     }
 
-    /**
-     * Bulk add students in a range (e.g. 23cs501 to 23cs560)
-     */
+
     @Transactional
     fun addBundleStudents(
         headId: String,
@@ -211,18 +195,18 @@ class AdminService(
 
         val length = startMatch.groupValues[2].length
 
-        // 1. generate all ids with padding preservation
+
         val allIds = (startNum..endNum).map {
             val numStr = it.toString().padStart(length, '0')
             "$prefix$numStr"
         }
 
-        // 2. fetch existing in ONE query
+
         val existing = userRepository.findAllById(allIds).map { it.id }.toSet()
 
         val toCreate = allIds.filter { it !in existing }
 
-        // 3. HASH IN PARALLEL (CPU phase)
+
         val students = toCreate.parallelStream().map { id ->
             StudentEntity(
                 id = id,
@@ -236,26 +220,23 @@ class AdminService(
             )
         }.toList()
 
-        // 4. SINGLE BATCH INSERT
+
         userRepository.saveAll(students)
 
         return "Added ${students.size}, skipped ${existing.size}"
     }
 
 
-    /**
-     * Remove a student (with security check) and send forced logout notification
-     */
     @Transactional
     fun removeStudent(headId: String, regno: String): String {
         val head = userRepository.getStudentOrThrow(headId)
 
-        // Verify HEAD has appropriate admin level
+
         if (head.admin_level != "HEAD_DEPT" && head.admin_level != "HEAD") {
             throw PermissionDeniedException("Only HEAD admin levels can remove users")
         }
 
-        // Get the target student
+
         val student = userRepository.findById(regno).orElseThrow {
             ResourceNotFoundException("Student", regno)
         }
@@ -264,9 +245,9 @@ class AdminService(
             throw NotAStudentException(regno)
         }
 
-        // Security check: 
-        // If HEAD -> Full Control (can remove anyone)
-        // If HEAD_DEPT -> Class Restriction (must match year/dept/gender)
+
+
+
         if (head.admin_level != "HEAD") {
             if (student.year != head.year ||
                 student.dept != head.dept ||
@@ -276,12 +257,12 @@ class AdminService(
             }
         }
 
-        // Additional check: Don't allow removing other HEADs
+
         if (student.admin_level != "NONE") {
             throw PermissionDeniedException("Cannot remove users with admin privileges")
         }
 
-        // Send forced logout notification BEFORE deletion
+
         try {
             if (student.fcmToken != null) {
                 fcmService.sendNotification(
@@ -290,7 +271,7 @@ class AdminService(
                     body = "Your account has been removed by your class representative."
                 )
 
-                // Send special logout trigger with data payload
+
                 fcmService.sendDataNotification(
                     targetUserId = student.id,
                     data = mapOf(
@@ -300,7 +281,7 @@ class AdminService(
                 )
             }
         } catch (e: Exception) {
-            // Log but don't fail deletion if notification fails
+
             println("Failed to send logout notification to $regno: ${e.message}")
         }
 
@@ -309,19 +290,17 @@ class AdminService(
         return "Student $regno removed successfully"
     }
 
-    /**
-     * Complete user profile (first login name entry)
-     */
+
     @Transactional
     fun completeUserProfile(userId: String, fullName: String): String {
         val user = userRepository.getOrThrow(userId, "User")
 
-        // Validate name
+
         if (fullName.isBlank()) {
             throw ValidationException("Name cannot be empty")
         }
 
-        // Update profile
+
         user.name = fullName.trim()
         user.isProfileComplete = true
 
@@ -330,15 +309,12 @@ class AdminService(
         return "Profile completed successfully"
     }
 
-    /**
-     * Promote students to next academic year
-     * Security: Only HEAD can use this
-     */
+
     @Transactional
     fun promoteStudentsYear(headId: String, fromYear: Int, toYear: Int, dept: String? = null): String {
         val head = userRepository.getStudentOrThrow(headId)
 
-        // Validation
+
         if (fromYear < 1 || fromYear > 4 || toYear < 1 || toYear > 4) {
             throw ValidationException("Year must be between 1 and 4")
         }
@@ -347,17 +323,17 @@ class AdminService(
             throw ValidationException("Target year must be greater than current year")
         }
 
-        // Permission & Scoping
-        val targetDept: String
-        val targetGender: String = head.gender // Always restricted to block
 
-        // NEW: Check if target year is empty before promoting
-        // This validation must happen AFTER resolving targetDept, so moved slight down logic to resolve dept first
+        val targetDept: String
+        val targetGender: String = head.gender
+
+
+
 
         if (head.admin_level == "HEAD") {
             targetDept = dept ?: head.dept
         } else if (head.admin_level == "HEAD_DEPT") {
-            // Strict Scope
+
             if (dept != null && dept != head.dept) {
                 throw PermissionDeniedException("Cannot promote students from another department")
             }
@@ -369,9 +345,7 @@ class AdminService(
             throw PermissionDeniedException("Insufficient permissions to promote students")
         }
 
-        // Validate Validation: Prevent promoting if target year is not empty
-        // Use pessimistic locking to prevent race conditions
-        // Lock all students in target year to ensure atomicity
+
         val lockQuery = entityManager.createQuery(
             "SELECT s FROM StudentEntity s WHERE s.year = :year AND s.dept = :dept AND s.gender = :gender",
             StudentEntity::class.java
@@ -390,7 +364,7 @@ class AdminService(
             )
         }
 
-        // Find students to promote (IDs only) for Audit Log
+
         val studentsToPromoteIds = if (head.admin_level == "HEAD" && dept == null) {
             studentRepository.findStudentIdsForPromotionGlobal(fromYear, targetGender)
         } else {
@@ -401,17 +375,17 @@ class AdminService(
             return "No students found matching criteria (Year $fromYear${if (targetDept != null) ", $targetDept" else ""})"
         }
 
-        // Promote students (Bulk Update)
+
         val promotedCount = if (head.admin_level == "HEAD" && dept == null) {
             studentRepository.bulkPromoteStudentsGlobal(fromYear, toYear, targetGender)
         } else {
             studentRepository.bulkPromoteStudentsByDept(fromYear, toYear, targetGender, targetDept)
         }
 
-        // Audit Log: Record bulk promotion
+
         val auditLog = AdminAuditLog(
             actorId = headId,
-            targetId = "",  // Bulk operation, no single target
+            targetId = "",
             actionType = "BULK_PROMOTE",
             previousValue = "Year $fromYear: ${studentsToPromoteIds.joinToString(",")}",
             newValue = "Year $toYear",
@@ -423,10 +397,7 @@ class AdminService(
         return "Promoted $promotedCount students from Year $fromYear to Year $toYear ($scopeMsg)"
     }
 
-    /**
-     * Bulk delete students by filters or selected list
-     * Security: Only HEAD can use this
-     */
+
     @Transactional
     fun bulkDeleteStudents(
         headId: String,
@@ -436,31 +407,31 @@ class AdminService(
     ): String {
         val head = userRepository.getStudentOrThrow(headId)
 
-        // SECURITY: Only HEAD can bulk delete
+
         if (head.admin_level != "HEAD") {
             throw PermissionDeniedException("Only HEAD can perform bulk delete operations")
         }
 
-        // Validation: Must provide either filters OR specific regnos
+
         if (year == null && dept == null && regnos.isNullOrEmpty()) {
             throw ValidationException("Must provide either year/dept filters or specific student IDs")
         }
 
         val studentsToDelete = if (!regnos.isNullOrEmpty()) {
-            // Deduplicate regnos to prevent duplicate processing
+
             val uniqueRegnos = regnos.toSet()
-            // Delete specific students by regnos
+
             uniqueRegnos.mapNotNull { regno ->
                 val user = userRepository.findById(regno).orElse(null)
                 if (user is StudentEntity) user else null
             }
         } else {
-            // Delete by filters
+
             userRepository.findAllStudents()
                 .filter { student ->
                     (year == null || student.year == year) &&
                             (dept == null || student.dept == dept) &&
-                            student.gender == head.gender  // Restrict to same hostel block
+                            student.gender == head.gender
                 }
         }
 
@@ -468,7 +439,7 @@ class AdminService(
             return "No students found matching deletion criteria"
         }
 
-        // Send logout notifications
+
         studentsToDelete.forEach { student ->
             try {
                 if (student.fcmToken != null) {
@@ -481,20 +452,20 @@ class AdminService(
                     )
                 }
             } catch (e: Exception) {
-                // Log but don't fail deletion
+
                 println("Failed to send logout notification to ${student.id}: ${e.message}")
             }
         }
 
-        // Delete students
+
         val deletedCount = studentsToDelete.size
         val deletedIds = studentsToDelete.map { it.id }
         userRepository.deleteAll(studentsToDelete)
 
-        // Audit Log: Record bulk deletion
+
         val auditLog = AdminAuditLog(
             actorId = headId,
-            targetId = "",  // Bulk operation, no single target
+            targetId = "",
             actionType = "BULK_DELETE",
             previousValue = "Deleted: ${deletedIds.joinToString(",")}",
             newValue = "Count: $deletedCount",
@@ -514,9 +485,7 @@ class AdminService(
         return "Deleted $deletedCount students ($filterDesc)"
     }
 
-    /**
-     * Search students globally (HEAD) or within scope (HEAD_DEPT)
-     */
+
     @Transactional(readOnly = true)
     fun searchStudents(headId: String, query: String): ManagedStudentsResponse {
         val head = userRepository.getStudentOrThrow(headId)
@@ -525,20 +494,20 @@ class AdminService(
             throw PermissionDeniedException("Insufficient permissions to search students")
         }
 
-        // Scope logic
+
         val targetDept: String? = if (head.admin_level == "HEAD") null else head.dept
         val targetYear: Int? = if (head.admin_level == "HEAD") null else head.year
-        val targetGender: String = head.gender // Always restricted to block
+        val targetGender: String = head.gender
 
-        val allMatches = userRepository.findAllStudents() // Optimization: Use custom query in repo if possible
+        val allMatches = userRepository.findAllStudents()
             .filter { student ->
-                // HEAD: Global search (within gender block), can see Admins
-                // HEAD_DEPT: Strict Class search, can see Admins in their class
+
+
                 val isScopeMatch = (targetDept == null || student.dept == targetDept) &&
                         (targetYear == null || student.year == targetYear) &&
                         student.gender == targetGender
 
-                // Allow searching for any admin level (removed check for "NONE")
+
 
                 isScopeMatch && (student.name.contains(query, ignoreCase = true) || student.id.contains(
                     query,
@@ -579,9 +548,9 @@ class AdminService(
         val student = userRepository.getStudentOrThrow(targetId)
 
         if (head.admin_level == "HEAD") {
-            // Allowed
+
         } else if (head.admin_level == "HEAD_DEPT") {
-            // Strict Scope Check
+
             if (student.dept != head.dept || student.year != head.year || student.gender != head.gender) {
                 throw PermissionDeniedException("Cannot edit student from another class")
             }
@@ -589,7 +558,7 @@ class AdminService(
             throw PermissionDeniedException("Insufficient permissions to update student details")
         }
 
-        // Update fields if provided
+
         newYear?.let {
             if (it < 1 || it > 4) throw ValidationException("Year must be between 1 and 4")
             student.year = it
@@ -611,18 +580,18 @@ class AdminService(
 
         val targetUser = userRepository.getStudentOrThrow(targetId)
 
-        // Validation: Prevent modifying other HEADs or self (unless allowed, but usually risky)
+
         if (targetUser.admin_level == "HEAD" && targetUser.id != head.id) {
             throw PermissionDeniedException("Cannot modify other HEAD admins")
         }
 
-        // Validate new role
+
         val validRoles = listOf("NONE", "HEAD_DEPT", "NORMAL")
         if (newRole !in validRoles) {
             throw ValidationException("Invalid role: $newRole")
         }
 
-        // New Constraint: Only one HEAD_DEPT per class (Year + Dept + Gender)
+
         if (newRole == "HEAD_DEPT") {
             val existingRep = userRepository.findByDeptAndYearAndGenderAndAdminLevel(
                 dept = targetUser.dept,
@@ -641,9 +610,7 @@ class AdminService(
         return "User role updated to $newRole"
     }
 
-    /**
-     * Get student counts grouped by year
-     */
+
     @Transactional(readOnly = true)
     fun getStudentCounts(headId: String, dept: String? = null): StudentCountResponse {
         val head = userRepository.getStudentOrThrow(headId)
@@ -656,9 +623,9 @@ class AdminService(
         val targetGender: String = head.gender
 
         if (head.admin_level == "HEAD") {
-            targetDept = dept  // null = all departments
+            targetDept = dept
         } else {
-            // HEAD_DEPT restricted to own dept
+
             if (dept != null && dept != head.dept) {
                 throw PermissionDeniedException("Cannot view counts for another department")
             }
@@ -688,9 +655,7 @@ class AdminService(
         )
     }
 
-    /**
-     * Delete final year (year 4) students
-     */
+
     @Transactional
     fun deleteFinalYearStudents(headId: String, dept: String? = null, confirmation: String): String {
         val head = userRepository.getStudentOrThrow(headId)
@@ -705,7 +670,7 @@ class AdminService(
 
         val targetGender = head.gender
 
-        // Find year 4 students (ALL accounts, including admins)
+
         val studentsToDelete = userRepository.findAllStudents()
             .filter { student ->
                 student.year == 4 &&
@@ -717,7 +682,7 @@ class AdminService(
             return "No final year students found for deletion"
         }
 
-        // Send notifications
+
         studentsToDelete.forEach { student ->
             try {
                 if (student.fcmToken != null) {
@@ -740,9 +705,7 @@ class AdminService(
         return "Deleted ${studentsToDelete.size} final year students ($deptDesc)"
     }
 
-    /**
-     * Cascade Promotion: Delete Year 4 -> Promote 3to4 -> 2to3 -> 1to2
-     */
+
     @Transactional
     fun cascadePromotion(headId: String, dept: String? = null, confirmation: String): String {
         val head = userRepository.getStudentOrThrow(headId)
@@ -757,12 +720,12 @@ class AdminService(
 
         val targetGender = head.gender
 
-        // 1. Delete Year 4 (ALL accounts, including admins)
+
         val year4Students = userRepository.findAllStudents().filter {
             it.year == 4 && it.gender == targetGender && (dept == null || it.dept == dept)
         }
 
-        // Send logout notifications for Y4
+
         year4Students.forEach { student ->
             try {
                 if (student.fcmToken != null) {
@@ -782,14 +745,6 @@ class AdminService(
         userRepository.deleteAll(year4Students)
         val deletedCount = year4Students.size
 
-        // 2. Promote 3 -> 4
-        // Logic: Filter, update object, saveAll.
-        // NOTE: We must fetch fresh lists or handle careful filtering if we fetched all at once.
-        // Fetching all students once and processing in memory might be safer for transaction consistency?
-        // Let's query by year to be simple.
-
-        // Note: We need to handle them in order 3->4, 2->3, 1->2 so we don't double promote if we iterate wildly.
-        // But since we query specific years, it's fine.
 
         val year3 = userRepository.findAllStudents().filter {
             it.year == 3 && it.gender == targetGender && (dept == null || it.dept == dept)
@@ -813,29 +768,27 @@ class AdminService(
         return "Cascade Complete ($deptDesc): Deleted $deletedCount Year 4s. Promoted: Y3->Y4 (${year3.size}), Y2->Y3 (${year2.size}), Y1->Y2 (${year1.size})"
     }
 
-    /**
-     * Transfer admin access from current HEAD to target user
-     */
+
     @Transactional
     fun transferAdminAccess(currentHeadId: String, targetUserId: String, confirmation: String): String {
-        // 1. Validate current user is HEAD
+
         val currentHead = userRepository.getStudentOrThrow(currentHeadId)
 
         if (currentHead.admin_level != "HEAD") {
             throw PermissionDeniedException("Only HEAD can transfer admin access")
         }
 
-        // 2. Validate confirmation string
+
         if (confirmation != "TRANSFER ADMIN ACCESS") {
             throw ValidationException("Incorrect confirmation text. Please type 'TRANSFER ADMIN ACCESS'")
         }
 
-        // 3. Validate self-transfer
+
         if (currentHeadId == targetUserId) {
             throw ValidationException("Cannot transfer admin access to yourself")
         }
 
-        // 4. Validate target user exists and is in same gender group
+
         val targetUser = studentRepository.findById(targetUserId).orElse(null)
             ?: throw ValidationException("Target user not found")
 
@@ -843,19 +796,19 @@ class AdminService(
             throw ValidationException("Target user is not in the same gender group (${currentHead.gender})")
         }
 
-        // 5. Validate target is not already HEAD
+
         if (targetUser.admin_level == "HEAD") {
             throw ValidationException("Target user is already a HEAD. Cannot transfer to existing HEAD.")
         }
 
-        // 6. Perform the transfer
+
         currentHead.admin_level = "NONE"
         targetUser.admin_level = "HEAD"
 
         studentRepository.save(currentHead)
         studentRepository.save(targetUser)
 
-        // 7. Send logout notifications to both users
+
         listOf<StudentEntity>(currentHead, targetUser).forEach { user ->
             try {
                 if (user.fcmToken != null) {
@@ -881,9 +834,7 @@ class AdminService(
         return "Admin access transferred successfully from ${currentHead.name.ifEmpty { currentHeadId }} to ${targetUser.name.ifEmpty { targetUserId }}. Both users have been logged out."
     }
 
-    /**
-     * Get detailed student information for admin editing screen
-     */
+
     @Transactional(readOnly = true)
     fun getStudentDetails(studentId: String): StudentDetailsDTO {
         val student = userRepository.getStudentOrThrow(studentId)
@@ -918,20 +869,18 @@ class AdminService(
         )
     }
 
-    /**
-     * Update student fields (attendance or weekly plan) with audit logging
-     */
+
     @Transactional
     fun updateStudentField(adminId: String, request: AdminEditRequest): String {
         val admin = userRepository.getStudentOrThrow(adminId)
         val student = userRepository.getStudentOrThrow(request.targetUserId)
 
-        // Permission check
+
         if (admin.admin_level !in listOf("HEAD", "HEAD_DEPT")) {
             throw PermissionDeniedException("Insufficient permissions to edit students")
         }
 
-        // HEAD_DEPT scope check
+
         if (admin.admin_level == "HEAD_DEPT") {
             if (student.dept != admin.dept || student.year != admin.year || student.gender != admin.gender) {
                 throw PermissionDeniedException("Cannot edit student from another class")
@@ -946,7 +895,7 @@ class AdminService(
                 student.attendance = request.attendance ?: student.attendance
                 userRepository.save(student)
 
-                // Log the action
+
                 val logEntry = AdminAuditLog(
                     actorId = adminId,
                     targetId = student.id,
@@ -979,7 +928,7 @@ class AdminService(
                     student = student
                 )
 
-                // Update fields
+
                 plan.mealPreferences = WeeklyDietPlanJson(
                     monday = DailyMeals(
                         weeklyPlan.mon_bf,
@@ -1022,7 +971,7 @@ class AdminService(
 
                 val newValue = formatPlan(plan.mealPreferences)
 
-                // Log the action
+
                 val logEntry = AdminAuditLog(
                     actorId = adminId,
                     targetId = student.id,
@@ -1055,7 +1004,7 @@ class AdminService(
                 val newValue =
                     "BF:${existingStatus.next_day_bf}, LN:${existingStatus.next_day_ln}, DN:${existingStatus.next_day_dn}"
 
-                // Log the action
+
                 val logEntry = AdminAuditLog(
                     actorId = adminId,
                     targetId = student.id,
@@ -1070,9 +1019,7 @@ class AdminService(
         }
     }
 
-    /**
-     * Get admin log entries for a student
-     */
+
     @Transactional(readOnly = true)
     fun getAdminLogs(studentId: String): List<AdminLogEntryDTO> {
         val logs = auditLogRepository.findByTargetIdAndAcknowledgedFalseOrderByTimestampDesc(studentId)
@@ -1086,16 +1033,14 @@ class AdminService(
         }
     }
 
-    /**
-     * Clear/acknowledge an admin log entry
-     */
+
     @Transactional
     fun clearAdminLog(logId: Long, studentId: String): String {
         val log = auditLogRepository.findById(logId).orElseThrow {
             ResourceNotFoundException("Log Entry", logId.toString())
         }
 
-        // Verify the log belongs to this student
+
         if (log.targetId != studentId) {
             throw PermissionDeniedException("Cannot clear log entry for another user")
         }

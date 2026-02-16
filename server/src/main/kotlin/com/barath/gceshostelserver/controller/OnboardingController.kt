@@ -29,7 +29,7 @@ class OnboardingController(
         @RequestBody request: OnboardingRequest
     ): ResponseEntity<OnboardingResponse> {
 
-        // Extract token and validate it's a temp token
+
         val token = authHeader.replace("Bearer ", "")
 
         if (!jwtUtils.validateToken(token) || !jwtUtils.isTempToken(token)) {
@@ -70,30 +70,30 @@ class OnboardingController(
                 OnboardingResponse(message = "Name cannot be empty")
             )
         }
-        // Update password and mark profile complete
+
         student.name = request.name
-        student.gender = request.gender // Mutable (var)
+        student.gender = request.gender
         student.password = passwordEncoder.encode(request.newPassword)
         student.isProfileComplete = true
         userRepository.save(student)
 
-        // Auto-login: Create session and generate full token
+
         val newSession = SessionEntity(
             userId = student.id,
-            deviceId = "onboarding_device", // Device ID not available during onboarding
+            deviceId = "onboarding_device",
             accessToken = "",
             isActive = true
         )
         val savedSession = sessionRepository.save(newSession)
 
-        // Generate full access token
+
         val accessToken = jwtUtils.generateToken(
             userId = student.id,
             role = student.admin_level,
             sessionId = savedSession.sessionId
         )
 
-        // Update session with token
+
         savedSession.accessToken = accessToken
         sessionRepository.save(savedSession)
 

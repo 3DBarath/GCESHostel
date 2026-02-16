@@ -15,15 +15,13 @@ class JwtUtils(
     private val secretKeyString: String
 ) {
 
-    // In production, this should be in application.properties/env variables
-    // Using a sufficiently long secret key for HS256 (minimum 256 bits / 32 bytes)
-//    private val secretKeyString = "REDACTED_JWT_SECRET"
+
     private val secretKey: Key = Keys.hmacShaKeyFor(secretKeyString.toByteArray(StandardCharsets.UTF_8))
 
-    // Token validity: 1H minutes (reduced from 15 days for security)
+
     private val jwtExpirationMs = 60 * 60 * 1000L
 
-    // Temporary token for onboarding (30 minutes)
+
     private val tempTokenExpirationMs = 30 * 60 * 1000L
 
     fun generateToken(userId: String, role: String, sessionId: String? = null): String {
@@ -33,7 +31,7 @@ class JwtUtils(
             .setSubject(userId)
             .claim("role", role)
             .apply {
-                // Only add sessionId if it's not null
+
                 sessionId?.let { claim("sessionId", it) }
             }
             .setIssuedAt(Date(now))
@@ -69,10 +67,10 @@ class JwtUtils(
                 .parseClaimsJws(token)
                 .body
 
-            // Use safe casting and provide a fallback
+
             (claims["role"] as? String) ?: "STUDENT"
         } catch (e: Exception) {
-            // Log the error if necessary and return a safe default
+
             "STUDENT"
         }
     }
@@ -109,15 +107,12 @@ class JwtUtils(
                 .parseClaimsJws(token)
             return true
         } catch (e: Exception) {
-            // Log error if needed: e.g., expired, malformed, signature invalid
+
             return false
         }
     }
 
-    /**
-     * Validates token and throws exception if invalid.
-     * Used by filter to distinguish between expired (401) and invalid (401/403)
-     */
+
     @Throws(Exception::class)
     fun validateTokenAndThrow(token: String) {
         Jwts.parserBuilder()

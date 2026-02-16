@@ -34,10 +34,10 @@ class AdminRepositoryImpl @Inject constructor(
         filterYear: Int?,
         forceRefresh: Boolean
     ): Result<com.barath.common.dto.ManagedStudentsResponse> {
-        // Generate unique cache key based on filters
+
         val cacheKey = "students_${scope}_${filterDept}_${filterYear}"
 
-        // 1. Try cache first (unless force refresh)
+
         if (!forceRefresh) {
             val cached = sessionManager.getCache<com.barath.common.dto.ManagedStudentsResponse>(cacheKey)
                 .firstOrNull()
@@ -47,11 +47,11 @@ class AdminRepositoryImpl @Inject constructor(
             }
         }
 
-        // 2. Fetch from API (cache miss or force refresh)
+
         return com.barath.gceshostel.data.cloud.safeApiCall {
             val response = apiService.getMyStudents(scope, filterDept, filterYear)
             if (response.success && response.data != null) {
-                // 3. Always update cache with fresh data
+
                 sessionManager.saveCache(cacheKey, response.data!!, ttlMinutes = 60)
                 response.data!!
             } else {
@@ -66,7 +66,7 @@ class AdminRepositoryImpl @Inject constructor(
             val request = com.barath.common.dto.AddSkeletonUserRequest(regno)
             apiService.addSkeletonUser(request)
         }
-        // Invalidate student cache after adding
+
         if (result.isSuccess) {
             invalidateStudentCache()
         }
@@ -321,7 +321,7 @@ class AdminRepositoryImpl @Inject constructor(
             )
             val response = apiService.toggleUserStatus(request)
             if (response.success && response.data != null) {
-                // If we enabled/disabled ourselves or someone in our list, invalidate cache
+
                 invalidateStudentCache()
                 response.data!!
             } else {
@@ -382,26 +382,22 @@ class AdminRepositoryImpl @Inject constructor(
         }
     }
 
-    /**
-     * Helper to invalidate all student cache variants
-     */
     private suspend fun invalidateStudentCache() {
-        // Invalidate all possible student cache keys
-        // Since we cache by scope_dept_year, we need to clear all variants
+
+
         sessionManager.invalidateCaches(
             "students_null_null_null",
             "students_MY_HOSTEL_null_null",
             "students_MY_CLASS_null_null"
-            // Note: We could be smarter here and track which keys exist,
-            // but this simple approach clears the common cases
+
+
         )
-        // Alternatively, clear all cache keys starting with "students_"
-        // but DataStore doesn't support prefix deletion easily
+
+
     }
 
     override fun clearCache() {
-        // In-memory cache clearing if any, or trigger explicit removal
-        // For AdminRepository, mostly handled by SessionManager.clear() BUT
-        // we can enforce invalidation just in case.
+
+
     }
 }

@@ -3,21 +3,13 @@ package com.barath.common.dto
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-/**
- * DTOs for Admin/Class Representative user management operations
- */
 
-/**
- * Request to add a skeleton user (only regno provided, rest inherited from HEAD)
- */
 @Serializable
 data class AddSkeletonUserRequest(
     val regno: String
 )
 
-/**
- * Request to add a single student with full details
- */
+
 @Serializable
 data class AddSingleStudentRequest(
     val regno: String,
@@ -27,9 +19,7 @@ data class AddSingleStudentRequest(
     val gender: String
 )
 
-/**
- * Student information for class management
- */
+
 @Serializable
 data class ManagedStudentDTO(
     val id: String,
@@ -46,51 +36,39 @@ data class ManagedStudentDTO(
     val attendance: Boolean
 )
 
-/**
- * Response containing list of students managed by a HEAD
- */
+
 @Serializable
 data class ManagedStudentsResponse(
     val students: List<ManagedStudentDTO>,
-    val classInfo: String    // "CSE - 3rd Year - Male"
+    val classInfo: String
 )
 
-/**
- * Request to complete user profile (first login name entry)
- */
+
 @Serializable
 data class CompleteProfileRequest(
     val userId: String,
     val name: String
 )
 
-/**
- * Request to promote students to next academic year
- * Security: Only HEAD can use this
- */
+
 @Serializable
 data class PromoteYearRequest(
     val headId: String,
     val fromYear: Int,
     val toYear: Int,
-    val dept: String? = null  // null = all departments the HEAD can manage
+    val dept: String? = null
 )
 
-/**
- * Request for bulk delete operations
- * Security: Only HEAD can use this
- */
+
 @Serializable
 data class BulkDeleteRequest(
     val headId: String,
     val year: Int? = null,
     val dept: String? = null,
-    val regnos: List<String>? = null  // For deleting specific students
+    val regnos: List<String>? = null
 )
 
-/**
- * Response containing student counts grouped by year
- */
+
 @Serializable
 data class YearCountDTO(
     val year: Int,
@@ -101,43 +79,34 @@ data class YearCountDTO(
 data class StudentCountResponse(
     val counts: List<YearCountDTO>,
     val totalCount: Int,
-    val scope: String  // "CSE - Male" or "All Departments - Male"
+    val scope: String
 )
 
-/**
- * Request to delete final year students (year 4)
- * Requires confirmation string "DELETE YEAR 4"
- */
+
 @Serializable
 data class DeleteFinalYearRequest(
     val headId: String,
-    val dept: String? = null, // null = all departments the HEAD can manage
-    val confirmation: String // Must match "DELETE YEAR 4"
+    val dept: String? = null,
+    val confirmation: String
 )
 
-/**
- * Request to perform cascade promotion (Delete 4, 3->4, 2->3, 1->2)
- */
+
 @Serializable
 data class CascadePromoteRequest(
     val headId: String,
     val dept: String? = null,
-    val confirmation: String // Must match "DELETE YEAR 4"
+    val confirmation: String
 )
 
-/**
- * Request to transfer admin access from current HEAD to target user
- */
+
 @Serializable
 data class TransferAdminAccessRequest(
     val currentHeadId: String,
     val targetUserId: String,
-    val confirmation: String  // Must be "TRANSFER ADMIN ACCESS"
+    val confirmation: String
 )
 
-/**
- * Extended student info for admin editing screen
- */
+
 @Serializable
 data class StudentDetailsDTO(
     val id: String,
@@ -151,16 +120,14 @@ data class StudentDetailsDTO(
     val next_day_dn: Boolean,
     val weeklyFoodCount: Int,
     val hasConfirmedToday: Boolean,
-    val lastLoginTime: String?, // ISO datetime
+    val lastLoginTime: String?,
     val adminLevel: String,
     val isEnabled: Boolean = true,
     val disabledUntil: String? = null,
     val disableReason: String? = null
 )
 
-/**
- * Request to update student fields via admin
- */
+
 @Serializable
 data class AdminEditRequest(
     val targetUserId: String,
@@ -177,9 +144,7 @@ enum class EditField {
     NEXT_DAY_MEALS
 }
 
-/**
- * Admin log entry for student profile display
- */
+
 @Serializable
 data class AdminLogEntryDTO(
     val id: Long,

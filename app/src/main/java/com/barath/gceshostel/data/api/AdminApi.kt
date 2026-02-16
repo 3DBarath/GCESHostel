@@ -6,9 +6,7 @@ import com.barath.common.dto.CompleteProfileRequest
 import com.barath.common.dto.ManagedStudentsResponse
 import retrofit2.http.*
 
-/**
- * API interface for admin/class representative user management operations
- */
+
 interface AdminApi {
     @GET("admin/manage/students")
     suspend fun getMyStudents(
@@ -18,7 +16,7 @@ interface AdminApi {
     ): ApiResponse<ManagedStudentsResponse>
 
     @POST("admin/manage/add")
-    suspend fun addSkeletonUser(@Body request: AddSkeletonUserRequest): ApiResponse<String> // No query param headUserId
+    suspend fun addSkeletonUser(@Body request: AddSkeletonUserRequest): ApiResponse<String>
 
     @POST("admin/manage/add-single")
     suspend fun addSingleStudent(@Body request: com.barath.common.dto.AddSingleStudentRequest): ApiResponse<String>
@@ -27,7 +25,7 @@ interface AdminApi {
     suspend fun addBundleUser(@Body request: com.barath.common.dto.BundleAddRequest): ApiResponse<String>
 
     @DELETE("admin/manage/remove/{regno}")
-    suspend fun removeStudent(@Path("regno") regno: String): ApiResponse<String> // No query param headUserId
+    suspend fun removeStudent(@Path("regno") regno: String): ApiResponse<String>
 
     @PUT("admin/manage/students/promote-year")
     suspend fun promoteYear(@Body request: com.barath.common.dto.PromoteYearRequest): ApiResponse<String>

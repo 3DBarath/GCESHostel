@@ -13,19 +13,19 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-// Unified UI State for admin view
+
 data class ViewStatusUiState(
-    // Attendance Tab
+
     val attendanceData: List<SQLAttendance> = emptyList(),
     val attendanceLoading: Boolean = false,
     val attendanceError: String? = null,
-    
-    // Count Tab
+
+
     val countStats: DailyMessStatsDto? = null,
     val countLoading: Boolean = false,
     val countError: String? = null,
-    
-    // General
+
+
     val selectedTab: Int = 0
 )
 
@@ -39,17 +39,16 @@ class ViewStatusViewModel @Inject constructor(
     val uiState = _uiState.asStateFlow()
 
     init {
-        // Load both tabs' data on initialization
+
         loadAttendanceData()
         loadCountStats()
     }
 
-    // ===== ATTENDANCE TAB FUNCTIONS (from ViewAttendanceViewModel) =====
 
     fun loadAttendanceData(onToast: (String) -> Unit = {}) {
         viewModelScope.launch {
             _uiState.update { it.copy(attendanceLoading = true) }
-            
+
             val result = getAttendanceUseCase()
             result.onSuccess { response ->
                 _uiState.update {
@@ -71,12 +70,11 @@ class ViewStatusViewModel @Inject constructor(
         }
     }
 
-    // ===== COUNT TAB FUNCTIONS (from ViewCountViewModel) =====
 
     fun loadCountStats() {
         viewModelScope.launch {
             _uiState.update { it.copy(countLoading = true) }
-            
+
             val result = smartFoodRepository.getTomorrowStats()
             result.onSuccess { stats ->
                 _uiState.update {
@@ -97,7 +95,6 @@ class ViewStatusViewModel @Inject constructor(
         }
     }
 
-    // ===== TAB MANAGEMENT =====
 
     fun onTabChanged(tabIndex: Int) {
         _uiState.update { it.copy(selectedTab = tabIndex) }

@@ -21,74 +21,64 @@ class AuthController(
     private val sessionRepository: com.barath.gceshostelserver.repository.SessionRepository
 ) {
 
-    /**
-     * Refresh access token using refresh token
-     * POST /api/auth/refresh
-     */
+
     @PostMapping("/refresh")
     @Transactional
     fun refreshToken(@RequestBody request: RefreshTokenRequest): ResponseEntity<AuthResponse> {
         try {
-            // Find refresh token
+
             val refreshTokenEntity = refreshTokenRepository.findByToken(request.refreshToken)
                 ?: return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(
                     AuthResponse(success = false, message = "Invalid refresh token")
                 )
 
-            // Check if expired
+
             if (refreshTokenEntity.expiresAt.isBefore(LocalDateTime.now())) {
                 return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(
                     AuthResponse(success = false, message = "Refresh token expired")
                 )
             }
 
-            // Check if revoked
+
             if (refreshTokenEntity.isRevoked) {
                 return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(
                     AuthResponse(success = false, message = "Refresh token has been revoked")
                 )
             }
 
-            // Generate new access token
+
             val userId = refreshTokenEntity.userId
 
-            // Get user role from DB
+
             val user = userRepository.findById(userId).orElse(null)
             val role = if (user is com.barath.gceshostelserver.data.entity.StudentEntity) {
                 user.admin_level
             } else {
-                "STUDENT" // Fallback or strict check
+                "STUDENT"
             }
-            // Logic improvement: UserEntity might not be StudentEntity if we have Staff? 
-            // Current codebase seems to treat all as StudentEntity or derived. 
-            // But let's stay safe:
-            // Actually `userRepository` in `AuthController` is `com.barath.gceshostelserver.repository.UserRepository`
-            // which extends JpaRepository<UserEntity, String>.
-            // But `UserEntity` has no `admin_level`. `StudentEntity` does.
-            // We need to check if user is StudentEntity.
 
-            // 1. Fetch active session to prevent "Token without sessionId" warning
+
             val activeSessions = sessionRepository.findByUserIdAndIsActive(userId, true)
             if (activeSessions.isEmpty()) {
-                // If no active session exists, the user is effectively logged out
+
                 return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(
                     AuthResponse(success = false, message = "Session expired or revoked")
                 )
             }
-            // Since we enforce single session, take the first one
+
             val activeSession = activeSessions.first()
 
-            // Revoke old refresh token
+
             refreshTokenRepository.revokeToken(request.refreshToken)
 
-            // Generate new tokens WITH sessionId
+
             val newAccessToken = jwtUtils.generateToken(userId, role, activeSession.sessionId)
             val newRefreshToken = UUID.randomUUID().toString()
-            // Optional: Update session with new access token if needed for tracking
+
             activeSession.accessToken = newAccessToken
             sessionRepository.save(activeSession)
 
-            // Save new refresh token
+
             val newRefreshEntity = RefreshTokenEntity(
                 token = newRefreshToken,
                 userId = userId,
@@ -112,10 +102,6 @@ class AuthController(
         }
     }
 
-    /**
-     * Logout - revoke all refresh tokens for user
-     * POST /api/auth/logout
-     */
     @PostMapping("/logout")
     @Transactional
     fun logout(@RequestHeader("Authorization") authHeader: String?): ResponseEntity<AuthResponse> {
@@ -136,10 +122,10 @@ class AuthController(
 
             val userId = jwtUtils.getUserIdFromToken(token)
 
-            // Revoke all refresh tokens for this user
+
             refreshTokenRepository.deleteByUserId(userId)
 
-            // Clear FCM Token to stop notifications
+
             val user = userRepository.findById(userId).orElse(null)
             if (user != null) {
                 user.fcmToken = null

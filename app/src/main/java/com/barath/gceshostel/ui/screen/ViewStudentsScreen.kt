@@ -92,7 +92,7 @@ fun ViewStudentsScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // FILTERS
+
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(
@@ -151,7 +151,7 @@ fun ViewStudentsScreen(
                         }
                     }
 
-                    // Show active filters
+
                     if (uiState.filterDept != null || uiState.filterYear != null) {
                         Text(
                             "Active: ${uiState.filterDept ?: "All"} - Year ${uiState.filterYear ?: "All"}",
@@ -235,7 +235,7 @@ fun ViewStudentsScreen(
         )
     }
 
-    // Loading overlay
+
     if (uiState.isLoading) {
         Box(
             modifier = Modifier
@@ -314,7 +314,7 @@ private fun StudentItem(
                                 androidx.compose.ui.text.font.FontStyle.Normal
                         )
 
-                        // Admin badge
+
                         if (student.adminLevel != null && student.adminLevel != "NONE") {
                             Surface(
                                 shape = RoundedCornerShape(4.dp),
@@ -343,7 +343,7 @@ private fun StudentItem(
                 }
             }
 
-            // Delete Button
+
             IconButton(
                 onClick = onDelete,
                 enabled = enabled

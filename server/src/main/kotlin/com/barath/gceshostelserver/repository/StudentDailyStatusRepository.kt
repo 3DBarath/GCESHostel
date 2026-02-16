@@ -25,7 +25,7 @@ interface StudentDailyStatusRepository : JpaRepository<StudentDailyStatusEntity,
     @Query("SELECT COUNT(s) FROM StudentDailyStatusEntity s WHERE s.next_day_dn = true")
     fun countNextDayDinner(): Int
 
-    // TOTALS (Verified + Auto)
+
     @Query("SELECT s.student.gender, COUNT(s) FROM StudentDailyStatusEntity s WHERE s.next_day_bf = true GROUP BY s.student.gender")
     fun countNextDayBreakfastByGender(): List<Array<Any>>
 
@@ -35,7 +35,7 @@ interface StudentDailyStatusRepository : JpaRepository<StudentDailyStatusEntity,
     @Query("SELECT s.student.gender, COUNT(s) FROM StudentDailyStatusEntity s WHERE s.next_day_dn = true GROUP BY s.student.gender")
     fun countNextDayDinnerByGender(): List<Array<Any>>
 
-    // VERIFIED ONLY (Active Votes)
+
     @Query("SELECT s.student.gender, COUNT(s) FROM StudentDailyStatusEntity s WHERE s.next_day_bf = true AND s.isVerified = true GROUP BY s.student.gender")
     fun countVerifiedNextDayBreakfastByGender(): List<Array<Any>>
 

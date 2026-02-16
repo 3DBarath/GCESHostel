@@ -10,7 +10,7 @@ data class WeeklyMenuUpdateRequest(
 
 @Serializable
 data class WeeklyMenuDto(
-    val mealType: String, // BREAKFAST, LUNCH, DINNER
+    val mealType: String,
     val mon: String,
     val tue: String,
     val wed: String,
@@ -18,12 +18,12 @@ data class WeeklyMenuDto(
     val fri: String,
     val sat: String,
     val sun: String,
-    val tokens: List<TokenItemDTO> = emptyList() // Tokens associated with this meal row
+    val tokens: List<TokenItemDTO> = emptyList()
 )
 
 @Serializable
 data class MenuResponse(
-    val id: String = "", // Deprecated/Placeholder
+    val id: String = "",
     val date: String,
     val mealTime: MealTime,
     val items: List<String>,

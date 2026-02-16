@@ -65,13 +65,13 @@ object NetworkModule {
 
         val client = okhttp3.OkHttpClient.Builder()
             .connectionPool(connectionPool)
-            .addInterceptor(circuitBreakerInterceptor) // 1. Fail fast if circuit open
-            .addInterceptor(retryInterceptor)          // 2. Retry if failed (and circuit closed)
-            .addInterceptor(authInterceptor)           // 3. Add Token
-            .addInterceptor(rateLimitInterceptor)      // 4. Rate Limiting
-            .addInterceptor(networkAnalyticsInterceptor) // 5. Measure latency
-            .addInterceptor(loggingInterceptor)        // 6. Log details
-            .connectTimeout(15, TimeUnit.SECONDS)      // Tuned to 15s
+            .addInterceptor(circuitBreakerInterceptor)
+            .addInterceptor(retryInterceptor)
+            .addInterceptor(authInterceptor)
+            .addInterceptor(rateLimitInterceptor)
+            .addInterceptor(networkAnalyticsInterceptor)
+            .addInterceptor(loggingInterceptor)
+            .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(15, TimeUnit.SECONDS)
             .writeTimeout(15, TimeUnit.SECONDS)
             .build()

@@ -17,12 +17,10 @@ interface MenuReviewRepository : JpaRepository<MenuReviewEntity, Long> {
     )
     fun getStats(date: LocalDate, type: MealTime): ReviewSummary
 
-    // Check if user already reviewed
+
     fun existsByStudentIdAndReviewDateAndMealTime(studentId: String, reviewDate: LocalDate, mealTime: MealTime): Boolean
 
-    // Aggregate Analytics for the last N days (or all time / specific date range)
-    // Here we want "Weekly" stats, but mapped to Day of Week.
-    // For simplicity, we aggregate ALL Time for now, because we want to know if "Monday Lunch" is good generally.
+
     @Query(
         "SELECT r.mealTime, FUNCTION('to_char', r.reviewDate, 'FMDay'), AVG(r.rating), COUNT(r.id) " +
                 "FROM MenuReviewEntity r " +
@@ -32,7 +30,6 @@ interface MenuReviewRepository : JpaRepository<MenuReviewEntity, Long> {
 
     fun findByReviewDate(reviewDate: LocalDate): List<MenuReviewEntity>
 
-    // ===== NEW: Range-Based Analytics Queries =====
 
     @Query(
         """

@@ -78,7 +78,7 @@ fun WeeklyPlanDialog(
             TextButton(onClick = {
                 onSubmit(
                     WeeklyDietPlanRequest(
-                        userId = "", // Handled by ViewModel
+                        userId = "",
                         mon_bf = monBf, mon_ln = monLn, mon_dn = monDn,
                         tue_bf = tueBf, tue_ln = tueLn, tue_dn = tueDn,
                         wed_bf = wedBf, wed_ln = wedLn, wed_dn = wedDn,

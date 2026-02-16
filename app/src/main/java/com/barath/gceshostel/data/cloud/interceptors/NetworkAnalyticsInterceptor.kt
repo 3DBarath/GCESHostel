@@ -27,11 +27,11 @@ class NetworkAnalyticsInterceptor @Inject constructor() : Interceptor {
                 )
             )
 
-            // Here you could push to Firebase Performance or Analytics
-            // Bundle params = new Bundle();
-            // params.putInt("code", response.code());
-            // params.putLong("duration", (long)tookMs);
-            // FirebaseAnalytics.getInstance(context).logEvent("api_call", params);
+
+
+
+
+
 
             return response
         } catch (e: Exception) {

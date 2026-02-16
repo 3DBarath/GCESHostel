@@ -28,7 +28,7 @@ fun BulkDisableForm(
     onShowDatePickerChange: (Boolean) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        // Action Selection
+
         Text("Action", style = MaterialTheme.typography.titleSmall)
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -48,7 +48,7 @@ fun BulkDisableForm(
             )
         }
 
-        // Disable Options (Only if disabling)
+
         if (!isEnabled) {
             HorizontalDivider()
             Text("Disable Duration", style = MaterialTheme.typography.titleMedium)
@@ -95,7 +95,7 @@ fun BulkDisableForm(
 
     if (showDatePicker) {
         val datePickerState = rememberDatePickerState(
-            initialSelectedDateMillis = System.currentTimeMillis() + 86400000 // Default tomorrow
+            initialSelectedDateMillis = System.currentTimeMillis() + 86400000
         )
         DatePickerDialog(
             onDismissRequest = {

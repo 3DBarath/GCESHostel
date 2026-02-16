@@ -43,7 +43,7 @@ fun MainApp(deepLinkDestination: String? = null) {
     val user by viewmodel.user.collectAsStateWithLifecycle()
     val navController = rememberNavController()
     val context = LocalContext.current
-//    val currentRoute = navController.currentDestination?.route
+
     val currentBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = currentBackStackEntry?.destination?.route
 
@@ -69,7 +69,7 @@ fun MainApp(deepLinkDestination: String? = null) {
         { message -> Toast.makeText(context, message, Toast.LENGTH_SHORT).show() }
     }
 
-    // Check if user needs to complete profile
+
     var showProfileDialog by remember { mutableStateOf(false) }
     LaunchedEffect(user) {
         val currentUser = user
@@ -109,10 +109,12 @@ fun MainApp(deepLinkDestination: String? = null) {
             }
         }
     } else {
-        // Keep background empty while system splash is active
-        Box(Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background))
+
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+        )
     }
 }
 

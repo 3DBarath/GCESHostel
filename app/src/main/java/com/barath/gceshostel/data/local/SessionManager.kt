@@ -35,7 +35,7 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
         return prefs[JWT_TOKEN]
     }
 
-    // Refresh Token Storage
+
     private val REFRESH_TOKEN = stringPreferencesKey("refresh_token")
 
     suspend fun saveRefreshToken(token: String) {
@@ -72,13 +72,13 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
     }
 
     suspend fun getUserId(): String? {
-        // Helper to get user ID from stored user data
+
         return getUser().firstOrNull()?.id
     }
 
     private val ONBOARDING_TOKEN = stringPreferencesKey("onboarding_token")
     suspend fun saveOnboardingToken(token: String) {
-        Log.d("SESSION_DEBUG", "Saving Token: '$token'") // <--- CHECK THIS LOG
+        Log.d("SESSION_DEBUG", "Saving Token: '$token'")
         try {
             dataStore.edit { prefs ->
                 prefs[ONBOARDING_TOKEN] = token
@@ -102,7 +102,7 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
             .map { prefs -> prefs[ONBOARDING_TOKEN] }
             .first()
 
-        Log.d("SESSION_DEBUG", "Retrieved Token: '$token'") // <--- CHECK THIS LOG
+        Log.d("SESSION_DEBUG", "Retrieved Token: '$token'")
         return token
     }
 
@@ -127,7 +127,7 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
                     else -> user
                 }
                 it[USER_DATA] = json.encodeToString<User>(updateUser)
-                //saveUser(updateUser)//
+
             } catch (e: Exception) {
                 e.printStackTrace()
             }
@@ -157,7 +157,7 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
 
                     val updatedUser = user.copy(active_tokens = newActive, permanent_tokens = newPermanent)
                     prefs[USER_DATA] = json.encodeToString<User>(updatedUser)
-                    //saveUser(updatedUser)//
+
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
@@ -179,9 +179,7 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
         }
     }
 
-    /**
-     * Update user disable status (called when admin disables/enables user or when status changes)
-     */
+
     suspend fun updateUserDisableStatus(isEnabled: Boolean, disabledUntil: String?, reason: String?) {
         dataStore.edit { prefs ->
             val jsonString = prefs[USER_DATA] ?: return@edit
@@ -201,9 +199,7 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
         }
     }
 
-    /**
-     * Check if user is enabled
-     */
+
     fun isUserEnabled(): Flow<Boolean> = dataStore.data.map {
         val jsonString = it[USER_DATA]
         if (jsonString != null) {
@@ -219,9 +215,7 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
         }
     }
 
-    /**
-     * Get disabled until timestamp
-     */
+
     fun getDisabledUntil(): Flow<String?> = dataStore.data.map {
         val jsonString = it[USER_DATA]
         if (jsonString != null) {
@@ -237,9 +231,7 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
         }
     }
 
-    /**
-     * Get disable reason
-     */
+
     fun getDisableReason(): Flow<String?> = dataStore.data.map {
         val jsonString = it[USER_DATA]
         if (jsonString != null) {
@@ -255,7 +247,7 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
         }
     }
 
-    // Menu Caching
+
     private val WEEKLY_MENU_DATA = stringPreferencesKey("weekly_menu_data")
     private val MENU_NEEDS_UPDATE = booleanPreferencesKey("menu_needs_update")
 
@@ -264,7 +256,7 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
             val jsonString = json.encodeToString(menu)
             dataStore.edit {
                 it[WEEKLY_MENU_DATA] = jsonString
-                it[MENU_NEEDS_UPDATE] = false // Menu is fresh
+                it[MENU_NEEDS_UPDATE] = false
             }
         } catch (e: Exception) {
             e.printStackTrace()
@@ -291,10 +283,10 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
     }
 
     fun isMenuUpdateNeeded(): Flow<Boolean> = dataStore.data.map {
-        it[MENU_NEEDS_UPDATE] ?: true // Default to true so we fetch on first run if preference is missing
+        it[MENU_NEEDS_UPDATE] ?: true
     }
 
-    // Analytics Caching
+
     private val ANALYTICS_DATA = stringPreferencesKey("analytics_data")
 
     suspend fun saveAnalytics(analytics: List<com.barath.common.dto.FoodAnalyticsDTO>) {
@@ -327,7 +319,7 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
         }
     }
 
-    // Weekly Plan Caching
+
     private val WEEKLY_PLAN_DATA = stringPreferencesKey("weekly_plan_data")
 
     suspend fun saveWeeklyPlan(plan: com.barath.common.dto.WeeklyDietPlanRequest) {
@@ -354,14 +346,7 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
         }
     }
 
-    // ================== Generic Cache Utilities with TTL ==================
 
-    /**
-     * Save any serializable data to cache with TTL (Time-To-Live)
-     * @param key Cache key
-     * @param data Data to cache (must be serializable)
-     * @param ttlMinutes Cache lifetime in minutes (default: 60)
-     */
     suspend inline fun <reified T> saveCache(key: String, data: T, ttlMinutes: Int = 60) {
         try {
             val jsonString = json.encodeToString(data)
@@ -376,10 +361,6 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
         }
     }
 
-    /**
-     * Retrieve cached data if valid (not expired)
-     * @return Flow of cached data or null if expired/missing
-     */
     inline fun <reified T> getCache(key: String): Flow<T?> = dataStore.data.map { prefs ->
         try {
             val jsonString = prefs[stringPreferencesKey("cache_$key")] ?: return@map null
@@ -388,7 +369,7 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
             if (System.currentTimeMillis() < expiresAt) {
                 json.decodeFromString<T>(jsonString)
             } else {
-                null // Cache expired
+                null
             }
         } catch (e: Exception) {
             e.printStackTrace()
@@ -396,18 +377,14 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
         }
     }
 
-    /**
-     * Check if cache is valid (exists and not expired)
-     */
+
     suspend fun isCacheValid(key: String): Boolean {
         val prefs = dataStore.data.firstOrNull() ?: return false
         val expiresAt = prefs[longPreferencesKey("cache_ttl_$key")] ?: return false
         return System.currentTimeMillis() < expiresAt
     }
 
-    /**
-     * Invalidate (remove) a specific cache entry
-     */
+
     suspend fun invalidateCache(key: String) {
         dataStore.edit { prefs ->
             prefs.remove(stringPreferencesKey("cache_$key"))
@@ -415,9 +392,6 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
         }
     }
 
-    /**
-     * Invalidate multiple cache entries at once
-     */
     suspend fun invalidateCaches(vararg keys: String) {
         dataStore.edit { prefs ->
             keys.forEach { key ->
@@ -427,9 +401,7 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
         }
     }
 
-    // ================== End Generic Cache Utilities ==================
 
-    // Review Tracking
     private val LAST_REVIEW_BF = stringPreferencesKey("last_review_bf")
     private val LAST_REVIEW_LN = stringPreferencesKey("last_review_ln")
     private val LAST_REVIEW_DN = stringPreferencesKey("last_review_dn")

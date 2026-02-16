@@ -62,22 +62,19 @@ class AdminControllerTest {
 
     @BeforeEach
     fun setUp() {
-        // Default mock behavior for a valid token.
-        // We override this locally in tests that need to simulate an invalid token.
+
+
         `when`(jwtUtils.validateToken(validToken)).thenReturn(true)
         `when`(jwtUtils.getUserIdFromToken(validToken)).thenReturn(adminId)
     }
 
-    // --------------------------------------------------------------------------------
-    // Security & Authentication Tests
-    // --------------------------------------------------------------------------------
 
     @Test
     fun `any request throws PermissionDeniedException when token is invalid`() {
-        // Arrange: Override the @BeforeEach mock to simulate a bad token
+
         `when`(jwtUtils.validateToken(validToken)).thenReturn(false)
 
-        // Act & Assert
+
         try {
             mockMvc.perform(
                 get("/api/admin/manage/students")
@@ -88,9 +85,6 @@ class AdminControllerTest {
         }
     }
 
-    // --------------------------------------------------------------------------------
-    // Retrieval Tests
-    // --------------------------------------------------------------------------------
 
     @Test
     fun `getMyStudents returns success and data`() {
@@ -112,9 +106,6 @@ class AdminControllerTest {
         verify(adminService).getStudentsForHead(adminId, null, null, null)
     }
 
-    // --------------------------------------------------------------------------------
-    // Addition Tests (Happy & Negative)
-    // --------------------------------------------------------------------------------
 
     @Test
     fun `addSingleStudent executes successfully`() {
@@ -205,9 +196,6 @@ class AdminControllerTest {
             .andExpect(jsonPath("$.success").value(true))
     }
 
-    // --------------------------------------------------------------------------------
-    // Deletion / Modification Tests (Happy & Negative)
-    // --------------------------------------------------------------------------------
 
     @Test
     fun `removeStudent executes successfully`() {
@@ -274,9 +262,6 @@ class AdminControllerTest {
         }
     }
 
-    // --------------------------------------------------------------------------------
-    // Remaining V2 Happy Paths
-    // --------------------------------------------------------------------------------
 
     @Test
     fun `promoteYear executes successfully`() {

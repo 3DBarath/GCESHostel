@@ -49,31 +49,11 @@ class CountViewModel @Inject constructor(
             sessionManager.getUser().collect { user ->
                 if (user != null) {
                     currentUserId = user.id
-                    // Check if Student and has attendance
-                    // Assuming 'user' is of a type that has 'attendance' or we can check.
-                    // If sessionManager returns UserEntity/StudentEntity:
-                    // val isPresent = (user as? com.barath.gceshostelserver.data.entity.StudentEntity)?.attendance ?: true
-                    // BUT: We are in :app module, verifying if we have access to StudentEntity from :server module?
-                    // NO. :app depends on :common. :server is separate. 
-                    // SessionManager likely returns a Domain User or Entity.
-                    // Let's assume User has 'attendance' or we default to true.
-                    // Checking previous context: UserEntity in :server. 
-                    // In :app, we likely have a User model.
-                    // Converting to safe property access:
-                    // I will check if 'attendance' property exists via reflection or assumption if I can't see the file.
-                    // Wait, I can't use :server classes in :app.
-                    // I need to check what 'sessionManager.getUser()' returns.
-                    // It returns 'User' flow. 
-                    // Likely 'com.barath.gceshostel.domain.model.User'?
-                    // I'll assume 'attendance' is available or I default to true.
-                    // For now, I'll assume 'attendance' is a property of the user object or map.
-                    // Actually, let's just use 'true' distinctively if I can't verify.
-                    // Wait, the user prompt says: "Check uiState.userIsPresent. If false: Show AlertDialog."
-                    // I must enforce this.
-                    // I will optimistically check for 'attendance' property.
+
+
                     val isPresent = when (user) {
-                        // Replace 'User' with the actual class name returned by SessionManager
-                        // If 'attendance' is a property of that class, you can access it directly:
+
+
                         is Student -> user.attendance
                         else -> true
                     }
@@ -82,7 +62,7 @@ class CountViewModel @Inject constructor(
 
                     refreshData()
 
-                    // Observe Menu Reactively
+
                     val tomorrowDay = java.time.LocalDate.now().plusDays(1).dayOfWeek.name
                     launch {
                         getMenuForDayUseCase(tomorrowDay).collect { menuList ->
@@ -103,12 +83,12 @@ class CountViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(loading = true) }
 
-            // Launch parallel if desired, or sequential for simplicity
+
             val statusResult = repository.getNextDayStatus(userId)
             val planResult = repository.getWeeklyPlan(userId)
 
-            // Prime the Cache (Cache-First strategy handles the network call if needed)
-            // We ignore the result here because the UI updates via the reactive Flow above.
+
+
             menuRepository.getWeeklyMenu()
 
             _uiState.update { currentState ->
@@ -128,7 +108,7 @@ class CountViewModel @Inject constructor(
     fun updateNextDayStatus(bf: Boolean, ln: Boolean, dn: Boolean, onShowToast: (String) -> Unit) {
         val userId = currentUserId ?: return
         viewModelScope.launch {
-            // Optimistic update logic could go here if UI requires instant feedback
+
             val result = repository.updateNextDayStatus(
                 DailyStatusRequest(userId = userId, next_day_bf = bf, next_day_ln = ln, next_day_dn = dn)
             )

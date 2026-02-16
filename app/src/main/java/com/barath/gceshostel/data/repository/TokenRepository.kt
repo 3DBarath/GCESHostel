@@ -12,20 +12,20 @@ class TokenRepository @Inject constructor(
 ) {
     suspend fun getAvailableTokens(date: String, forceRefresh: Boolean = false): Result<List<TokenItemDTO>> {
         val cacheKey = "tokens_$date"
-        
-        // 1. Try cache first (unless force refresh)
+
+
         if (!forceRefresh) {
             val cached = sessionManager.getCache<List<TokenItemDTO>>(cacheKey).firstOrNull()
             if (cached != null) {
                 return Result.success(cached)
             }
         }
-        
-        // 2. Fetch from API
+
+
         return com.barath.gceshostel.data.cloud.safeApiCall {
             val response = apiService.getAvailableTokens(date)
             if (response.success && response.data != null) {
-                // 3. Update cache
+
                 sessionManager.saveCache(cacheKey, response.data!!.tokens, ttlMinutes = 10)
                 response.data!!.tokens
             } else {
@@ -37,16 +37,16 @@ class TokenRepository @Inject constructor(
 
     suspend fun getWeeklyTokens(forceRefresh: Boolean = false): Result<List<TokenItemDTO>> {
         val cacheKey = "tokens_weekly"
-        
-        // 1. Try cache first (unless force refresh)
+
+
         if (!forceRefresh) {
             val cached = sessionManager.getCache<List<TokenItemDTO>>(cacheKey).firstOrNull()
             if (cached != null) {
                 return Result.success(cached)
             }
         }
-        
-        // 2. Fetch from API
+
+
         return com.barath.gceshostel.data.cloud.safeApiCall {
             val response = apiService.getWeeklyTokens()
             if (response.success && response.data != null) {

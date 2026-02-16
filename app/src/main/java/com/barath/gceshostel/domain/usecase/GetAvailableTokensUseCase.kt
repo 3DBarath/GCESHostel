@@ -16,7 +16,7 @@ class GetAvailableTokensUseCase @Inject constructor(
             } else {
                 val tokens = mutableListOf<TokenItem>()
 
-                // Extract all tokens from the weekly menu
+
                 weeklyMenu.forEach { menuDto ->
                     menuDto.tokens.forEach { tokenDto ->
                         tokens.add(
@@ -29,9 +29,9 @@ class GetAvailableTokensUseCase @Inject constructor(
                     }
                 }
 
-                // Distinct by ID to avoid duplicates maybe?
-                // The requirement is "available tokens from local weekly menu".
-                // In the server update, we included ALL tokens for that meal type row.
+
+
+
 
                 tokens
             }

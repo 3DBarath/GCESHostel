@@ -43,7 +43,7 @@ class AttendanceViewModel @Inject constructor(
             }.onFailure { throwable ->
                 _uiEvent.send(UiEvent.ShowToast(throwable.message ?: "Failed to Update"))
             }
-//            Log.e("ToggleAttendance", "response: $response")
+
             _isLoading.value = false
         }
     }

@@ -140,7 +140,7 @@ fun ReviewAnalyticsScreen(
     onRangePreviousWeek: () -> Unit = {},
     onRangePreviousMonth: () -> Unit = {}
 ) {
-    var selectedTab by remember { mutableIntStateOf(0) } // 0: Weekly, 1: Performance
+    var selectedTab by remember { mutableIntStateOf(0) }
     val tabs = listOf("Weekly View", "Performance")
 
     ExpressiveScaffold(
@@ -189,7 +189,7 @@ fun ReviewAnalyticsScreen(
 
                 Spacer(Modifier.height(24.dp))
 
-                // Segmented Switch
+
                 TabRow(
                     selectedTabIndex = selectedTab,
                     containerColor = Color.Transparent,
@@ -286,7 +286,7 @@ fun WeeklyPlanView(uiState: AnalyticsUiState) {
 
         HorizontalPager(state = dayPagerState) { page ->
             val day = days[page]
-            // Optimized: Direct map lookup instead of filtering list
+
             val dailyItems = uiState.groupedAnalytics[day] ?: emptyList()
 
             if (dailyItems.isEmpty()) {
@@ -321,15 +321,15 @@ fun PerformanceDashboard(
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             CircularProgressIndicator()
         }
-        return // Still return for initial load to avoid empty screen flash before data arrives
+        return
     }
 
     val analytics = uiState.performanceAnalytics
 
-    // State must be outside LazyColumn
+
     var sortOption by remember { mutableStateOf(AnalyticsSortOption.WORST) }
 
-    // Calculate active chip
+
     val today = java.time.LocalDate.now()
     val isLast7Days = uiState.selectedStartDate == today.minusDays(6) && uiState.selectedEndDate == today
     val isLast30Days = uiState.selectedStartDate == today.minusDays(29) && uiState.selectedEndDate == today
@@ -343,7 +343,7 @@ fun PerformanceDashboard(
     val startPrevMonth = endPrevMonth.withDayOfMonth(1)
     val isPreviousMonth = uiState.selectedStartDate == startPrevMonth && uiState.selectedEndDate == endPrevMonth
 
-    // Move calculation OUTSIDE LazyColumn and handle null safety
+
     val allItems = remember(analytics, sortOption) {
         if (analytics != null) {
             (analytics.worstItems + analytics.bestItems).distinctBy { it.itemName }
@@ -351,7 +351,7 @@ fun PerformanceDashboard(
                     when (sortOption) {
                         AnalyticsSortOption.WORST -> list.sortedBy { it.avgRating }
                         AnalyticsSortOption.BEST -> list.sortedByDescending { it.avgRating }
-//                  TODO FUTURE      AnalyticsSortOption.VOTES -> list.sortedByDescending { it.totalVotes }
+
                     }
                 }
         } else {
@@ -368,7 +368,7 @@ fun PerformanceDashboard(
         verticalArrangement = Arrangement.spacedBy(16.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Date Range Chips (Always Visible)
+
         item(span = { GridItemSpan(maxLineSpan) }) {
             LazyRow(
                 contentPadding = PaddingValues(vertical = 12.dp),
@@ -427,7 +427,7 @@ fun PerformanceDashboard(
             }
         }
 
-        // Loading Indicator
+
         if (uiState.isLoading) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 LinearProgressIndicator(
@@ -437,35 +437,35 @@ fun PerformanceDashboard(
         }
 
         if (analytics != null) {
-            // Section 1: Hero Metric Card
+
             item(span = { GridItemSpan(maxLineSpan) }) {
                 StaggeredItem(index = 0) {
                     HeroMetricCard(analytics.overallStats, analytics.confidenceScore)
                 }
             }
 
-            // Section 2: Alerts
+
             item(span = { GridItemSpan(maxLineSpan) }) {
                 StaggeredItem(index = 1) {
                     AlertSection(analytics.worstItems)
                 }
             }
 
-            // Section 3: Quick Stats
+
             item(span = { GridItemSpan(maxLineSpan) }) {
                 StaggeredItem(index = 2) {
                     QuickStatsRow(analytics.bestItems, analytics.worstItems)
                 }
             }
 
-//            // Section 4: Trend Graph
-//            item {
-//                PaddingWrapper {
-//                    TrendGraphSection(analytics.dailyTrend)
-//                }
-//            }
 
-            // Section 5: Item Performance List
+
+
+
+
+
+
+
             item(span = { GridItemSpan(maxLineSpan) }) {
                 StaggeredItem(index = 3) {
                     Column {
@@ -508,7 +508,7 @@ fun PerformanceDashboard(
                 }
             }
 
-            // Section 6: Participation Insight
+
             item(span = { GridItemSpan(maxLineSpan) }) {
                 StaggeredItem(index = 5) {
                     ParticipationInsight(analytics.overallStats.participationRate)
@@ -538,7 +538,7 @@ fun PerformanceDashboard(
 enum class AnalyticsSortOption(val label: String) {
     WORST("Worst Rated"),
     BEST("Best Rated"),
-//  TODO FUTURE  VOTES("Most Votes")
+
 }
 
 
@@ -549,7 +549,6 @@ fun PaddingWrapper(content: @Composable () -> Unit) {
     }
 }
 
-// Reuse existing HighlightCard and AnalyticsCard
 
 @Composable
 fun HighlightCard(item: FoodAnalyticsDTO, title: String, color: Color, modifier: Modifier = Modifier) {
@@ -623,12 +622,12 @@ fun AnalyticsCard(item: FoodAnalyticsDTO) {
 
             Spacer(modifier = Modifier.width(16.dp))
 
-            // --- RIGHT SIDE: Rating Box ---
+
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                // The Rating "Badge"
+
                 Surface(
                     color = containerColor,
                     shape = RoundedCornerShape(12.dp),
@@ -668,7 +667,7 @@ fun DateRangeHeader(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable {}, // Simplified for brevity in reuse logic
+            .clickable {},
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
     ) {
         Row(
@@ -873,7 +872,7 @@ fun AlertSection(worstItems: List<com.barath.common.dto.ItemPerformanceDTO>) {
                 }
                 Spacer(Modifier.height(12.dp))
                 criticalItems.take(3).forEach { item ->
-                    // Replaced Row with Column to stack the text vertically
+
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -890,10 +889,10 @@ fun AlertSection(worstItems: List<com.barath.common.dto.ItemPerformanceDTO>) {
 
                         Text(
                             text = "Rating: ${String.format("%.1f", item.avgRating)}",
-                            style = MaterialTheme.typography.bodySmall, // Slightly smaller text for the rating
+                            style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.error,
-                            // Indents the rating to align with the start of the word, not the bullet
+
                             modifier = Modifier.padding(start = 12.dp, top = 2.dp)
                         )
                     }

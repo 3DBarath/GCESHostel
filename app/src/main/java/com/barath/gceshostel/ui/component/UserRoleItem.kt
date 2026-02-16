@@ -22,9 +22,9 @@ fun UserRoleItem(
     var expanded by remember { mutableStateOf(false) }
     var showConfirmDialog by remember { mutableStateOf<AdminLevel?>(null) }
 
-    // Visual Hierarchy Colors
+
     val roleColor = when (userRole) {
-        AdminLevel.HEAD -> Color(0xFFFFD700) // Gold
+        AdminLevel.HEAD -> Color(0xFFFFD700)
         AdminLevel.HEAD_DEPT -> MaterialTheme.colorScheme.primary
         AdminLevel.NORMAL -> MaterialTheme.colorScheme.secondary
         AdminLevel.NONE -> MaterialTheme.colorScheme.surfaceVariant
@@ -56,11 +56,13 @@ fun UserRoleItem(
                             expanded = true
                         }
                     },
-                    label = { Text("Role") }, // Should be dynamic
+                    label = { Text("Role") },
                     leadingIcon = {
-                        Box(modifier = Modifier
-                            .size(12.dp)
-                            .background(roleColor, CircleShape))
+                        Box(
+                            modifier = Modifier
+                                .size(12.dp)
+                                .background(roleColor, CircleShape)
+                        )
                     },
                     colors = AssistChipDefaults.assistChipColors(
                         containerColor = if (currentUserRole == AdminLevel.HEAD) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent
@@ -76,10 +78,10 @@ fun UserRoleItem(
                             text = { Text(level.name) },
                             onClick = {
                                 expanded = false
-                                if (level != AdminLevel.HEAD) { // Prevent Creating more HEADs if needed, or allow
+                                if (level != AdminLevel.HEAD) {
                                     showConfirmDialog = level
                                 } else {
-                                    // Special warning for HEAD promotion?
+
                                     showConfirmDialog = level
                                 }
                             }

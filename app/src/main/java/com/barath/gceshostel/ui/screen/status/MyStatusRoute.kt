@@ -52,7 +52,7 @@ fun MyStatusScreen(
 ) {
     var showWeeklyDialog by remember { mutableStateOf(false) }
 
-    // Edit mode state - reset when daily status changes (e.g. after successful update)
+
     var isEditing by remember(uiState.dailyStatus) { mutableStateOf(false) }
 
     Scaffold(
@@ -67,7 +67,7 @@ fun MyStatusScreen(
         ) {
             item { Spacer(Modifier.height(8.dp)) }
 
-            // Attendance Status Card
+
             item {
                 AttendanceStatusCard(
                     isPresent = uiState.attendanceState,
@@ -76,9 +76,9 @@ fun MyStatusScreen(
                 )
             }
 
-            // Meal Planning - Only visible if Present (At Hostel)
+
             if (uiState.attendanceState) {
-                // Tomorrow's Meal Plan Card
+
                 item {
                     Card(
                         colors = CardDefaults.cardColors(
@@ -104,7 +104,7 @@ fun MyStatusScreen(
                             } else {
                                 val status = uiState.dailyStatus
 
-                                // Local state for pending changes - initialized from DB status
+
                                 var bf by remember(status) { mutableStateOf(status?.next_day_bf ?: false) }
                                 var ln by remember(status) { mutableStateOf(status?.next_day_ln ?: false) }
                                 var dn by remember(status) { mutableStateOf(status?.next_day_dn ?: false) }
@@ -117,7 +117,7 @@ fun MyStatusScreen(
                                 val dnItem = menus.find { it.mealTime.name == "DINNER" }?.items?.firstOrNull()
                                     ?: "Not Decided Yet"
 
-                                // Enable toggles only if not confirmed OR (confirmed AND editing)
+
                                 val areTogglesEnabled = !uiState.hasConfirmedToday || isEditing
 
                                 MealToggle("Breakfast", bfItem, bf, areTogglesEnabled) { bf = it }
@@ -126,12 +126,12 @@ fun MyStatusScreen(
 
                                 Spacer(Modifier.height(16.dp))
 
-                                // Confirm / Edit Buttons
+
                                 val hasConfirmed = uiState.hasConfirmedToday
                                 val canEdit = uiState.canEdit
 
                                 if (!hasConfirmed || isEditing) {
-                                    // Show Confirm Button (Initial or Editing state)
+
                                     Button(
                                         onClick = {
                                             onUpdateDaily(bf, ln, dn)
@@ -141,7 +141,7 @@ fun MyStatusScreen(
                                         Text(if (isEditing) "Update Plan" else "Confirm Plan")
                                     }
                                 } else {
-                                    // Confirmed State
+
                                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
@@ -181,7 +181,7 @@ fun MyStatusScreen(
                                             }
                                         }
 
-                                        // Confirmation count display
+
                                         Text(
                                             text = "Daily updates used: ${uiState.confirmationCount}/5",
                                             style = MaterialTheme.typography.labelSmall,
@@ -204,7 +204,7 @@ fun MyStatusScreen(
                     }
                 }
             } else {
-                // Optional: Message when absent
+
                 item {
                     Text(
                         text = "Enable attendance to plan your meals for tomorrow.",
@@ -215,7 +215,7 @@ fun MyStatusScreen(
                 }
             }
 
-            // Edit Weekly Routine Button (Always Available)
+
             item {
                 OutlinedButton(
                     onClick = { showWeeklyDialog = true },
@@ -230,7 +230,7 @@ fun MyStatusScreen(
         }
     }
 
-    // Weekly Plan Dialog
+
     if (showWeeklyDialog) {
         WeeklyPlanDialog(
             initialPlan = uiState.weeklyPlan,

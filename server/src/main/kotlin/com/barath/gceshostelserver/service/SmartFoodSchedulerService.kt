@@ -24,13 +24,6 @@ class SmartFoodSchedulerService(
 ) {
     private val logger = LoggerFactory.getLogger(SmartFoodSchedulerService::class.java)
 
-    /**
-     * The Reset: Runs at Midnight (00:00).
-     * Updates 'next day' status based on the *current* day (which is the preparation day for tomorrow).
-     * Wait, if it runs at Midnight (Start of Day), e.g. Monday 00:00:
-     * This is technically Monday Morning. The "Next Day" relative to "Today" (Mon) is Tuesday.
-     * So Mon 00:00 -> Update Next Day to TUESDAY's plan.
-     */
     @Scheduled(cron = "0 0 12 * * *", zone = "Asia/Kolkata")
     @Transactional
     fun resetDailyStatus() {
@@ -59,21 +52,6 @@ class SmartFoodSchedulerService(
         }
     }
 
-    /**
-     * The Snapshot: Runs at 9:00 PM (21:00).
-     * Counts the true flags for the *next day* (which was set yesterday/today) and saves stats.
-     * Wait, stats are usually dealing with consumption.
-     * If this is specific to "Smart Food Planning", maybe it's predicting tomorrow's count?
-     * Or is it finalizing today's count?
-     * The instruction says: "Count all true flags in StudentDailyStatus, save to DailyMessStatsEntity."
-     * StudentDailyStatus contains "next_day_bf".
-     * If I run this at 9 PM on Monday:
-     * StudentDailyStatus has the plan for TUESDAY (because users might have edited it during the day).
-     * So this snapshot effectively records "Expected Consumption for Tuesday" *on* Monday.
-     * But the Stats Entity has a 'date' column. Should that be Monday or Tuesday?
-     * Usually stats are 'for a specific date'. If I want to know how many ate on Tuesday, I check Tuesday's record.
-     * So I should save this with date = Tomorrow.
-     */
     @Scheduled(cron = "0 0 11 * * *", zone = "Asia/Kolkata")
     fun takeSnapshot() {
         try {
@@ -92,15 +70,12 @@ class SmartFoodSchedulerService(
         val targetDay = nextDayDate.dayOfWeek
         logger.info("Taking Snapshot for $nextDayDate ($targetDay)")
 
-        // 1. Get Active YES Votes (From Daily Status Table - Verified Only)
-        // Note: The original requirement said 'countNextDayBreakfastByGender' returns Active YES.
-        // We added specific methods for Verified Only to be safe.
+
         val bfVerifiedStats = studentDailyStatusRepository.countVerifiedNextDayBreakfastByGender()
         val lnVerifiedStats = studentDailyStatusRepository.countVerifiedNextDayLunchByGender()
         val dnVerifiedStats = studentDailyStatusRepository.countVerifiedNextDayDinnerByGender()
 
-        // 2. Get Passive Defaults (From Student Table + Weekly Plan)
-        // We select the method based on the target day.
+
         val passiveStats = when (targetDay) {
             DayOfWeek.MONDAY -> studentRepository.countUnverifiedDefaultsMonday()
             DayOfWeek.TUESDAY -> studentRepository.countUnverifiedDefaultsTuesday()
@@ -111,40 +86,37 @@ class SmartFoodSchedulerService(
             DayOfWeek.SUNDAY -> studentRepository.countUnverifiedDefaultsSunday()
         }
 
-        // Helper functions to extract data safely
-        // Stats List<Array<Any>>: [Gender, Count]
+
         fun getActive(stats: List<Array<Any>>, gender: String): Int {
             return stats.find { it[0].toString().equals(gender, ignoreCase = true) }
                 ?.get(1).toString().toIntOrNull() ?: 0
         }
 
-        // Passive Stats List<Array<Any>>: [Gender, BF, LN, DN, TotalStudents]
-        // colIndex: 1=BF, 2=LN, 3=DN, 4=TotalStudents
+
         fun getPassive(gender: String, colIndex: Int): Int {
             return passiveStats.find { it[0].toString().equals(gender, ignoreCase = true) }
                 ?.get(colIndex).toString().toIntOrNull() ?: 0
         }
 
-        // 3. Construct Stats
-        // Breakfast
+
         val m_bf_ver = getActive(bfVerifiedStats, "MALE")
         val m_bf_auto = getPassive("MALE", 1)
         val f_bf_ver = getActive(bfVerifiedStats, "FEMALE")
         val f_bf_auto = getPassive("FEMALE", 1)
 
-        // Lunch
+
         val m_ln_ver = getActive(lnVerifiedStats, "MALE")
         val m_ln_auto = getPassive("MALE", 2)
         val f_ln_ver = getActive(lnVerifiedStats, "FEMALE")
         val f_ln_auto = getPassive("FEMALE", 2)
 
-        // Dinner
+
         val m_dn_ver = getActive(dnVerifiedStats, "MALE")
         val m_dn_auto = getPassive("MALE", 3)
         val f_dn_ver = getActive(dnVerifiedStats, "FEMALE")
         val f_dn_auto = getPassive("FEMALE", 3)
 
-        // Total Unverified (Column 4)
+
         val total_unverified = getPassive("MALE", 4) + getPassive("FEMALE", 4)
 
         val stats = DailyMessStatsEntity(
@@ -166,7 +138,7 @@ class SmartFoodSchedulerService(
 
         dailyMessStatsRepository.save(stats)
 
-        // Send notification to admins with null safety
+
         val tokens = studentRepository.findAllAdminTokens()
             .filterNotNull()
             .filter { it.isNotBlank() }

@@ -25,7 +25,8 @@ interface StudentRepository : JpaRepository<StudentEntity, String> {
     fun findUnverifiedPresentTokens(): List<String>
 
 
-    @Query("""
+    @Query(
+        """
         SELECT s.gender, 
                SUM(CASE WHEN (w.meal_preferences->'monday'->>'breakfast')::boolean = true THEN 1 ELSE 0 END),
                SUM(CASE WHEN (w.meal_preferences->'monday'->>'lunch')::boolean = true THEN 1 ELSE 0 END),
@@ -39,10 +40,12 @@ interface StudentRepository : JpaRepository<StudentEntity, String> {
         )
         AND s.attendance = true
         GROUP BY s.gender
-    """, nativeQuery = true)
+    """, nativeQuery = true
+    )
     fun countUnverifiedDefaultsMonday(): List<Array<Any>>
 
-    @Query("""
+    @Query(
+        """
         SELECT s.gender, 
                SUM(CASE WHEN (w.meal_preferences->'tuesday'->>'breakfast')::boolean = true THEN 1 ELSE 0 END),
                SUM(CASE WHEN (w.meal_preferences->'tuesday'->>'lunch')::boolean = true THEN 1 ELSE 0 END),
@@ -56,10 +59,12 @@ interface StudentRepository : JpaRepository<StudentEntity, String> {
         )
         AND s.attendance = true
         GROUP BY s.gender
-    """, nativeQuery = true)
+    """, nativeQuery = true
+    )
     fun countUnverifiedDefaultsTuesday(): List<Array<Any>>
 
-    @Query("""
+    @Query(
+        """
         SELECT s.gender, 
                SUM(CASE WHEN (w.meal_preferences->'wednesday'->>'breakfast')::boolean = true THEN 1 ELSE 0 END),
                SUM(CASE WHEN (w.meal_preferences->'wednesday'->>'lunch')::boolean = true THEN 1 ELSE 0 END),
@@ -73,10 +78,12 @@ interface StudentRepository : JpaRepository<StudentEntity, String> {
         )
         AND s.attendance = true
         GROUP BY s.gender
-    """, nativeQuery = true)
+    """, nativeQuery = true
+    )
     fun countUnverifiedDefaultsWednesday(): List<Array<Any>>
 
-    @Query("""
+    @Query(
+        """
         SELECT s.gender, 
                SUM(CASE WHEN (w.meal_preferences->'thursday'->>'breakfast')::boolean = true THEN 1 ELSE 0 END),
                SUM(CASE WHEN (w.meal_preferences->'thursday'->>'lunch')::boolean = true THEN 1 ELSE 0 END),
@@ -90,10 +97,12 @@ interface StudentRepository : JpaRepository<StudentEntity, String> {
         )
         AND s.attendance = true
         GROUP BY s.gender
-    """, nativeQuery = true)
+    """, nativeQuery = true
+    )
     fun countUnverifiedDefaultsThursday(): List<Array<Any>>
 
-    @Query("""
+    @Query(
+        """
         SELECT s.gender, 
                SUM(CASE WHEN (w.meal_preferences->'friday'->>'breakfast')::boolean = true THEN 1 ELSE 0 END),
                SUM(CASE WHEN (w.meal_preferences->'friday'->>'lunch')::boolean = true THEN 1 ELSE 0 END),
@@ -107,10 +116,12 @@ interface StudentRepository : JpaRepository<StudentEntity, String> {
         )
         AND s.attendance = true
         GROUP BY s.gender
-    """, nativeQuery = true)
+    """, nativeQuery = true
+    )
     fun countUnverifiedDefaultsFriday(): List<Array<Any>>
 
-    @Query("""
+    @Query(
+        """
         SELECT s.gender, 
                SUM(CASE WHEN (w.meal_preferences->'saturday'->>'breakfast')::boolean = true THEN 1 ELSE 0 END),
                SUM(CASE WHEN (w.meal_preferences->'saturday'->>'lunch')::boolean = true THEN 1 ELSE 0 END),
@@ -124,10 +135,12 @@ interface StudentRepository : JpaRepository<StudentEntity, String> {
         )
         AND s.attendance = true
         GROUP BY s.gender
-    """, nativeQuery = true)
+    """, nativeQuery = true
+    )
     fun countUnverifiedDefaultsSaturday(): List<Array<Any>>
 
-    @Query("""
+    @Query(
+        """
         SELECT s.gender, 
                SUM(CASE WHEN (w.meal_preferences->'sunday'->>'breakfast')::boolean = true THEN 1 ELSE 0 END),
                SUM(CASE WHEN (w.meal_preferences->'sunday'->>'lunch')::boolean = true THEN 1 ELSE 0 END),
@@ -141,10 +154,11 @@ interface StudentRepository : JpaRepository<StudentEntity, String> {
         )
         AND s.attendance = true
         GROUP BY s.gender
-    """, nativeQuery = true)
+    """, nativeQuery = true
+    )
     fun countUnverifiedDefaultsSunday(): List<Array<Any>>
 
-    // Student Counts for Promotion Feature (includes all students including admins)
+
     @Query("SELECT s.year, COUNT(s) FROM StudentEntity s WHERE s.dept = :dept AND s.gender = :gender GROUP BY s.year")
     fun countByYearDeptGender(dept: String, gender: String): List<Array<Any>>
 
@@ -157,11 +171,11 @@ interface StudentRepository : JpaRepository<StudentEntity, String> {
     @Query("SELECT COUNT(s) FROM StudentEntity s WHERE s.year = :year AND s.gender = :gender")
     fun countStudentsInYearGlobal(year: Int, gender: String): Long
 
-    // Admin Transfer
+
     @Query("SELECT s FROM StudentEntity s WHERE s.id = :id AND s.gender = :gender")
     fun findByIdAndGender(id: String, gender: String): StudentEntity?
 
-    // Bulk Promotion Support
+
     @Query("SELECT s.id FROM StudentEntity s WHERE s.year = :year AND s.gender = :gender")
     fun findStudentIdsForPromotionGlobal(year: Int, gender: String): List<String>
 

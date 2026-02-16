@@ -10,23 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import com.barath.gceshostel.ui.components.PolygonLoader
 
-/**
- * Reusable loading overlay that displays a centered progress indicator over content.
- * 
- * This composable eliminates the need to repeat loading UI logic across screens.
- * 
- * @param isLoading Whether to show the loading overlay
- * @param modifier Optional modifier for the container
- * @param backgroundColor Background color of the overlay (default: semi-transparent black)
- * @param content The content to display beneath the loading overlay
- * 
- * Usage:
- * ```
- * LoadingOverlay(isLoading = uiState.isLoading) {
- *     // Your screen content here
- * }
- * ```
- */
+
 @Composable
 fun LoadingOverlay(
     isLoading: Boolean,
@@ -36,7 +20,7 @@ fun LoadingOverlay(
 ) {
     Box(modifier = modifier.fillMaxSize()) {
         content()
-        
+
         if (isLoading) {
             Box(
                 modifier = Modifier

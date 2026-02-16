@@ -44,7 +44,7 @@ class GcesMessagingService : FirebaseMessagingService() {
         super.onMessageReceived(message)
         Log.d("FCM", "Message received: ${message.data}")
 
-        // Check for FORCE_LOGOUT action in data payload
+
         val action = message.data["action"]
         if (action == "FORCE_LOGOUT" || action == "SESSION_REVOKED") {
             handleForceLogout(message.data["reason"] ?: "Your account has been removed")
@@ -54,12 +54,12 @@ class GcesMessagingService : FirebaseMessagingService() {
         val title = message.notification?.title ?: message.data["title"] ?: "New Notification"
         val body = message.notification?.body ?: message.data["body"] ?: ""
 
-        // Check for Menu Updates
+
         if (message.from?.endsWith("/topics/menu_updates") == true || title.contains("Menu", ignoreCase = true)) {
             CoroutineScope(Dispatchers.IO).launch {
                 try {
                     sessionManager.setMenuUpdateNeeded(true)
-                    sessionManager.invalidateAnalytics() // Invalidate analytics as menu items might have changed
+                    sessionManager.invalidateAnalytics()
                     Log.d("FCM", "Menu update flag set to true and analytics invalidated")
                 } catch (e: Exception) {
                     Log.e("FCM", "Failed to set menu update flag", e)
@@ -67,20 +67,24 @@ class GcesMessagingService : FirebaseMessagingService() {
             }
         }
 
-        // Filter out "Gate" errors if they come as notifications
-        if (body.contains("Gate", ignoreCase = true) && (body.contains("Open", ignoreCase = true) || body.contains("Closed", ignoreCase = true))) {
-             Log.d("FCM", "Skipping Gate error notification: $body")
-             return
+
+        if (body.contains("Gate", ignoreCase = true) && (body.contains(
+                "Open",
+                ignoreCase = true
+            ) || body.contains("Closed", ignoreCase = true))
+        ) {
+            Log.d("FCM", "Skipping Gate error notification: $body")
+            return
         }
 
-        // Handle Account Status Changes
+
         if (action == "ACCOUNT_DISABLED" || action == "ACCOUNT_ENABLED") {
             CoroutineScope(Dispatchers.IO).launch {
                 try {
                     val isEnabled = message.data["isEnabled"]?.toBoolean() ?: true
                     val disabledUntil = message.data["disabledUntil"]
                     val reason = message.data["reason"]
-                    
+
                     sessionManager.updateUserDisableStatus(isEnabled, disabledUntil, reason)
                     Log.d("FCM", "Updated local user status: enabled=$isEnabled")
                 } catch (e: Exception) {
@@ -93,10 +97,7 @@ class GcesMessagingService : FirebaseMessagingService() {
         com.barath.gceshostel.utils.NotificationHelper.showNotification(applicationContext, title, body, screen)
     }
 
-    /**
-     * Handle forced logout when user is deleted by admin
-     * Clears all local data and restarts app at login screen
-     */
+
     private fun handleForceLogout(reason: String) {
         Log.d("FCM", "Handling force logout: $reason")
 
@@ -105,12 +106,12 @@ class GcesMessagingService : FirebaseMessagingService() {
                 sessionManager.logout()
                 Log.d("FCM", "Session data cleared successfully")
 
-                    com.barath.gceshostel.utils.NotificationHelper.showNotification(
-                        applicationContext,
-                        "Security Alert",
-                        reason,
-                        "login"
-                    )
+                com.barath.gceshostel.utils.NotificationHelper.showNotification(
+                    applicationContext,
+                    "Security Alert",
+                    reason,
+                    "login"
+                )
 
                 val intent =
                     android.content.Intent(this@GcesMessagingService, com.barath.gceshostel.MainActivity::class.java)

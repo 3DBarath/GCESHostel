@@ -26,7 +26,7 @@ class AppLifecycleObserver @Inject constructor(
     override fun onStateChanged(source: LifecycleOwner, event: Lifecycle.Event) {
         when (event) {
             Lifecycle.Event.ON_RESUME -> {
-                // App has resumed from background
+
                 CoroutineScope(Dispatchers.IO).launch {
                     refreshTokenIfNeeded()
                 }
@@ -39,10 +39,10 @@ class AppLifecycleObserver @Inject constructor(
     private suspend fun refreshTokenIfNeeded() {
         try {
             val refreshToken = sessionManager.getRefreshToken() ?: return
-            // Call refresh endpoint
+
             authRepository.refreshAccessToken(refreshToken)
         } catch (e: Exception) {
-            // Token refresh failed - user will need to log in
+
             sessionManager.logout()
         }
     }

@@ -97,7 +97,7 @@ fun GenderStatsRow(
     val verifiedWeight = if (totalProcessed > 0) verified.toFloat() / totalProcessed else 0f
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        // Top Row: Label and Total Count
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -112,7 +112,7 @@ fun GenderStatsRow(
                 )
                 Text(gender, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
             }
-            // Displaying the previously UNUSED totalCount
+
             Text(
                 text = "$totalCount Total",
                 style = MaterialTheme.typography.titleMedium,
@@ -121,7 +121,7 @@ fun GenderStatsRow(
             )
         }
 
-        // Middle Row: Visual Bar
+
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -147,7 +147,7 @@ fun GenderStatsRow(
             }
         }
 
-        // Bottom Row: Detailed numbers
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
