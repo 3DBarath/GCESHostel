@@ -22,6 +22,22 @@ import java.time.LocalDateTime
 abstract class UserEntity(
     @Id val id: String,
     var name: String,
+
+    @Column(name = "email", unique = true)
+    var email: String? = null,
+
+    @Column(name = "reset_password_token")
+    var resetPasswordToken: String? = null,
+
+    @Column(name = "reset_password_token_expiry")
+    var resetPasswordTokenExpiry: LocalDateTime? = null,
+
+    @Column(name = "password")
+    var password: String? = null,
+
+    @Column(name = "role")
+    var role: String? = null,
+
     @Column(name = "fcm_token", length = 512)
     var fcmToken: String? = null,
 
@@ -60,13 +76,12 @@ abstract class UserEntity(
 open class StudentEntity(
     id: String,
     name: String,
-    var password: String,
+    password: String,
     var dept: String,
     var year: Int,
     var gender: String,
     var attendance: Boolean = false,
-    @Column(name = "admin_level")
-    var admin_level: String,
+    admin_level: String,
     isProfileComplete: Boolean = true,
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(
@@ -80,7 +95,17 @@ open class StudentEntity(
     @CollectionTable(name = "student_permanent_subscriptions", joinColumns = [JoinColumn(name = "student_id")])
     @Column(name = "token_key")
     var permanentTokens: MutableSet<String> = mutableSetOf()
-) : UserEntity(id, name, isProfileComplete = isProfileComplete) {
+) : UserEntity(id, name) {
+
+    init {
+        this.password = password
+        this.role = admin_level
+        this.isProfileComplete = isProfileComplete
+    }
+
+    var admin_level: String
+        get() = role ?: "NONE"
+        set(value) { role = value }
 
 
     @com.fasterxml.jackson.annotation.JsonManagedReference
@@ -98,8 +123,19 @@ open class StudentEntity(
 @PrimaryKeyJoinColumn(name = "user_id")
 open class StaffEntity(
     id: String,
-    name: String
-) : UserEntity(id, name)
+    name: String,
+    password: String,
+    role: String,
+    @Column(name = "department")
+    var department: String? = null,
+    @Column(name = "phone_number")
+    var phoneNumber: String? = null
+) : UserEntity(id, name) {
+    init {
+        this.password = password
+        this.role = role
+    }
+}
 
 
 @Entity

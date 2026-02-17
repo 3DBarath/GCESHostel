@@ -112,13 +112,17 @@ class RateLimitInterceptor(
 
     private fun determineEndpointType(requestUri: String): EndpointType {
         return when {
-
+            // Login endpoint
             requestUri.contains("/api/login", ignoreCase = true) -> EndpointType.LOGIN
 
+            // Forgot password endpoints
+            requestUri.contains("/api/auth/forgot-password", ignoreCase = true) ||
+            requestUri.contains("/api/auth/reset-password", ignoreCase = true) -> EndpointType.FORGOT_PASSWORD
 
+            // Admin endpoints
             requestUri.startsWith("/api/admin", ignoreCase = true) -> EndpointType.ADMIN
 
-
+            // Default to student
             else -> EndpointType.STUDENT
         }
     }

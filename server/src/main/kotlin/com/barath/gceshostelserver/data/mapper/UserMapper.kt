@@ -10,10 +10,22 @@ fun UserEntity.toDomain(): User {
 
         is StudentEntity -> this.toDomain()
 
-        is StaffEntity -> Staff(
-            id = this.id,
-            name = this.name
-        )
+        is StaffEntity -> {
+            val staffRole = when {
+                this.role?.startsWith("STAFF_ADMIN") == true -> com.barath.common.data.StaffRole.STAFF_ADMIN
+                this.role?.startsWith("STAFF_MESS") == true -> com.barath.common.data.StaffRole.STAFF_MESS
+                this.role?.startsWith("STAFF_WARDEN") == true -> com.barath.common.data.StaffRole.STAFF_WARDEN
+                else -> com.barath.common.data.StaffRole.STAFF_WARDEN // Default fallback
+            }
+            
+            Staff(
+                id = this.id,
+                name = this.name,
+                role = staffRole,
+                department = this.department,
+                phoneNumber = this.phoneNumber
+            )
+        }
 
         else -> throw IllegalArgumentException("Unknow User Type")
 
@@ -51,7 +63,7 @@ fun User.toEntity(): UserEntity {
             admin_level = this.admin_level.name
         )
 
-        is Staff -> StaffEntity(id = this.id, name = this.name)
+        is Staff -> StaffEntity(id = this.id, name = this.name, password = "", role = "STAFF")
     }
 }
 

@@ -22,6 +22,16 @@ interface ApiService {
         @Body request: OnboardingRequest
     ): AuthResponse
 
+    @POST("/api/auth/forgot-password")
+    suspend fun forgotPassword(
+        @Body request: ForgotPasswordRequest
+    ): ApiResponse<String>
+
+    @POST("/api/auth/reset-password")
+    suspend fun resetPassword(
+        @Body request: ResetPasswordRequest
+    ): ApiResponse<String>
+
     @POST("/api/update_attendance")
     suspend fun updateAttendance(
         @Body request: AttendanceRequest

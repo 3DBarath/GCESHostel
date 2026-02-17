@@ -69,6 +69,11 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
 
     data object BulkDisable : Screen("bulk_disable", "Bulk Disable", icon = Icons.Default.Block)
 
+    data object ForgotPassword : Screen("forgot_password", "Forgot Password")
+    data object ResetPassword : Screen("reset_password/{token}", "Reset Password") {
+        fun createRoute(token: String = "") = if (token.isNotEmpty()) "reset_password/$token" else "reset_password/"
+    }
+
 
     /*    data object Complaint : Screen("complaint", "Complaint")
         data object Token : Screen("token", "Token", icon = Icons.Default.DeveloperBoard)
@@ -120,7 +125,9 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
                 PassAdminAccess,
                 BulkDisable,
                 AddStudent,
-                EditStudent
+                EditStudent,
+                ForgotPassword,
+                ResetPassword
             )
         }
 
@@ -188,6 +195,9 @@ fun NavGraph(
                     navController.navigate(Screen.Onboarding.route) {
                         popUpTo(Screen.Login.route) { inclusive = true }
                     }
+                },
+                onNavForgotPassword = {
+                    navController.navigate(Screen.ForgotPassword.route)
                 }
             )
         }
@@ -323,6 +333,38 @@ fun NavGraph(
                 onNavigateBack = { navController.popBackStack() },
                 onShowToast = onShowToast,
                 viewModel = viewModel
+            )
+        }
+
+        composable(Screen.ForgotPassword.route) {
+            ForgotPasswordRoute(
+                onShowToast = onShowToast,
+                onNavigateBack = { navController.popBackStack() },
+                onNavigateToReset = {
+                    navController.navigate(Screen.ResetPassword.createRoute()) {
+                        popUpTo(Screen.ForgotPassword.route) { inclusive = true }
+                    }
+                }
+            )
+        }
+
+        composable(
+            route = Screen.ResetPassword.route,
+            arguments = listOf(navArgument("token") {
+                type = NavType.StringType
+                defaultValue = ""
+            })
+        ) { backStackEntry ->
+            val token = backStackEntry.arguments?.getString("token")
+            ResetPasswordRoute(
+                token = token,
+                onShowToast = onShowToast,
+                onNavigateBack = { navController.popBackStack() },
+                onNavigateToLogin = {
+                    navController.navigate(Screen.Login.route) {
+                        popUpTo(0) { inclusive = true }
+                    }
+                }
             )
         }
 

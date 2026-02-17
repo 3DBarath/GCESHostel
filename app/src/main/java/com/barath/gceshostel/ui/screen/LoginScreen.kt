@@ -46,6 +46,7 @@ fun LoginRoute(
     onShowToast: (String) -> Unit,
     onNavHome: () -> Unit,
     onNavOnboarding: (String) -> Unit,
+    onNavForgotPassword: () -> Unit,
     viewModel: LoginViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -92,7 +93,8 @@ fun LoginRoute(
     LoginScreen(
         formState = formState,
         isLoading = uiState is UiState.Loading,
-        onEvent = viewModel::onEvent
+        onEvent = viewModel::onEvent,
+        onForgotPassword = onNavForgotPassword
     )
 }
 
@@ -101,7 +103,8 @@ fun LoginRoute(
 fun LoginScreen(
     formState: LoginFormState,
     isLoading: Boolean,
-    onEvent: (LoginEvent) -> Unit
+    onEvent: (LoginEvent) -> Unit,
+    onForgotPassword: () -> Unit
 ) {
     val focusManager = LocalFocusManager.current
     var passwordVisible by remember { mutableStateOf(false) }
@@ -283,7 +286,20 @@ fun LoginScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(16.dp))
+
+            TextButton(
+                onClick = onForgotPassword,
+                enabled = !isLoading
+            ) {
+                Text(
+                    text = "Forgot Password?",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color(221, 44, 0, 255)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 }
@@ -296,7 +312,8 @@ fun LoginPrev() {
         LoginScreen(
             formState = LoginFormState(rollNo = "910819106", password = "a"),
             isLoading = false,
-            onEvent = {}
+            onEvent = {},
+            onForgotPassword = {}
         )
     }
 }

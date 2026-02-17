@@ -4,6 +4,7 @@ import com.barath.common.data.AdminLevel
 import com.barath.gceshostelserver.data.entity.AdminAuditLog
 import com.barath.gceshostelserver.repository.AdminAuditRepository
 import com.barath.gceshostelserver.repository.UserRepository
+import com.barath.gceshostelserver.repository.getOrThrow
 import com.barath.gceshostelserver.repository.getStudentOrThrow
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -16,15 +17,11 @@ class RoleService(
 
     @Transactional
     fun changeUserRole(requesterId: String, targetUserId: String, newRole: AdminLevel, ipAddress: String?) {
-        val requester = userRepository.getStudentOrThrow(requesterId)
-        val requesterRole = try {
-            AdminLevel.valueOf(requester.admin_level)
-        } catch (e: Exception) {
-            AdminLevel.NONE
-        }
+        val requester = userRepository.getOrThrow(requesterId, "User")
+        val requesterRole = requester.role ?: "NONE"
 
-        if (requesterRole != AdminLevel.HEAD) {
-            throw SecurityException("Only HEAD admins can promote/demote users.")
+        if (requesterRole != "HEAD" && !requesterRole.startsWith("STAFF")) {
+            throw SecurityException("Only HEAD admins or Staff can promote/demote users.")
         }
 
         if (requester.id == targetUserId) {

@@ -9,7 +9,7 @@ interface StudentRepository : JpaRepository<StudentEntity, String> {
     @Query("SELECT s.fcmToken FROM StudentEntity s WHERE s.fcmToken IS NOT NULL AND s.attendance = true")
     fun findAllPresentStudentTokens(): List<String>
 
-    @Query("SELECT s.fcmToken FROM StudentEntity s WHERE s.admin_level <> 'NONE'")
+    @Query("SELECT s.fcmToken FROM StudentEntity s WHERE s.role <> 'NONE'")
     fun findAllAdminTokens(): List<String>
 
     @Query(

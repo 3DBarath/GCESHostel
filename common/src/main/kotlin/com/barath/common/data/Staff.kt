@@ -6,19 +6,44 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 @SerialName("staff")
-data class Staff(override val id: String, override val name: String) : User() {
+data class Staff(
+    override val id: String, 
+    override val name: String,
+    val role: StaffRole = StaffRole.STAFF_WARDEN,
+    val department: String? = null,
+    val phoneNumber: String? = null
+) : User() {
     override val permission: UserPermission
-        get() = UserPermission(
-            announcementCapabilities = AnnouncementCapabilities(
-                canSend = true,
-                sendAccessControl = AnnouncementLevel.FULL
-            ),
-            complaintCapabilities = ComplaintCapabilities(
-                sendLevel = ComplaintType.NONE, receiveLevel = listOf(
-                    ComplaintType.ALL
-                )
-            ),
-            reviewCap = ReviewCap(canPost = true, canView = true),
-            attendanceCap = AttendanceCap(viewLevel = AttendanceLevel.FULL)
-        )
+        get() = when (role) {
+            StaffRole.STAFF_ADMIN -> UserPermission(
+                announcementCapabilities = AnnouncementCapabilities(canSend = true, sendAccessControl = AnnouncementLevel.FULL),
+                complaintCapabilities = ComplaintCapabilities(receiveLevel = listOf(ComplaintType.ALL)),
+                reviewCap = ReviewCap(canPost = true, canView = true),
+                attendanceCap = AttendanceCap(viewLevel = AttendanceLevel.FULL),
+                userCapabilities = UserCapabilities(canView = true, canEdit = true),
+                countPermission = CountCapabilities(canView = true, canEnter = true),
+                menuPermission = MenuCap(canView = true, canEdit = true),
+                tokenCap = TokenCap(canView = true, canPost = true)
+            )
+            StaffRole.STAFF_MESS -> UserPermission(
+                announcementCapabilities = AnnouncementCapabilities(canSend = true, sendAccessControl = AnnouncementLevel.FULL),
+                complaintCapabilities = ComplaintCapabilities(receiveLevel = listOf(ComplaintType.ALL)),
+                reviewCap = ReviewCap(canPost = true, canView = true),
+                attendanceCap = AttendanceCap(viewLevel = AttendanceLevel.FULL),
+                userCapabilities = UserCapabilities(canView = true, canEdit = false),
+                countPermission = CountCapabilities(canView = true, canEnter = true),
+                menuPermission = MenuCap(canView = true, canEdit = true),
+                tokenCap = TokenCap(canView = true, canPost = true)
+            )
+            StaffRole.STAFF_WARDEN -> UserPermission(
+                announcementCapabilities = AnnouncementCapabilities(canSend = true, sendAccessControl = AnnouncementLevel.FULL),
+                complaintCapabilities = ComplaintCapabilities(receiveLevel = listOf(ComplaintType.ALL)),
+                reviewCap = ReviewCap(canPost = true, canView = true),
+                attendanceCap = AttendanceCap(viewLevel = AttendanceLevel.FULL),
+                userCapabilities = UserCapabilities(canView = true, canEdit = true),
+                countPermission = CountCapabilities(canView = true, canEnter = false),
+                menuPermission = MenuCap(canView = true, canEdit = false),
+                tokenCap = TokenCap(canView = true, canPost = false)
+            )
+        }
 }

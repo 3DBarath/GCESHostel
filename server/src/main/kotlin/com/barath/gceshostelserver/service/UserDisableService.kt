@@ -6,6 +6,7 @@ import com.barath.common.dto.ToggleUserStatusResponse
 import com.barath.common.exception.PermissionDeniedException
 import com.barath.common.exception.ValidationException
 import com.barath.gceshostelserver.repository.UserRepository
+import com.barath.gceshostelserver.repository.getOrThrow
 import com.barath.gceshostelserver.repository.getStudentOrThrow
 import org.springframework.stereotype.Service
 import org.springframework.transaction.support.TransactionTemplate
@@ -29,23 +30,28 @@ class UserDisableService(
         customDate: String?,
         reason: String?
     ): ToggleUserStatusResponse {
-        val (response, disabledUntil) = transactionTemplate.execute {
-            val admin = userRepository.getStudentOrThrow(adminId)
-            val targetUser = userRepository.getStudentOrThrow(targetUserId)
+        val resultPair = transactionTemplate.execute {
+            val admin = userRepository.getOrThrow(adminId, "User")
+            val targetUser = userRepository.getStudentOrThrow(targetUserId) // Target is still Student
 
+            val role = admin.role ?: "NONE"
+            val isStaff = role.startsWith("STAFF")
+            val isStudentAdmin = role in listOf("HEAD", "HEAD_DEPT")
 
-            if (admin.admin_level !in listOf("HEAD", "HEAD_DEPT")) {
-                throw PermissionDeniedException("Only HEAD or HEAD_DEPT can enable/disable users")
+            if (!isStaff && !isStudentAdmin) {
+                throw PermissionDeniedException("Insufficient permissions to enable/disable users")
             }
 
-
-            if (admin.admin_level == "HEAD" && targetUser.gender != admin.gender) {
-                throw PermissionDeniedException("Cannot disable user from different gender block")
-            } else if (admin.admin_level == "HEAD_DEPT") {
-                if (targetUser.dept != admin.dept || targetUser.year != admin.year || targetUser.gender != admin.gender) {
-                    throw PermissionDeniedException("Can only disable users within your own class")
+            if (admin is com.barath.gceshostelserver.data.entity.StudentEntity) {
+                if (role == "HEAD" && targetUser.gender != admin.gender) {
+                    throw PermissionDeniedException("Cannot disable user from different gender block")
+                } else if (role == "HEAD_DEPT") {
+                    if (targetUser.dept != admin.dept || targetUser.year != admin.year || targetUser.gender != admin.gender) {
+                        throw PermissionDeniedException("Can only disable users within your own class")
+                    }
                 }
             }
+            // Staff are allowed to disable any student (role-based restrictions can be added here if needed)
 
             val computedDisabledUntil = calculateDisabledUntil(enabled, disableOption, customDate)
 
@@ -77,6 +83,8 @@ class UserDisableService(
                 ), computedDisabledUntil
             )
         }!!
+        val response = resultPair.first
+        val disabledUntil = resultPair.second
 
 
         sendStatusNotification(targetUserId, enabled, disabledUntil, reason)
@@ -174,24 +182,27 @@ class UserDisableService(
 
 
         val result = transactionTemplate.execute {
-            val admin = userRepository.getStudentOrThrow(adminId)
+            val admin = userRepository.getOrThrow(adminId, "User")
+            val role = admin.role ?: "NONE"
 
-            if (admin.admin_level != "HEAD") {
-                throw PermissionDeniedException("Only HEAD can perform bulk disable operations")
+            if (role != "HEAD" && !role.startsWith("STAFF")) {
+                throw PermissionDeniedException("Only HEAD or Staff can perform bulk disable operations")
+            }
+
+            val targetGender =
+                if (admin is com.barath.gceshostelserver.data.entity.StudentEntity) admin.gender else null
+
+            val studentsToUpdate = userRepository.findStudentsForBulkUpdate(
+                gender = targetGender,
+                dept = dept,
+                year = year
+            )
+
+            if (studentsToUpdate.isEmpty()) {
+                return@execute Triple(0, emptyList<String>(), null)
             }
 
             val disabledUntil = calculateDisabledUntil(enabled, disableOption, customDate)
-
-
-            val studentsToUpdate = userRepository.findStudentsForBulkUpdate(
-                dept = dept,
-                year = year,
-                gender = admin.gender
-            ).filter { it.id != adminId }
-
-            if (studentsToUpdate.isEmpty()) {
-                return@execute Triple(0, emptyList<String>(), disabledUntil)
-            }
 
             studentsToUpdate.forEach { student ->
                 student.isEnabled = enabled
@@ -216,7 +227,9 @@ class UserDisableService(
             Triple(studentsToUpdate.size, studentsToUpdate.map { it.id }, disabledUntil)
         }!!
 
-        val (affectedCount, studentIds, disabledUntil) = result
+        val affectedCount = result.first
+        val studentIds = result.second
+        val disabledUntil = result.third
 
         if (affectedCount == 0) {
             return BulkDisableResponse(true, 0, "No students found in $scopeName")

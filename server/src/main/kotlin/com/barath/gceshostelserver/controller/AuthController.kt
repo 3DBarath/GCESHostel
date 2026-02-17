@@ -18,7 +18,8 @@ class AuthController(
     private val jwtUtils: JwtUtils,
     private val refreshTokenRepository: RefreshTokenRepository,
     private val userRepository: com.barath.gceshostelserver.repository.UserRepository,
-    private val sessionRepository: com.barath.gceshostelserver.repository.SessionRepository
+    private val sessionRepository: com.barath.gceshostelserver.repository.SessionRepository,
+    private val authService: com.barath.gceshostelserver.service.AuthService
 ) {
 
 
@@ -51,11 +52,7 @@ class AuthController(
 
 
             val user = userRepository.findById(userId).orElse(null)
-            val role = if (user is com.barath.gceshostelserver.data.entity.StudentEntity) {
-                user.admin_level
-            } else {
-                "STUDENT"
-            }
+            val role = user.role ?: "STUDENT"
 
 
             val activeSessions = sessionRepository.findByUserIdAndIsActive(userId, true)
@@ -139,6 +136,30 @@ class AuthController(
         } catch (e: Exception) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(
                 AuthResponse(success = false, message = "Error logging out: ${e.message}")
+            )
+        }
+    }
+
+    @PostMapping("/forgot-password")
+    fun forgotPassword(@RequestBody request: com.barath.gceshostelserver.dto.ForgotPasswordRequest): ResponseEntity<AuthResponse> {
+        return try {
+            authService.forgotPassword(request.email)
+            ResponseEntity.ok(AuthResponse(success = true, message = "Password reset link sent to your email"))
+        } catch (e: Exception) {
+            ResponseEntity.status(HttpStatus.BAD_REQUEST).body(
+                AuthResponse(success = false, message = e.message ?: "Error sending reset link")
+            )
+        }
+    }
+
+    @PostMapping("/reset-password")
+    fun resetPassword(@RequestBody request: com.barath.gceshostelserver.dto.ResetPasswordRequest): ResponseEntity<AuthResponse> {
+        return try {
+            authService.resetPassword(request.token, request.newPassword)
+            ResponseEntity.ok(AuthResponse(success = true, message = "Password reset successfully"))
+        } catch (e: Exception) {
+            ResponseEntity.status(HttpStatus.BAD_REQUEST).body(
+                AuthResponse(success = false, message = e.message ?: "Error resetting password")
             )
         }
     }

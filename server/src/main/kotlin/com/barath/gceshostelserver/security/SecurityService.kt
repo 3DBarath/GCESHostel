@@ -14,6 +14,7 @@ import java.util.concurrent.TimeUnit
 
 enum class EndpointType {
     LOGIN,
+    FORGOT_PASSWORD,
     ADMIN,
     STUDENT
 }
@@ -67,6 +68,7 @@ class SecurityService {
 
         val threshold = when (endpointType) {
             EndpointType.LOGIN -> 3
+            EndpointType.FORGOT_PASSWORD -> 3
             EndpointType.ADMIN -> 5
             EndpointType.STUDENT -> 10
         }
@@ -109,17 +111,22 @@ class SecurityService {
     private fun createBucket(endpointType: EndpointType): Bucket {
         val bandwidth = when (endpointType) {
             EndpointType.LOGIN -> {
-
+                // 5 attempts per 5 minutes
                 Bandwidth.classic(5, Refill.intervally(5, Duration.ofMinutes(5)))
             }
 
-            EndpointType.ADMIN -> {
+            EndpointType.FORGOT_PASSWORD -> {
+                // 3 attempts per 10 minutes (stricter for password reset)
+                Bandwidth.classic(3, Refill.intervally(3, Duration.ofMinutes(10)))
+            }
 
+            EndpointType.ADMIN -> {
+                // 100 requests per minute
                 Bandwidth.classic(100, Refill.intervally(100, Duration.ofMinutes(1)))
             }
 
             EndpointType.STUDENT -> {
-
+                // 1000 requests per minute
                 Bandwidth.classic(1000, Refill.intervally(1000, Duration.ofMinutes(1)))
             }
         }

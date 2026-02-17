@@ -1,0 +1,10 @@
+package com.barath.common.data
+
+import kotlinx.serialization.Serializable
+
+@Serializable
+enum class StaffRole {
+    STAFF_ADMIN,    // Full access
+    STAFF_MESS,     // Food/menu/attendance only
+    STAFF_WARDEN    // Student management + attendance
+}

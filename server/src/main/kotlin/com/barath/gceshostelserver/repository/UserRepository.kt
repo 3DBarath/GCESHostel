@@ -14,28 +14,26 @@ interface UserRepository : JpaRepository<UserEntity, String> {
     @Query("SELECT u FROM UserEntity u WHERE u.id = :id")
     fun findByIdForUpdate(@Param("id") id: String): java.util.Optional<UserEntity>
 
+    fun findByEmail(email: String): java.util.Optional<UserEntity>
+
+    fun findByResetPasswordToken(token: String): java.util.Optional<UserEntity>
+
     @Query("SELECT s FROM StudentEntity s")
     fun findAllStudents(): List<StudentEntity>
 
     @Query(
         """
-        SELECT new com.barath.common.dto.ManagedStudentDTO(
-            s.id,
-            s.name,
-            s.isProfileComplete,
-            s.year,
-            s.dept,
-            s.gender,
-            s.admin_level,
-            s.isEnabled,
-            s.attendance
-        )
-        FROM StudentEntity s 
-        WHERE (:dept IS NULL OR s.dept = :dept)
-        AND (:year IS NULL OR s.year = :year)
-        AND (:gender IS NULL OR s.gender = :gender)
-        ORDER BY s.id ASC
-    """
+    SELECT new com.barath.common.dto.ManagedStudentDTO(
+        s.id, s.name, s.isProfileComplete, s.year, s.dept, s.gender, 
+        s.role, 
+        s.isEnabled, s.attendance
+    )
+    FROM StudentEntity s
+    WHERE (:dept IS NULL OR s.dept = :dept)
+    AND (:year IS NULL OR s.year = :year)
+    AND (:gender IS NULL OR s.gender = :gender)
+    ORDER BY s.id ASC
+"""
     )
     fun findManagedStudentDTOs(
         @Param("dept") dept: String?,
@@ -146,7 +144,7 @@ interface UserRepository : JpaRepository<UserEntity, String> {
         @Param("genders") genders: List<String>?
     ): List<String>
 
-    @Query("SELECT s FROM StudentEntity s WHERE s.dept = :dept AND s.year = :year AND s.gender = :gender AND s.admin_level = :adminLevel")
+    @Query("SELECT s FROM StudentEntity s WHERE s.dept = :dept AND s.year = :year AND s.gender = :gender AND s.role = :adminLevel")
     fun findByDeptAndYearAndGenderAndAdminLevel(
         @Param("dept") dept: String,
         @Param("year") year: Int,

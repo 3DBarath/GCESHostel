@@ -127,4 +127,28 @@ class AuthRepositoryImpl(
             sessionManager.logout()
         }
     }
+
+    override suspend fun forgotPassword(email: String): Result<String> {
+        return com.barath.gceshostel.data.cloud.safeApiCall {
+            val request = com.barath.common.dto.ForgotPasswordRequest(email)
+            val response = apiService.forgotPassword(request)
+            if (response.success) {
+                response.message ?: "Password reset link sent to your email"
+            } else {
+                throw Exception(response.message ?: "Failed to send reset email")
+            }
+        }
+    }
+
+    override suspend fun resetPassword(token: String, newPassword: String): Result<String> {
+        return com.barath.gceshostel.data.cloud.safeApiCall {
+            val request = com.barath.common.dto.ResetPasswordRequest(token, newPassword)
+            val response = apiService.resetPassword(request)
+            if (response.success) {
+                response.message ?: "Password reset successfully"
+            } else {
+                throw Exception(response.message ?: "Failed to reset password")
+            }
+        }
+    }
 }

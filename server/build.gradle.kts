@@ -17,10 +17,24 @@ java {
     }
 }
 
+// Force kotlinx-serialization version to prevent Spring Boot from overriding
+configurations.all {
+    resolutionStrategy {
+        force("org.jetbrains.kotlinx:kotlinx-serialization-core:1.9.0")
+        force("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
+    }
+}
+
 dependencies {
     implementation(project(":common"))
+    
+    // Force kotlinx-serialization version to match Kotlin 2.2.0 compiler plugin
+    // This prevents Spring Boot's dependency management from overriding with an incompatible version
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
+    
     implementation(libs.spring.boot.starter.data.jpa)
     implementation(libs.spring.boot.starter.web)
+    implementation("org.springframework.boot:spring-boot-starter-mail")
     implementation(libs.flyway.core)
     implementation(libs.flyway.database.postgresql)
     // implementation(libs.spring.boot.devtools)

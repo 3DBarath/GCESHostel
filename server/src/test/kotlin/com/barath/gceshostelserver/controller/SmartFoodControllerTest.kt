@@ -130,7 +130,9 @@ class SmartFoodControllerTest {
 
         val nonStudent = com.barath.gceshostelserver.data.entity.StaffEntity(
             id = "staff-1",
-            name = "Staff"
+            name = "Staff",
+            password = "pass",
+            role = "STAFF"
         )
 
         `when`(userRepository.findById("staff-1")).thenReturn(Optional.of(nonStudent))
@@ -206,7 +208,9 @@ class SmartFoodControllerTest {
     fun `getWeeklyPlan returns 403 when user is not a student`() {
         val nonStudent = com.barath.gceshostelserver.data.entity.StaffEntity(
             id = "staff-1",
-            name = "Staff"
+            name = "Staff",
+            password = "pass",
+            role = "STAFF"
         )
         `when`(userRepository.findById("staff-1")).thenReturn(Optional.of(nonStudent))
 
@@ -267,7 +271,9 @@ class SmartFoodControllerTest {
     fun `getNextDayStatus returns 403 when user is not a student`() {
         val nonStudent = com.barath.gceshostelserver.data.entity.StaffEntity(
             id = "staff-1",
-            name = "Staff"
+            name = "Staff",
+            password = "pass",
+            role = "STAFF"
         )
         `when`(userRepository.findById("staff-1")).thenReturn(Optional.of(nonStudent))
 
@@ -344,7 +350,9 @@ class SmartFoodControllerTest {
         val request = DailyStatusRequest(userId = "staff-1", next_day_bf = true, next_day_ln = true, next_day_dn = true)
         val nonStudent = com.barath.gceshostelserver.data.entity.StaffEntity(
             id = "staff-1",
-            name = "Staff"
+            name = "Staff",
+            password = "pass",
+            role = "STAFF"
         )
 
         `when`(userRepository.findByIdForUpdate("staff-1")).thenReturn(Optional.of(nonStudent))

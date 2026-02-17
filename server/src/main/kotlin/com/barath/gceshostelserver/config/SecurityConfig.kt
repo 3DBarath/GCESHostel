@@ -66,7 +66,9 @@ class SecurityConfig(
                     "/api/debug/notify/3",
                     "/api/debug/trigger/snap",
                     "/api/auth/refresh",
-                    "/api/auth/logout"
+                    "/api/auth/logout",
+                    "/api/auth/forgot-password",
+                    "/api/auth/reset-password"
                 ).permitAll()
 
                 auth.requestMatchers(
