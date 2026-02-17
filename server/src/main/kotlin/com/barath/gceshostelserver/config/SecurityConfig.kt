@@ -24,7 +24,14 @@ class SecurityConfig(
     @Bean
     fun roleHierarchy(): RoleHierarchy {
         return RoleHierarchyImpl.fromHierarchy(
-            "HEAD > HEAD_DEPT \n HEAD_DEPT > NORMAL \n NORMAL > NONE"
+            """
+            HEAD > STAFF_ADMIN
+            STAFF_ADMIN > HEAD_DEPT
+            STAFF_WARDEN > HEAD_DEPT
+            STAFF_MESS > HEAD_DEPT
+            HEAD_DEPT > NORMAL
+            NORMAL > NONE
+            """.trimIndent()
         )
     }
 
@@ -50,6 +57,7 @@ class SecurityConfig(
             }
 
         http
+            .cors { }
             .csrf { it.disable() }
             .formLogin { it.disable() }
             .httpBasic { it.disable() }
@@ -108,6 +116,19 @@ class SecurityConfig(
             }
 
         return http.build()
+    }
+
+    @Bean
+    fun corsConfigurationSource(): org.springframework.web.cors.CorsConfigurationSource {
+        val configuration = org.springframework.web.cors.CorsConfiguration()
+        configuration.allowedOriginPatterns = listOf("*")
+        configuration.allowedMethods = listOf("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH")
+        configuration.allowedHeaders = listOf("*")
+        configuration.exposedHeaders = listOf("Authorization")
+        configuration.allowCredentials = true
+        val source = org.springframework.web.cors.UrlBasedCorsConfigurationSource()
+        source.registerCorsConfiguration("/**", configuration)
+        return source
     }
 }
 
