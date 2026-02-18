@@ -27,6 +27,7 @@ class OnboardingViewModel @Inject constructor(
 
     var name by mutableStateOf("")
     var gender by mutableStateOf<String?>(null)
+    var email by mutableStateOf("")
     var password by mutableStateOf("")
     var confirmPassword by mutableStateOf("")
     var isLoading by mutableStateOf(false)
@@ -39,6 +40,10 @@ class OnboardingViewModel @Inject constructor(
         }
         if (gender == null) {
             errorMessage = "Please select your gender"
+            return
+        }
+        if (email.isBlank() || !android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
+            errorMessage = "Please enter a valid email address"
             return
         }
         if (password.length < 6) {
@@ -64,6 +69,7 @@ class OnboardingViewModel @Inject constructor(
                 val request = OnboardingRequest(
                     name = name,
                     gender = gender!!,
+                    email = email,
                     newPassword = password,
                     confirmPassword = password
                 )

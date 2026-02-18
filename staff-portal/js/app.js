@@ -70,6 +70,54 @@ document.addEventListener('DOMContentLoaded', () => {
         showLogin();
     }
 
+    // Forgot Password Logic
+    const forgotLink = document.getElementById('forgot-password-link');
+    const forgotModal = document.getElementById('forgot-password-modal');
+    const closeForgotBtn = document.getElementById('close-forgot-modal');
+    const forgotForm = document.getElementById('forgot-password-form');
+    const forgotMessage = document.getElementById('forgot-message');
+
+    if (forgotLink) {
+        forgotLink.addEventListener('click', (e) => {
+            e.preventDefault();
+            forgotModal.classList.remove('hidden');
+            forgotMessage.style.display = 'none';
+            forgotForm.reset();
+        });
+    }
+
+    if (closeForgotBtn) {
+        closeForgotBtn.addEventListener('click', () => {
+            forgotModal.classList.add('hidden');
+        });
+    }
+
+    window.addEventListener('click', (e) => {
+        if (e.target === forgotModal) {
+            forgotModal.classList.add('hidden');
+        }
+    });
+
+    if (forgotForm) {
+        forgotForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('forgot-email').value;
+            forgotMessage.style.display = 'none';
+            forgotMessage.className = '';
+
+            try {
+                const response = await API.forgotPassword(email);
+                forgotMessage.textContent = response.message || 'Reset link sent to your email.';
+                forgotMessage.style.color = 'green';
+                forgotMessage.style.display = 'block';
+            } catch (err) {
+                forgotMessage.textContent = err.message || 'Failed to send reset link.';
+                forgotMessage.style.color = 'var(--error)';
+                forgotMessage.style.display = 'block';
+            }
+        });
+    }
+
     function showLogin() {
         loginScreen.style.display = 'flex';
         dashboard.classList.add('hidden');

@@ -71,8 +71,30 @@ class OnboardingController(
             )
         }
 
+        if (request.email.isBlank()) {
+            return ResponseEntity.badRequest().body(
+                OnboardingResponse(message = "Email cannot be empty")
+            )
+        }
+        
+        // Simple email regex check
+        val emailRegex = "^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,6}$".toRegex()
+        if (!emailRegex.matches(request.email)) {
+             return ResponseEntity.badRequest().body(
+                OnboardingResponse(message = "Invalid email format")
+            )
+        }
+
+        val existingUserWithEmail = userRepository.findByEmail(request.email).orElse(null)
+        if (existingUserWithEmail != null && existingUserWithEmail.id != student.id) {
+            return ResponseEntity.badRequest().body(
+                OnboardingResponse(message = "Email already in use")
+            )
+        }
+
         student.name = request.name
         student.gender = request.gender
+        student.email = request.email
         student.password = passwordEncoder.encode(request.newPassword)
         student.isProfileComplete = true
         userRepository.save(student)

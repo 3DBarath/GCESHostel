@@ -7,6 +7,7 @@ import kotlinx.serialization.Serializable
 data class OnboardingRequest(
     val name: String,
     val gender: String,
+    val email: String,
     val newPassword: String,
     val confirmPassword: String
 )

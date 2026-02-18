@@ -143,7 +143,7 @@ class AuthController(
     @PostMapping("/forgot-password")
     fun forgotPassword(@RequestBody request: com.barath.gceshostelserver.dto.ForgotPasswordRequest): ResponseEntity<AuthResponse> {
         return try {
-            authService.forgotPassword(request.email)
+            authService.forgotPassword(request.email, request.platform)
             ResponseEntity.ok(AuthResponse(success = true, message = "Password reset link sent to your email"))
         } catch (e: Exception) {
             ResponseEntity.status(HttpStatus.BAD_REQUEST).body(

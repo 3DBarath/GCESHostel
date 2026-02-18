@@ -11,6 +11,32 @@ const API = {
         return response.json();
     },
 
+    forgotPassword: async (email) => {
+        const response = await fetch(`${API_BASE_URL}/auth/forgot-password`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, platform: 'WEB' })
+        });
+        if (!response.ok) {
+            const err = await response.json();
+            throw new Error(err.message || 'Failed to send reset link');
+        }
+        return response.json();
+    },
+
+    resetPassword: async (token, newPassword) => {
+        const response = await fetch(`${API_BASE_URL}/auth/reset-password`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token, newPassword })
+        });
+        if (!response.ok) {
+            const err = await response.json();
+            throw new Error(err.message || 'Failed to reset password');
+        }
+        return response.json();
+    },
+
     getStudents: async (token) => {
         return request('/admin/manage/students', token);
     },

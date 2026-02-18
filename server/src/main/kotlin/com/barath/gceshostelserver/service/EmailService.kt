@@ -13,7 +13,7 @@ class EmailService {
     @Autowired
     private lateinit var mailSender: JavaMailSender
 
-    @Value("\${spring.mail.username}")
+    @Value("\${app.email.sender}")
     private lateinit var senderEmail: String
 
     private val logger = LoggerFactory.getLogger(EmailService::class.java)

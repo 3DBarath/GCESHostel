@@ -130,7 +130,7 @@ class AuthRepositoryImpl(
 
     override suspend fun forgotPassword(email: String): Result<String> {
         return com.barath.gceshostel.data.cloud.safeApiCall {
-            val request = com.barath.common.dto.ForgotPasswordRequest(email)
+            val request = com.barath.common.dto.ForgotPasswordRequest(email, "APP")
             val response = apiService.forgotPassword(request)
             if (response.success) {
                 response.message ?: "Password reset link sent to your email"

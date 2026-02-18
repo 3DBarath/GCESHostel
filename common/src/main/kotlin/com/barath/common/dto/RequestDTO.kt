@@ -50,7 +50,8 @@ data class RefreshTokenRequest(
 
 @Serializable
 data class ForgotPasswordRequest(
-    val email: String
+    val email: String,
+    val platform: String = "APP"
 )
 
 @Serializable
