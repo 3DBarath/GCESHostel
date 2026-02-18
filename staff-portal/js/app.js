@@ -110,8 +110,17 @@ document.addEventListener('DOMContentLoaded', () => {
         try {
             // Fetch stats (mock or real)
             // Example: API.getStudentCounts()
+            console.log('Fetching dashboard data...');
             const counts = await API.getStudentCounts(null, state.token);
-            document.getElementById('total-students-count').textContent = counts.totalCount || 0;
+            console.log('Dashboard counts:', counts);
+
+            // Check if counts structure matches what we expect
+            if (counts && counts.data) {
+                // Adjust based on ApiResponse wrapper if needed
+                console.log('Counts data:', counts.data);
+            }
+
+            document.getElementById('total-students-count').textContent = counts.totalCount || counts.data?.totalCount || 0;
             // Other stats would need other endpoints
         } catch (e) {
             console.error('Failed to load dashboard stats', e);
@@ -119,15 +128,147 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     async function loadViewData(view) {
+        console.log('Loading view:', view);
         if (view === 'students') {
             loadStudents();
+        } else if (view === 'attendance') {
+            loadAttendance();
+        } else if (view === 'food') {
+            loadFoodStats();
+        }
+    }
+
+    async function loadAttendance() {
+        try {
+            console.log('Fetching attendance...');
+            const response = await API.getAttendance(state.token);
+            console.log('Attendance Data:', response);
+
+            const container = document.getElementById('view-attendance');
+            if (!response.success || !response.attendanceData) {
+                container.innerHTML = '<h3>Attendance Records</h3><p>No data available</p>';
+                return;
+            }
+
+            let html = `
+                <h3>Attendance Records</h3>
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Year</th>
+                                <th>Dept</th>
+                                <th>Gender</th>
+                                <th>Count</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+            `;
+
+            response.attendanceData.forEach(row => {
+                html += `
+                    <tr>
+                        <td>${row.year}</td>
+                        <td>${row.dept}</td>
+                        <td>${row.gender}</td>
+                        <td>${row.totalDeptWise}</td>
+                    </tr>
+                `;
+            });
+
+            html += `
+                        </tbody>
+                    </table>
+                </div>
+            `;
+            container.innerHTML = html;
+
+        } catch (e) {
+            console.error('Failed to load attendance', e);
+            document.getElementById('view-attendance').innerHTML = '<h3>Attendance Records</h3><p class="error">Failed to load data</p>';
+        }
+    }
+
+    async function loadFoodStats() {
+        try {
+            console.log('Fetching food stats...');
+            const stats = await API.getFoodStats(state.token);
+            console.log('Food Stats:', stats);
+
+            const container = document.getElementById('view-food');
+            // Stats structure from DailyMessStatsDto is quite large, let's show summary
+            // total_bf, total_ln, total_dn
+
+            container.innerHTML = `
+                <h3>Food Statistics (Tomorrow)</h3>
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-label">Breakfast</div>
+                        <div class="stat-value">${stats.total_bf || 0}</div>
+                        <div class="stat-detail">M: ${stats.male_bf || 0} | F: ${stats.female_bf || 0}</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">Lunch</div>
+                        <div class="stat-value">${stats.total_ln || 0}</div>
+                        <div class="stat-detail">M: ${stats.male_ln || 0} | F: ${stats.female_ln || 0}</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">Dinner</div>
+                        <div class="stat-value">${stats.total_dn || 0}</div>
+                        <div class="stat-detail">M: ${stats.male_dn || 0} | F: ${stats.female_dn || 0}</div>
+                    </div>
+                </div>
+                
+                <h4>Detailed Verification Stats</h4>
+                 <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Meal</th>
+                                <th>Gender</th>
+                                <th>Total</th>
+                                <th>Verified</th>
+                                <th>Auto</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>Breakfast</td><td>Male</td><td>${stats.male_bf}</td><td>${stats.male_bf_verified}</td><td>${stats.male_bf_auto}</td></tr>
+                            <tr><td>Breakfast</td><td>Female</td><td>${stats.female_bf}</td><td>${stats.female_bf_verified}</td><td>${stats.female_bf_auto}</td></tr>
+                            <tr><td>Lunch</td><td>Male</td><td>${stats.male_ln}</td><td>${stats.male_ln_verified}</td><td>${stats.male_ln_auto}</td></tr>
+                            <tr><td>Lunch</td><td>Female</td><td>${stats.female_ln}</td><td>${stats.female_ln_verified}</td><td>${stats.female_ln_auto}</td></tr>
+                            <tr><td>Dinner</td><td>Male</td><td>${stats.male_dn}</td><td>${stats.male_dn_verified}</td><td>${stats.male_dn_auto}</td></tr>
+                            <tr><td>Dinner</td><td>Female</td><td>${stats.female_dn}</td><td>${stats.female_dn_verified}</td><td>${stats.female_dn_auto}</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+             `;
+
+        } catch (e) {
+            console.error('Failed to load food stats', e);
+            document.getElementById('view-food').innerHTML = '<h3>Food Statistics</h3><p class="error">Failed to load data</p>';
         }
     }
 
     async function loadStudents() {
         try {
+            console.log('Fetching students...');
             const response = await API.getStudents(state.token);
-            const students = response.students || [];
+            console.log('Students API Response:', response);
+
+            // Handle ApiResponse wrapper or direct array
+            let students = [];
+            if (response.data && response.data.students) {
+                students = response.data.students;
+            } else if (response.students) {
+                students = response.students;
+            } else if (Array.isArray(response)) {
+                students = response;
+            } else if (response.data && Array.isArray(response.data)) {
+                students = response.data;
+            }
+
+            state.studentsList = students; // Save for edit
+            console.log('Parsed students:', students);
             renderStudentsTable(students);
         } catch (e) {
             console.error('Failed to load students', e);
@@ -179,4 +320,83 @@ document.addEventListener('DOMContentLoaded', () => {
             timeout = setTimeout(later, wait);
         };
     }
+
+    // Modal Logic
+    const editModal = document.getElementById('edit-student-modal');
+    const editForm = document.getElementById('edit-student-form');
+    const closeModalBtn = document.querySelector('.close-modal');
+    const cancelModalBtn = document.querySelector('.close-modal-btn');
+
+    // Make handleEdit global so onclick works
+    window.handleEdit = (studentId) => {
+        // Find student data from the table or fetch it
+        // For simplicity, we can fetch details or use data from the row if available.
+        // Let's assume we need to fetch details to get the latest.
+        openEditModal(studentId);
+    };
+
+    async function openEditModal(studentId) {
+        try {
+            const student = state.studentsList.find(s => s.id === studentId);
+            if (!student) {
+                alert('Student details not found');
+                return;
+            }
+
+            document.getElementById('edit-student-id').value = student.id;
+            document.getElementById('edit-name').value = student.name;
+            document.getElementById('edit-dept').value = student.dept || 'CSE';
+            document.getElementById('edit-year').value = student.year || '1';
+            document.getElementById('edit-gender').value = student.gender || 'MALE';
+
+            editModal.classList.remove('hidden');
+        } catch (e) {
+            console.error(e);
+        }
+    }
+
+    // Close Modal
+    function closeEditModal() {
+        editModal.classList.add('hidden');
+    }
+
+    if (closeModalBtn) closeModalBtn.onclick = closeEditModal;
+    if (cancelModalBtn) cancelModalBtn.onclick = closeEditModal;
+
+    // Click outside to close
+    window.onclick = (event) => {
+        if (event.target == editModal) {
+            closeEditModal();
+        }
+    };
+
+    // Handle Form Submit
+    if (editForm) {
+        editForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const id = document.getElementById('edit-student-id').value;
+            const dept = document.getElementById('edit-dept').value;
+            const year = document.getElementById('edit-year').value;
+            const gender = document.getElementById('edit-gender').value;
+
+            try {
+                const response = await API.updateStudent(id, {
+                    newDept: dept,
+                    newYear: parseInt(year),
+                    newGender: gender
+                }, state.token);
+
+                alert('Student updated successfully');
+                closeEditModal();
+                loadStudents(); // Refresh list
+            } catch (err) {
+                alert('Failed to update student: ' + err.message);
+            }
+        });
+    }
+
 });
+
+// To store students for edit access
+// We need to modify `loadStudents` to save to `state.studentsMap` or similar.
+

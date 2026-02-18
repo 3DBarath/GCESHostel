@@ -12,24 +12,42 @@ const API = {
     },
 
     getStudents: async (token) => {
-        return request('/admin/students', token);
+        return request('/admin/manage/students', token);
     },
 
     searchStudents: async (query, token) => {
-        return request(`/admin/students/search?query=${encodeURIComponent(query)}`, token);
+        return request(`/admin/manage/search?query=${encodeURIComponent(query)}`, token);
     },
 
     getStudentCounts: async (dept, token) => {
-        const url = dept ? `/admin/students/counts?dept=${encodeURIComponent(dept)}` : '/admin/students/counts';
+        const url = dept ? `/admin/manage/students/counts?dept=${encodeURIComponent(dept)}` : '/admin/manage/students/counts';
         return request(url, token);
     },
 
     addStudent: async (studentData, token) => {
-        return request('/admin/students/single', token, 'POST', studentData);
+        return request('/admin/manage/add-single', token, 'POST', studentData);
     },
 
     bulkAddStudents: async (bulkData, token) => {
-        return request('/admin/students/bundle', token, 'POST', bulkData);
+        return request('/admin/manage/add-bundle', token, 'POST', bulkData);
+    },
+
+
+    updateStudent: async (targetId, updateData, token) => {
+        // updateData should contain newYear, newDept, newGender
+        const body = {
+            targetId: targetId,
+            ...updateData
+        };
+        return request('/admin/manage/student/update', token, 'PUT', body);
+    },
+
+    getAttendance: async (token) => {
+        return request('/get_attendance', token, 'POST', {});
+    },
+
+    getFoodStats: async (token) => {
+        return request('/smart/stats/tomorrow', token);
     },
 
     // Add other endpoints as needed
