@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta content="width=device-width, initial-scale=1.0" name="viewport">
+    <title>GCES Hostel - Attendance</title>
+    <link href="css/style.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+
+<body>
+    <div id="dashboard">
+        <aside class="sidebar">
+            <div class="sidebar-header">GCES Hostel</div>
+            <nav>
+                <a class="nav-link" href="dashboard.html">Dashboard</a>
+                <a class="nav-link" href="students.html">Student Management</a>
+                <a class="nav-link active" href="attendance.html">Attendance</a>
+                <a class="nav-link" href="food.html">Food Stats</a>
+            </nav>
+            <div style="margin-top: auto;">
+                <button class="nav-link btn-logout" id="logout-btn">
+                    <svg class="icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                        xmlns="http://www.w3.org/2000/svg">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1">
+                        </path>
+                    </svg>
+                    Logout
+                </button>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <header class="top-bar">
+                <h2 id="page-title">Attendance</h2>
+                <div class="user-info">
+                    <span id="user-role">Staff</span>
+                </div>
+            </header>
+
+            <div class="content-area" id="content-area">
+                <div class="view-section" id="view-attendance">
+                    <h3>Attendance Records</h3>
+                    <div id="attendance-content">
+                        <div class="loading-spinner"></div>
+                        <p class="loading-text">Loading attendance data...</p>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="js/api.js"></script>
+    <script src="js/app.js"></script>
+</body>
+
+</html>

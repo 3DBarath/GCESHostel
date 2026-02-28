@@ -41,7 +41,7 @@ class AdminService(
         val head = userRepository.getOrThrow(headId, "User")
         val role = head.role ?: "NONE"
 
-        if (role !in listOf("HEAD", "HEAD_DEPT") && !role.startsWith("STAFF")) {
+        if (role !in listOf("HEAD", "HEAD_DEPT") && role != "STAFF_ADMIN" && role != "STAFF_WARDEN") {
             throw PermissionDeniedException("Insufficient permissions to view managed students")
         }
 
@@ -59,9 +59,13 @@ class AdminService(
                 targetDept = head.dept
                 targetYear = head.year
             }
-        } else {
+        } else if (head is com.barath.gceshostelserver.data.entity.StaffEntity) {
             // Staff logic
-            targetGender = null // All genders
+            targetGender = if (role == "STAFF_WARDEN") head.gender else null // Warden only sees own gender
+            targetDept = filterDept
+            targetYear = filterYear
+        } else {
+            targetGender = null
             targetDept = filterDept
             targetYear = filterYear
         }
@@ -73,7 +77,7 @@ class AdminService(
         ).filter { it.id != headId }
 
         val classInfo = when {
-            role == "HEAD" || role.startsWith("STAFF") -> {
+            role == "HEAD" || role == "STAFF_ADMIN" || role == "STAFF_WARDEN" -> {
                 val d = targetDept ?: "All Depts"
                 val y = targetYear?.let { "Year $it" } ?: "All Years"
                 "Global View: $d - $y"
@@ -95,7 +99,7 @@ class AdminService(
         val head = userRepository.getOrThrow(headId, "User")
         val role = head.role ?: "NONE"
 
-        if (role !in listOf("HEAD", "HEAD_DEPT") && !role.startsWith("STAFF")) {
+        if (role !in listOf("HEAD", "HEAD_DEPT") && role != "STAFF_ADMIN") {
             throw PermissionDeniedException("Only HEAD_DEPT or higher can add users")
         }
 
@@ -110,7 +114,7 @@ class AdminService(
             // BUT existing API signature doesn't take dept/year/gender.
             // Staff should use `addSingleStudent` or `addBundle`.
             // For now, if Staff calls this, default to... placeholder? Or fail?
-            if (role.startsWith("STAFF")) throw ValidationException("Staff must use 'Add Single Student' to provide full details")
+            if (role == "STAFF_ADMIN") throw ValidationException("Staff must use 'Add Single Student' to provide full details")
             Triple("Unknown", 1, "MALE") // Unreachable for StudentEntity path
         }
 
@@ -154,7 +158,7 @@ class AdminService(
         val head = userRepository.getOrThrow(headId, "User")
         val role = head.role ?: "NONE"
 
-        if (role != "HEAD" && !role.startsWith("STAFF")) {
+        if (role != "HEAD" && role != "STAFF_ADMIN") {
             throw PermissionDeniedException("Only HEAD can add students with full details")
         }
 
@@ -205,7 +209,7 @@ class AdminService(
 
         val head = userRepository.getOrThrow(headId, "User")
         val role = head.role ?: "NONE"
-        if (role != "HEAD" && !role.startsWith("STAFF")) {
+        if (role != "HEAD" && role != "STAFF_ADMIN") {
             throw PermissionDeniedException("Only HEAD can use bulk add")
         }
 
@@ -262,7 +266,7 @@ class AdminService(
         val head = userRepository.getOrThrow(headId, "User")
         val role = head.role ?: "NONE"
 
-        if (role !in listOf("HEAD", "HEAD_DEPT") && !role.startsWith("STAFF")) {
+        if (role !in listOf("HEAD", "HEAD_DEPT") && role != "STAFF_ADMIN") {
             throw PermissionDeniedException("Only HEAD admin levels can remove users")
         }
 
@@ -284,7 +288,7 @@ class AdminService(
                 }
             }
         }
-        // Staff can remove any student
+        // STAFF_ADMIN can remove any student
 
 
         if (student.admin_level != "NONE") {
@@ -355,7 +359,7 @@ class AdminService(
 
         val targetDept: String?
 
-        if (role == "HEAD" || role.startsWith("STAFF")) {
+        if (role == "HEAD" || role == "STAFF_ADMIN") {
             targetDept = dept
         } else if (role == "HEAD_DEPT") {
             if (head !is StudentEntity) throw PermissionDeniedException("Invalid state") // Should not happen for STAFF
@@ -454,7 +458,7 @@ class AdminService(
         val head = userRepository.getOrThrow(headId, "User")
         val role = head.role ?: "NONE"
 
-        if (role != "HEAD" && !role.startsWith("STAFF")) {
+        if (role != "HEAD" && role != "STAFF_ADMIN") {
             throw PermissionDeniedException("Only HEAD can perform bulk delete operations")
         }
 
@@ -539,7 +543,7 @@ class AdminService(
         val head = userRepository.getOrThrow(headId, "User")
         val role = head.role ?: "NONE"
 
-        if (role !in listOf("HEAD", "HEAD_DEPT") && !role.startsWith("STAFF")) {
+        if (role !in listOf("HEAD", "HEAD_DEPT") && role != "STAFF_ADMIN" && role != "STAFF_WARDEN") {
             throw PermissionDeniedException("Insufficient permissions to search students")
         }
 
@@ -552,6 +556,10 @@ class AdminService(
             targetDept = if (role == "HEAD") null else head.dept
             targetYear = if (role == "HEAD") null else head.year
             targetGender = head.gender
+        } else if (head is com.barath.gceshostelserver.data.entity.StaffEntity) {
+            targetDept = null
+            targetYear = null
+            targetGender = if (role == "STAFF_WARDEN") head.gender else null
         } else {
             targetDept = null
             targetYear = null
@@ -606,7 +614,7 @@ class AdminService(
         val role = head.role ?: "NONE"
         val student = userRepository.getStudentOrThrow(targetId)
 
-        if (role == "HEAD" || role.startsWith("STAFF")) {
+        if (role == "HEAD" || role == "STAFF_ADMIN") {
             // Allowed
         } else if (role == "HEAD_DEPT") {
             if (head is StudentEntity) {
@@ -637,7 +645,7 @@ class AdminService(
         val head = userRepository.getOrThrow(headId, "User")
         val role = head.role ?: "NONE"
 
-        if (role != "HEAD" && !role.startsWith("STAFF")) {
+        if (role != "HEAD" && role != "STAFF_ADMIN") {
             throw PermissionDeniedException("Only HEAD can change user roles")
         }
 
@@ -679,7 +687,7 @@ class AdminService(
         val head = userRepository.getOrThrow(headId, "User")
         val role = head.role ?: "NONE"
 
-        if (role !in listOf("HEAD", "HEAD_DEPT") && !role.startsWith("STAFF")) {
+        if (role !in listOf("HEAD", "HEAD_DEPT") && role != "STAFF_ADMIN" && role != "STAFF_WARDEN") {
             throw PermissionDeniedException("Insufficient permissions")
         }
 
@@ -696,20 +704,12 @@ class AdminService(
                 }
                 targetDept = head.dept
             }
+        } else if (head is com.barath.gceshostelserver.data.entity.StaffEntity) {
+            targetGender = if (role == "STAFF_WARDEN") head.gender ?: "MALE" else "MALE" 
+            targetDept = dept
         } else {
-            // Staff logic - Assume can view all or specific dept?
-            // User requested "view food count statistics" -> "statistics" tool said countPermission.canView = true.
-            // Assuming Staff can view all defaults.
-            targetGender = "MALE" // TODO: Staff might need to select gender? 
-            // Existing logic relies on head.gender.
-            // If staff is viewing counts, do we show ALL?
-            // The Repository methods take "gender".
-            // If I pass "MALE", I miss "FEMALE".
-            // If I need aggregation, I need new repository methods.
-            // For now, default to MALE if we must pick one, OR
-            // Staff usually manages ONE mess. If separate mess for Men/Women.
-            // I'll default to "MALE" for now but this is a limitation.
-            // targetGender already set to MALE above 
+            // Unreachable
+            targetGender = "MALE" 
             targetDept = dept
         }
 
@@ -742,7 +742,7 @@ class AdminService(
         val head = userRepository.getOrThrow(headId, "User")
 
         val role = head.role ?: "NONE"
-        if (role != "HEAD" && !role.startsWith("STAFF")) {
+        if (role != "HEAD" && role != "STAFF_ADMIN") {
             throw PermissionDeniedException("Only HEAD can delete final year students")
         }
 
@@ -793,7 +793,7 @@ class AdminService(
         val head = userRepository.getOrThrow(headId, "User")
         val role = head.role ?: "NONE"
 
-        if (role != "HEAD" && !role.startsWith("STAFF")) {
+        if (role != "HEAD" && role != "STAFF_ADMIN") {
             throw PermissionDeniedException("Only HEAD can perform cascade promotion")
         }
 
@@ -858,7 +858,7 @@ class AdminService(
         val currentHead = userRepository.getStudentOrThrow(currentHeadId)
         val role = currentHead.role ?: "NONE"
 
-        if (role != "HEAD" && !role.startsWith("STAFF")) {
+        if (role != "HEAD" && role != "STAFF_ADMIN") {
             throw PermissionDeniedException("Only HEAD can transfer admin access")
         }
 

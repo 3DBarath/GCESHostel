@@ -12,38 +12,93 @@ document.addEventListener('DOMContentLoaded', () => {
     const loginForm = document.getElementById('login-form');
     const loginError = document.getElementById('login-error');
     const logoutBtn = document.getElementById('logout-btn');
-    const navLinks = document.querySelectorAll('.nav-link');
-    const views = document.querySelectorAll('.view-section');
-    const pageTitle = document.getElementById('page-title');
 
     // Init
     init();
 
     function init() {
-        if (state.token) {
-            showDashboard();
+        const path = window.location.pathname;
+        const isLoginPage = path.endsWith('index.html') || path.endsWith('/');
+
+        if (state.token && state.token !== 'null' && state.token !== 'undefined') {
+            if (isLoginPage) {
+                window.location.replace('dashboard.html');
+                return;
+            }
+            setupStaticListeners();
+            routeByPath(path);
         } else {
-            showLogin();
+            if (!isLoginPage) {
+                window.location.replace('index.html');
+                return;
+            }
+            setupLoginListeners();
         }
-        setupEventListeners();
     }
 
-    function setupEventListeners() {
-        loginForm.addEventListener('submit', handleLogin);
-        logoutBtn.addEventListener('click', handleLogout);
+    function setupLoginListeners() {
+        if (loginForm) loginForm.addEventListener('submit', handleLogin);
 
-        navLinks.forEach(link => {
-            link.addEventListener('click', (e) => {
+        const forgotLink = document.getElementById('forgot-password-link');
+        const forgotModal = document.getElementById('forgot-password-modal');
+        const closeForgotBtn = document.getElementById('close-forgot-modal');
+        const forgotForm = document.getElementById('forgot-password-form');
+        const forgotMessage = document.getElementById('forgot-message');
+
+        if (forgotLink) {
+            forgotLink.addEventListener('click', (e) => {
                 e.preventDefault();
-                const viewName = link.getAttribute('data-view');
-                if (viewName) switchView(viewName);
+                forgotModal.classList.remove('hidden');
+                forgotMessage.style.display = 'none';
+                forgotForm.reset();
             });
-        });
+        }
+        if (closeForgotBtn) closeForgotBtn.addEventListener('click', () => forgotModal.classList.add('hidden'));
+        window.addEventListener('click', (e) => { if (e.target === forgotModal) forgotModal.classList.add('hidden'); });
 
-        // Search listener
-        const searchInput = document.getElementById('student-search');
-        if (searchInput) {
-            searchInput.addEventListener('input', debounce(handleSearch, 300));
+        if (forgotForm) {
+            forgotForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const email = document.getElementById('forgot-email').value;
+                forgotMessage.style.display = 'none';
+                forgotMessage.className = '';
+
+                try {
+                    const response = await API.forgotPassword(email);
+                    forgotMessage.textContent = response.message || 'Reset link sent to your email.';
+                    forgotMessage.style.color = 'green';
+                    forgotMessage.style.display = 'block';
+                } catch (err) {
+                    forgotMessage.textContent = err.message || 'Failed to send reset link.';
+                    forgotMessage.style.color = 'var(--error)';
+                    forgotMessage.style.display = 'block';
+                }
+            });
+        }
+    }
+
+    function setupStaticListeners() {
+        if (logoutBtn) logoutBtn.addEventListener('click', handleLogout);
+
+        window.addEventListener('click', (event) => {
+            if (event.target.classList.contains('modal')) {
+                event.target.classList.add('hidden');
+            }
+        });
+    }
+
+    function routeByPath(path) {
+        if (path.includes('dashboard')) {
+            loadDashboardData();
+        } else if (path.includes('students')) {
+            const searchInput = document.getElementById('student-search');
+            if (searchInput) searchInput.addEventListener('input', debounce(handleSearch, 300));
+            bindStudentModals();
+            loadStudents();
+        } else if (path.includes('attendance')) {
+            loadAttendance();
+        } else if (path.includes('food')) {
+            loadFoodStats();
         }
     }
 
@@ -55,9 +110,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
         try {
             const data = await API.login(username, password);
+            if (!data.success) throw new Error(data.message || 'Invalid credentials');
+            if (!data.token) throw new Error('No token received');
+
             state.token = data.token;
             localStorage.setItem('staff_token', data.token);
-            showDashboard();
+            window.location.replace('dashboard.html');
         } catch (err) {
             loginError.textContent = err.message || 'Invalid credentials';
             loginError.style.display = 'block';
@@ -67,91 +125,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function handleLogout() {
         state.token = null;
         localStorage.removeItem('staff_token');
-        showLogin();
-    }
-
-    // Forgot Password Logic
-    const forgotLink = document.getElementById('forgot-password-link');
-    const forgotModal = document.getElementById('forgot-password-modal');
-    const closeForgotBtn = document.getElementById('close-forgot-modal');
-    const forgotForm = document.getElementById('forgot-password-form');
-    const forgotMessage = document.getElementById('forgot-message');
-
-    if (forgotLink) {
-        forgotLink.addEventListener('click', (e) => {
-            e.preventDefault();
-            forgotModal.classList.remove('hidden');
-            forgotMessage.style.display = 'none';
-            forgotForm.reset();
-        });
-    }
-
-    if (closeForgotBtn) {
-        closeForgotBtn.addEventListener('click', () => {
-            forgotModal.classList.add('hidden');
-        });
-    }
-
-    window.addEventListener('click', (e) => {
-        if (e.target === forgotModal) {
-            forgotModal.classList.add('hidden');
-        }
-    });
-
-    if (forgotForm) {
-        forgotForm.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const email = document.getElementById('forgot-email').value;
-            forgotMessage.style.display = 'none';
-            forgotMessage.className = '';
-
-            try {
-                const response = await API.forgotPassword(email);
-                forgotMessage.textContent = response.message || 'Reset link sent to your email.';
-                forgotMessage.style.color = 'green';
-                forgotMessage.style.display = 'block';
-            } catch (err) {
-                forgotMessage.textContent = err.message || 'Failed to send reset link.';
-                forgotMessage.style.color = 'var(--error)';
-                forgotMessage.style.display = 'block';
-            }
-        });
-    }
-
-    function showLogin() {
-        loginScreen.style.display = 'flex';
-        dashboard.classList.add('hidden');
-    }
-
-    async function showDashboard() {
-        loginScreen.style.display = 'none';
-        dashboard.classList.remove('hidden');
-        loadDashboardData();
-    }
-
-    function switchView(viewName) {
-        // Update Nav
-        navLinks.forEach(link => {
-            if (link.getAttribute('data-view') === viewName) {
-                link.classList.add('active');
-            } else {
-                link.classList.remove('active');
-            }
-        });
-
-        // Update View
-        views.forEach(view => {
-            if (view.id === `view-${viewName}`) {
-                view.classList.remove('hidden');
-            } else {
-                view.classList.add('hidden');
-            }
-        });
-
-        state.currentView = viewName;
-        pageTitle.textContent = viewName.charAt(0).toUpperCase() + viewName.slice(1);
-
-        loadViewData(viewName);
+        window.location.replace('index.html');
     }
 
     async function loadDashboardData() {
@@ -192,14 +166,13 @@ document.addEventListener('DOMContentLoaded', () => {
             const response = await API.getAttendance(state.token);
             console.log('Attendance Data:', response);
 
-            const container = document.getElementById('view-attendance');
-            if (!response.success || !response.attendanceData) {
-                container.innerHTML = '<h3>Attendance Records</h3><p>No data available</p>';
+            const container = document.getElementById('attendance-content');
+            if (!response.success || !response.attendanceData || response.attendanceData.length === 0) {
+                container.innerHTML = '<div class="empty-state">No attendance data available</div>';
                 return;
             }
 
             let html = `
-                <h3>Attendance Records</h3>
                 <div class="table-container">
                     <table>
                         <thead>
@@ -233,7 +206,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         } catch (e) {
             console.error('Failed to load attendance', e);
-            document.getElementById('view-attendance').innerHTML = '<h3>Attendance Records</h3><p class="error">Failed to load data</p>';
+            document.getElementById('attendance-content').innerHTML = '<div class="empty-state">Failed to load attendance data</div>';
         }
     }
 
@@ -243,7 +216,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const stats = await API.getFoodStats(state.token);
             console.log('Food Stats:', stats);
 
-            const container = document.getElementById('view-food');
+            const container = document.getElementById('food-content');
             // Stats structure from DailyMessStatsDto is quite large, let's show summary
             // total_bf, total_ln, total_dn
 
@@ -293,12 +266,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
         } catch (e) {
             console.error('Failed to load food stats', e);
-            document.getElementById('view-food').innerHTML = '<h3>Food Statistics</h3><p class="error">Failed to load data</p>';
+            document.getElementById('food-content').innerHTML = '<div class="empty-state">Failed to load food statistics</div>';
         }
     }
 
     async function loadStudents() {
+        const loadingEl = document.getElementById('students-loading');
+        const tableContainer = document.querySelector('#view-students .table-container');
+
         try {
+            loadingEl.classList.remove('hidden');
+            tableContainer.classList.add('hidden');
+
             console.log('Fetching students...');
             const response = await API.getStudents(state.token);
             console.log('Students API Response:', response);
@@ -320,26 +299,44 @@ document.addEventListener('DOMContentLoaded', () => {
             renderStudentsTable(students);
         } catch (e) {
             console.error('Failed to load students', e);
+            renderStudentsTable([]);
+        } finally {
+            loadingEl.classList.add('hidden');
+            tableContainer.classList.remove('hidden');
         }
     }
 
     async function handleSearch(e) {
         const query = e.target.value;
+        const loadingEl = document.getElementById('students-loading');
+        const tableContainer = document.querySelector('#view-students .table-container');
         if (!query) {
             loadStudents();
             return;
         }
+
         try {
+            loadingEl.classList.remove('hidden');
+            tableContainer.classList.add('hidden');
             const response = await API.searchStudents(query, state.token);
             renderStudentsTable(response.students || []);
         } catch (e) {
             console.error('Search failed', e);
+            renderStudentsTable([]);
+        } finally {
+            loadingEl.classList.add('hidden');
+            tableContainer.classList.remove('hidden');
         }
     }
 
     function renderStudentsTable(students) {
         const tbody = document.querySelector('#students-table tbody');
         tbody.innerHTML = '';
+
+        if (!students || students.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="6" class="empty-state">No students found</td></tr>`;
+            return;
+        }
 
         students.forEach(student => {
             const tr = document.createElement('tr');
@@ -348,7 +345,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 <td>${student.name}</td>
                 <td>${student.dept || '-'}</td>
                 <td>${student.year || '-'}</td>
-                <td><span class="badge ${student.isEnabled ? 'badge-success' : 'badge-danger'}">${student.isEnabled ? 'Active' : 'Disabled'}</span></td>
+                <td><span class="badge ${student.enabled ? 'badge-success' : 'badge-danger'}">${student.enabled ? 'Active' : 'Disabled'}</span></td>
                 <td>
                     <button class="btn-primary" style="padding: 0.25rem 0.5rem; font-size: 0.8rem;" onclick="handleEdit('${student.id}')">Edit</button>
                 </td>
@@ -369,82 +366,115 @@ document.addEventListener('DOMContentLoaded', () => {
         };
     }
 
-    // Modal Logic
-    const editModal = document.getElementById('edit-student-modal');
-    const editForm = document.getElementById('edit-student-form');
-    const closeModalBtn = document.querySelector('.close-modal');
-    const cancelModalBtn = document.querySelector('.close-modal-btn');
+    function bindStudentModals() {
+        // Edit Modal
+        const editModal = document.getElementById('edit-student-modal');
+        const editForm = document.getElementById('edit-student-form');
+        document.getElementById('close-edit-modal').onclick = () => editModal.classList.add('hidden');
+        document.getElementById('cancel-edit-btn').onclick = () => editModal.classList.add('hidden');
 
-    // Make handleEdit global so onclick works
-    window.handleEdit = (studentId) => {
-        // Find student data from the table or fetch it
-        // For simplicity, we can fetch details or use data from the row if available.
-        // Let's assume we need to fetch details to get the latest.
-        openEditModal(studentId);
-    };
-
-    async function openEditModal(studentId) {
-        try {
+        window.handleEdit = (studentId) => {
             const student = state.studentsList.find(s => s.id === studentId);
-            if (!student) {
-                alert('Student details not found');
-                return;
-            }
-
+            if (!student) return;
             document.getElementById('edit-student-id').value = student.id;
             document.getElementById('edit-name').value = student.name;
             document.getElementById('edit-dept').value = student.dept || 'CSE';
             document.getElementById('edit-year').value = student.year || '1';
             document.getElementById('edit-gender').value = student.gender || 'MALE';
-
             editModal.classList.remove('hidden');
-        } catch (e) {
-            console.error(e);
+        };
+
+        if (editForm) {
+            editForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const id = document.getElementById('edit-student-id').value;
+                const dept = document.getElementById('edit-dept').value;
+                const year = document.getElementById('edit-year').value;
+                const gender = document.getElementById('edit-gender').value;
+
+                try {
+                    await API.updateStudent(id, { newDept: dept, newYear: parseInt(year), newGender: gender }, state.token);
+                    alert('Student updated successfully');
+                    editModal.classList.add('hidden');
+                    loadStudents();
+                } catch (err) {
+                    alert('Failed to update student: ' + err.message);
+                }
+            });
         }
-    }
 
-    // Close Modal
-    function closeEditModal() {
-        editModal.classList.add('hidden');
-    }
+        // Add Modal
+        const addModal = document.getElementById('add-student-modal');
+        const addForm = document.getElementById('add-student-form');
+        const addError = document.getElementById('add-student-error');
 
-    if (closeModalBtn) closeModalBtn.onclick = closeEditModal;
-    if (cancelModalBtn) cancelModalBtn.onclick = closeEditModal;
+        document.getElementById('open-add-modal-btn').onclick = () => { addForm.reset(); addError.style.display = 'none'; addModal.classList.remove('hidden'); };
+        document.getElementById('close-add-modal').onclick = () => addModal.classList.add('hidden');
+        document.getElementById('cancel-add-btn').onclick = () => addModal.classList.add('hidden');
 
-    // Click outside to close
-    window.onclick = (event) => {
-        if (event.target == editModal) {
-            closeEditModal();
+        if (addForm) {
+            addForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const submitBtn = document.getElementById('submit-add-btn');
+                submitBtn.textContent = 'Adding...'; submitBtn.disabled = true; addError.style.display = 'none';
+                try {
+                    const payload = {
+                        id: document.getElementById('add-regno').value.trim(),
+                        name: document.getElementById('add-name').value.trim(),
+                        dept: document.getElementById('add-dept').value,
+                        year: parseInt(document.getElementById('add-year').value),
+                        gender: document.getElementById('add-gender').value
+                    };
+                    const response = await API.addStudent(payload, state.token);
+                    if (response.success === false) throw new Error(response.message || 'Failed');
+                    addModal.classList.add('hidden');
+                    loadStudents();
+                } catch (err) {
+                    addError.textContent = err.message || 'Error occurred';
+                    addError.style.display = 'block';
+                } finally {
+                    submitBtn.textContent = 'Add Student'; submitBtn.disabled = false;
+                }
+            });
         }
-    };
 
-    // Handle Form Submit
-    if (editForm) {
-        editForm.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const id = document.getElementById('edit-student-id').value;
-            const dept = document.getElementById('edit-dept').value;
-            const year = document.getElementById('edit-year').value;
-            const gender = document.getElementById('edit-gender').value;
+        // Bulk Add Modal
+        const bulkAddModal = document.getElementById('bulk-add-student-modal');
+        const bulkAddForm = document.getElementById('bulk-add-student-form');
+        const bulkAddError = document.getElementById('bulk-add-student-error');
 
-            try {
-                const response = await API.updateStudent(id, {
-                    newDept: dept,
-                    newYear: parseInt(year),
-                    newGender: gender
-                }, state.token);
+        document.getElementById('open-bulk-add-modal-btn').onclick = () => { bulkAddForm.reset(); bulkAddError.style.display = 'none'; bulkAddModal.classList.remove('hidden'); };
+        document.getElementById('close-bulk-add-modal').onclick = () => bulkAddModal.classList.add('hidden');
+        document.getElementById('cancel-bulk-add-btn').onclick = () => bulkAddModal.classList.add('hidden');
 
-                alert('Student updated successfully');
-                closeEditModal();
-                loadStudents(); // Refresh list
-            } catch (err) {
-                alert('Failed to update student: ' + err.message);
-            }
-        });
+        if (bulkAddForm) {
+            bulkAddForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const submitBtn = document.getElementById('submit-bulk-add-btn');
+                const rawJson = document.getElementById('bulk-add-json').value.trim();
+                bulkAddError.style.display = 'none';
+                if (!rawJson) { bulkAddError.textContent = 'Empty JSON'; bulkAddError.style.display = 'block'; return; }
+
+                let parsedData;
+                try { parsedData = JSON.parse(rawJson); } catch (e) { bulkAddError.textContent = 'Invalid JSON: ' + e.message; bulkAddError.style.display = 'block'; return; }
+                if (!Array.isArray(parsedData)) { bulkAddError.textContent = 'Must be an array of objects'; bulkAddError.style.display = 'block'; return; }
+
+                submitBtn.textContent = 'Uploading...'; submitBtn.disabled = true;
+                try {
+                    const res = await API.bulkAddStudents({ students: parsedData }, state.token);
+                    if (res.success === false) throw new Error(res.message);
+                    bulkAddModal.classList.add('hidden');
+                    loadStudents();
+                    alert(`Successfully added ${parsedData.length} students`);
+                } catch (err) {
+                    bulkAddError.textContent = err.message || 'Upload failed';
+                    bulkAddError.style.display = 'block';
+                } finally {
+                    submitBtn.textContent = 'Upload Students'; submitBtn.disabled = false;
+                }
+            });
+        }
     }
 
 });
-
-// To store students for edit access
-// We need to modify `loadStudents` to save to `state.studentsMap` or similar.
 

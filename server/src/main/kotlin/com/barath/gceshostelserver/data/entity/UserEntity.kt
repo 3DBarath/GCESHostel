@@ -126,6 +126,8 @@ open class StaffEntity(
     name: String,
     password: String,
     role: String,
+    @Column(name = "gender")
+    var gender: String? = null,
     @Column(name = "department")
     var department: String? = null,
     @Column(name = "phone_number")

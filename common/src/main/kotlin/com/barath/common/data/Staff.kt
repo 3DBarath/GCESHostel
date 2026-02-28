@@ -10,6 +10,7 @@ data class Staff(
     override val id: String, 
     override val name: String,
     val role: StaffRole = StaffRole.STAFF_WARDEN,
+    val gender: Gender? = null,
     val department: String? = null,
     val phoneNumber: String? = null
 ) : User() {
@@ -41,6 +42,16 @@ data class Staff(
                 reviewCap = ReviewCap(canPost = true, canView = true),
                 attendanceCap = AttendanceCap(viewLevel = AttendanceLevel.FULL),
                 userCapabilities = UserCapabilities(canView = true, canEdit = true),
+                countPermission = CountCapabilities(canView = true, canEnter = false),
+                menuPermission = MenuCap(canView = true, canEdit = false),
+                tokenCap = TokenCap(canView = true, canPost = false)
+            )
+            StaffRole.STAFF_NORMAL -> UserPermission(
+                announcementCapabilities = AnnouncementCapabilities(canSend = true, sendAccessControl = AnnouncementLevel.FULL),
+                complaintCapabilities = ComplaintCapabilities(receiveLevel = listOf(ComplaintType.ALL)),
+                reviewCap = ReviewCap(canPost = true, canView = true),
+                attendanceCap = AttendanceCap(viewLevel = AttendanceLevel.NONE),
+                userCapabilities = UserCapabilities(canView = false, canEdit = false),
                 countPermission = CountCapabilities(canView = true, canEnter = false),
                 menuPermission = MenuCap(canView = true, canEdit = false),
                 tokenCap = TokenCap(canView = true, canPost = false)

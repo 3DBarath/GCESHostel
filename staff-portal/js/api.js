@@ -98,7 +98,10 @@ async function request(endpoint, token, method = 'GET', body = null) {
     if (response.status === 401) {
         // Handle unauthorized (logout)
         localStorage.removeItem('staff_token');
-        window.location.reload();
+        if (!window.isReloading) {
+            window.isReloading = true;
+            window.location.reload();
+        }
         throw new Error('Session expired');
     }
     if (!response.ok) {

@@ -41,6 +41,9 @@ class UserDisableService(
             if (!isStaff && !isStudentAdmin) {
                 throw PermissionDeniedException("Insufficient permissions to enable/disable users")
             }
+            if (role == "STAFF_WARDEN" || role == "STAFF_NORMAL") {
+                throw PermissionDeniedException("Wardens and Normal staff cannot enable/disable users")
+            }
 
             if (admin is com.barath.gceshostelserver.data.entity.StudentEntity) {
                 if (role == "HEAD" && targetUser.gender != admin.gender) {
@@ -185,8 +188,8 @@ class UserDisableService(
             val admin = userRepository.getOrThrow(adminId, "User")
             val role = admin.role ?: "NONE"
 
-            if (role != "HEAD" && !role.startsWith("STAFF")) {
-                throw PermissionDeniedException("Only HEAD or Staff can perform bulk disable operations")
+            if (role != "HEAD" && role != "STAFF_ADMIN") {
+                throw PermissionDeniedException("Only HEAD or Admin Staff can perform bulk disable operations")
             }
 
             val targetGender =
