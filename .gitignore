@@ -47,9 +47,14 @@ google-services.json
 *.hprof
 
 /server/build
-/server/src/main/resources/application.properties
+/server/.env
+.env
 /server/src/main/resources/service-account.json
-/server/src/main/resources/
+/server/src/main/resources/db/
+/server/src/main/resources/static/
+/server/src/main/resources/templates/
+/server/src/main/resources/application.properties.bk
+/server/src/main/resources/keystore.p12
 /.kotlin/sessions/kotlin-compiler-4693039437459912974.salive
 /app/release/
 .kotlin/sessions/kotlin-compiler-12060451993444575287.salive
