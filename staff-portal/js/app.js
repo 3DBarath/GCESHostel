@@ -479,52 +479,50 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             });
         }
-        function bindStudentModals() {
-            // ... (existing student modal code remains, ending at that block)
+    }
+
+    async function loadStaffs() {
+        const loadingEl = document.getElementById('staffs-loading');
+        const tableContainer = document.querySelector('#view-staffs .table-container');
+
+        if (!loadingEl || !tableContainer) return;
+
+        try {
+            loadingEl.classList.remove('hidden');
+            tableContainer.classList.add('hidden');
+
+            const response = await API.getStaffs(state.token);
+
+            let staffs = [];
+            if (response.data && response.data.staffs) staffs = response.data.staffs;
+            else if (response.staffs) staffs = response.staffs;
+            else if (Array.isArray(response)) staffs = response;
+            else if (response.data && Array.isArray(response.data)) staffs = response.data;
+
+            state.staffsList = staffs;
+            renderStaffsTable(staffs);
+        } catch (e) {
+            console.error('Failed to load staffs', e);
+            renderStaffsTable([]);
+        } finally {
+            loadingEl.classList.add('hidden');
+            tableContainer.classList.remove('hidden');
+        }
+    }
+
+    function renderStaffsTable(staffs) {
+        const tbody = document.querySelector('#staffs-table tbody');
+        if (!tbody) return;
+        tbody.innerHTML = '';
+
+        if (!staffs || staffs.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="7" class="empty-state">No staffs found</td></tr>`;
+            return;
         }
 
-        async function loadStaffs() {
-            const loadingEl = document.getElementById('staffs-loading');
-            const tableContainer = document.querySelector('#view-staffs .table-container');
-
-            if (!loadingEl || !tableContainer) return;
-
-            try {
-                loadingEl.classList.remove('hidden');
-                tableContainer.classList.add('hidden');
-
-                const response = await API.getStaffs(state.token);
-
-                let staffs = [];
-                if (response.data && response.data.staffs) staffs = response.data.staffs;
-                else if (response.staffs) staffs = response.staffs;
-                else if (Array.isArray(response)) staffs = response;
-                else if (response.data && Array.isArray(response.data)) staffs = response.data;
-
-                state.staffsList = staffs;
-                renderStaffsTable(staffs);
-            } catch (e) {
-                console.error('Failed to load staffs', e);
-                renderStaffsTable([]);
-            } finally {
-                loadingEl.classList.add('hidden');
-                tableContainer.classList.remove('hidden');
-            }
-        }
-
-        function renderStaffsTable(staffs) {
-            const tbody = document.querySelector('#staffs-table tbody');
-            if (!tbody) return;
-            tbody.innerHTML = '';
-
-            if (!staffs || staffs.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="7" class="empty-state">No staffs found</td></tr>`;
-                return;
-            }
-
-            staffs.forEach(staff => {
-                const tr = document.createElement('tr');
-                tr.innerHTML = `
+        staffs.forEach(staff => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
                 <td>${staff.id}</td>
                 <td>${staff.name}</td>
                 <td><span class="badge ${staff.role === 'STAFF_ADMIN' ? 'badge-warning' : 'badge-success'}">${staff.role}</span></td>
@@ -536,90 +534,90 @@ document.addEventListener('DOMContentLoaded', () => {
                     <!-- <button class="btn-secondary" style="padding: 0.25rem 0.5rem; font-size: 0.8rem; border-color: var(--error); color: var(--error);" onclick="handleDeleteStaff('${staff.id}')">Delete</button> -->
                 </td>
             `;
-                tbody.appendChild(tr);
+            tbody.appendChild(tr);
+        });
+    }
+
+    function bindStaffModals() {
+        // Edit Staff Modal
+        const editModal = document.getElementById('edit-staff-modal');
+        const editForm = document.getElementById('edit-staff-form');
+
+        if (document.getElementById('close-edit-staff-modal')) document.getElementById('close-edit-staff-modal').onclick = () => editModal.classList.add('hidden');
+        if (document.getElementById('cancel-edit-staff-btn')) document.getElementById('cancel-edit-staff-btn').onclick = () => editModal.classList.add('hidden');
+
+        window.handleEditStaff = (staffId) => {
+            const staff = state.staffsList.find(s => s.id === staffId);
+            if (!staff) return;
+            document.getElementById('edit-staff-id').value = staff.id;
+            document.getElementById('edit-staff-name').value = staff.name;
+            document.getElementById('edit-staff-role').value = staff.role;
+            document.getElementById('edit-staff-gender').value = staff.gender || '';
+            document.getElementById('edit-staff-dept').value = staff.department || '';
+            document.getElementById('edit-staff-phone').value = staff.phoneNumber || '';
+            editModal.classList.remove('hidden');
+        };
+
+        if (editForm) {
+            editForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const id = document.getElementById('edit-staff-id').value;
+                const role = document.getElementById('edit-staff-role').value;
+                const gender = document.getElementById('edit-staff-gender').value;
+                const dept = document.getElementById('edit-staff-dept').value;
+                const phone = document.getElementById('edit-staff-phone').value;
+
+                try {
+                    await API.updateStaff({ targetId: id, role, gender: gender || null, department: dept || null, phoneNumber: phone || null }, state.token);
+                    alert('Staff updated successfully');
+                    editModal.classList.add('hidden');
+                    loadStaffs();
+                } catch (err) {
+                    alert('Failed to update staff: ' + err.message);
+                }
             });
         }
 
-        function bindStaffModals() {
-            // Edit Staff Modal
-            const editModal = document.getElementById('edit-staff-modal');
-            const editForm = document.getElementById('edit-staff-form');
+        // Add Staff Modal
+        const addModal = document.getElementById('add-staff-modal');
+        const addForm = document.getElementById('add-staff-form');
+        const addError = document.getElementById('add-staff-error');
 
-            if (document.getElementById('close-edit-staff-modal')) document.getElementById('close-edit-staff-modal').onclick = () => editModal.classList.add('hidden');
-            if (document.getElementById('cancel-edit-staff-btn')) document.getElementById('cancel-edit-staff-btn').onclick = () => editModal.classList.add('hidden');
+        if (document.getElementById('open-add-staff-modal-btn')) document.getElementById('open-add-staff-modal-btn').onclick = () => { addForm.reset(); addError.style.display = 'none'; addModal.classList.remove('hidden'); };
+        if (document.getElementById('close-add-staff-modal')) document.getElementById('close-add-staff-modal').onclick = () => addModal.classList.add('hidden');
+        if (document.getElementById('cancel-add-staff-btn')) document.getElementById('cancel-add-staff-btn').onclick = () => addModal.classList.add('hidden');
 
-            window.handleEditStaff = (staffId) => {
-                const staff = state.staffsList.find(s => s.id === staffId);
-                if (!staff) return;
-                document.getElementById('edit-staff-id').value = staff.id;
-                document.getElementById('edit-staff-name').value = staff.name;
-                document.getElementById('edit-staff-role').value = staff.role;
-                document.getElementById('edit-staff-gender').value = staff.gender || '';
-                document.getElementById('edit-staff-dept').value = staff.department || '';
-                document.getElementById('edit-staff-phone').value = staff.phoneNumber || '';
-                editModal.classList.remove('hidden');
-            };
+        if (addForm) {
+            addForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const submitBtn = document.getElementById('submit-add-staff-btn');
+                submitBtn.textContent = 'Adding...'; submitBtn.disabled = true; addError.style.display = 'none';
+                try {
+                    const genderVal = document.getElementById('add-staff-gender').value;
+                    const deptVal = document.getElementById('add-staff-dept').value;
+                    const phoneVal = document.getElementById('add-staff-phone').value;
 
-            if (editForm) {
-                editForm.addEventListener('submit', async (e) => {
-                    e.preventDefault();
-                    const id = document.getElementById('edit-staff-id').value;
-                    const role = document.getElementById('edit-staff-role').value;
-                    const gender = document.getElementById('edit-staff-gender').value;
-                    const dept = document.getElementById('edit-staff-dept').value;
-                    const phone = document.getElementById('edit-staff-phone').value;
-
-                    try {
-                        await API.updateStaff({ targetId: id, role, gender: gender || null, department: dept || null, phoneNumber: phone || null }, state.token);
-                        alert('Staff updated successfully');
-                        editModal.classList.add('hidden');
-                        loadStaffs();
-                    } catch (err) {
-                        alert('Failed to update staff: ' + err.message);
-                    }
-                });
-            }
-
-            // Add Staff Modal
-            const addModal = document.getElementById('add-staff-modal');
-            const addForm = document.getElementById('add-staff-form');
-            const addError = document.getElementById('add-staff-error');
-
-            if (document.getElementById('open-add-staff-modal-btn')) document.getElementById('open-add-staff-modal-btn').onclick = () => { addForm.reset(); addError.style.display = 'none'; addModal.classList.remove('hidden'); };
-            if (document.getElementById('close-add-staff-modal')) document.getElementById('close-add-staff-modal').onclick = () => addModal.classList.add('hidden');
-            if (document.getElementById('cancel-add-staff-btn')) document.getElementById('cancel-add-staff-btn').onclick = () => addModal.classList.add('hidden');
-
-            if (addForm) {
-                addForm.addEventListener('submit', async (e) => {
-                    e.preventDefault();
-                    const submitBtn = document.getElementById('submit-add-staff-btn');
-                    submitBtn.textContent = 'Adding...'; submitBtn.disabled = true; addError.style.display = 'none';
-                    try {
-                        const genderVal = document.getElementById('add-staff-gender').value;
-                        const deptVal = document.getElementById('add-staff-dept').value;
-                        const phoneVal = document.getElementById('add-staff-phone').value;
-
-                        const payload = {
-                            id: document.getElementById('add-staff-id').value.trim(),
-                            name: document.getElementById('add-staff-name').value.trim(),
-                            role: document.getElementById('add-staff-role').value,
-                            gender: genderVal || null,
-                            department: deptVal || null,
-                            phoneNumber: phoneVal || null
-                        };
-                        const response = await API.addStaff(payload, state.token);
-                        if (response.success === false) throw new Error(response.message || 'Failed');
-                        addModal.classList.add('hidden');
-                        loadStaffs();
-                    } catch (err) {
-                        addError.textContent = err.message || 'Error occurred';
-                        addError.style.display = 'block';
-                    } finally {
-                        submitBtn.textContent = 'Add Staff'; submitBtn.disabled = false;
-                    }
-                });
-            }
+                    const payload = {
+                        id: document.getElementById('add-staff-id').value.trim(),
+                        name: document.getElementById('add-staff-name').value.trim(),
+                        role: document.getElementById('add-staff-role').value,
+                        gender: genderVal || null,
+                        department: deptVal || null,
+                        phoneNumber: phoneVal || null
+                    };
+                    const response = await API.addStaff(payload, state.token);
+                    if (response.success === false) throw new Error(response.message || 'Failed');
+                    addModal.classList.add('hidden');
+                    loadStaffs();
+                } catch (err) {
+                    addError.textContent = err.message || 'Error occurred';
+                    addError.style.display = 'block';
+                } finally {
+                    submitBtn.textContent = 'Add Staff'; submitBtn.disabled = false;
+                }
+            });
         }
+    }
 
-    });
+});
 
