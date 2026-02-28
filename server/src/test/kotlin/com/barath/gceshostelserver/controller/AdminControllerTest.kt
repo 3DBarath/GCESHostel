@@ -9,6 +9,8 @@ import com.barath.gceshostelserver.security.SecurityService
 import com.barath.gceshostelserver.service.AdminService
 import com.barath.gceshostelserver.service.UserDisableService
 import com.fasterxml.jackson.databind.ObjectMapper
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -130,7 +132,7 @@ class AdminControllerTest {
             post("/api/admin/manage/add-single")
                 .header("Authorization", authHeader)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(request))
+                .content(Json.encodeToString(request))
         )
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.success").value(true))
@@ -160,7 +162,7 @@ class AdminControllerTest {
                 post("/api/admin/manage/add-single")
                     .header("Authorization", authHeader)
                     .contentType(MediaType.APPLICATION_JSON)
-                    .content(objectMapper.writeValueAsString(request))
+                    .content(Json.encodeToString(request))
             )
         } catch (e: Exception) {
             assertTrue(e.cause is IllegalArgumentException)

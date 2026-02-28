@@ -17,11 +17,13 @@ java {
     }
 }
 
-// Force kotlinx-serialization version to prevent Spring Boot from overriding
 configurations.all {
     resolutionStrategy {
-        force("org.jetbrains.kotlinx:kotlinx-serialization-core:1.9.0")
-        force("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
+        eachDependency {
+            if (requested.group == "org.jetbrains.kotlinx" && requested.name.startsWith("kotlinx-serialization")) {
+                useVersion("1.7.3")
+            }
+        }
     }
 }
 
@@ -30,7 +32,7 @@ dependencies {
     
     // Force kotlinx-serialization version to match Kotlin 2.2.0 compiler plugin
     // This prevents Spring Boot's dependency management from overriding with an incompatible version
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
     
     implementation(libs.spring.boot.starter.data.jpa)
     implementation(libs.spring.boot.starter.web)

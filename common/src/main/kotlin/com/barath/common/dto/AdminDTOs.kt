@@ -12,6 +12,7 @@ data class AddSkeletonUserRequest(
 
 @Serializable
 data class AddSingleStudentRequest(
+    @SerialName("id")
     val regno: String,
     val name: String,
     val dept: String,
