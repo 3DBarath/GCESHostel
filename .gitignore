@@ -61,3 +61,4 @@ google-services.json
 /debug_api.py
 gradle.properties
 gradle.properties
+/server/.env
