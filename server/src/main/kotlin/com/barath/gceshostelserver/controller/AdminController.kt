@@ -312,5 +312,44 @@ class AdminController(
         )
         return ResponseEntity.ok(ApiResponse(success = true, data = response))
     }
+
+    @GetMapping("/staffs")
+    fun getStaffs(
+        @RequestHeader("Authorization") authHeader: String
+    ): ResponseEntity<ApiResponse<com.barath.common.dto.ManagedStaffsResponse>> {
+        val requesterId = getUserIdFromHeader(authHeader)
+        val response = adminService.getStaffs(requesterId)
+        return ResponseEntity.ok(ApiResponse(success = true, data = response))
+    }
+
+    @PostMapping("/staffs")
+    fun addStaff(
+        @RequestHeader("Authorization") authHeader: String,
+        @RequestBody request: com.barath.common.dto.AddStaffRequest
+    ): ResponseEntity<ApiResponse<String>> {
+        val requesterId = getUserIdFromHeader(authHeader)
+        val message = adminService.addStaff(requesterId, request)
+        return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
+    }
+
+    @PutMapping("/staffs")
+    fun updateStaff(
+        @RequestHeader("Authorization") authHeader: String,
+        @RequestBody request: com.barath.common.dto.UpdateStaffRequest
+    ): ResponseEntity<ApiResponse<String>> {
+        val requesterId = getUserIdFromHeader(authHeader)
+        val message = adminService.updateStaff(requesterId, request)
+        return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
+    }
+
+    @DeleteMapping("/staffs/{staffId}")
+    fun removeStaff(
+        @RequestHeader("Authorization") authHeader: String,
+        @PathVariable staffId: String
+    ): ResponseEntity<ApiResponse<String>> {
+        val requesterId = getUserIdFromHeader(authHeader)
+        val message = adminService.removeStaff(requesterId, staffId)
+        return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
+    }
 }
 

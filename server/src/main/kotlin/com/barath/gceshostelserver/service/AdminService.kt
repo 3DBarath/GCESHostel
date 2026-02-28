@@ -93,6 +93,92 @@ class AdminService(
         )
     }
 
+    @Transactional(readOnly = true)
+    fun getStaffs(adminId: String): ManagedStaffsResponse {
+        val admin = userRepository.getOrThrow(adminId, "User")
+        val role = admin.role ?: "NONE"
+        
+        if (role != "STAFF_ADMIN" && role != "HEAD") {
+            throw PermissionDeniedException("Only STAFF_ADMIN or HEAD can view staff members")
+        }
+        
+        val staffs = userRepository.findManagedStaffDTOs().filter { it.id != adminId }
+        return ManagedStaffsResponse(staffs = staffs)
+    }
+
+    @Transactional
+    fun addStaff(adminId: String, request: AddStaffRequest): String {
+        val admin = userRepository.getOrThrow(adminId, "User")
+        val role = admin.role ?: "NONE"
+        
+        if (role != "STAFF_ADMIN" && role != "HEAD") {
+            throw PermissionDeniedException("Only STAFF_ADMIN or HEAD can add staff members")
+        }
+        
+        if (request.id.isBlank() || request.name.isBlank() || request.role.isBlank()) {
+            throw ValidationException("Staff ID, Name, and Role are mandatory")
+        }
+        
+        if (userRepository.existsById(request.id)) {
+            throw ValidationException("User with ID ${request.id} already exists")
+        }
+        
+        val staff = com.barath.gceshostelserver.data.entity.StaffEntity(
+            id = request.id,
+            name = request.name,
+            password = passwordEncoder.encode(request.id),
+            role = request.role,
+            gender = request.gender,
+            department = request.department,
+            phoneNumber = request.phoneNumber
+        )
+        
+        userRepository.save(staff)
+        return "Staff ${request.name} (${request.id}) added successfully."
+    }
+
+    @Transactional
+    fun updateStaff(adminId: String, request: UpdateStaffRequest): String {
+        val admin = userRepository.getOrThrow(adminId, "User")
+        val adminRole = admin.role ?: "NONE"
+        
+        if (adminRole != "STAFF_ADMIN" && adminRole != "HEAD") {
+            throw PermissionDeniedException("Only STAFF_ADMIN or HEAD can update staff members")
+        }
+        
+        val targetUser = userRepository.getOrThrow(request.targetId, "Staff")
+        if (targetUser !is com.barath.gceshostelserver.data.entity.StaffEntity) {
+            throw ValidationException("Target user is not a staff member")
+        }
+        
+        request.role?.let { targetUser.role = it }
+        request.gender?.let { targetUser.gender = it }
+        request.department?.let { targetUser.department = it }
+        request.phoneNumber?.let { targetUser.phoneNumber = it }
+        
+        userRepository.save(targetUser)
+        return "Staff details for ${targetUser.name} updated successfully."
+    }
+
+    @Transactional
+    fun removeStaff(adminId: String, targetId: String): String {
+        val admin = userRepository.getOrThrow(adminId, "User")
+        val adminRole = admin.role ?: "NONE"
+        
+        if (adminRole != "STAFF_ADMIN" && adminRole != "HEAD") {
+            throw PermissionDeniedException("Only STAFF_ADMIN or HEAD can remove staff members")
+        }
+        
+        val targetUser = userRepository.getOrThrow(targetId, "Staff")
+        if (targetUser !is com.barath.gceshostelserver.data.entity.StaffEntity) {
+            throw ValidationException("Target user is not a staff member")
+        }
+        
+        userRepository.delete(targetUser)
+        return "Staff ${targetUser.name} removed successfully."
+    }
+
+
 
     @Transactional
     fun addSkeletonStudent(headId: String, regno: String): String {

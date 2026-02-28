@@ -58,6 +58,22 @@ const API = {
         return request('/admin/manage/add-bundle', token, 'POST', bulkData);
     },
 
+    getStaffs: async (token) => {
+        return request('/admin/manage/staffs', token);
+    },
+
+    addStaff: async (staffData, token) => {
+        return request('/admin/manage/staffs', token, 'POST', staffData);
+    },
+
+    updateStaff: async (updateData, token) => {
+        return request('/admin/manage/staffs', token, 'PUT', updateData);
+    },
+
+    removeStaff: async (staffId, token) => {
+        return request(`/admin/manage/staffs/${staffId}`, token, 'DELETE');
+    },
+
 
     updateStudent: async (targetId, updateData, token) => {
         // updateData should contain newYear, newDept, newGender

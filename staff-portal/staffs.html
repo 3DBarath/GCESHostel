@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta content="width=device-width, initial-scale=1.0" name="viewport">
+    <title>GCES Hostel - Staff Management</title>
+    <link href="css/style.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+
+<body>
+    <div id="dashboard">
+        <aside class="sidebar">
+            <div class="sidebar-header">GCES Hostel</div>
+            <nav>
+                <a class="nav-link" href="dashboard.html">Dashboard</a>
+                <a class="nav-link" href="students.html">Student Management</a>
+                <a class="nav-link active" href="staffs.html">Staff Management</a>
+                <a class="nav-link" href="attendance.html">Attendance</a>
+                <a class="nav-link" href="food.html">Food Stats</a>
+            </nav>
+            <div style="margin-top: auto;">
+                <button class="nav-link btn-logout" id="logout-btn">
+                    <svg class="icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                        xmlns="http://www.w3.org/2000/svg">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1">
+                        </path>
+                    </svg>
+                    Logout
+                </button>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <header class="top-bar">
+                <h2 id="page-title">Staff Management</h2>
+                <div class="user-info">
+                    <span id="user-role">Staff</span>
+                </div>
+            </header>
+
+            <div class="content-area" id="content-area">
+                <div class="view-section" id="view-staffs">
+                    <div class="card">
+                        <div
+                            style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 1rem;">
+                            <h3>Staff Directory</h3>
+                            <div style="display: flex; gap: 1rem; align-items: center; flex-wrap: wrap;">
+                                <button class="btn-primary" id="open-add-staff-modal-btn"
+                                    style="width: auto; white-space: nowrap;">Add Staff</button>
+                            </div>
+                        </div>
+                        <div id="staffs-loading" class="hidden" style="text-align: center; padding: 2rem;">
+                            <div class="loading-spinner"></div>
+                            <p class="loading-text">Loading staffs...</p>
+                        </div>
+                        <div class="table-container">
+                            <table id="staffs-table">
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Name</th>
+                                        <th>Role</th>
+                                        <th>Gender</th>
+                                        <th>Dept</th>
+                                        <th>Status</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <!-- Rows populated by JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Add Staff Modal -->
+                <div id="add-staff-modal" class="modal hidden">
+                    <div class="modal-content">
+                        <span class="close-modal" id="close-add-staff-modal">&times;</span>
+                        <h3>Add New Staff</h3>
+                        <form id="add-staff-form">
+                            <div class="form-group">
+                                <label for="add-staff-id">Username / ID</label>
+                                <input type="text" id="add-staff-id" placeholder="e.g. STAFF001" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="add-staff-name">Name</label>
+                                <input type="text" id="add-staff-name" placeholder="Full Name" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="add-staff-role">Role</label>
+                                <select id="add-staff-role" required>
+                                    <option value="STAFF_ADMIN">STAFF_ADMIN (Office)</option>
+                                    <option value="STAFF_WARDEN">STAFF_WARDEN (Warden)</option>
+                                    <option value="STAFF_NORMAL">STAFF_NORMAL (Normal)</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="add-staff-gender">Gender (Optional)</label>
+                                <select id="add-staff-gender">
+                                    <option value="">None / Not Applicable</option>
+                                    <option value="MALE">Male</option>
+                                    <option value="FEMALE">Female</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="add-staff-dept">Department (Optional)</label>
+                                <select id="add-staff-dept">
+                                    <option value="">None / Not Applicable</option>
+                                    <option value="CSE">CSE</option>
+                                    <option value="IT">IT</option>
+                                    <option value="ECE">ECE</option>
+                                    <option value="EEE">EEE</option>
+                                    <option value="MECH">MECH</option>
+                                    <option value="CIVIL">CIVIL</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="add-staff-phone">Phone Number (Optional)</label>
+                                <input type="text" id="add-staff-phone" placeholder="Phone Number">
+                            </div>
+                            <p id="add-staff-error" style="color: var(--error); display: none; margin-bottom: 1rem;">
+                            </p>
+                            <div style="display: flex; justify-content: flex-end; gap: 1rem; margin-top: 1.5rem;">
+                                <button type="button" class="btn-secondary" id="cancel-add-staff-btn">Cancel</button>
+                                <button type="submit" class="btn-primary" id="submit-add-staff-btn">Add Staff</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Edit Staff Modal -->
+                <div id="edit-staff-modal" class="modal hidden">
+                    <div class="modal-content">
+                        <span class="close-modal" id="close-edit-staff-modal">&times;</span>
+                        <h3>Edit Staff</h3>
+                        <form id="edit-staff-form">
+                            <input type="hidden" id="edit-staff-id">
+                            <div class="form-group">
+                                <label for="edit-staff-name">Name</label>
+                                <input type="text" id="edit-staff-name" disabled>
+                            </div>
+                            <div class="form-group">
+                                <label for="edit-staff-role">Role</label>
+                                <select id="edit-staff-role" required>
+                                    <option value="STAFF_ADMIN">STAFF_ADMIN</option>
+                                    <option value="STAFF_WARDEN">STAFF_WARDEN</option>
+                                    <option value="STAFF_NORMAL">STAFF_NORMAL</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="edit-staff-gender">Gender (Optional)</label>
+                                <select id="edit-staff-gender">
+                                    <option value="">None / Not Applicable</option>
+                                    <option value="MALE">Male</option>
+                                    <option value="FEMALE">Female</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="edit-staff-dept">Department (Optional)</label>
+                                <select id="edit-staff-dept">
+                                    <option value="">None / Not Applicable</option>
+                                    <option value="CSE">CSE</option>
+                                    <option value="IT">IT</option>
+                                    <option value="ECE">ECE</option>
+                                    <option value="EEE">EEE</option>
+                                    <option value="MECH">MECH</option>
+                                    <option value="CIVIL">CIVIL</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="edit-staff-phone">Phone Number</label>
+                                <input type="text" id="edit-staff-phone" placeholder="Optional">
+                            </div>
+                            <div style="display: flex; justify-content: flex-end; gap: 1rem; margin-top: 1.5rem;">
+                                <button type="button" class="btn-secondary" id="cancel-edit-staff-btn">Cancel</button>
+                                <button type="submit" class="btn-primary">Save Changes</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="js/api.js"></script>
+    <script src="js/app.js"></script>
+</body>
+
+</html>

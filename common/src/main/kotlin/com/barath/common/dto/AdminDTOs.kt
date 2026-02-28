@@ -144,6 +144,42 @@ enum class EditField {
     NEXT_DAY_MEALS
 }
 
+@Serializable
+data class ManagedStaffDTO(
+    val id: String,
+    val name: String,
+    val role: String,
+    val gender: String?,
+    val department: String?,
+    val phoneNumber: String?,
+    @SerialName("enabled")
+    val isEnabled: Boolean = true
+)
+
+@Serializable
+data class ManagedStaffsResponse(
+    val staffs: List<ManagedStaffDTO>
+)
+
+@Serializable
+data class AddStaffRequest(
+    val id: String,
+    val name: String,
+    val role: String,
+    val gender: String? = null,
+    val department: String? = null,
+    val phoneNumber: String? = null
+)
+
+@Serializable
+data class UpdateStaffRequest(
+    val targetId: String,
+    val role: String? = null,
+    val gender: String? = null,
+    val department: String? = null,
+    val phoneNumber: String? = null
+)
+
 
 @Serializable
 data class AdminLogEntryDTO(

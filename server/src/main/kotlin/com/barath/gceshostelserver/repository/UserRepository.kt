@@ -41,6 +41,17 @@ interface UserRepository : JpaRepository<UserEntity, String> {
         @Param("gender") gender: String?
     ): List<com.barath.common.dto.ManagedStudentDTO>
 
+    @Query(
+        """
+    SELECT new com.barath.common.dto.ManagedStaffDTO(
+        s.id, s.name, s.role, s.gender, s.department, s.phoneNumber, s.isEnabled
+    )
+    FROM StaffEntity s
+    ORDER BY s.id ASC
+"""
+    )
+    fun findManagedStaffDTOs(): List<com.barath.common.dto.ManagedStaffDTO>
+
 
     @Query(
         """
