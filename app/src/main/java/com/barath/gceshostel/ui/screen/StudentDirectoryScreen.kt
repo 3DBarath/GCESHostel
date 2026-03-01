@@ -40,7 +40,7 @@ fun StudentDirectoryScreen(
     windowSizeClass: WindowSizeClass
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val isHead = uiState.userRole == "HEAD"
+    val isHead = uiState.userRole == "HEAD" || uiState.userRole == "DEV_ADMIN"
     val selectionMode = uiState.isSelectionMode
     val isViewingList = uiState.isViewingList
     val selectedCount = uiState.selectedStudents.size

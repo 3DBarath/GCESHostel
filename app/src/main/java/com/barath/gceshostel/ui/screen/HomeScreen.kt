@@ -491,7 +491,7 @@ fun getDashBoardItems(user: User): List<DashboardItem> {
 
 
 
-    if (user is com.barath.common.data.Student && (user.admin_level == com.barath.common.data.AdminLevel.HEAD || user.admin_level == com.barath.common.data.AdminLevel.HEAD_DEPT)) {
+    if (user is com.barath.common.data.Student && (user.admin_level == com.barath.common.data.AdminLevel.HEAD || user.admin_level == com.barath.common.data.AdminLevel.DEV_ADMIN || user.admin_level == com.barath.common.data.AdminLevel.HEAD_DEPT)) {
         items.add(
             DashboardItem(
                 "Student List",

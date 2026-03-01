@@ -135,7 +135,7 @@ fun AddStudentScreen(
                         val genderInput = uiState.userGender
 
 
-                        val isHead = uiState.userRole == "HEAD"
+                        val isHead = uiState.userRole == "HEAD" || uiState.userRole == "DEV_ADMIN"
                         if (isHead) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 val deptVal =

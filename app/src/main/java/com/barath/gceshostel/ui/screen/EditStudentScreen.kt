@@ -245,7 +245,7 @@ fun EditStudentScreen(
                         }
                     }
                 }
-                if (uiState.userRole == "HEAD" || uiState.userRole == "HEAD_DEPT") {
+                if (uiState.userRole == "HEAD" || uiState.userRole == "DEV_ADMIN" || uiState.userRole == "HEAD_DEPT") {
                     Card(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
                         shape = cardShape,
@@ -255,7 +255,7 @@ fun EditStudentScreen(
                             SectionHeader("Administrative Control", Icons.Default.AdminPanelSettings)
 
 
-                            if (uiState.userRole == "HEAD" || uiState.userRole == "HEAD_DEPT") {
+                            if (uiState.userRole == "HEAD" || uiState.userRole == "DEV_ADMIN" || uiState.userRole == "HEAD_DEPT") {
                                 var isAdminExpanded by remember { mutableStateOf(false) }
 
                                 Row(
@@ -296,7 +296,7 @@ fun EditStudentScreen(
 
                                         var selectedRole by remember(studentDetails) { mutableStateOf(studentDetails.adminLevel) }
 
-                                        val availableRoles = if (uiState.userRole == "HEAD") {
+                                        val availableRoles = if (uiState.userRole == "HEAD" || uiState.userRole == "DEV_ADMIN") {
                                             AdminLevel.entries.filter { it.name != "HEAD" }
                                         } else {
 

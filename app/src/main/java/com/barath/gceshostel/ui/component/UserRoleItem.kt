@@ -53,7 +53,7 @@ fun UserRoleItem(
             Box {
                 AssistChip(
                     onClick = {
-                        if (currentUserRole == AdminLevel.HEAD) {
+                        if (currentUserRole == AdminLevel.HEAD || currentUserRole == AdminLevel.DEV_ADMIN) {
                             expanded = true
                         }
                     },
@@ -66,7 +66,7 @@ fun UserRoleItem(
                         )
                     },
                     colors = AssistChipDefaults.assistChipColors(
-                        containerColor = if (currentUserRole == AdminLevel.HEAD) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent
+                        containerColor = if (currentUserRole == AdminLevel.HEAD || currentUserRole == AdminLevel.DEV_ADMIN) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent
                     )
                 )
 

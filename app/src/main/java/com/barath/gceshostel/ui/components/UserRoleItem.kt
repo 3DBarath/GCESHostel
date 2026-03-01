@@ -74,8 +74,8 @@ fun UserRoleItem(
                     color = chipColor.copy(alpha = 0.2f),
                     border = androidx.compose.foundation.BorderStroke(1.dp, chipColor),
                     modifier = Modifier
-                        .clickable(enabled = currentUserRole == AdminLevel.HEAD) {
-                            if (currentUserRole == AdminLevel.HEAD) expanded = true
+                        .clickable(enabled = currentUserRole == AdminLevel.HEAD || currentUserRole == AdminLevel.DEV_ADMIN) {
+                            if (currentUserRole == AdminLevel.HEAD || currentUserRole == AdminLevel.DEV_ADMIN) expanded = true
                         }
                 ) {
                     Row(
@@ -88,7 +88,7 @@ fun UserRoleItem(
                             fontWeight = fontWeight,
                             style = MaterialTheme.typography.labelLarge
                         )
-                        if (currentUserRole == AdminLevel.HEAD) {
+                        if (currentUserRole == AdminLevel.HEAD || currentUserRole == AdminLevel.DEV_ADMIN) {
                             Icon(
                                 imageVector = Icons.Default.ArrowDropDown,
                                 contentDescription = "Edit Role",

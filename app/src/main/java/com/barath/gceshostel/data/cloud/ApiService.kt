@@ -185,12 +185,12 @@ interface ApiService {
         @Body request: com.barath.gceshostel.data.model.RoleUpdateRequest
     ): retrofit2.Response<Unit>
 
-    @POST("/api/admin/profile/complete")
+    @POST("/api/admin/manage/complete-profile")
     suspend fun completeProfile(
         @Body request: CompleteProfileRequest
     ): ApiResponse<String>
 
-    @GET("/api/admin/profile/status/{userId}")
+    @GET("/api/admin/manage/profile-status/{userId}")
     suspend fun getProfileStatus(
         @Path("userId") userId: String
     ): ApiResponse<Boolean>

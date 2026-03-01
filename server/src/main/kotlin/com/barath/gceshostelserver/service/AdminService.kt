@@ -440,6 +440,12 @@ class AdminService(
         return "Profile completed successfully"
     }
 
+    @Transactional(readOnly = true)
+    fun checkProfileStatus(userId: String): Boolean {
+        val user = userRepository.getOrThrow(userId, "User")
+        return (user as? StudentEntity)?.isProfileComplete ?: true
+    }
+
 
     @Transactional
     fun promoteStudentsYear(headId: String, fromYear: Int, toYear: Int, dept: String? = null): String {

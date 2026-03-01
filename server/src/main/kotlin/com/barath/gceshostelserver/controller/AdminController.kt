@@ -103,11 +103,7 @@ class AdminController(
 
     @GetMapping("/profile-status/{userId}")
     fun getProfileStatus(@PathVariable userId: String): ResponseEntity<ApiResponse<Boolean>> {
-
-        val response = adminService.getStudentsForHead(userId)
-        val student = response.students.find { it.id == userId }
-        val isComplete = student?.isProfileComplete ?: true
-
+        val isComplete = adminService.checkProfileStatus(userId)
         return ResponseEntity.ok(ApiResponse(success = true, data = isComplete))
     }
 

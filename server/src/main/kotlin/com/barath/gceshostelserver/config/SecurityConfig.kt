@@ -99,8 +99,12 @@ class SecurityConfig(
                 ).authenticated()
 
                 auth.requestMatchers(
-                    "/api/notifications/send",
                     "/api/get_attendance",
+                    "/api/smart/stats/tomorrow"
+                ).access(normalAuthManager)
+
+                auth.requestMatchers(
+                    "/api/notifications/send",
                     "/api/get_token_subscribers",
                     "/api/get_token_by_year_dept",
                     "/api/admin/**"

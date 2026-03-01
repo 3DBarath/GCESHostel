@@ -17,7 +17,7 @@ fun AdminView(
     Column(modifier = Modifier.fillMaxSize()) {
 
 
-        val isHead = uiState.userRole == "HEAD"
+        val isHead = uiState.userRole == "HEAD" || uiState.userRole == "DEV_ADMIN"
         StudentsTab(
             userId = userId,
             uiState = uiState,

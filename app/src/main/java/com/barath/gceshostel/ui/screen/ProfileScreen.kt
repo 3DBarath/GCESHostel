@@ -216,7 +216,7 @@ fun ProfileDetailsSection(user: User, onNavigateToManageUsers: (List<String>) ->
 
 
     val u = user as? Student
-    if (u != null && (u.admin_level == AdminLevel.HEAD)) {
+    if (u != null && (u.admin_level == AdminLevel.HEAD || u.admin_level == AdminLevel.DEV_ADMIN)) {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             SectionTitle("Admin Console")
 
