@@ -40,11 +40,12 @@ fun ViewAttendanceScreen(attendanceData: List<SQLAttendance>) {
         }
         val stats = remember(filteredData) {
             object {
-                val total = filteredData.sumOf { it.totalDeptWise }
-                val byYear = filteredData.groupBy { it.year }
-                    .mapValues { it.value.sumOf { d -> d.totalDeptWise } }
-                val byYearAndDept = filteredData.groupBy { it.year }
-                    .mapValues { ye -> ye.value.associate { it.dept to it.totalDeptWise } }
+                val present = filteredData.sumOf { it.presentCount }
+                val capacity = filteredData.sumOf { it.totalDeptWise }
+                val byYearPresent = filteredData.groupBy { it.year }
+                    .mapValues { it.value.sumOf { d -> d.presentCount } }
+                val byYearAndDeptPresent = filteredData.groupBy { it.year }
+                    .mapValues { ye -> ye.value.associate { it.dept to it.presentCount } }
             }
         }
         Column(
@@ -71,13 +72,13 @@ fun ViewAttendanceScreen(attendanceData: List<SQLAttendance>) {
                     .fillMaxSize()
             ) {
                 item {
-                    Text("$selectedGender Total: ${stats.total}", style = MaterialTheme.typography.headlineMedium)
+                    Text("$selectedGender Total: ${stats.present} / ${stats.capacity}", style = MaterialTheme.typography.headlineMedium)
                     HorizontalDivider()
                 }
 
-                stats.byYearAndDept.forEach { (year, depts) ->
+                stats.byYearAndDeptPresent.forEach { (year, depts) ->
                     item {
-                        Text("Year $year (Total: ${stats.byYear[year]})", style = MaterialTheme.typography.titleLarge)
+                        Text("Year $year (Present: ${stats.byYearPresent[year]})", style = MaterialTheme.typography.titleLarge)
                     }
 
                     items(depts.toList()) { (dept, count) ->

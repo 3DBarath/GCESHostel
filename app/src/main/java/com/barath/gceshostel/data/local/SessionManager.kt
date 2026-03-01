@@ -7,7 +7,8 @@ import com.barath.common.data.Student
 import com.barath.common.data.User
 import com.barath.common.dto.WeeklyMenuDto
 import kotlinx.coroutines.flow.*
-import kotlinx.serialization.json.Json
+import kotlinx.serialization.*
+import kotlinx.serialization.json.*
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -107,7 +108,7 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
     }
 
     suspend fun saveUser(user: User) {
-        val jsonString = json.encodeToString<User>(user)
+        val jsonString = json.encodeToString(user)
         dataStore.edit {
             it[USER_DATA] = jsonString
             it[IS_LOGGED] = true

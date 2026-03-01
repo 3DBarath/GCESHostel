@@ -36,7 +36,7 @@ class UserDisableService(
 
             val role = admin.role ?: "NONE"
             val isStaff = role.startsWith("STAFF")
-            val isStudentAdmin = role in listOf("HEAD", "HEAD_DEPT")
+            val isStudentAdmin = role in listOf("HEAD", "HEAD_DEPT", "DEV_ADMIN")
 
             if (!isStaff && !isStudentAdmin) {
                 throw PermissionDeniedException("Insufficient permissions to enable/disable users")
@@ -46,7 +46,7 @@ class UserDisableService(
             }
 
             if (admin is com.barath.gceshostelserver.data.entity.StudentEntity) {
-                if (role == "HEAD" && targetUser.gender != admin.gender) {
+                if (role == "HEAD" && targetUser.gender != admin.gender && role != "DEV_ADMIN") {
                     throw PermissionDeniedException("Cannot disable user from different gender block")
                 } else if (role == "HEAD_DEPT") {
                     if (targetUser.dept != admin.dept || targetUser.year != admin.year || targetUser.gender != admin.gender) {
@@ -56,8 +56,8 @@ class UserDisableService(
             }
             // Staff are allowed to disable any student (role-based restrictions can be added here if needed)
 
-            if (targetUser.role == "HEAD") {
-                throw PermissionDeniedException("Cannot disable HEAD users")
+            if (targetUser.role == "HEAD" || targetUser.role == "DEV_ADMIN") {
+                throw PermissionDeniedException("Cannot disable HEAD or DEV_ADMIN users")
             }
 
             val computedDisabledUntil = calculateDisabledUntil(enabled, disableOption, customDate)
@@ -192,7 +192,7 @@ class UserDisableService(
             val admin = userRepository.getOrThrow(adminId, "User")
             val role = admin.role ?: "NONE"
 
-            if (role != "HEAD" && role != "STAFF_ADMIN") {
+            if (role != "HEAD" && role != "STAFF_ADMIN" && role != "DEV_ADMIN") {
                 throw PermissionDeniedException("Only HEAD or Admin Staff can perform bulk disable operations")
             }
 
@@ -203,7 +203,7 @@ class UserDisableService(
                 gender = targetGender,
                 dept = dept,
                 year = year
-            ).filter { it.role != "HEAD" }
+            ).filter { it.role != "HEAD" && it.role != "DEV_ADMIN" }
 
             if (studentsToUpdate.isEmpty()) {
                 return@execute Triple(0, emptyList<String>(), null)

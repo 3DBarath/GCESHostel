@@ -108,17 +108,20 @@ fun AttendanceTabContent(
 
 
                 val stats = remember(filteredData, attendanceData) {
-                    val total = filteredData.sumOf { it.totalDeptWise }
-                    val grandTotal = attendanceData.sumOf { it.totalDeptWise }
+                    val presentTotal = filteredData.sumOf { it.presentCount }
+                    val capacityTotal = filteredData.sumOf { it.totalDeptWise }
 
-
-                    val percentage = if (grandTotal > 0) (total.toFloat() / grandTotal * 100) else 0f
-
-                    val byYear = filteredData.groupBy { it.year }
-                        .mapValues { entry -> entry.value.sumOf { it.totalDeptWise } }
-                    val byYearAndDept = filteredData.groupBy { it.year }
-                        .mapValues { entry -> entry.value.associate { it.dept to it.totalDeptWise } }
-                    Triple(total, percentage, byYearAndDept to byYear)
+                    val byYearPresent = filteredData.groupBy { it.year }
+                        .mapValues { entry -> entry.value.sumOf { it.presentCount } }
+                    val byYearAndDeptPresent = filteredData.groupBy { it.year }
+                        .mapValues { entry -> entry.value.associate { it.dept to it.presentCount } }
+                    
+                    object {
+                        val present = presentTotal
+                        val capacity = capacityTotal
+                        val byYear = byYearPresent
+                        val byYearAndDept = byYearAndDeptPresent
+                    }
                 }
 
                 LazyColumn(
@@ -144,20 +147,20 @@ fun AttendanceTabContent(
 
 
                         HeroStatsCard(
-                            total = stats.first,
-                            grandTotal = stats.first,
-                            percentage = stats.second,
+                            total = stats.present,
+                            grandTotal = stats.capacity,
+                            percentage = if (stats.capacity > 0) (stats.present.toFloat() / stats.capacity * 100) else 0f,
                             selectedGender = selectedGender
                         )
                     }
 
-                    stats.third.first.entries.sortedBy { it.key }.forEach { (year, depts) ->
+                    stats.byYearAndDept.entries.sortedBy { it.key }.forEach { (year, depts) ->
                         item {
                             YearAttendanceCard(
                                 year = year,
-                                yearTotal = stats.third.second[year] ?: 0,
+                                yearTotal = stats.byYear[year] ?: 0,
                                 departments = depts,
-                                totalStudents = stats.first
+                                totalStudents = stats.present
                             )
                         }
                     }

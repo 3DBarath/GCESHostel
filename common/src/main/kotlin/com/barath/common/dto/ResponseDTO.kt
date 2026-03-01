@@ -32,7 +32,8 @@ data class SQLAttendance(
     val year: Int = -1,
     val dept: String = "",
     val gender: String = "",
-    val totalDeptWise: Int = -1
+    val totalDeptWise: Int = -1,
+    val presentCount: Int = -1
 )
 
 @Serializable

@@ -40,7 +40,8 @@ open class AttendanceController(protected val userRepository: UserRepository) {
                 year = (it["year"] as Number).toInt(),
                 dept = it["dept"] as String,
                 gender = it["gender"] as String,
-                totalDeptWise = (it["totalDeptWise"] as Number).toInt()
+                totalDeptWise = (it["totalDeptWise"] as Number).toInt(),
+                presentCount = (it["presentCount"] as Number).toInt()
             )
         }
         if (usersOptional.isEmpty()) return ResponseEntity.ok(ViewAttendanceResponse(message = "No Student Data Available"))

@@ -86,11 +86,9 @@ class OnboardingViewModel @Inject constructor(
                     setState(UiState.Success(OnboardingResult.Success))
                 }.onFailure { e ->
                     setState(UiState.Error(e.message ?: "Onboarding failed", e))
-                    errorMessage = e.message
                 }
             } catch (e: Exception) {
                 setState(UiState.Error(e.message ?: "Unknown error", e))
-                errorMessage = e.message
             } finally {
                 isLoading = false
             }

@@ -25,6 +25,7 @@ class SecurityConfig(
     fun roleHierarchy(): RoleHierarchy {
         return RoleHierarchyImpl.fromHierarchy(
             """
+            DEV_ADMIN > HEAD
             HEAD > STAFF_ADMIN
             STAFF_ADMIN > HEAD_DEPT
             STAFF_WARDEN > HEAD_DEPT

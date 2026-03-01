@@ -41,7 +41,7 @@ class AdminService(
         val head = userRepository.getOrThrow(headId, "User")
         val role = head.role ?: "NONE"
 
-        if (role !in listOf("HEAD", "HEAD_DEPT") && role != "STAFF_ADMIN" && role != "STAFF_WARDEN") {
+        if (role !in listOf("HEAD", "HEAD_DEPT", "DEV_ADMIN") && role != "STAFF_ADMIN" && role != "STAFF_WARDEN") {
             throw PermissionDeniedException("Insufficient permissions to view managed students")
         }
 
@@ -50,7 +50,11 @@ class AdminService(
         val targetYear: Int?
         val targetGender: String?
 
-        if (head is StudentEntity) {
+        if (role == "DEV_ADMIN") {
+            targetGender = null
+            targetDept = filterDept
+            targetYear = filterYear
+        } else if (head is StudentEntity) {
             targetGender = head.gender
             if (role == "HEAD" && scope != "class") {
                 targetDept = filterDept
@@ -74,13 +78,13 @@ class AdminService(
             dept = targetDept,
             year = targetYear,
             gender = targetGender
-        ).filter { it.id != headId }
+        ).filter { it.id != headId && it.adminLevel != "DEV_ADMIN" }
 
         val classInfo = when {
-            role == "HEAD" || role == "STAFF_ADMIN" || role == "STAFF_WARDEN" -> {
+            role == "DEV_ADMIN" || role == "HEAD" || role == "STAFF_ADMIN" || role == "STAFF_WARDEN" -> {
                 val d = targetDept ?: "All Depts"
                 val y = targetYear?.let { "Year $it" } ?: "All Years"
-                "Global View: $d - $y"
+                if (role == "DEV_ADMIN") "DEV View: $d - $y" else "Global View: $d - $y"
             }
 
             head is StudentEntity -> "${head.dept} - Year ${head.year} - ${head.gender}"
@@ -98,7 +102,7 @@ class AdminService(
         val admin = userRepository.getOrThrow(adminId, "User")
         val role = admin.role ?: "NONE"
         
-        if (role != "STAFF_ADMIN" && role != "HEAD") {
+        if (role != "STAFF_ADMIN" && role != "HEAD" && role != "DEV_ADMIN") {
             throw PermissionDeniedException("Only STAFF_ADMIN or HEAD can view staff members")
         }
         
@@ -111,7 +115,7 @@ class AdminService(
         val admin = userRepository.getOrThrow(adminId, "User")
         val role = admin.role ?: "NONE"
         
-        if (role != "STAFF_ADMIN" && role != "HEAD") {
+        if (role != "STAFF_ADMIN" && role != "HEAD" && role != "DEV_ADMIN") {
             throw PermissionDeniedException("Only STAFF_ADMIN or HEAD can add staff members")
         }
         
@@ -142,7 +146,7 @@ class AdminService(
         val admin = userRepository.getOrThrow(adminId, "User")
         val adminRole = admin.role ?: "NONE"
         
-        if (adminRole != "STAFF_ADMIN" && adminRole != "HEAD") {
+        if (adminRole != "STAFF_ADMIN" && adminRole != "HEAD" && adminRole != "DEV_ADMIN") {
             throw PermissionDeniedException("Only STAFF_ADMIN or HEAD can update staff members")
         }
         
@@ -151,8 +155,8 @@ class AdminService(
             throw ValidationException("Target user is not a staff member")
         }
         
-        if (targetUser.role == "HEAD" && targetUser.id != admin.id) {
-            throw PermissionDeniedException("Cannot modify other HEAD staff")
+        if ((targetUser.role == "HEAD" || targetUser.role == "DEV_ADMIN") && targetUser.id != admin.id) {
+            throw PermissionDeniedException("Cannot modify other HEAD or DEV_ADMIN staff")
         }
         
         request.role?.let { targetUser.role = it }
@@ -169,7 +173,7 @@ class AdminService(
         val admin = userRepository.getOrThrow(adminId, "User")
         val adminRole = admin.role ?: "NONE"
         
-        if (adminRole != "STAFF_ADMIN" && adminRole != "HEAD") {
+        if (adminRole != "STAFF_ADMIN" && adminRole != "HEAD" && adminRole != "DEV_ADMIN") {
             throw PermissionDeniedException("Only STAFF_ADMIN or HEAD can remove staff members")
         }
         
@@ -178,8 +182,8 @@ class AdminService(
             throw ValidationException("Target user is not a staff member")
         }
         
-        if (targetUser.role == "HEAD") {
-            throw PermissionDeniedException("Cannot remove HEAD staff")
+        if (targetUser.role == "HEAD" || targetUser.role == "DEV_ADMIN") {
+            throw PermissionDeniedException("Cannot remove HEAD or DEV_ADMIN staff")
         }
         
         userRepository.delete(targetUser)
@@ -193,7 +197,7 @@ class AdminService(
         val head = userRepository.getOrThrow(headId, "User")
         val role = head.role ?: "NONE"
 
-        if (role !in listOf("HEAD", "HEAD_DEPT") && role != "STAFF_ADMIN") {
+        if (role !in listOf("HEAD", "HEAD_DEPT", "DEV_ADMIN") && role != "STAFF_ADMIN") {
             throw PermissionDeniedException("Only HEAD_DEPT or higher can add users")
         }
 
@@ -252,11 +256,11 @@ class AdminService(
         val head = userRepository.getOrThrow(headId, "User")
         val role = head.role ?: "NONE"
 
-        if (role != "HEAD" && role != "STAFF_ADMIN") {
+        if (role != "HEAD" && role != "STAFF_ADMIN" && role != "DEV_ADMIN") {
             throw PermissionDeniedException("Only HEAD can add students with full details")
         }
 
-        if (head is StudentEntity) {
+        if (head is StudentEntity && role != "DEV_ADMIN") {
             if (gender != head.gender) {
                 throw ValidationException("Cannot add student to a different gender block")
             }
@@ -303,11 +307,11 @@ class AdminService(
 
         val head = userRepository.getOrThrow(headId, "User")
         val role = head.role ?: "NONE"
-        if (role != "HEAD" && role != "STAFF_ADMIN") {
+        if (role != "HEAD" && role != "STAFF_ADMIN" && role != "DEV_ADMIN") {
             throw PermissionDeniedException("Only HEAD can use bulk add")
         }
 
-        if (head is StudentEntity && head.gender != gender) {
+        if (head is StudentEntity && head.gender != gender && role != "DEV_ADMIN") {
             throw PermissionDeniedException("Cannot add students to different gender block")
         }
 
@@ -360,7 +364,7 @@ class AdminService(
         val head = userRepository.getOrThrow(headId, "User")
         val role = head.role ?: "NONE"
 
-        if (role !in listOf("HEAD", "HEAD_DEPT") && role != "STAFF_ADMIN") {
+        if (role !in listOf("HEAD", "HEAD_DEPT", "DEV_ADMIN") && role != "STAFF_ADMIN") {
             throw PermissionDeniedException("Only HEAD admin levels can remove users")
         }
 
@@ -372,7 +376,7 @@ class AdminService(
             throw NotAStudentException(regno)
         }
 
-        if (head is StudentEntity) {
+        if (head is StudentEntity && role != "DEV_ADMIN") {
             if (role != "HEAD") {
                 if (student.year != head.year ||
                     student.dept != head.dept ||
@@ -453,7 +457,7 @@ class AdminService(
 
         val targetDept: String?
 
-        if (role == "HEAD" || role == "STAFF_ADMIN") {
+        if (role == "HEAD" || role == "STAFF_ADMIN" || role == "DEV_ADMIN") {
             targetDept = dept
         } else if (role == "HEAD_DEPT") {
             if (head !is StudentEntity) throw PermissionDeniedException("Invalid state") // Should not happen for STAFF
@@ -552,7 +556,7 @@ class AdminService(
         val head = userRepository.getOrThrow(headId, "User")
         val role = head.role ?: "NONE"
 
-        if (role != "HEAD" && role != "STAFF_ADMIN") {
+        if (role != "HEAD" && role != "STAFF_ADMIN" && role != "DEV_ADMIN") {
             throw PermissionDeniedException("Only HEAD can perform bulk delete operations")
         }
 
@@ -561,7 +565,7 @@ class AdminService(
             throw ValidationException("Must provide either year/dept filters or specific student IDs")
         }
 
-        val targetGender = if (head is StudentEntity) head.gender else null
+        val targetGender = if (head is StudentEntity && role != "DEV_ADMIN") head.gender else null
 
         val studentsToDelete = if (!regnos.isNullOrEmpty()) {
 
@@ -637,7 +641,7 @@ class AdminService(
         val head = userRepository.getOrThrow(headId, "User")
         val role = head.role ?: "NONE"
 
-        if (role !in listOf("HEAD", "HEAD_DEPT") && role != "STAFF_ADMIN" && role != "STAFF_WARDEN") {
+        if (role !in listOf("HEAD", "HEAD_DEPT", "DEV_ADMIN") && role != "STAFF_ADMIN" && role != "STAFF_WARDEN") {
             throw PermissionDeniedException("Insufficient permissions to search students")
         }
 
@@ -646,7 +650,11 @@ class AdminService(
         val targetYear: Int?
         val targetGender: String?
 
-        if (head is StudentEntity) {
+        if (role == "DEV_ADMIN") {
+            targetDept = null
+            targetYear = null
+            targetGender = null
+        } else if (head is StudentEntity) {
             targetDept = if (role == "HEAD") null else head.dept
             targetYear = if (role == "HEAD") null else head.year
             targetGender = head.gender
@@ -673,7 +681,7 @@ class AdminService(
                 isScopeMatch && (student.name.contains(query, ignoreCase = true) || student.id.contains(
                     query,
                     ignoreCase = true
-                ))
+                )) && student.admin_level != "DEV_ADMIN"
             }
 
         val dtos = allMatches.map { student ->
@@ -708,7 +716,7 @@ class AdminService(
         val role = head.role ?: "NONE"
         val student = userRepository.getStudentOrThrow(targetId)
 
-        if (role == "HEAD" || role == "STAFF_ADMIN") {
+        if (role == "HEAD" || role == "STAFF_ADMIN" || role == "DEV_ADMIN") {
             // Allowed
         } else if (role == "HEAD_DEPT") {
             if (head is StudentEntity) {
@@ -739,15 +747,15 @@ class AdminService(
         val head = userRepository.getOrThrow(headId, "User")
         val role = head.role ?: "NONE"
 
-        if (role !in listOf("HEAD", "STAFF_ADMIN", "HEAD_DEPT")) {
+        if (role !in listOf("HEAD", "STAFF_ADMIN", "HEAD_DEPT", "DEV_ADMIN")) {
             throw PermissionDeniedException("Insufficient permissions to change user roles")
         }
 
         val targetUser = userRepository.getStudentOrThrow(targetId)
 
 
-        if (targetUser.admin_level == "HEAD" && targetUser.id != head.id) {
-            throw PermissionDeniedException("Cannot modify other HEAD admins")
+        if ((targetUser.admin_level == "HEAD" || targetUser.admin_level == "DEV_ADMIN") && targetUser.id != head.id) {
+            throw PermissionDeniedException("Cannot modify other HEAD or DEV_ADMIN admins")
         }
 
         if (role == "HEAD_DEPT") {
@@ -806,14 +814,17 @@ class AdminService(
         val head = userRepository.getOrThrow(headId, "User")
         val role = head.role ?: "NONE"
 
-        if (role !in listOf("HEAD", "HEAD_DEPT") && role != "STAFF_ADMIN" && role != "STAFF_WARDEN") {
+        if (role !in listOf("HEAD", "HEAD_DEPT", "DEV_ADMIN") && role != "STAFF_ADMIN" && role != "STAFF_WARDEN") {
             throw PermissionDeniedException("Insufficient permissions")
         }
 
         val targetDept: String?
         val targetGender: String
 
-        if (head is StudentEntity) {
+        if (role == "DEV_ADMIN") {
+            targetGender = "MALE" // bypass gender for total counts context
+            targetDept = dept
+        } else if (head is StudentEntity) {
             targetGender = head.gender
             if (role == "HEAD") {
                 targetDept = dept
@@ -861,7 +872,7 @@ class AdminService(
         val head = userRepository.getOrThrow(headId, "User")
 
         val role = head.role ?: "NONE"
-        if (role != "HEAD" && role != "STAFF_ADMIN") {
+        if (role != "HEAD" && role != "STAFF_ADMIN" && role != "DEV_ADMIN") {
             throw PermissionDeniedException("Only HEAD can delete final year students")
         }
 
@@ -869,7 +880,7 @@ class AdminService(
             throw ValidationException("Incorrect confirmation text. Please type 'DELETE YEAR 4'")
         }
 
-        val targetGender = if (head is StudentEntity) head.gender else null
+        val targetGender = if (head is StudentEntity && role != "DEV_ADMIN") head.gender else null
 
 
         val studentsToDelete = userRepository.findAllStudents()
@@ -912,7 +923,7 @@ class AdminService(
         val head = userRepository.getOrThrow(headId, "User")
         val role = head.role ?: "NONE"
 
-        if (role != "HEAD" && role != "STAFF_ADMIN") {
+        if (role != "HEAD" && role != "STAFF_ADMIN" && role != "DEV_ADMIN") {
             throw PermissionDeniedException("Only HEAD can perform cascade promotion")
         }
 
@@ -920,7 +931,7 @@ class AdminService(
             throw ValidationException("Incorrect confirmation text. Please type 'DELETE YEAR 4'")
         }
 
-        val targetGender = if (head is StudentEntity) head.gender else null
+        val targetGender = if (head is StudentEntity && role != "DEV_ADMIN") head.gender else null
 
 
         val year4Students = userRepository.findAllStudents().filter {
@@ -977,7 +988,7 @@ class AdminService(
         val currentHead = userRepository.getStudentOrThrow(currentHeadId)
         val role = currentHead.role ?: "NONE"
 
-        if (role != "HEAD" && role != "STAFF_ADMIN") {
+        if (role != "HEAD" && role != "STAFF_ADMIN" && role != "DEV_ADMIN") {
             throw PermissionDeniedException("Only HEAD can transfer admin access")
         }
 

@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.toPath
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.draw.drawWithContent
 import com.barath.common.data.AttendanceLevel
 import com.barath.common.data.User
 import com.barath.common.dto.DailyReviewStats
@@ -145,18 +146,45 @@ fun HomeScreen(
                     Column(
                         modifier = Modifier
                             .align(Alignment.BottomStart)
-                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                            .fillMaxWidth()
+                            .fillMaxHeight()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.Bottom
                     ) {
                         Text(
                             text = "Hello,",
                             style = MaterialTheme.typography.headlineMedium,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            softWrap = false
                         )
+                        val name = user.name.split(" ").firstOrNull() ?: "User"
+                        val displayMedium = MaterialTheme.typography.displayMedium
+                        var textStyle by remember(name) { 
+                            mutableStateOf(displayMedium.copy(lineHeight = androidx.compose.ui.unit.TextUnit.Unspecified)) 
+                        }
+                        var readyToDraw by remember(name) { mutableStateOf(false) }
+
                         Text(
-                            text = user.name.split(" ").firstOrNull() ?: "User",
-                            style = MaterialTheme.typography.displayMedium,
+                            text = name,
+                            style = textStyle,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier
+                                .weight(1f, fill = false)
+                                .fillMaxWidth()
+                                .drawWithContent {
+                                    if (readyToDraw) drawContent()
+                                },
+                            onTextLayout = { textLayoutResult ->
+                                if ((textLayoutResult.didOverflowWidth || textLayoutResult.didOverflowHeight) && textStyle.fontSize.value > 12f) {
+                                    textStyle = textStyle.copy(fontSize = textStyle.fontSize * 0.9f)
+                                } else {
+                                    readyToDraw = true
+                                }
+                            }
                         )
                     }
 
