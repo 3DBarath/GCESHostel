@@ -24,6 +24,7 @@ fun UserRoleItem(
 
 
     val roleColor = when (userRole) {
+        AdminLevel.DEV_ADMIN -> Color(0xFFFF4500)
         AdminLevel.HEAD -> Color(0xFFFFD700)
         AdminLevel.HEAD_DEPT -> MaterialTheme.colorScheme.primary
         AdminLevel.NORMAL -> MaterialTheme.colorScheme.secondary

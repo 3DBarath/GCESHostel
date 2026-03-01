@@ -29,6 +29,7 @@ fun UserRoleItem(
 
 
     val chipColor = when (currentRole) {
+        AdminLevel.DEV_ADMIN -> MaterialTheme.colorScheme.error
         AdminLevel.HEAD -> MaterialTheme.colorScheme.tertiary
         AdminLevel.HEAD_DEPT -> MaterialTheme.colorScheme.primary
         AdminLevel.NORMAL -> MaterialTheme.colorScheme.secondary
@@ -112,6 +113,7 @@ fun UserRoleItem(
                                         text = role.name,
                                         fontWeight = if (role == AdminLevel.HEAD) FontWeight.Bold else FontWeight.Normal,
                                         color = when (role) {
+                                            AdminLevel.DEV_ADMIN -> MaterialTheme.colorScheme.error
                                             AdminLevel.HEAD -> MaterialTheme.colorScheme.tertiary
                                             AdminLevel.HEAD_DEPT -> MaterialTheme.colorScheme.primary
                                             AdminLevel.NORMAL -> MaterialTheme.colorScheme.secondary
