@@ -200,7 +200,7 @@ fun BulkDisableScreen(
                 }
             }
 
-            if (user?.admin_level == "DEV_ADMIN") {
+            if ((user as? com.barath.common.data.Student)?.admin_level?.name == "DEV_ADMIN") {
                 Spacer(Modifier.height(24.dp))
                 HorizontalDivider()
                 Spacer(Modifier.height(16.dp))

@@ -17,7 +17,8 @@ class AdminController(
     private val jwtUtils: com.barath.gceshostelserver.security.JwtUtils,
     private val userDisableService: UserDisableService,
     private val systemSettingsRepository: com.barath.gceshostelserver.repository.SystemSettingsRepository,
-    private val fcmService: com.barath.gceshostelserver.service.FCMService
+    private val fcmService: com.barath.gceshostelserver.service.FCMService,
+    private val userRepository: com.barath.gceshostelserver.repository.UserRepository
 ) {
 
     private fun getUserIdFromHeader(authHeader: String): String {
@@ -356,7 +357,7 @@ class AdminController(
         @RequestBody request: com.barath.common.dto.UpdateSystemStatusRequest
     ): ResponseEntity<ApiResponse<com.barath.common.dto.SystemStatusResponse>> {
         val requesterId = getUserIdFromHeader(authHeader)
-        val admin = adminService.getUser(requesterId)
+        val admin = userRepository.findById(requesterId).orElseThrow { com.barath.common.exception.ResourceNotFoundException("User", requesterId) }
         if (admin.role != "DEV_ADMIN") {
             throw com.barath.common.exception.PermissionDeniedException("Only DEV_ADMIN can lock the entire application")
         }
