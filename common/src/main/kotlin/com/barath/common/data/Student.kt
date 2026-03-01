@@ -46,13 +46,13 @@ data class Student(
             attendanceCap = baseStudentPermission.attendanceCap.copy(viewLevel = AttendanceLevel.FULL)
         )
 
-        AdminLevel.HEAD, AdminLevel.HEAD_DEPT -> baseStudentPermission.copy(
+        AdminLevel.DEV_ADMIN, AdminLevel.HEAD, AdminLevel.HEAD_DEPT -> baseStudentPermission.copy(
             announcementCapabilities = baseStudentPermission.announcementCapabilities.copy(
                 canSend = true,
                 sendAccessControl = AnnouncementLevel.FULL
             ), tokenCap = baseStudentPermission.tokenCap.copy(canView = true),
             attendanceCap = baseStudentPermission.attendanceCap.copy(viewLevel = AttendanceLevel.FULL),
-            menuPermission = baseStudentPermission.menuPermission.copy(canEdit = admin_level == AdminLevel.HEAD),
+            menuPermission = baseStudentPermission.menuPermission.copy(canEdit = admin_level == AdminLevel.HEAD || admin_level == AdminLevel.DEV_ADMIN),
             countPermission = baseStudentPermission.countPermission.copy(canView = true),
             userCapabilities = baseStudentPermission.userCapabilities.copy(canEdit = true)
         )
@@ -67,6 +67,7 @@ enum class Gender {
 
 @Serializable
 enum class AdminLevel(val priority: Int) {
+    DEV_ADMIN(4),
     HEAD(3),
     HEAD_DEPT(2),
     NORMAL(1),
