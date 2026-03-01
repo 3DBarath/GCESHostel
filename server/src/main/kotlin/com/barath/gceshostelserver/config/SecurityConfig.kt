@@ -55,6 +55,10 @@ class SecurityConfig(
             AuthorityAuthorizationManager.hasAuthority<RequestAuthorizationContext>("HEAD_DEPT").apply {
                 setRoleHierarchy(roleHierarchy)
             }
+        val normalAuthManager =
+            AuthorityAuthorizationManager.hasAuthority<RequestAuthorizationContext>("NORMAL").apply {
+                setRoleHierarchy(roleHierarchy)
+            }
 
         http
             .cors { }

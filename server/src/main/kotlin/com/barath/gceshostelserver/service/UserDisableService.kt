@@ -56,6 +56,10 @@ class UserDisableService(
             }
             // Staff are allowed to disable any student (role-based restrictions can be added here if needed)
 
+            if (targetUser.role == "HEAD") {
+                throw PermissionDeniedException("Cannot disable HEAD users")
+            }
+
             val computedDisabledUntil = calculateDisabledUntil(enabled, disableOption, customDate)
 
 
@@ -199,7 +203,7 @@ class UserDisableService(
                 gender = targetGender,
                 dept = dept,
                 year = year
-            )
+            ).filter { it.role != "HEAD" }
 
             if (studentsToUpdate.isEmpty()) {
                 return@execute Triple(0, emptyList<String>(), null)

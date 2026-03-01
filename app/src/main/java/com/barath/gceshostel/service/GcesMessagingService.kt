@@ -107,6 +107,25 @@ class GcesMessagingService : FirebaseMessagingService() {
             }
         }
 
+        if (action == "ROLE_UPDATED") {
+            CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    val newRoleStr = message.data["newRole"]
+                    if (newRoleStr != null) {
+                        val newRole = com.barath.common.data.AdminLevel.fromString(newRoleStr)
+                        if (newRole != null) {
+                            sessionManager.updateUserRole(newRole)
+                            Log.d("FCM", "User role updated to $newRoleStr")
+                        } else {
+                            Log.w("FCM", "Unknown role received: $newRoleStr")
+                        }
+                    }
+                } catch (e: Exception) {
+                    Log.e("FCM", "Failed to update role from notification", e)
+                }
+            }
+        }
+
         val screen = message.data["screen"]
         com.barath.gceshostel.utils.NotificationHelper.showNotification(applicationContext, title, body, screen)
     }

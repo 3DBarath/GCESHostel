@@ -151,6 +151,10 @@ class AdminService(
             throw ValidationException("Target user is not a staff member")
         }
         
+        if (targetUser.role == "HEAD" && targetUser.id != admin.id) {
+            throw PermissionDeniedException("Cannot modify other HEAD staff")
+        }
+        
         request.role?.let { targetUser.role = it }
         request.gender?.let { targetUser.gender = it }
         request.department?.let { targetUser.department = it }
@@ -172,6 +176,10 @@ class AdminService(
         val targetUser = userRepository.getOrThrow(targetId, "Staff")
         if (targetUser !is com.barath.gceshostelserver.data.entity.StaffEntity) {
             throw ValidationException("Target user is not a staff member")
+        }
+        
+        if (targetUser.role == "HEAD") {
+            throw PermissionDeniedException("Cannot remove HEAD staff")
         }
         
         userRepository.delete(targetUser)
@@ -731,17 +739,27 @@ class AdminService(
         val head = userRepository.getOrThrow(headId, "User")
         val role = head.role ?: "NONE"
 
-        if (role != "HEAD" && role != "STAFF_ADMIN") {
-            throw PermissionDeniedException("Only HEAD can change user roles")
+        if (role !in listOf("HEAD", "STAFF_ADMIN", "HEAD_DEPT")) {
+            throw PermissionDeniedException("Insufficient permissions to change user roles")
         }
 
         val targetUser = userRepository.getStudentOrThrow(targetId)
 
 
-        if (targetUser.role == "HEAD" && targetUser.id != head.id) {
+        if (targetUser.admin_level == "HEAD" && targetUser.id != head.id) {
             throw PermissionDeniedException("Cannot modify other HEAD admins")
         }
 
+        if (role == "HEAD_DEPT") {
+            if (head is StudentEntity) {
+                if (targetUser.dept != head.dept || targetUser.year != head.year || targetUser.gender != head.gender) {
+                    throw PermissionDeniedException("Cannot change role of student from another class")
+                }
+            }
+            if (targetUser.admin_level == "HEAD_DEPT" && targetUser.id != head.id) {
+                throw PermissionDeniedException("Cannot modify other Class Reps")
+            }
+        }
 
         val validRoles = listOf("NONE", "HEAD_DEPT", "NORMAL")
         if (newRole !in validRoles) {
@@ -764,6 +782,21 @@ class AdminService(
 
         targetUser.admin_level = newRole
         userRepository.save(targetUser)
+
+        try {
+            if (targetUser.fcmToken != null) {
+                fcmService.sendDataNotification(
+                    targetUserId = targetUser.id,
+                    data = mapOf(
+                        "action" to "ROLE_UPDATED",
+                        "newRole" to newRole
+                    )
+                )
+            }
+        } catch (e: Exception) {
+            println("Failed to send role update notification to ${targetUser.id}: ${e.message}")
+        }
+
         return "User role updated to $newRole"
     }
 

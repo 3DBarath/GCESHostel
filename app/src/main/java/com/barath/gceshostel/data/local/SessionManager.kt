@@ -215,6 +215,22 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
         }
     }
 
+    suspend fun updateUserRole(newRole: com.barath.common.data.AdminLevel) {
+        dataStore.edit { prefs ->
+            val jsonString = prefs[USER_DATA] ?: return@edit
+            try {
+                val user = json.decodeFromString<User>(jsonString)
+                if (user is Student) {
+                    val updatedUser = user.copy(admin_level = newRole)
+                    prefs[USER_DATA] = json.encodeToString<User>(updatedUser)
+                    Log.d("SessionManager", "Updated user role to $newRole")
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
+
 
     fun isUserEnabled(): Flow<Boolean> = dataStore.data.map {
         val jsonString = it[USER_DATA]
