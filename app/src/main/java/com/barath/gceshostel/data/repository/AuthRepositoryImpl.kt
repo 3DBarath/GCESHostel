@@ -151,4 +151,15 @@ class AuthRepositoryImpl(
             }
         }
     }
+
+    override suspend fun getSystemStatus(): Result<com.barath.common.dto.SystemStatusResponse> {
+        return com.barath.gceshostel.data.cloud.safeApiCall {
+            val response = apiService.getSystemStatus()
+            if (response.isSuccessful && response.body() != null) {
+                response.body()!!
+            } else {
+                throw Exception("Failed to fetch system status")
+            }
+        }
+    }
 }

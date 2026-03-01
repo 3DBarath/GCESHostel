@@ -54,6 +54,9 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
 
 
     data object Onboarding : Screen("onboarding", "Onboarding")
+    
+    data object Maintenance : Screen("maintenance", "Maintenance")
+    data object Update : Screen("update", "Update")
 
     data object AddStudent : Screen("add_student", "Add Student", icon = Icons.Rounded.GroupAdd)
     data object EditStudent : Screen("edit_student/{studentId}", "Edit Student") {
@@ -112,6 +115,8 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
                 Error,
                 MultiView,
                 Onboarding,
+                Maintenance,
+                Update,
                 StudentList,
                 /* TODO FUTURE RELEASE
                 Token,
@@ -149,20 +154,51 @@ fun NavGraph(
 ) {
     val multiScreen = "Multi Screen"
 
-    val enterTransition = remember {
-        fadeIn(animationSpec = tween(300)) + slideInHorizontally(animationSpec = tween(300)) { it / 4 }
-    }
-    val exitTransition = remember {
-        fadeOut(animationSpec = tween(300)) + slideOutHorizontally(animationSpec = tween(300)) { -it / 4 }
-    }
+    val bottomBarRoutes = listOf(Screen.Home.route, Screen.Analytics.route, Screen.Profile.route)
 
     NavHost(
         navController = navController,
         startDestination = startDestination,
-        enterTransition = { enterTransition },
-        exitTransition = { exitTransition },
-        popEnterTransition = { enterTransition },
-        popExitTransition = { exitTransition }
+        enterTransition = {
+            val initialIndex = bottomBarRoutes.indexOf(initialState.destination.route)
+            val targetIndex = bottomBarRoutes.indexOf(targetState.destination.route)
+            if (initialIndex != -1 && targetIndex != -1 && initialIndex != targetIndex) {
+                val direction = if (targetIndex > initialIndex) 1 else -1
+                fadeIn(animationSpec = tween(300)) + slideInHorizontally(animationSpec = tween(300)) { it / 4 * direction }
+            } else {
+                fadeIn(animationSpec = tween(300)) + slideInHorizontally(animationSpec = tween(300)) { it / 4 }
+            }
+        },
+        exitTransition = {
+            val initialIndex = bottomBarRoutes.indexOf(initialState.destination.route)
+            val targetIndex = bottomBarRoutes.indexOf(targetState.destination.route)
+            if (initialIndex != -1 && targetIndex != -1 && initialIndex != targetIndex) {
+                val direction = if (targetIndex > initialIndex) -1 else 1
+                fadeOut(animationSpec = tween(300)) + slideOutHorizontally(animationSpec = tween(300)) { it / 4 * direction }
+            } else {
+                fadeOut(animationSpec = tween(300)) + slideOutHorizontally(animationSpec = tween(300)) { -it / 4 }
+            }
+        },
+        popEnterTransition = {
+            val initialIndex = bottomBarRoutes.indexOf(initialState.destination.route)
+            val targetIndex = bottomBarRoutes.indexOf(targetState.destination.route)
+            if (initialIndex != -1 && targetIndex != -1 && initialIndex != targetIndex) {
+                val direction = if (targetIndex > initialIndex) 1 else -1
+                fadeIn(animationSpec = tween(300)) + slideInHorizontally(animationSpec = tween(300)) { it / 4 * direction }
+            } else {
+                fadeIn(animationSpec = tween(300)) + slideInHorizontally(animationSpec = tween(300)) { -it / 4 }
+            }
+        },
+        popExitTransition = {
+            val initialIndex = bottomBarRoutes.indexOf(initialState.destination.route)
+            val targetIndex = bottomBarRoutes.indexOf(targetState.destination.route)
+            if (initialIndex != -1 && targetIndex != -1 && initialIndex != targetIndex) {
+                val direction = if (targetIndex > initialIndex) -1 else 1
+                fadeOut(animationSpec = tween(300)) + slideOutHorizontally(animationSpec = tween(300)) { it / 4 * direction }
+            } else {
+                fadeOut(animationSpec = tween(300)) + slideOutHorizontally(animationSpec = tween(300)) { it / 4 }
+            }
+        }
     ) {
         composable(route = Screen.Home.route) { backStackEntry ->
             val viewModel: HomeViewModel =
@@ -220,6 +256,14 @@ fun NavGraph(
         }
         composable(Screen.Error.route) {
             ErrorScreen("")
+        }
+        composable(Screen.Maintenance.route) {
+            MaintenanceScreen()
+        }
+        composable(Screen.Update.route) {
+            val mainViewModel: MainViewModel = hiltViewModel()
+            val systemStatus by mainViewModel.systemStatus.collectAsStateWithLifecycle()
+            UpdateScreen(lockMessage = systemStatus?.lockMessage)
         }
         composable(Screen.Profile.route) { backStackEntry ->
             val viewModel: ProfileViewmodel =

@@ -87,6 +87,30 @@ class BulkActionViewModel @Inject constructor(
         }
     }
     
+    fun updateSystemLock(isAppLocked: Boolean, lockMessage: String?) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, error = null) }
+            bulkActionUseCase.updateSystemLock(isAppLocked, lockMessage).fold(
+                onSuccess = { response ->
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            successMessage = "System lock updated successfully."
+                        )
+                    }
+                },
+                onFailure = { e ->
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            error = e.message ?: "Failed to update system lock"
+                        )
+                    }
+                }
+            )
+        }
+    }
+    
     fun clearMessages() {
         _uiState.update { it.copy(error = null, successMessage = null) }
     }

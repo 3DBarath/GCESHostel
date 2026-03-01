@@ -16,4 +16,5 @@ interface AuthRepository {
     
     suspend fun forgotPassword(email: String): Result<String>
     suspend fun resetPassword(token: String, newPassword: String): Result<String>
+    suspend fun getSystemStatus(): Result<com.barath.common.dto.SystemStatusResponse>
 }

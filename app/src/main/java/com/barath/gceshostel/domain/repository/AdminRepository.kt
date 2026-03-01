@@ -101,5 +101,10 @@ interface AdminRepository {
         reason: String?
     ): Result<com.barath.common.dto.BulkDisableResponse>
 
+    suspend fun updateSystemLock(
+        isAppLocked: Boolean,
+        lockMessage: String?
+    ): Result<com.barath.common.dto.SystemStatusResponse>
+
     fun clearCache()
 }

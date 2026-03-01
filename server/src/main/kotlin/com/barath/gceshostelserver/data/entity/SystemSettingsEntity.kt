@@ -1,0 +1,19 @@
+package com.barath.gceshostelserver.data.entity
+
+import jakarta.persistence.Column
+import jakarta.persistence.Entity
+import jakarta.persistence.Id
+import jakarta.persistence.Table
+
+@Entity
+@Table(name = "system_settings")
+data class SystemSettingsEntity(
+    @Id
+    val id: String = "GLOBAL",
+
+    @Column(nullable = false)
+    var isAppLocked: Boolean = false,
+
+    @Column(columnDefinition = "TEXT")
+    var appLockMessage: String? = null
+)

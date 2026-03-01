@@ -19,9 +19,23 @@ class AuthController(
     private val refreshTokenRepository: RefreshTokenRepository,
     private val userRepository: com.barath.gceshostelserver.repository.UserRepository,
     private val sessionRepository: com.barath.gceshostelserver.repository.SessionRepository,
-    private val authService: com.barath.gceshostelserver.service.AuthService
+    private val authService: com.barath.gceshostelserver.service.AuthService,
+    private val systemSettingsRepository: com.barath.gceshostelserver.repository.SystemSettingsRepository
 ) {
 
+
+    @GetMapping("/system/status")
+    fun getSystemStatus(): ResponseEntity<com.barath.common.dto.SystemStatusResponse> {
+        val settings = systemSettingsRepository.findById("GLOBAL").orElse(
+            com.barath.gceshostelserver.data.entity.SystemSettingsEntity()
+        )
+        return ResponseEntity.ok(
+            com.barath.common.dto.SystemStatusResponse(
+                isAppLocked = settings.isAppLocked,
+                lockMessage = settings.appLockMessage
+            )
+        )
+    }
 
     @PostMapping("/refresh")
     @Transactional

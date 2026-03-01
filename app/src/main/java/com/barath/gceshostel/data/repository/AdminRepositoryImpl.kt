@@ -398,6 +398,24 @@ class AdminRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun updateSystemLock(
+        isAppLocked: Boolean,
+        lockMessage: String?
+    ): Result<com.barath.common.dto.SystemStatusResponse> {
+        return com.barath.gceshostel.data.cloud.safeApiCall {
+            val request = com.barath.common.dto.UpdateSystemStatusRequest(
+                isAppLocked = isAppLocked,
+                lockMessage = lockMessage
+            )
+            val response = apiService.updateSystemLock(request)
+            if (response.success && response.data != null) {
+                response.data!!
+            } else {
+                throw Exception(response.message ?: "Failed to update system lock status")
+            }
+        }
+    }
+
     private suspend fun invalidateStudentCache() {
 
 

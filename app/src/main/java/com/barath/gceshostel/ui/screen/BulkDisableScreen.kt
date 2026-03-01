@@ -14,15 +14,19 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.dto.DisableOption
 import com.barath.gceshostel.ui.components.ExpressiveScaffold
 import com.barath.gceshostel.ui.viewmodel.BulkActionViewModel
+import com.barath.gceshostel.ui.viewmodel.MainViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BulkDisableScreen(
     onNavigateBack: () -> Unit,
     onShowToast: (String) -> Unit,
-    viewModel: BulkActionViewModel = hiltViewModel()
+    viewModel: BulkActionViewModel = hiltViewModel(),
+    mainViewModel: MainViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val systemStatus by mainViewModel.systemStatus.collectAsStateWithLifecycle()
+    val user by mainViewModel.user.collectAsStateWithLifecycle()
     val scrollState = rememberScrollState()
 
     var isAllDepartments by remember { mutableStateOf(false) }
@@ -33,6 +37,16 @@ fun BulkDisableScreen(
     var disableOption by remember { mutableStateOf(DisableOption.UNTIL_CHANGED) }
     var customDateIso by remember { mutableStateOf<String?>(null) }
     var reason by remember { mutableStateOf("") }
+    
+    var isAppLocked by remember { mutableStateOf(false) }
+    var lockMessage by remember { mutableStateOf("") }
+    
+    LaunchedEffect(systemStatus) {
+        systemStatus?.let {
+            isAppLocked = it.isAppLocked
+            lockMessage = it.lockMessage ?: ""
+        }
+    }
 
     var showDatePicker by remember { mutableStateOf(false) }
     val datePickerState = rememberDatePickerState(
@@ -185,6 +199,66 @@ fun BulkDisableScreen(
                     Text(if (!isAllDepartments) "Update Class Status" else "Update Year Status")
                 }
             }
+
+            if (user?.admin_level == "DEV_ADMIN") {
+                Spacer(Modifier.height(24.dp))
+                HorizontalDivider()
+                Spacer(Modifier.height(16.dp))
+                
+                Text(
+                    text = "Global App Lock (DEV_ADMIN ONLY)",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.error
+                )
+
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer
+                    )
+                ) {
+                    Column(Modifier.padding(16.dp)) {
+                        Row(
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = if (isAppLocked) "App is LOCKED" else "App is UNLOCKED",
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                            Switch(
+                                checked = isAppLocked,
+                                onCheckedChange = { isAppLocked = it }
+                            )
+                        }
+                        
+                        Spacer(Modifier.height(16.dp))
+                        
+                        OutlinedTextField(
+                            value = lockMessage,
+                            onValueChange = { lockMessage = it },
+                            label = { Text("Lock Message") },
+                            modifier = Modifier.fillMaxWidth(),
+                            minLines = 3
+                        )
+                        
+                        Spacer(Modifier.height(16.dp))
+
+                        Button(
+                            onClick = {
+                                viewModel.updateSystemLock(isAppLocked, lockMessage.ifBlank { null })
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !uiState.isLoading,
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                        ) {
+                            Text("Apply Global Lock Settings")
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(32.dp))
         }
     }
 }

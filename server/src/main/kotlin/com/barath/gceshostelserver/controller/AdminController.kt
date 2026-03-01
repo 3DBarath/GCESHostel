@@ -15,7 +15,9 @@ import org.springframework.web.bind.annotation.*
 class AdminController(
     private val adminService: AdminService,
     private val jwtUtils: com.barath.gceshostelserver.security.JwtUtils,
-    private val userDisableService: UserDisableService
+    private val userDisableService: UserDisableService,
+    private val systemSettingsRepository: com.barath.gceshostelserver.repository.SystemSettingsRepository,
+    private val fcmService: com.barath.gceshostelserver.service.FCMService
 ) {
 
     private fun getUserIdFromHeader(authHeader: String): String {
@@ -346,6 +348,41 @@ class AdminController(
         val requesterId = getUserIdFromHeader(authHeader)
         val message = adminService.removeStaff(requesterId, staffId)
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
+    }
+
+    @PutMapping("/system/lock")
+    fun updateSystemLock(
+        @RequestHeader("Authorization") authHeader: String,
+        @RequestBody request: com.barath.common.dto.UpdateSystemStatusRequest
+    ): ResponseEntity<ApiResponse<com.barath.common.dto.SystemStatusResponse>> {
+        val requesterId = getUserIdFromHeader(authHeader)
+        val admin = adminService.getUser(requesterId)
+        if (admin.role != "DEV_ADMIN") {
+            throw com.barath.common.exception.PermissionDeniedException("Only DEV_ADMIN can lock the entire application")
+        }
+
+        var settings = systemSettingsRepository.findById("GLOBAL").orElse(
+            com.barath.gceshostelserver.data.entity.SystemSettingsEntity()
+        )
+        
+        settings.isAppLocked = request.isAppLocked
+        settings.appLockMessage = request.lockMessage
+        settings = systemSettingsRepository.save(settings)
+        
+        // Broadcast FCM to everyone
+        val title = if (request.isAppLocked) "App Maintenance Update" else "App Available"
+        val body = request.lockMessage ?: "Status has changed."
+        
+        fcmService.sendTopicNotification(
+            topic = "announcements_all", // assuming all users subscribe to this
+            title = title,
+            body = body
+        )
+        
+        return ResponseEntity.ok(ApiResponse(success = true, data = com.barath.common.dto.SystemStatusResponse(
+            isAppLocked = settings.isAppLocked,
+            lockMessage = settings.appLockMessage
+        )))
     }
 }
 

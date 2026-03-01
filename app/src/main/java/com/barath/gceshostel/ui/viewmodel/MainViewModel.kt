@@ -20,8 +20,19 @@ class MainViewModel @Inject constructor(
     private val getUserUseCase: GetUserUseCase,
     private val authRepository: AuthRepository
 ) : ViewModel() {
-    val startDestination = sessionManager.isLogged().map {
-        if (it) Screen.Home.route else Screen.Login.route
+    private val _systemStatus = MutableStateFlow<com.barath.common.dto.SystemStatusResponse?>(null)
+    val systemStatus = _systemStatus.stateIn(viewModelScope, started = SharingStarted.WhileSubscribed(5000), null)
+
+    val startDestination = sessionManager.isLogged().map { isLoggedIn ->
+        val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        val isMaintenanceTime = hour in 0..5 
+
+        when {
+            isMaintenanceTime -> Screen.Maintenance.route
+            _systemStatus.value?.isAppLocked == true -> Screen.Update.route
+            isLoggedIn -> Screen.Home.route
+            else -> Screen.Login.route
+        }
     }.stateIn(viewModelScope, started = SharingStarted.WhileSubscribed(5000), null)
 
     val user = getUserUseCase().stateIn(viewModelScope, started = SharingStarted.WhileSubscribed(5000), null)
@@ -59,10 +70,17 @@ class MainViewModel @Inject constructor(
             _isRefreshing.value = true
 
 
+            authRepository.getSystemStatus()
+                .onSuccess { status ->
+                    _systemStatus.value = status
+                }
+                .onFailure {
+                    // Ignore failure, we'll just use the default home screen
+                }
+
             authRepository.getProfile()
                 .onFailure {
-
-
+                    // Ignore failure
                 }
             _isRefreshing.value = false
         }

@@ -36,4 +36,11 @@ class BulkActionUseCase @Inject constructor(
     ): Result<BulkDisableResponse> {
         return adminRepository.disableYear(year, enabled, disableOption, customDate, reason)
     }
+
+    suspend fun updateSystemLock(
+        isAppLocked: Boolean,
+        lockMessage: String?
+    ): Result<com.barath.common.dto.SystemStatusResponse> {
+        return adminRepository.updateSystemLock(isAppLocked, lockMessage)
+    }
 }

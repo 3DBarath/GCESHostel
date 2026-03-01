@@ -236,5 +236,11 @@ interface ApiService {
         @Body request: DisableYearRequest
     ): ApiResponse<BulkDisableResponse>
 
-
+    @GET("/api/auth/system/status")
+    suspend fun getSystemStatus(): retrofit2.Response<SystemStatusResponse>
+    
+    @PUT("/api/admin/manage/system/lock")
+    suspend fun updateSystemLock(
+        @Body request: UpdateSystemStatusRequest
+    ): ApiResponse<SystemStatusResponse>
 }
