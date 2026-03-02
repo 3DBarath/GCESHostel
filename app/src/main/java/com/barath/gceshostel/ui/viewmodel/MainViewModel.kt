@@ -9,6 +9,7 @@ import com.barath.gceshostel.domain.repository.AuthRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -20,8 +21,14 @@ class MainViewModel @Inject constructor(
     private val getUserUseCase: GetUserUseCase,
     private val authRepository: AuthRepository
 ) : ViewModel() {
-    private val _systemStatus = MutableStateFlow<com.barath.common.dto.SystemStatusResponse?>(null)
-    val systemStatus = _systemStatus.stateIn(viewModelScope, started = SharingStarted.WhileSubscribed(5000), null)
+    val systemStatus = sessionManager.isAppLocked().map { isLocked ->
+        if (isLocked) {
+             val msg = sessionManager.getAppLockMessage().firstOrNull()
+             com.barath.common.dto.SystemStatusResponse(isAppLocked = true, lockMessage = msg)
+        } else {
+             null
+        }
+    }.stateIn(viewModelScope, started = SharingStarted.WhileSubscribed(5000), null)
 
     private val _isMaintenanceTime = MutableStateFlow(false)
     val isMaintenanceTime = _isMaintenanceTime.stateIn(viewModelScope, started = SharingStarted.WhileSubscribed(5000), false)
@@ -77,7 +84,7 @@ class MainViewModel @Inject constructor(
 
             authRepository.getSystemStatus()
                 .onSuccess { status ->
-                    _systemStatus.value = status
+                    sessionManager.updateAppLockStatus(status.isAppLocked, status.lockMessage ?: "")
                 }
                 .onFailure {
                     // Ignore failure, we'll just use the default home screen

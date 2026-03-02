@@ -77,7 +77,11 @@ class MainActivity : ComponentActivity() {
                 if (isMaintenanceTime) {
                     com.barath.gceshostel.ui.screen.MaintenanceScreen()
                 } else if (systemStatus?.isAppLocked == true) {
-                    com.barath.gceshostel.ui.screen.UpdateScreen(lockMessage = systemStatus?.lockMessage)
+                    com.barath.gceshostel.ui.screen.UpdateScreen(
+                        lockMessage = systemStatus?.lockMessage,
+                        onRefresh = { viewModel.refreshUserStatus() },
+                        isRefreshing = isRefreshing
+                    )
                 } else if (!isUserEnabled) {
                     DisabledUserOverlay(
                         reason = disableReason,
@@ -116,6 +120,7 @@ class MainActivity : ComponentActivity() {
                 Manifest.permission.POST_NOTIFICATIONS
             ) == PackageManager.PERMISSION_GRANTED
         }
+        viewModel.refreshUserStatus()
     }
 
     private fun checkPermissionStatus() {

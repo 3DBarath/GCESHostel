@@ -126,6 +126,20 @@ class GcesMessagingService : FirebaseMessagingService() {
             }
         }
 
+        if (action == "SYSTEM_STATUS_UPDATE") {
+            CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    val isAppLocked = message.data["isAppLocked"]?.toBoolean() ?: false
+                    val lockMessage = message.data["lockMessage"] ?: ""
+
+                    sessionManager.updateAppLockStatus(isAppLocked, lockMessage)
+                    Log.d("FCM", "Updated global system status: locked=$isAppLocked")
+                } catch (e: Exception) {
+                    Log.e("FCM", "Failed to update system status from notification", e)
+                }
+            }
+        }
+
         val screen = message.data["screen"]
         com.barath.gceshostel.utils.NotificationHelper.showNotification(applicationContext, title, body, screen)
     }

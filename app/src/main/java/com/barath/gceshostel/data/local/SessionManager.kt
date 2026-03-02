@@ -280,6 +280,26 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
         }
     }
 
+    private val IS_APP_LOCKED = booleanPreferencesKey("is_app_locked")
+    private val APP_LOCK_MESSAGE = stringPreferencesKey("app_lock_message")
+
+    suspend fun updateAppLockStatus(isLocked: Boolean, message: String) {
+        dataStore.edit { prefs ->
+            prefs[IS_APP_LOCKED] = isLocked
+            prefs[APP_LOCK_MESSAGE] = message
+            Log.d("SessionManager", "Updated global app lock status: isLocked=$isLocked")
+        }
+    }
+
+    fun isAppLocked(): Flow<Boolean> = dataStore.data.map {
+        it[IS_APP_LOCKED] ?: false
+    }
+
+    fun getAppLockMessage(): Flow<String?> = dataStore.data.map {
+        it[APP_LOCK_MESSAGE]
+    }
+
+
 
     private val WEEKLY_MENU_DATA = stringPreferencesKey("weekly_menu_data")
     private val MENU_NEEDS_UPDATE = booleanPreferencesKey("menu_needs_update")

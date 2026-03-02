@@ -370,14 +370,18 @@ class AdminController(
         settings.appLockMessage = request.lockMessage
         settings = systemSettingsRepository.save(settings)
         
-        // Broadcast FCM to everyone
         val title = if (request.isAppLocked) "App Maintenance Update" else "App Available"
         val body = request.lockMessage ?: "Status has changed."
         
         fcmService.sendTopicNotification(
             topic = "announcements_all", // assuming all users subscribe to this
             title = title,
-            body = body
+            body = body,
+            data = mapOf(
+                "action" to "SYSTEM_STATUS_UPDATE",
+                "isAppLocked" to request.isAppLocked.toString(),
+                "lockMessage" to (request.lockMessage ?: "")
+            )
         )
         
         return ResponseEntity.ok(ApiResponse(success = true, data = com.barath.common.dto.SystemStatusResponse(

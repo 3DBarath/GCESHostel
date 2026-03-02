@@ -10,8 +10,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
+import androidx.compose.material.icons.rounded.Refresh
 @Composable
-fun UpdateScreen(lockMessage: String?) {
+fun UpdateScreen(lockMessage: String?, onRefresh: () -> Unit, isRefreshing: Boolean) {
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
@@ -42,6 +43,27 @@ fun UpdateScreen(lockMessage: String?) {
                 textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onBackground
             )
+            Spacer(modifier = Modifier.height(32.dp))
+            Button(
+                onClick = onRefresh,
+                enabled = !isRefreshing,
+                modifier = Modifier.fillMaxWidth(0.8f)
+            ) {
+                if (isRefreshing) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(24.dp),
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        strokeWidth = 2.dp
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Rounded.Refresh,
+                        contentDescription = "Refresh"
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Refresh Status")
+                }
+            }
         }
     }
 }

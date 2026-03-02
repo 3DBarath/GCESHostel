@@ -86,7 +86,7 @@ class FCMService(
     }
 
 
-    fun sendTopicNotification(topic: String, title: String, body: String) {
+    fun sendTopicNotification(topic: String, title: String, body: String, data: Map<String, String> = emptyMap()) {
         if (!isFirebaseEnabled()) return
 
         val message = Message.builder()
@@ -99,6 +99,7 @@ class FCMService(
             )
             .putData("title", title)
             .putData("body", body)
+            .putAllData(data)
             .build()
 
         try {
