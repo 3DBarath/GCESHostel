@@ -65,6 +65,7 @@ class MainActivity : ComponentActivity() {
             val windowSizeClass = calculateWindowSizeClass(this)
             val user by viewModel.user.collectAsStateWithLifecycle()
             val isFemale = (user as? com.barath.common.data.Student)?.gender == com.barath.common.data.Gender.FEMALE
+            val isDevAdmin = (user as? com.barath.common.data.Student)?.admin_level == com.barath.common.data.AdminLevel.DEV_ADMIN
 
             val isUserEnabled by viewModel.isUserEnabled.collectAsStateWithLifecycle()
             val disabledUntil by viewModel.disabledUntil.collectAsStateWithLifecycle()
@@ -74,9 +75,9 @@ class MainActivity : ComponentActivity() {
             val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
 
             GCESHostelTheme(isFemale = isFemale) {
-                if (isMaintenanceTime) {
+                if (isMaintenanceTime && !isDevAdmin) {
                     com.barath.gceshostel.ui.screen.MaintenanceScreen()
-                } else if (systemStatus?.isAppLocked == true) {
+                } else if (systemStatus?.isAppLocked == true && !isDevAdmin) {
                     com.barath.gceshostel.ui.screen.UpdateScreen(
                         lockMessage = systemStatus?.lockMessage,
                         onRefresh = { viewModel.refreshUserStatus() },
