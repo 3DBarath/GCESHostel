@@ -55,8 +55,6 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
 
     data object Onboarding : Screen("onboarding", "Onboarding")
     
-    data object Maintenance : Screen("maintenance", "Maintenance")
-    data object Update : Screen("update", "Update")
 
     data object AddStudent : Screen("add_student", "Add Student", icon = Icons.Rounded.GroupAdd)
     data object EditStudent : Screen("edit_student/{studentId}", "Edit Student") {
@@ -115,8 +113,6 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
                 Error,
                 MultiView,
                 Onboarding,
-                Maintenance,
-                Update,
                 StudentList,
                 /* TODO FUTURE RELEASE
                 Token,
@@ -257,14 +253,7 @@ fun NavGraph(
         composable(Screen.Error.route) {
             ErrorScreen("")
         }
-        composable(Screen.Maintenance.route) {
-            MaintenanceScreen()
-        }
-        composable(Screen.Update.route) {
-            val mainViewModel: MainViewModel = hiltViewModel()
-            val systemStatus by mainViewModel.systemStatus.collectAsStateWithLifecycle()
-            UpdateScreen(lockMessage = systemStatus?.lockMessage)
-        }
+
         composable(Screen.Profile.route) { backStackEntry ->
             val viewModel: ProfileViewmodel =
                 hiltViewModel(backStackEntry)

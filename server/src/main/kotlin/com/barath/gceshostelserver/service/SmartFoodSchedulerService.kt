@@ -140,6 +140,7 @@ class SmartFoodSchedulerService(
 
 
         val tokens = studentRepository.findAllAdminTokens()
+            .filterNotNull()
             .filter { it.isNotBlank() }
 
         if (tokens.isNotEmpty()) {
@@ -191,6 +192,7 @@ class SmartFoodSchedulerService(
     @Scheduled(cron = "0 0 10 * * *", zone = "Asia/Kolkata")
     fun sendReminderToUnverified() {
         val tokens = studentRepository.findUnverifiedPresentTokens()
+            .filterNotNull()
             .filter { it.isNotBlank() }
 
         if (tokens.isNotEmpty()) {
@@ -211,12 +213,13 @@ class SmartFoodSchedulerService(
     private fun alertAdmins(title: String, body: String) {
         try {
             val adminTokens = studentRepository.findAllAdminTokens()
+                .filterNotNull()
                 .filter { it.isNotBlank() }
 
             if (adminTokens.isNotEmpty()) {
                 fcmService.sendMulticastNotification(
                     tokens = adminTokens,
-                    title = "⚠️ $title",
+                    title = "$title",
                     body = body,
                     data = mapOf("severity" to "CRITICAL")
                 )

@@ -69,9 +69,16 @@ class MainActivity : ComponentActivity() {
             val isUserEnabled by viewModel.isUserEnabled.collectAsStateWithLifecycle()
             val disabledUntil by viewModel.disabledUntil.collectAsStateWithLifecycle()
             val disableReason by viewModel.disableReason.collectAsStateWithLifecycle()
+            val isMaintenanceTime by viewModel.isMaintenanceTime.collectAsStateWithLifecycle()
+            val systemStatus by viewModel.systemStatus.collectAsStateWithLifecycle()
             val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
+
             GCESHostelTheme(isFemale = isFemale) {
-                if (!isUserEnabled) {
+                if (isMaintenanceTime) {
+                    com.barath.gceshostel.ui.screen.MaintenanceScreen()
+                } else if (systemStatus?.isAppLocked == true) {
+                    com.barath.gceshostel.ui.screen.UpdateScreen(lockMessage = systemStatus?.lockMessage)
+                } else if (!isUserEnabled) {
                     DisabledUserOverlay(
                         reason = disableReason,
                         disabledUntil = disabledUntil,

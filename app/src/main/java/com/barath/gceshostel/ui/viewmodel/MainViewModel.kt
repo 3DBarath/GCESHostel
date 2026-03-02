@@ -23,13 +23,11 @@ class MainViewModel @Inject constructor(
     private val _systemStatus = MutableStateFlow<com.barath.common.dto.SystemStatusResponse?>(null)
     val systemStatus = _systemStatus.stateIn(viewModelScope, started = SharingStarted.WhileSubscribed(5000), null)
 
-    val startDestination = sessionManager.isLogged().map { isLoggedIn ->
-        val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
-        val isMaintenanceTime = hour in 0..5 
+    private val _isMaintenanceTime = MutableStateFlow(false)
+    val isMaintenanceTime = _isMaintenanceTime.stateIn(viewModelScope, started = SharingStarted.WhileSubscribed(5000), false)
 
+    val startDestination = sessionManager.isLogged().map { isLoggedIn ->
         when {
-            isMaintenanceTime -> Screen.Maintenance.route
-            _systemStatus.value?.isAppLocked == true -> Screen.Update.route
             isLoggedIn -> Screen.Home.route
             else -> Screen.Login.route
         }
@@ -69,6 +67,13 @@ class MainViewModel @Inject constructor(
         viewModelScope.launch {
             _isRefreshing.value = true
 
+            val isMaintenance = com.barath.gceshostel.ui.util.TimeUtil.isMaintenanceTime()
+            _isMaintenanceTime.value = isMaintenance
+            
+            if (isMaintenance) {
+                 _isRefreshing.value = false
+                 return@launch
+            }
 
             authRepository.getSystemStatus()
                 .onSuccess { status ->
