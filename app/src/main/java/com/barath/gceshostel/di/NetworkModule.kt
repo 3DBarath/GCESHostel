@@ -48,7 +48,8 @@ object NetworkModule {
         retryInterceptor: RetryInterceptor,
         circuitBreakerInterceptor: CircuitBreakerInterceptor,
         networkAnalyticsInterceptor: NetworkAnalyticsInterceptor,
-        @BaseUrl baseUrl: String
+        @BaseUrl baseUrl: String,
+        @ApplicationContext context: Context
     ): Retrofit {
 
         val contentType = "application/json".toMediaType()
@@ -62,8 +63,12 @@ object NetworkModule {
         }
 
         val connectionPool = ConnectionPool(5, 5, TimeUnit.MINUTES)
+        
+        val cacheSize = 10L * 1024 * 1024 // 10 MB
+        val cache = okhttp3.Cache(java.io.File(context.cacheDir, "http_cache"), cacheSize)
 
         val client = okhttp3.OkHttpClient.Builder()
+            .cache(cache)
             .connectionPool(connectionPool)
             .addInterceptor(circuitBreakerInterceptor)
             .addInterceptor(retryInterceptor)

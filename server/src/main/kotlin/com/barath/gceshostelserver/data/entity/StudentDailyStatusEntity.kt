@@ -10,7 +10,7 @@ class StudentDailyStatusEntity(
     @Column(name = "student_id")
     private val id: String,
 
-    @OneToOne
+    @OneToOne(fetch = FetchType.LAZY)
     @MapsId
     @JoinColumn(name = "student_id")
     @com.fasterxml.jackson.annotation.JsonBackReference

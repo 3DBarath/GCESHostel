@@ -583,12 +583,11 @@ class AdminService(
             }
         } else {
 
-            userRepository.findAllStudents()
-                .filter { student ->
-                    (year == null || student.year == year) &&
-                            (dept == null || student.dept == dept) &&
-                            (targetGender == null || student.gender == targetGender)
-                }
+            userRepository.findStudentsForBulkUpdate(
+                gender = targetGender,
+                dept = dept,
+                year = year
+            )
         }
 
         if (studentsToDelete.isEmpty()) {
@@ -596,20 +595,20 @@ class AdminService(
         }
 
 
-        studentsToDelete.forEach { student ->
+        val tokens = studentsToDelete.mapNotNull { it.fcmToken }.filter { it.isNotBlank() }
+        if (tokens.isNotEmpty()) {
             try {
-                if (student.fcmToken != null) {
-                    fcmService.sendDataNotification(
-                        targetUserId = student.id,
-                        data = mapOf(
-                            "action" to "FORCE_LOGOUT",
-                            "reason" to "Account deleted by admin"
-                        )
+                fcmService.sendMulticastNotification(
+                    tokens = tokens,
+                    title = "Account Removed",
+                    body = "Your account has been removed by your class representative.",
+                    data = mapOf(
+                        "action" to "FORCE_LOGOUT",
+                        "reason" to "Account deleted by admin"
                     )
-                }
+                )
             } catch (e: Exception) {
-
-                println("Failed to send logout notification to ${student.id}: ${e.message}")
+                println("Failed to send bulk logout notifications: ${e.message}")
             }
         }
 
@@ -674,21 +673,7 @@ class AdminService(
             targetGender = null
         }
 
-        val allMatches = userRepository.findAllStudents()
-            .filter { student ->
-
-
-                val isScopeMatch = (targetDept == null || student.dept == targetDept) &&
-                        (targetYear == null || student.year == targetYear) &&
-                        (targetGender == null || student.gender == targetGender)
-
-
-
-                isScopeMatch && (student.name.contains(query, ignoreCase = true) || student.id.contains(
-                    query,
-                    ignoreCase = true
-                )) && student.admin_level != "DEV_ADMIN"
-            }
+        val allMatches = userRepository.searchUsersScoped(query, targetDept, targetYear, targetGender)
 
         val dtos = allMatches.map { student ->
             ManagedStudentDTO(
@@ -889,12 +874,11 @@ class AdminService(
         val targetGender = if (head is StudentEntity && role != "DEV_ADMIN") head.gender else null
 
 
-        val studentsToDelete = userRepository.findAllStudents()
-            .filter { student ->
-                student.year == 4 &&
-                        (targetGender == null || student.gender == targetGender) &&
-                        (dept == null || student.dept == dept)
-            }
+        val studentsToDelete = userRepository.findStudentsForBulkUpdate(
+            gender = targetGender,
+            dept = dept,
+            year = 4
+        )
 
         if (studentsToDelete.isEmpty()) {
             return "No final year students found for deletion"
@@ -940,9 +924,11 @@ class AdminService(
         val targetGender = if (head is StudentEntity && role != "DEV_ADMIN") head.gender else null
 
 
-        val year4Students = userRepository.findAllStudents().filter {
-            it.year == 4 && (targetGender == null || it.gender == targetGender) && (dept == null || it.dept == dept)
-        }
+        val year4Students = userRepository.findStudentsForBulkUpdate(
+            gender = targetGender,
+            dept = dept,
+            year = 4
+        )
 
 
         year4Students.forEach { student ->
@@ -965,26 +951,34 @@ class AdminService(
         val deletedCount = year4Students.size
 
 
-        val year3 = userRepository.findAllStudents().filter {
-            it.year == 3 && (targetGender == null || it.gender == targetGender) && (dept == null || it.dept == dept)
-        }
-        year3.forEach { it.year = 4 }
-        userRepository.saveAll(year3)
+        var p3 = 0
+        var p2 = 0
+        var p1 = 0
 
-        val year2 = userRepository.findAllStudents().filter {
-            it.year == 2 && (targetGender == null || it.gender == targetGender) && (dept == null || it.dept == dept)
+        if (targetGender != null) {
+            if (dept != null) {
+                p3 = studentRepository.bulkPromoteStudentsByDept(3, 4, targetGender, dept)
+                p2 = studentRepository.bulkPromoteStudentsByDept(2, 3, targetGender, dept)
+                p1 = studentRepository.bulkPromoteStudentsByDept(1, 2, targetGender, dept)
+            } else {
+                p3 = studentRepository.bulkPromoteStudentsGlobal(3, 4, targetGender)
+                p2 = studentRepository.bulkPromoteStudentsGlobal(2, 3, targetGender)
+                p1 = studentRepository.bulkPromoteStudentsGlobal(1, 2, targetGender)
+            }
+        } else {
+            if (dept != null) {
+                p3 = studentRepository.bulkPromoteStudentsByDept(3, 4, dept)
+                p2 = studentRepository.bulkPromoteStudentsByDept(2, 3, dept)
+                p1 = studentRepository.bulkPromoteStudentsByDept(1, 2, dept)
+            } else {
+                p3 = studentRepository.bulkPromoteStudentsGlobal(3, 4)
+                p2 = studentRepository.bulkPromoteStudentsGlobal(2, 3)
+                p1 = studentRepository.bulkPromoteStudentsGlobal(1, 2)
+            }
         }
-        year2.forEach { it.year = 3 }
-        userRepository.saveAll(year2)
-
-        val year1 = userRepository.findAllStudents().filter {
-            it.year == 1 && (targetGender == null || it.gender == targetGender) && (dept == null || it.dept == dept)
-        }
-        year1.forEach { it.year = 2 }
-        userRepository.saveAll(year1)
 
         val deptDesc = dept ?: "All Departments"
-        return "Cascade Complete ($deptDesc): Deleted $deletedCount Year 4s. Promoted: Y3->Y4 (${year3.size}), Y2->Y3 (${year2.size}), Y1->Y2 (${year1.size})"
+        return "Cascade Complete ($deptDesc): Deleted $deletedCount Year 4s. Promoted: Y3->Y4 ($p3), Y2->Y3 ($p2), Y1->Y2 ($p1)"
     }
 
 

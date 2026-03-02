@@ -29,12 +29,14 @@ class AuthController(
         val settings = systemSettingsRepository.findById("GLOBAL").orElse(
             com.barath.gceshostelserver.data.entity.SystemSettingsEntity()
         )
-        return ResponseEntity.ok(
-            com.barath.common.dto.SystemStatusResponse(
-                isAppLocked = settings.isAppLocked,
-                lockMessage = settings.appLockMessage
+        return ResponseEntity.ok()
+            .cacheControl(org.springframework.http.CacheControl.maxAge(5, java.util.concurrent.TimeUnit.MINUTES))
+            .body(
+                com.barath.common.dto.SystemStatusResponse(
+                    isAppLocked = settings.isAppLocked,
+                    lockMessage = settings.appLockMessage
+                )
             )
-        )
     }
 
     @PostMapping("/refresh")

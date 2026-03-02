@@ -22,16 +22,16 @@ class MenuService(
     fun getWeeklyMenu(): List<WeeklyMenuDto> {
         val entities = weeklyMenuRepository.findAll()
 
-        val log = LoggerFactory.getLogger(MenuService::class.java)
-        log.info("Entity", entities.toList())
         if (entities.isEmpty()) {
             return MealTime.entries.map {
                 WeeklyMenuDto(it.name, "", "", "", "", "", "", "")
             }
         }
 
+        val allTokensGrouped = menuTokenRepository.findAll().groupBy { it.mealTime }
+
         return entities.map { entity ->
-            val tokens = menuTokenRepository.findByMealTime(entity.mealTime).map { token ->
+            val tokens = allTokensGrouped[entity.mealTime].orEmpty().map { token ->
                 com.barath.common.dto.TokenItemDTO(
                     id = token.id,
                     name = token.tokenName,

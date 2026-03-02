@@ -15,6 +15,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -118,6 +123,7 @@ fun ViewStudentsScreen(
 
                     var filterDeptInput by remember { mutableStateOf("") }
                     var filterYearInput by remember { mutableStateOf("") }
+                    val focusManager = LocalFocusManager.current
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
@@ -127,7 +133,9 @@ fun ViewStudentsScreen(
                             placeholder = { Text("CS") },
                             modifier = Modifier.weight(1f),
                             singleLine = true,
-                            enabled = !uiState.isLoading
+                            enabled = !uiState.isLoading,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                            keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) })
                         )
                         OutlinedTextField(
                             value = filterYearInput,
@@ -136,7 +144,14 @@ fun ViewStudentsScreen(
                             placeholder = { Text("1") },
                             modifier = Modifier.weight(1f),
                             singleLine = true,
-                            enabled = !uiState.isLoading
+                            enabled = !uiState.isLoading,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                            keyboardActions = KeyboardActions(onDone = {
+                                focusManager.clearFocus()
+                                val y = filterYearInput.toIntOrNull()
+                                val d = if (filterDeptInput.isBlank()) null else filterDeptInput
+                                viewModel.updateFilters(d, y)
+                            })
                         )
                         Button(
                             onClick = {

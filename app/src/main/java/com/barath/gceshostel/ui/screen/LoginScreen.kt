@@ -1,6 +1,7 @@
 package com.barath.gceshostel.ui.screen
 
 import android.annotation.SuppressLint
+import android.util.Log
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -55,7 +56,10 @@ fun LoginRoute(
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
             when (event) {
-                is UiEvent.ShowToast -> onShowToast(event.message)
+                is UiEvent.ShowToast -> {
+                    onShowToast(event.message)
+                    Log.d("",event.message)
+                }
                 else -> {}
             }
         }

@@ -51,7 +51,6 @@ class SmartFoodController(
         }
 
         weeklyDietPlanRepository.save(plan)
-        weeklyDietPlanRepository.save(plan)
         return ResponseEntity.ok()
             .header("Content-Type", "application/json")
             .body("\"Weekly plan updated\"")
@@ -189,41 +188,42 @@ class SmartFoodController(
 
     @GetMapping("/stats/tomorrow")
     fun getTomorrowStats(): ResponseEntity<com.barath.common.dto.DailyMessStatsDto> {
-        val bf = studentDailyStatusRepository.countNextDayBreakfast().toLong()
-        val ln = studentDailyStatusRepository.countNextDayLunch().toLong()
-        val dn = studentDailyStatusRepository.countNextDayDinner().toLong()
+        val aggregatedStats = studentDailyStatusRepository.getTomorrowAggregatedStatsByGender()
 
-        val bfStats = studentDailyStatusRepository.countNextDayBreakfastByGender()
-        val lnStats = studentDailyStatusRepository.countNextDayLunchByGender()
-        val dnStats = studentDailyStatusRepository.countNextDayDinnerByGender()
+        var m_bf = 0L; var f_bf = 0L
+        var m_ln = 0L; var f_ln = 0L
+        var m_dn = 0L; var f_dn = 0L
+        
+        var m_bf_ver = 0L; var f_bf_ver = 0L
+        var m_ln_ver = 0L; var f_ln_ver = 0L
+        var m_dn_ver = 0L; var f_dn_ver = 0L
+        
+        var total_unverified = 0L
 
+        for (row in aggregatedStats) {
+            val gender = row[0].toString()
+            val bfTotal = row[1].toString().toLongOrNull() ?: 0L
+            val lnTotal = row[2].toString().toLongOrNull() ?: 0L
+            val dnTotal = row[3].toString().toLongOrNull() ?: 0L
+            val bfVer = row[4].toString().toLongOrNull() ?: 0L
+            val lnVer = row[5].toString().toLongOrNull() ?: 0L
+            val dnVer = row[6].toString().toLongOrNull() ?: 0L
+            val unv = row[7].toString().toLongOrNull() ?: 0L
 
-        val bfVerifiedStats = studentDailyStatusRepository.countVerifiedNextDayBreakfastByGender()
-        val lnVerifiedStats = studentDailyStatusRepository.countVerifiedNextDayLunchByGender()
-        val dnVerifiedStats = studentDailyStatusRepository.countVerifiedNextDayDinnerByGender()
+            total_unverified += unv
 
-        val unverified = studentDailyStatusRepository.countUnverified()
-
-        fun getCount(stats: List<Array<Any>>, gender: String): Long {
-            return stats.find { it[0].toString().equals(gender, ignoreCase = true) }
-                ?.get(1).toString().toLongOrNull() ?: 0L
+            if (gender.equals("MALE", ignoreCase = true)) {
+                m_bf = bfTotal; m_ln = lnTotal; m_dn = dnTotal
+                m_bf_ver = bfVer; m_ln_ver = lnVer; m_dn_ver = dnVer
+            } else if (gender.equals("FEMALE", ignoreCase = true)) {
+                f_bf = bfTotal; f_ln = lnTotal; f_dn = dnTotal
+                f_bf_ver = bfVer; f_ln_ver = lnVer; f_dn_ver = dnVer
+            }
         }
-
-
-        val m_bf = getCount(bfStats, "MALE")
-        val f_bf = getCount(bfStats, "FEMALE")
-        val m_ln = getCount(lnStats, "MALE")
-        val f_ln = getCount(lnStats, "FEMALE")
-        val m_dn = getCount(dnStats, "MALE")
-        val f_dn = getCount(dnStats, "FEMALE")
-
-
-        val m_bf_ver = getCount(bfVerifiedStats, "MALE")
-        val f_bf_ver = getCount(bfVerifiedStats, "FEMALE")
-        val m_ln_ver = getCount(lnVerifiedStats, "MALE")
-        val f_ln_ver = getCount(lnVerifiedStats, "FEMALE")
-        val m_dn_ver = getCount(dnVerifiedStats, "MALE")
-        val f_dn_ver = getCount(dnVerifiedStats, "FEMALE")
+        
+        val bf = m_bf + f_bf
+        val ln = m_ln + f_ln
+        val dn = m_dn + f_dn
 
         return ResponseEntity.ok(
             com.barath.common.dto.DailyMessStatsDto(
@@ -252,7 +252,7 @@ class SmartFoodController(
                 female_dn_verified = f_dn_ver,
                 female_dn_auto = f_dn - f_dn_ver,
 
-                total_unverified = unverified
+                total_unverified = total_unverified
             )
         )
     }

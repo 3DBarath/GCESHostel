@@ -23,7 +23,9 @@ class MenuController(
     @GetMapping("/weekly")
     fun getWeeklyMenu(): ResponseEntity<ApiResponse<List<WeeklyMenuDto>>> {
         val menu = menuService.getWeeklyMenu()
-        return ResponseEntity.ok(ApiResponse(success = true, data = menu))
+        return ResponseEntity.ok()
+            .cacheControl(org.springframework.http.CacheControl.maxAge(1, java.util.concurrent.TimeUnit.HOURS))
+            .body(ApiResponse(success = true, data = menu))
     }
 
     @PostMapping("/weekly")

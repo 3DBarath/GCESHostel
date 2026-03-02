@@ -4,6 +4,7 @@ import com.barath.common.dto.*
 import com.barath.gceshostelserver.repository.MenuReviewRepository
 import com.barath.gceshostelserver.repository.UserRepository
 import com.barath.gceshostelserver.repository.WeeklyMenuRepository
+import org.springframework.cache.annotation.Cacheable
 import org.springframework.stereotype.Service
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -19,6 +20,7 @@ class ReviewAnalyticsService(
     private val dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
 
 
+    @Cacheable("analytics", key = "#startDate.toString() + '_' + #endDate.toString()")
     fun getRangeSummary(startDate: LocalDate, endDate: LocalDate): RangeSummaryDTO {
         val reviews = reviewRepository.findByDateRange(startDate, endDate)
 
@@ -66,6 +68,7 @@ class ReviewAnalyticsService(
     }
 
 
+    @Cacheable("analytics", key = "#itemName + '_' + #startDate.toString() + '_' + #endDate.toString()")
     fun getItemPerformance(itemName: String, startDate: LocalDate, endDate: LocalDate): ItemPerformanceDTO? {
         val reviews = reviewRepository.findByDateRange(startDate, endDate)
         val menus = menuRepository.findAll()
@@ -112,6 +115,7 @@ class ReviewAnalyticsService(
     }
 
 
+    @Cacheable("analytics", key = "#mealType.name + '_' + #startDate.toString() + '_' + #endDate.toString()")
     fun getMealPerformance(mealType: MealTime, startDate: LocalDate, endDate: LocalDate): MealPerformanceDTO {
         val reviews = reviewRepository.findByDateRange(startDate, endDate)
             .filter { it.mealTime == mealType }
@@ -170,6 +174,7 @@ class ReviewAnalyticsService(
     }
 
 
+    @Cacheable("analytics", key = "'admin_' + #startDate.toString() + '_' + #endDate.toString()")
     fun getAdminAnalytics(startDate: LocalDate, endDate: LocalDate): AdminAnalyticsDTO {
         val overallStats = getRangeSummary(startDate, endDate)
         val reviews = reviewRepository.findByDateRange(startDate, endDate)
@@ -192,11 +197,11 @@ class ReviewAnalyticsService(
             getMealPerformance(mealType, startDate, endDate)
         }
 
+        val eligibleStudents = userRepository.count()
+        val participationTrend = getParticipationTrend(startDate, endDate, eligibleStudents)
 
-        val participationTrend = getParticipationTrend(startDate, endDate)
 
-
-        val confidenceScore = calculateConfidenceScore(reviews, startDate, endDate)
+        val confidenceScore = calculateConfidenceScore(reviews, startDate, endDate, eligibleStudents)
 
 
         val dailyTrendRaw = reviewRepository.getDailyTrend(startDate, endDate)
@@ -313,8 +318,7 @@ class ReviewAnalyticsService(
         }
     }
 
-    private fun getParticipationTrend(startDate: LocalDate, endDate: LocalDate): List<ParticipationPoint> {
-        val eligibleStudents = userRepository.count()
+    private fun getParticipationTrend(startDate: LocalDate, endDate: LocalDate, eligibleStudents: Long): List<ParticipationPoint> {
         val rangeStats = reviewRepository.getParticipantCountByRange(startDate, endDate)
 
 
@@ -349,13 +353,13 @@ class ReviewAnalyticsService(
     private fun calculateConfidenceScore(
         reviews: List<com.barath.gceshostelserver.data.entity.MenuReviewEntity>,
         startDate: LocalDate,
-        endDate: LocalDate
+        endDate: LocalDate,
+        eligibleStudents: Long
     ): Double {
         if (reviews.isEmpty()) return 0.0
 
         val dayCount = java.time.temporal.ChronoUnit.DAYS.between(startDate, endDate) + 1
         val avgReviewsPerDay = reviews.size.toDouble() / dayCount.toDouble()
-        val eligibleStudents = userRepository.count()
 
 
         val reviewScore = minOf(50.0, (avgReviewsPerDay / 10.0) * 50.0)

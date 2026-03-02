@@ -48,6 +48,23 @@ interface StudentDailyStatusRepository : JpaRepository<StudentDailyStatusEntity,
     @Query("SELECT COUNT(s) FROM StudentDailyStatusEntity s WHERE s.isVerified = false")
     fun countUnverified(): Long
 
+    @Query(
+        """
+        SELECT 
+          s.student.gender,
+          SUM(CASE WHEN s.next_day_bf = true THEN 1 ELSE 0 END),
+          SUM(CASE WHEN s.next_day_ln = true THEN 1 ELSE 0 END),
+          SUM(CASE WHEN s.next_day_dn = true THEN 1 ELSE 0 END),
+          SUM(CASE WHEN s.next_day_bf = true AND s.isVerified = true THEN 1 ELSE 0 END),
+          SUM(CASE WHEN s.next_day_ln = true AND s.isVerified = true THEN 1 ELSE 0 END),
+          SUM(CASE WHEN s.next_day_dn = true AND s.isVerified = true THEN 1 ELSE 0 END),
+          SUM(CASE WHEN s.isVerified = false THEN 1 ELSE 0 END)
+        FROM StudentDailyStatusEntity s
+        GROUP BY s.student.gender
+        """
+    )
+    fun getTomorrowAggregatedStatsByGender(): List<Array<Any>>
+
     @Modifying
     @Query(
         value = "UPDATE student_daily_status s SET next_day_bf = COALESCE((w.meal_preferences->'monday'->>'breakfast')::boolean, false), next_day_ln = COALESCE((w.meal_preferences->'monday'->>'lunch')::boolean, false), next_day_dn = COALESCE((w.meal_preferences->'monday'->>'dinner')::boolean, false) FROM weekly_diet_plans w WHERE s.student_id = w.student_id",

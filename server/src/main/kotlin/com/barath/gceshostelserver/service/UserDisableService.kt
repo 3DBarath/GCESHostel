@@ -147,21 +147,14 @@ class UserDisableService(
     fun autoEnableExpiredUsers(): Int {
         val now = LocalDateTime.now()
 
-
         val usersToEnable = transactionTemplate.execute {
             val users = userRepository.findExpiredStudents(now)
-
             if (users.isEmpty()) return@execute emptyList()
 
-            users.forEach { student ->
-                student.isEnabled = true
-                student.disabledUntil = null
-                student.disableReason = null
-                student.attendance = true
-            }
+            // Perform single atomic SQL update for speed instead of iterating saveAll()
+            userRepository.bulkEnableExpiredStudents(now)
 
-            userRepository.saveAll(users)
-            users
+            users // return the list to send push notifications
         } ?: emptyList()
 
         if (usersToEnable.isEmpty()) return 0

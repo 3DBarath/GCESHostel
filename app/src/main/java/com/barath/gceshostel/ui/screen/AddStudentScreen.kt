@@ -11,6 +11,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -28,6 +33,7 @@ fun AddStudentScreen(
     var regnoInput by remember { mutableStateOf("") }
     var selectedTab by remember { mutableStateOf(0) }
     val isMale = uiState.userGender == "MALE"
+    val focusManager = LocalFocusManager.current
 
     LaunchedEffect(uiState.successMessage) {
         uiState.successMessage?.let {
@@ -114,6 +120,8 @@ fun AddStudentScreen(
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
                             enabled = !uiState.isLoading,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                            keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) }),
                             isError = isRegError,
                             supportingText = {
                                 if (isRegError) {
@@ -151,6 +159,8 @@ fun AddStudentScreen(
                                     label = { Text("Dept") },
                                     modifier = Modifier.weight(1f),
                                     singleLine = true,
+                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                                    keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) }),
                                     isError = isDeptError,
                                     supportingText = {
                                         if (isDeptError) {
@@ -176,6 +186,8 @@ fun AddStudentScreen(
                                     modifier = Modifier.weight(1f),
                                     singleLine = true,
                                     placeholder = { Text("1-4") },
+                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                                     isError = isYearError,
                                     supportingText = {
                                         if (isYearError) {
@@ -261,6 +273,7 @@ private fun AddStudentBulkSection(
     var endReg by remember { mutableStateOf("") }
     var dept by remember { mutableStateOf("") }
     var year by remember { mutableStateOf("") }
+    val focusManager = LocalFocusManager.current
 
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
@@ -285,6 +298,8 @@ private fun AddStudentBulkSection(
                     modifier = Modifier.weight(1f),
                     singleLine = true,
                     enabled = !isLoading,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) }),
                     isError = isStartError,
                     supportingText = {
                         if (isStartError) {
@@ -308,6 +323,8 @@ private fun AddStudentBulkSection(
                     modifier = Modifier.weight(1f),
                     singleLine = true,
                     enabled = !isLoading,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) }),
                     isError = isEndError,
                     supportingText = {
                         if (isEndError) {
@@ -334,6 +351,8 @@ private fun AddStudentBulkSection(
                     modifier = Modifier.weight(1f),
                     singleLine = true,
                     enabled = !isLoading,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) }),
                     isError = isDeptError,
                     supportingText = {
                         if (isDeptError) {
@@ -358,6 +377,8 @@ private fun AddStudentBulkSection(
                     modifier = Modifier.weight(1f),
                     singleLine = true,
                     enabled = !isLoading,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                     isError = isYearError,
                     supportingText = {
                         if (isYearError) {

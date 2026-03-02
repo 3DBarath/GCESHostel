@@ -63,6 +63,24 @@ interface UserRepository : JpaRepository<UserEntity, String> {
     fun searchUsers(@Param("query") query: String): List<StudentEntity>
 
     @Query(
+        """
+        SELECT s FROM StudentEntity s
+        WHERE (LOWER(s.name) LIKE LOWER(CONCAT('%', :query, '%'))
+           OR LOWER(s.id) LIKE LOWER(CONCAT('%', :query, '%')))
+        AND (:dept IS NULL OR s.dept = :dept)
+        AND (:year IS NULL OR s.year = :year)
+        AND (:gender IS NULL OR s.gender = :gender)
+        AND (s.role IS NULL OR s.role <> 'DEV_ADMIN')
+    """
+    )
+    fun searchUsersScoped(
+        @Param("query") query: String,
+        @Param("dept") dept: String?,
+        @Param("year") year: Int?,
+        @Param("gender") gender: String?
+    ): List<StudentEntity>
+
+    @Query(
         value = """
         SELECT 
             year, 
@@ -185,4 +203,8 @@ interface UserRepository : JpaRepository<UserEntity, String> {
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT s FROM StudentEntity s WHERE s.isEnabled = false AND s.disabledUntil <= :now")
     fun findExpiredStudents(@Param("now") now: java.time.LocalDateTime): List<StudentEntity>
+
+    @org.springframework.data.jpa.repository.Modifying
+    @Query("UPDATE StudentEntity s SET s.isEnabled = true, s.disabledUntil = null, s.disableReason = null, s.attendance = true WHERE s.isEnabled = false AND s.disabledUntil <= :now")
+    fun bulkEnableExpiredStudents(@Param("now") now: java.time.LocalDateTime): Int
 }

@@ -113,7 +113,7 @@ open class StudentEntity(
     var weeklyDietPlan: WeeklyDietPlanEntity? = null
 
     @com.fasterxml.jackson.annotation.JsonManagedReference
-    @OneToOne(mappedBy = "student", cascade = [CascadeType.ALL], orphanRemoval = true)
+    @OneToOne(mappedBy = "student", cascade = [CascadeType.ALL], orphanRemoval = true, fetch = FetchType.LAZY)
     var studentDailyStatus: StudentDailyStatusEntity? = null
 
 }
