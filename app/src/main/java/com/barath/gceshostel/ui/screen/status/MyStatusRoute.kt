@@ -145,7 +145,6 @@ fun MyStatusScreen(
                                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
                                             Button(
                                                 onClick = {},
@@ -162,7 +161,7 @@ fun MyStatusScreen(
                                                     modifier = Modifier.size(18.dp)
                                                 )
                                                 Spacer(Modifier.width(8.dp))
-                                                Text("Confirmed")
+                                                Text("Verified")
                                             }
 
                                             if (canEdit) {

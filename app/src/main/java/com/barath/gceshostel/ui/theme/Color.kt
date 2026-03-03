@@ -15,8 +15,8 @@ val Pink40 = Color(0xFFD81B60)
 val Pink80 = Color(0xFFF48FB1)
 val Purple40 = Color(0xFF8E24AA)
 val Purple80 = Color(0xFFCE93D8)
-val Yellow40 = Color(0xFFFFCC80)
-val Yellow80 = Color(0xFFFFCC80)
+val Yellow40 = Color(0xFFF9A825)  // Deep amber — for light theme use
+val Yellow80 = Color(0xFFFFCC80)  // Soft amber — for dark theme use
 
 
 val MaleLightPrimary = Blue40
@@ -27,11 +27,11 @@ val MaleDarkSecondary = Teal80
 val MaleDarkTertiary = Orange80
 
 val FemaleLightPrimary = Color(0xFFF5357B)
-val FemaleLightSecondary = Color(0xFFFF19F6)
+val FemaleLightSecondary = Color(0xFFBC3FCA)  // Soft orchid purple — harmonises with pink primary
 val FemaleLightTertiary = Color(0xFFEF6C00)
 
 val FemaleDarkPrimary = Pink80
-val FemaleDarkSecondary = Pink40
+val FemaleDarkSecondary = Color(0xFFE091B8)  // Muted rose — readable on dark backgrounds
 val FemaleDarkTertiary = Yellow80
 
 val FemaleLightBackground = Color(0xFFFFF0F5)

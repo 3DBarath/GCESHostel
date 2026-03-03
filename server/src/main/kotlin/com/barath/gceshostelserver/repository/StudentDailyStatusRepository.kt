@@ -36,13 +36,13 @@ interface StudentDailyStatusRepository : JpaRepository<StudentDailyStatusEntity,
     fun countNextDayDinnerByGender(): List<Array<Any>>
 
 
-    @Query("SELECT s.student.gender, COUNT(s) FROM StudentDailyStatusEntity s WHERE s.next_day_bf = true AND s.isVerified = true GROUP BY s.student.gender")
+    @Query("SELECT s.student.gender, COUNT(s) FROM StudentDailyStatusEntity s WHERE s.next_day_bf = true AND s.isVerified = true AND s.student.attendance = true GROUP BY s.student.gender")
     fun countVerifiedNextDayBreakfastByGender(): List<Array<Any>>
 
-    @Query("SELECT s.student.gender, COUNT(s) FROM StudentDailyStatusEntity s WHERE s.next_day_ln = true AND s.isVerified = true GROUP BY s.student.gender")
+    @Query("SELECT s.student.gender, COUNT(s) FROM StudentDailyStatusEntity s WHERE s.next_day_ln = true AND s.isVerified = true AND s.student.attendance = true GROUP BY s.student.gender")
     fun countVerifiedNextDayLunchByGender(): List<Array<Any>>
 
-    @Query("SELECT s.student.gender, COUNT(s) FROM StudentDailyStatusEntity s WHERE s.next_day_dn = true AND s.isVerified = true GROUP BY s.student.gender")
+    @Query("SELECT s.student.gender, COUNT(s) FROM StudentDailyStatusEntity s WHERE s.next_day_dn = true AND s.isVerified = true AND s.student.attendance = true GROUP BY s.student.gender")
     fun countVerifiedNextDayDinnerByGender(): List<Array<Any>>
 
     @Query("SELECT COUNT(s) FROM StudentDailyStatusEntity s WHERE s.isVerified = false")
@@ -60,6 +60,7 @@ interface StudentDailyStatusRepository : JpaRepository<StudentDailyStatusEntity,
           SUM(CASE WHEN s.next_day_dn = true AND s.isVerified = true THEN 1 ELSE 0 END),
           SUM(CASE WHEN s.isVerified = false THEN 1 ELSE 0 END)
         FROM StudentDailyStatusEntity s
+        WHERE s.student.attendance = true
         GROUP BY s.student.gender
         """
     )

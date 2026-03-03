@@ -30,5 +30,8 @@ data class DailyMessStatsDto(
     val female_dn_verified: Long = 0,
     val female_dn_auto: Long = 0,
 
-    val total_unverified: Long = 0
+    val total_unverified: Long = 0,
+
+    val plan_label: String = "",
+    val plan_date: String = ""
 )

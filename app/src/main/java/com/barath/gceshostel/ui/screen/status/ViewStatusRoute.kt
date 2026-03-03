@@ -1,10 +1,14 @@
 package com.barath.gceshostel.ui.screen.status
 
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -12,13 +16,21 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.dto.DailyMessStatsDto
 import com.barath.common.dto.SQLAttendance
-import com.barath.gceshostel.ui.components.MealStatsCard
+import com.barath.gceshostel.ui.components.ExpressiveCard
 import com.barath.gceshostel.ui.screen.LocalOnBack
 import com.barath.gceshostel.ui.screen.NavBackTopBar
 import com.barath.gceshostel.ui.theme.AppShapes
@@ -44,39 +56,68 @@ fun ViewStatusRoute(
                 .padding(padding)
                 .fillMaxWidth()
         ) {
-            SecondaryTabRow(selectedTabIndex = uiState.selectedTab) {
-                Tab(
-                    selected = uiState.selectedTab == 0,
-                    onClick = { viewModel.onTabChanged(0) },
-                    text = { Text("Food Count") }
-                )
-                Tab(
-                    selected = uiState.selectedTab == 1,
-                    onClick = { viewModel.onTabChanged(1) },
-                    text = { Text("Attendance") }
-                )
-            }
+            // Custom pill tab row
+            StatusTabRow(
+                selectedTab = uiState.selectedTab,
+                onTabChanged = { viewModel.onTabChanged(it) }
+            )
 
             when (uiState.selectedTab) {
-
-                0 -> FoodCountTabContent(
-                    stats = uiState.countStats,
-                    isLoading = uiState.countLoading,
-                    error = uiState.countError,
-                    onRetry = { viewModel.loadCountStats() }
-                )
-
-                1 -> AttendanceTabContent(
+                0 -> AttendanceTabContent(
                     attendanceData = uiState.attendanceData,
                     isLoading = uiState.attendanceLoading,
                     error = uiState.attendanceError,
                     onRetry = { viewModel.loadAttendanceData(onShowToast) }
                 )
-
+                1 -> FoodCountTabContent(
+                    stats = uiState.countStats,
+                    isLoading = uiState.countLoading,
+                    error = uiState.countError,
+                    onRetry = { viewModel.loadCountStats() }
+                )
             }
         }
     }
 }
+
+@Composable
+private fun StatusTabRow(selectedTab: Int, onTabChanged: (Int) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .clip(RoundedCornerShape(50))
+            .background(MaterialTheme.colorScheme.surfaceContainer),
+    ) {
+        listOf("Attendance", "Food Count").forEachIndexed { index, title ->
+            val isSelected = selectedTab == index
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(50))
+                    .background(
+                        if (isSelected) MaterialTheme.colorScheme.primary
+                        else Color.Transparent
+                    )
+                    .clickable { onTabChanged(index) }
+                    .padding(vertical = 10.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary
+                    else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+// ─────────────────────────────────────────────────────────────
+// ATTENDANCE TAB
+// ─────────────────────────────────────────────────────────────
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -88,34 +129,25 @@ fun AttendanceTabContent(
 ) {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         when {
-            isLoading -> CircularProgressIndicator()
-            error != null -> {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Error loading data", color = MaterialTheme.colorScheme.error)
-                    Button(onClick = onRetry) { Text("Retry") }
-                }
-            }
+            isLoading -> CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+            error != null -> ErrorState(onRetry)
 
             else -> {
                 var selectedGender by remember { mutableStateOf("All") }
                 val options = listOf("All", "Male", "Female")
-
 
                 val filteredData = remember(attendanceData, selectedGender) {
                     if (selectedGender == "All") attendanceData
                     else attendanceData.filter { it.gender.equals(selectedGender, ignoreCase = true) }
                 }
 
-
                 val stats = remember(filteredData, attendanceData) {
                     val presentTotal = filteredData.sumOf { it.presentCount }
                     val capacityTotal = filteredData.sumOf { it.totalDeptWise }
-
                     val byYearPresent = filteredData.groupBy { it.year }
                         .mapValues { entry -> entry.value.sumOf { it.presentCount } }
                     val byYearAndDeptPresent = filteredData.groupBy { it.year }
                         .mapValues { entry -> entry.value.associate { it.dept to it.presentCount } }
-                    
                     object {
                         val present = presentTotal
                         val capacity = capacityTotal
@@ -125,35 +157,40 @@ fun AttendanceTabContent(
                 }
 
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    modifier = Modifier
+                        .fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    // Gender filter chips
                     item {
-                        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                            options.forEachIndexed { index, option ->
-                                SegmentedButton(
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            contentPadding = PaddingValues(bottom = 4.dp)
+                        ) {
+                            items(options) { option ->
+                                FilterChip(
                                     selected = selectedGender == option,
                                     onClick = { selectedGender = option },
-                                    shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size)
-                                ) {
-                                    Text(option)
-                                }
+                                    label = { Text(option) },
+                                    leadingIcon = if (selectedGender == option) {
+                                        { Icon(Icons.Default.Check, null, modifier = Modifier.size(14.dp)) }
+                                    } else null
+                                )
                             }
                         }
                     }
 
+                    // Hero stats with radial arc
                     item {
-
-
-                        HeroStatsCard(
-                            total = stats.present,
-                            grandTotal = stats.capacity,
-                            percentage = if (stats.capacity > 0) (stats.present.toFloat() / stats.capacity * 100) else 0f,
-                            selectedGender = selectedGender
+                        AttendanceHeroCard(
+                            present = stats.present,
+                            total = stats.capacity,
+                            label = if (selectedGender == "All") "Total Attendance" else "$selectedGender Attendance"
                         )
                     }
 
+                    // Year breakdown cards
                     stats.byYearAndDept.entries.sortedBy { it.key }.forEach { (year, depts) ->
                         item {
                             YearAttendanceCard(
@@ -165,145 +202,110 @@ fun AttendanceTabContent(
                         }
                     }
 
-                    item { Spacer(Modifier.height(32.dp)) }
+                    item { Spacer(Modifier.height(16.dp)) }
                 }
             }
         }
     }
 }
 
-
 @Composable
-fun FoodCountTabContent(
-    stats: DailyMessStatsDto?,
-    isLoading: Boolean,
-    error: String?,
-    onRetry: () -> Unit
-) {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        when {
-            isLoading -> CircularProgressIndicator()
-            error != null -> {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(error ?: "Unknown error", color = MaterialTheme.colorScheme.error)
-                    Button(onClick = onRetry) { Text("Retry") }
-                }
-            }
+fun AttendanceHeroCard(present: Int, total: Int, label: String) {
+    val percentage = if (total > 0) present.toFloat() / total else 0f
+    val animatedPct by animateFloatAsState(
+        targetValue = percentage,
+        animationSpec = tween(1000, easing = FastOutSlowInEasing),
+        label = "pct"
+    )
 
-            stats != null -> StatsContent(stats)
-            else -> Text("No data available")
-        }
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val trackColor = MaterialTheme.colorScheme.surfaceVariant
+
+    val healthColor = when {
+        percentage >= 0.75f -> MaterialTheme.colorScheme.secondary
+        percentage >= 0.5f -> MaterialTheme.colorScheme.tertiary
+        else -> MaterialTheme.colorScheme.error
     }
-}
 
-@Composable
-fun StatsContent(stats: DailyMessStatsDto) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp)
-            .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Spacer(Modifier.height(8.dp))
-
-        if (stats.total_unverified > 0) {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
-                shape = AppShapes.large
-            ) {
-                Row(
-                    modifier = Modifier
-                        .padding(16.dp)
-                        .fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Icon(Icons.Filled.Info, null, tint = MaterialTheme.colorScheme.onTertiaryContainer)
-                    Text(
-                        "${stats.total_unverified} students pending verification.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onTertiaryContainer
-                    )
-                }
-            }
-        }
-
-
-        val meals = listOf(
-            Triple("Breakfast", Icons.Filled.FreeBreakfast, stats.total_bf) to Triple(
-                stats.male_bf to stats.female_bf,
-                stats.male_bf_verified to stats.female_bf_verified,
-                stats.male_bf_auto to stats.female_bf_auto
-            ),
-            Triple("Lunch", Icons.Filled.LunchDining, stats.total_ln) to Triple(
-                stats.male_ln to stats.female_ln,
-                stats.male_ln_verified to stats.female_ln_verified,
-                stats.male_ln_auto to stats.female_ln_auto
-            ),
-            Triple("Dinner", Icons.Filled.DinnerDining, stats.total_dn) to Triple(
-                stats.male_dn to stats.female_dn,
-                stats.male_dn_verified to stats.female_dn_verified,
-                stats.male_dn_auto to stats.female_dn_auto
-            )
-        )
-
-        meals.forEach { (meta, data) ->
-            MealStatsCard(
-                mealName = meta.first,
-                icon = meta.second,
-                total = meta.third,
-                male = data.first.first,
-                female = data.first.second,
-                maleVerified = data.second.first,
-                femaleVerified = data.second.second,
-                maleAuto = data.third.first,
-                femaleAuto = data.third.second
-            )
-        }
-
-        Spacer(Modifier.height(32.dp))
-    }
-}
-
-
-@Composable
-fun HeroStatsCard(total: Int, grandTotal: Int, percentage: Float, selectedGender: String) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
         shape = AppShapes.extraLarge
     ) {
-        Column(
+        Row(
             modifier = Modifier
-                .padding(24.dp)
-                .fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .fillMaxWidth()
+                .padding(24.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(
-                "STUDENTS PRESENT",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-            )
-            Spacer(Modifier.height(4.dp))
-            Row(verticalAlignment = Alignment.Bottom) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    total.toString(),
-                    style = MaterialTheme.typography.displayLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold
+                    label.uppercase(),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
+                    letterSpacing = 1.sp
                 )
-                Text(
-                    "/ $grandTotal",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.6f),
-                    modifier = Modifier.padding(bottom = 6.dp)
-                )
+                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        present.toString(),
+                        style = MaterialTheme.typography.displayMedium,
+                        fontWeight = FontWeight.Black,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        "/ $total",
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.5f),
+                        modifier = Modifier.padding(bottom = 6.dp)
+                    )
+                }
+                Surface(
+                    color = healthColor.copy(alpha = 0.15f),
+                    shape = RoundedCornerShape(50)
+                ) {
+                    Text(
+                        text = when {
+                            percentage >= 0.75f -> "✓ High Occupancy"
+                            percentage >= 0.5f -> "~ Moderate"
+                            else -> "⚠ Low Occupancy"
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = healthColor,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
             }
-            if (selectedGender != "All") {
+
+            // Radial arc progress
+            Box(
+                modifier = Modifier
+                    .size(90.dp)
+                    .drawBehind {
+                        val strokeWidth = 10.dp.toPx()
+                        val sweepAngle = animatedPct * 270f
+                        drawArc(
+                            color = trackColor,
+                            startAngle = 135f,
+                            sweepAngle = 270f,
+                            useCenter = false,
+                            style = Stroke(strokeWidth, cap = StrokeCap.Round)
+                        )
+                        drawArc(
+                            color = primaryColor,
+                            startAngle = 135f,
+                            sweepAngle = sweepAngle,
+                            useCenter = false,
+                            style = Stroke(strokeWidth, cap = StrokeCap.Round)
+                        )
+                    },
+                contentAlignment = Alignment.Center
+            ) {
                 Text(
-                    "$selectedGender View",
-                    style = MaterialTheme.typography.labelSmall,
+                    "${(percentage * 100).toInt()}%",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Black,
                     color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
             }
@@ -313,27 +315,52 @@ fun HeroStatsCard(total: Int, grandTotal: Int, percentage: Float, selectedGender
 
 @Composable
 fun YearAttendanceCard(year: Int, yearTotal: Int, departments: Map<String, Int>, totalStudents: Int) {
-    val yearIcon = when (year) {
-        1 -> Icons.Filled.LooksOne; 2 -> Icons.Filled.LooksTwo; 3 -> Icons.Filled.Looks3; 4 -> Icons.Filled.Looks4; else -> Icons.Filled.School
+    val yearLabel = when (year) { 1 -> "1st Year"; 2 -> "2nd Year"; 3 -> "3rd Year"; 4 -> "4th Year"; else -> "Year $year" }
+    val yearIcon: ImageVector = when (year) {
+        1 -> Icons.Filled.LooksOne; 2 -> Icons.Filled.LooksTwo; 3 -> Icons.Filled.Looks3; 4 -> Icons.Filled.Looks4
+        else -> Icons.Filled.School
     }
-    val yearPercentage = if (totalStudents > 0) (yearTotal.toFloat() / totalStudents * 100) else 0f
+    val yearPct = if (totalStudents > 0) yearTotal.toFloat() / totalStudents else 0f
 
-    Card(
+    ExpressiveCard(
+        onClick = {},
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        shape = AppShapes.large
+        containerColor = MaterialTheme.colorScheme.surfaceContainer
     ) {
-        Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Icon(yearIcon, null, modifier = Modifier.size(28.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                Column {
-                    Text("Year $year", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text("${yearPercentage.toInt()}% of displayed students", style = MaterialTheme.typography.bodySmall)
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        yearIcon, null,
+                        modifier = Modifier.size(22.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
                 }
-                Spacer(Modifier.weight(1f))
-                Text(yearTotal.toString(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(yearLabel, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(
+                        "${(yearPct * 100).toInt()}% of total",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Text(
+                    yearTotal.toString(),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Black,
+                    color = MaterialTheme.colorScheme.primary
+                )
             }
-            HorizontalDivider()
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+
             departments.entries.sortedByDescending { it.value }.forEach { (dept, count) ->
                 DepartmentRow(dept, count, yearTotal)
             }
@@ -344,17 +371,357 @@ fun YearAttendanceCard(year: Int, yearTotal: Int, departments: Map<String, Int>,
 @Composable
 fun DepartmentRow(department: String, count: Int, yearTotal: Int) {
     val percentage = if (yearTotal > 0) count.toFloat() / yearTotal else 0f
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(department, style = MaterialTheme.typography.bodyMedium)
-            Text(count.toString(), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+    val animPct by animateFloatAsState(
+        targetValue = percentage,
+        animationSpec = tween(800, easing = FastOutSlowInEasing),
+        label = "deptPct"
+    )
+    val primary = MaterialTheme.colorScheme.primary
+
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically) {
+            Text(department, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    "${(percentage * 100).toInt()}%",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Surface(
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    shape = RoundedCornerShape(6.dp)
+                ) {
+                    Text(
+                        count.toString(),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                    )
+                }
+            }
         }
-        LinearProgressIndicator(
-            progress = { percentage },
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(6.dp)
-                .clip(RoundedCornerShape(3.dp)),
-        )
+                .clip(RoundedCornerShape(3.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(animPct)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(
+                        Brush.horizontalGradient(
+                            colors = listOf(primary.copy(alpha = 0.6f), primary)
+                        )
+                    )
+            )
+        }
+    }
+}
+
+// ─────────────────────────────────────────────────────────────
+// FOOD COUNT TAB
+// ─────────────────────────────────────────────────────────────
+
+@Composable
+fun FoodCountTabContent(
+    stats: DailyMessStatsDto?,
+    isLoading: Boolean,
+    error: String?,
+    onRetry: () -> Unit
+) {
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        when {
+            isLoading -> CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+            error != null -> ErrorState(onRetry)
+            stats != null -> FoodCountContent(stats)
+            else -> EmptyState("No food count data available")
+        }
+    }
+}
+
+@Composable
+fun FoodCountContent(stats: DailyMessStatsDto) {
+    data class MealData(
+        val name: String,
+        val icon: ImageVector,
+        val total: Long,
+        val male: Long, val female: Long,
+        val maleVerified: Long, val femaleVerified: Long,
+        val maleAuto: Long, val femaleAuto: Long
+    )
+    val meals = listOf(
+        MealData("Breakfast", Icons.Filled.FreeBreakfast, stats.total_bf, stats.male_bf, stats.female_bf, stats.male_bf_verified, stats.female_bf_verified, stats.male_bf_auto, stats.female_bf_auto),
+        MealData("Lunch", Icons.Filled.LunchDining, stats.total_ln, stats.male_ln, stats.female_ln, stats.male_ln_verified, stats.female_ln_verified, stats.male_ln_auto, stats.female_ln_auto),
+        MealData("Dinner", Icons.Filled.DinnerDining, stats.total_dn, stats.male_dn, stats.female_dn, stats.male_dn_verified, stats.female_dn_verified, stats.male_dn_auto, stats.female_dn_auto),
+    )
+    val grandTotal = stats.total_bf + stats.total_ln + stats.total_dn
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        // Plan label + date
+        if (stats.plan_label.isNotBlank()) {
+            item {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(Icons.Filled.Restaurant, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                    Text(
+                        stats.plan_label,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+        }
+
+        // Grand total hero
+        item {
+            FoodHeroCard(grandTotal = grandTotal, meals = meals)
+        }
+
+        // Unverified alert
+        if (stats.total_unverified > 0) {
+            item {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
+                    shape = AppShapes.large
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp).fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(Icons.Filled.Info, null, tint = MaterialTheme.colorScheme.onTertiaryContainer, modifier = Modifier.size(18.dp))
+                        Text(
+                            "${stats.total_unverified} students pending verification",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer
+                        )
+                    }
+                }
+            }
+        }
+
+        // Individual meal cards
+        items(meals) { meal ->
+            MealDetailCard(
+                mealName = meal.name,
+                icon = meal.icon,
+                total = meal.total,
+                male = meal.male,
+                female = meal.female,
+                maleVerified = meal.maleVerified,
+                femaleVerified = meal.femaleVerified,
+                maleAuto = meal.maleAuto,
+                femaleAuto = meal.femaleAuto,
+                grandTotal = grandTotal
+            )
+        }
+
+        item { Spacer(Modifier.height(16.dp)) }
+    }
+}
+
+@Composable
+fun FoodHeroCard(grandTotal: Long, meals: List<Any>) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+        shape = AppShapes.extraLarge
+    ) {
+        Column(
+            modifier = Modifier.padding(24.dp).fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                "TOTAL MEALS TODAY",
+                style = MaterialTheme.typography.labelMedium,
+                letterSpacing = 1.sp,
+                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
+            )
+            Text(
+                grandTotal.toString(),
+                style = MaterialTheme.typography.displayLarge,
+                fontWeight = FontWeight.Black,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Text(
+                "across breakfast, lunch & dinner",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.6f)
+            )
+        }
+    }
+}
+
+@Composable
+fun MealDetailCard(
+    mealName: String,
+    icon: ImageVector,
+    total: Long,
+    male: Long, female: Long,
+    maleVerified: Long, femaleVerified: Long,
+    maleAuto: Long, femaleAuto: Long,
+    grandTotal: Long
+) {
+    val mealPct = if (grandTotal > 0) total.toFloat() / grandTotal else 0f
+    val animMealPct by animateFloatAsState(
+        targetValue = mealPct,
+        animationSpec = tween(900, easing = FastOutSlowInEasing),
+        label = "mealPct"
+    )
+    val primary = MaterialTheme.colorScheme.primary
+    val secondary = MaterialTheme.colorScheme.secondary
+
+    ExpressiveCard(
+        onClick = {},
+        modifier = Modifier.fillMaxWidth(),
+        containerColor = MaterialTheme.colorScheme.surfaceContainer
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            // Header
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+                }
+                Spacer(Modifier.width(12.dp))
+                Text(mealName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Surface(color = MaterialTheme.colorScheme.primary, shape = RoundedCornerShape(10.dp)) {
+                    Text(
+                        total.toString(),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Black,
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp)
+                    )
+                }
+            }
+
+            // Share bar
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(
+                        "${(mealPct * 100).toInt()}% of daily total",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(animMealPct)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(Brush.horizontalGradient(listOf(primary.copy(alpha = 0.5f), primary)))
+                    )
+                }
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+
+            // Male / Female breakdown
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                GenderMealChip(
+                    label = "Male",
+                    icon = Icons.Filled.Male,
+                    count = male,
+                    verified = maleVerified,
+                    auto = maleAuto,
+                    color = MaterialTheme.colorScheme.primary,
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.weight(1f)
+                )
+                GenderMealChip(
+                    label = "Female",
+                    icon = Icons.Filled.Female,
+                    count = female,
+                    verified = femaleVerified,
+                    auto = femaleAuto,
+                    color = MaterialTheme.colorScheme.secondary,
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun GenderMealChip(
+    label: String,
+    icon: ImageVector,
+    count: Long,
+    verified: Long,
+    auto: Long,
+    color: Color,
+    containerColor: Color,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier,
+        color = containerColor,
+        shape = RoundedCornerShape(14.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Icon(icon, null, tint = color, modifier = Modifier.size(14.dp))
+                Text(label, style = MaterialTheme.typography.labelSmall, color = color, fontWeight = FontWeight.Bold)
+            }
+            Text(count.toString(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, color = color)
+            Text(
+                "✓ $verified  Auto $auto",
+                style = MaterialTheme.typography.labelSmall,
+                color = color.copy(alpha = 0.7f)
+            )
+        }
+    }
+}
+
+// ─────────────────────────────────────────────────────────────
+// Shared helpers
+// ─────────────────────────────────────────────────────────────
+
+@Composable
+private fun ErrorState(onRetry: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Icon(Icons.Filled.CloudOff, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(48.dp))
+        Text("Something went wrong", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        FilledTonalButton(onClick = onRetry) { Text("Retry") }
+    }
+}
+
+@Composable
+private fun EmptyState(message: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Icon(Icons.Filled.Inbox, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(48.dp))
+        Text(message, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

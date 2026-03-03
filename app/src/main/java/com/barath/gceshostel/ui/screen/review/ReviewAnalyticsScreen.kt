@@ -258,7 +258,16 @@ fun WeeklyPlanView(uiState: AnalyticsUiState) {
     }
 
     val days = remember { listOf("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY") }
-    val dayPagerState = rememberPagerState(pageCount = { days.size })
+    
+    val currentDayIndex = remember { 
+        val today = java.time.LocalDate.now().dayOfWeek.value - 1 // 1=Monday -> 0=Index
+        today.coerceIn(0, 6)
+    }
+    
+    val dayPagerState = rememberPagerState(
+        initialPage = currentDayIndex,
+        pageCount = { days.size }
+    )
     val scope = rememberCoroutineScope()
 
     Column(Modifier.fillMaxSize()) {
@@ -293,7 +302,7 @@ fun WeeklyPlanView(uiState: AnalyticsUiState) {
 
             if (dailyItems.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("No reviews for $day yet.", color = Color.Gray)
+                    Text("No reviews for $day yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
                 LazyVerticalGrid(
@@ -753,7 +762,7 @@ fun ItemPerformanceCard(item: com.barath.common.dto.ItemPerformanceDTO, isPositi
                 Text(
                     "${item.mealType} • ${item.totalVotes} votes",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color.Black
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             Column(horizontalAlignment = Alignment.End) {
@@ -763,7 +772,7 @@ fun ItemPerformanceCard(item: com.barath.common.dto.ItemPerformanceDTO, isPositi
                     fontWeight = FontWeight.Bold,
                     color = if (isPositive) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error
                 )
-                Text(item.trend.name, style = MaterialTheme.typography.labelSmall, color = Color.Gray)
+                Text(item.trend.name, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -995,12 +1004,13 @@ fun TrendGraphSection(dailyTrend: List<com.barath.common.dto.DailyRating>) {
             Spacer(Modifier.height(16.dp))
             if (dailyTrend.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("No trend data available", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                    Text("No trend data available", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
                 val secondaryColor = MaterialTheme.colorScheme.secondary
                 val errorColor = MaterialTheme.colorScheme.error
                 val tertiaryColor = MaterialTheme.colorScheme.tertiary
+                val pathColor = MaterialTheme.colorScheme.outlineVariant
 
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val points = dailyTrend.map { it.avgRating.toFloat() }
@@ -1025,7 +1035,7 @@ fun TrendGraphSection(dailyTrend: List<com.barath.common.dto.DailyRating>) {
 
                     drawPath(
                         path = path,
-                        color = Color.Gray,
+                        color = pathColor,
                         style = Stroke(width = 2.dp.toPx())
                     )
                 }

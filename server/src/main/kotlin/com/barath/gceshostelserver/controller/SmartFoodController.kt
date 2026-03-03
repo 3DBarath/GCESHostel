@@ -101,8 +101,9 @@ class SmartFoodController(
 
         val now = java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Kolkata"))
         val isAfterNoon = now.hour >= 12
-        val planLabel = if (isAfterNoon) "The Day After Tomorrow" else "Tomorrow's Plan"
         val planDate = if (isAfterNoon) now.toLocalDate().plusDays(2) else now.toLocalDate().plusDays(1)
+        val dayName = planDate.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH)
+        val planLabel = "$dayName's Plan"
 
         return ResponseEntity.ok(
             DailyStatusResponse(
@@ -170,8 +171,9 @@ class SmartFoodController(
 
         val now = java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Kolkata"))
         val isAfterNoon = now.hour >= 12
-        val planLabel = if (isAfterNoon) "The Day After Tomorrow" else "Tomorrow's Plan"
         val planDate = if (isAfterNoon) now.toLocalDate().plusDays(2) else now.toLocalDate().plusDays(1)
+        val dayName = planDate.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH)
+        val planLabel = "$dayName's Plan"
 
         return ResponseEntity.ok(
             DailyStatusResponse(
@@ -226,6 +228,11 @@ class SmartFoodController(
         val ln = m_ln + f_ln
         val dn = m_dn + f_dn
 
+        val now = java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Kolkata"))
+        val isAfterNoon = now.hour >= 12
+        val planDate = if (isAfterNoon) now.toLocalDate().plusDays(2) else now.toLocalDate().plusDays(1)
+        val dayName = planDate.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH)
+
         return ResponseEntity.ok(
             com.barath.common.dto.DailyMessStatsDto(
                 total_bf = bf,
@@ -253,7 +260,10 @@ class SmartFoodController(
                 female_dn_verified = f_dn_ver,
                 female_dn_auto = f_dn - f_dn_ver,
 
-                total_unverified = total_unverified
+                total_unverified = total_unverified,
+                
+                plan_label = "$dayName's Plan",
+                plan_date = planDate.toString()
             )
         )
     }
