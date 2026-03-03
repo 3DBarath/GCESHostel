@@ -10,6 +10,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -81,6 +83,17 @@ fun ViewAttendanceScreen(attendanceData: List<SQLAttendance>, isLoading: Boolean
                     SkeletonCard(lines = 3, hasTitle = true)
                     SkeletonCard(lines = 3, hasTitle = true)
                 }
+            } else if (filteredData.isEmpty()) {
+                Box(
+                    modifier = Modifier.fillMaxSize().padding(16.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        "No attendance records found.",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
@@ -138,7 +151,8 @@ fun ViewAttendanceScreen(attendanceData: List<SQLAttendance>, isLoading: Boolean
                                     progress = { animatedProgress },
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(8.dp),
+                                        .height(8.dp)
+                                        .semantics { stateDescription = "${(stats.fillRatio * 100).toInt()}% present" },
                                     color = fillColor,
                                     trackColor = MaterialTheme.colorScheme.surfaceVariant,
                                     strokeCap = StrokeCap.Round
@@ -198,7 +212,8 @@ fun ViewAttendanceScreen(attendanceData: List<SQLAttendance>, isLoading: Boolean
                                         progress = { animatedYearProgress },
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .height(4.dp),
+                                            .height(4.dp)
+                                            .semantics { stateDescription = "${(yearRatio * 100).toInt()}% present" },
                                         color = yearColor,
                                         trackColor = MaterialTheme.colorScheme.surfaceVariant,
                                         strokeCap = StrokeCap.Round
@@ -218,20 +233,17 @@ fun ViewAttendanceScreen(attendanceData: List<SQLAttendance>, isLoading: Boolean
                                                 deptRatio >= 0.5f -> MaterialTheme.colorScheme.tertiaryContainer
                                                 else -> MaterialTheme.colorScheme.errorContainer
                                             }
-                                            SuggestionChip(
-                                                onClick = {},
-                                                label = {
-                                                    Text(
-                                                        "$dept: $count",
-                                                        style = MaterialTheme.typography.labelMedium,
-                                                        fontWeight = FontWeight.Medium
-                                                    )
-                                                },
-                                                colors = SuggestionChipDefaults.suggestionChipColors(
-                                                    containerColor = chipColor
-                                                ),
-                                                border = null
-                                            )
+                                            Surface(
+                                                shape = RoundedCornerShape(8.dp),
+                                                color = chipColor
+                                            ) {
+                                                Text(
+                                                    "$dept: $count",
+                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = FontWeight.Medium
+                                                )
+                                            }
                                         }
                                     }
                                 }

@@ -1,11 +1,9 @@
 package com.barath.gceshostel.ui.screen
 
-import androidx.compose.foundation.border
+import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
 import androidx.compose.material.icons.filled.*
@@ -16,6 +14,7 @@ import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -40,7 +39,9 @@ fun ProfileRoute(
 
     if (userUiState.loading) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(16.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             SkeletonCard(lines = 2, hasTitle = false)
@@ -52,6 +53,8 @@ fun ProfileRoute(
             user = userUiState.user!!,
             onShowToast = onShowToast,
             onLogout = viewModel::onLogout,
+            onThemeOverride = viewModel::setThemeOverride,
+            onGenerateTheme = viewModel::generateRandomTheme,
             onNavigateToManageUsers = onNavigateToManageUsers,
             windowSizeClass = windowSizeClass
         )
@@ -67,6 +70,8 @@ fun ProfileRoute(
 fun ProfileScreen(
     user: User,
     onLogout: () -> Unit,
+    onThemeOverride: (com.barath.gceshostel.ui.theme.ThemeOverride) -> Unit = {},
+    onGenerateTheme: (androidx.compose.ui.graphics.Color, Boolean) -> Unit = { _, _ -> },
     onShowToast: (String) -> Unit,
     onNavigateToManageUsers: (List<String>) -> Unit = {},
     windowSizeClass: WindowSizeClass
@@ -76,8 +81,77 @@ fun ProfileScreen(
 
     Scaffold(
         topBar = {
+            val u = user as? Student
+            if (u != null && u.admin_level == AdminLevel.DEV_ADMIN) {
+                var expanded by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+                var showColorPicker by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+                var isPickingDarkTheme by androidx.compose.runtime.remember {
+                    androidx.compose.runtime.mutableStateOf(
+                        false
+                    )
+                }
 
+                TopAppBar(
+                    title = { },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                    actions = {
+                        Box {
+                            IconButton(onClick = { expanded = true }) {
+                                Icon(Icons.Default.Palette, contentDescription = "Theme Switcher")
+                            }
+                            DropdownMenu(
+                                expanded = expanded,
+                                onDismissRequest = { expanded = false }
+                            ) {
+                                val overrides = listOf(
+                                    com.barath.gceshostel.ui.theme.ThemeOverride.SystemDefault to "System Default",
+                                    com.barath.gceshostel.ui.theme.ThemeOverride.ForceMaleLight to "Force Male Light",
+                                    com.barath.gceshostel.ui.theme.ThemeOverride.ForceMaleDark to "Force Male Dark",
+                                    com.barath.gceshostel.ui.theme.ThemeOverride.ForceFemaleLight to "Force Female Light",
+                                    com.barath.gceshostel.ui.theme.ThemeOverride.ForceFemaleDark to "Force Female Dark"
+                                )
+                                overrides.forEach { (override, label) ->
+                                    DropdownMenuItem(
+                                        text = { Text(label) },
+                                        onClick = {
+                                            onThemeOverride(override)
+                                            expanded = false
+                                        }
+                                    )
+                                }
+                                HorizontalDivider()
+                                DropdownMenuItem(
+                                    text = { Text("Custom Color (Light)...") },
+                                    onClick = {
+                                        showColorPicker = true
+                                        isPickingDarkTheme = false
+                                        expanded = false
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Custom Color (Dark)...") },
+                                    onClick = {
+                                        showColorPicker = true
+                                        isPickingDarkTheme = true
+                                        expanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                )
 
+                if (showColorPicker) {
+                    ColorPickerDialog(
+                        isDark = isPickingDarkTheme,
+                        onDismiss = { showColorPicker = false },
+                        onColorSelected = { color: androidx.compose.ui.graphics.Color, dark: Boolean ->
+                            onGenerateTheme(color, dark)
+                            showColorPicker = false
+                        }
+                    )
+                }
+            }
         },
         containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
@@ -289,16 +363,19 @@ fun ProfileHeader(user: User) {
             ),
             shape = CircleShape
         )
+
         AdminLevel.HEAD -> Modifier.border(
             width = 3.dp,
             color = MaterialTheme.colorScheme.primary,
             shape = CircleShape
         )
+
         AdminLevel.HEAD_DEPT -> Modifier.border(
             width = 3.dp,
             color = MaterialTheme.colorScheme.secondary,
             shape = CircleShape
         )
+
         else -> Modifier
     }
 
@@ -407,4 +484,78 @@ fun AdminBadge(level: AdminLevel) {
             )
         }
     }
+}
+
+@Composable
+fun ColorPickerDialog(
+    isDark: Boolean,
+    onDismiss: () -> Unit,
+    onColorSelected: (androidx.compose.ui.graphics.Color, Boolean) -> Unit
+) {
+    var hue by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+
+    // Quick discrete standard colors 
+    val commonColors = listOf(
+        Pair("Red", androidx.compose.ui.graphics.Color(0xFFE53935)),
+        Pair("Pink", androidx.compose.ui.graphics.Color(0xFFD81B60)),
+        Pair("Purple", androidx.compose.ui.graphics.Color(0xFF8E24AA)),
+        Pair("Deep Purple", androidx.compose.ui.graphics.Color(0xFF5E35B1)),
+        Pair("Indigo", androidx.compose.ui.graphics.Color(0xFF3949AB)),
+        Pair("Blue", androidx.compose.ui.graphics.Color(0xFF1E88E5)),
+        Pair("Light Blue", androidx.compose.ui.graphics.Color(0xFF039BE5)),
+        Pair("Cyan", androidx.compose.ui.graphics.Color(0xFF00ACC1)),
+        Pair("Teal", androidx.compose.ui.graphics.Color(0xFF00897B)),
+        Pair("Green", androidx.compose.ui.graphics.Color(0xFF43A047)),
+        Pair("Light Green", androidx.compose.ui.graphics.Color(0xFF7CB342)),
+        Pair("Lime", androidx.compose.ui.graphics.Color(0xFFC0CA33)),
+        Pair("Yellow", androidx.compose.ui.graphics.Color(0xFFFDD835)),
+        Pair("Amber", androidx.compose.ui.graphics.Color(0xFFFFB300)),
+        Pair("Orange", androidx.compose.ui.graphics.Color(0xFFFB8C00)),
+        Pair("Deep Orange", androidx.compose.ui.graphics.Color(0xFFF4511E)),
+        Pair("Brown", androidx.compose.ui.graphics.Color(0xFF6D4C41)),
+        Pair("Blue Grey", androidx.compose.ui.graphics.Color(0xFF546E7A))
+    )
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Pick Custom Theme Color") },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Text(
+                    "Select a base color. Material 3 will intelligently generate primary, secondary, tertiary, surface, and background tones based on this.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+
+                // Colors Grid
+                val chunkedColors = commonColors.chunked(6)
+                chunkedColors.forEach { rowColors ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly
+                    ) {
+                        rowColors.forEach { (name, color) ->
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .background(color = color, shape = CircleShape)
+                                    .clickable {
+                                        onColorSelected(color, isDark)
+                                    }
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
 }

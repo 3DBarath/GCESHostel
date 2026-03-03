@@ -81,7 +81,7 @@ fun ReviewScreen(
     val isExpanded = windowSizeClass.widthSizeClass != WindowWidthSizeClass.Compact
 
     Scaffold(
-        topBar = { NavBackTopBar("Review $mealTime", onNavBack = LocalOnBack.current) },
+        topBar = NavBackTopBar("Review $mealTime", onNavBack = LocalOnBack.current),
         containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
         if (isExpanded) {

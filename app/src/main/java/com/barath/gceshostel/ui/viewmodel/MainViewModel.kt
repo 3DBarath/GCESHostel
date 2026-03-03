@@ -6,6 +6,7 @@ import com.barath.gceshostel.Screen
 import com.barath.gceshostel.data.local.SessionManager
 import com.barath.gceshostel.domain.repository.AuthRepository
 import com.barath.gceshostel.domain.usecase.GetUserUseCase
+import com.barath.gceshostel.ui.theme.ThemeManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -15,7 +16,8 @@ import javax.inject.Inject
 class MainViewModel @Inject constructor(
     private val sessionManager: SessionManager,
     private val getUserUseCase: GetUserUseCase,
-    private val authRepository: AuthRepository
+    private val authRepository: AuthRepository,
+    private val themeManager: ThemeManager
 ) : ViewModel() {
     val systemStatus = sessionManager.isAppLocked().map { isLocked ->
         if (isLocked) {
@@ -29,6 +31,8 @@ class MainViewModel @Inject constructor(
     private val _isMaintenanceTime = MutableStateFlow(false)
     val isMaintenanceTime =
         _isMaintenanceTime.stateIn(viewModelScope, started = SharingStarted.WhileSubscribed(5000), false)
+
+    val themeOverride = themeManager.themeOverride
 
     val startDestination = sessionManager.isLogged().map { isLoggedIn ->
         when {

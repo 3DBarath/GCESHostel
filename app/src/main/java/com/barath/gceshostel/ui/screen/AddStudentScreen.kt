@@ -31,7 +31,7 @@ fun AddStudentScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var regnoInput by remember { mutableStateOf("") }
-    var selectedTab by remember { mutableStateOf(0) }
+    var selectedTab by remember { mutableIntStateOf(0) }
     val isMale = uiState.userGender == "MALE"
     val focusManager = LocalFocusManager.current
 
@@ -39,8 +39,6 @@ fun AddStudentScreen(
         uiState.successMessage?.let {
             onShowToast(it)
             viewModel.clearMessages()
-
-
         }
     }
 
@@ -88,7 +86,6 @@ fun AddStudentScreen(
                     }
                 }
             }
-
             if (selectedTab == 0) {
                 Card(
                     colors = CardDefaults.cardColors(

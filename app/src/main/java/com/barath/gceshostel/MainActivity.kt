@@ -65,7 +65,8 @@ class MainActivity : ComponentActivity() {
             val windowSizeClass = calculateWindowSizeClass(this)
             val user by viewModel.user.collectAsStateWithLifecycle()
             val isFemale = (user as? com.barath.common.data.Student)?.gender == com.barath.common.data.Gender.FEMALE
-            val isDevAdmin = (user as? com.barath.common.data.Student)?.admin_level == com.barath.common.data.AdminLevel.DEV_ADMIN
+            val isDevAdmin =
+                (user as? com.barath.common.data.Student)?.admin_level == com.barath.common.data.AdminLevel.DEV_ADMIN
 
             val isUserEnabled by viewModel.isUserEnabled.collectAsStateWithLifecycle()
             val disabledUntil by viewModel.disabledUntil.collectAsStateWithLifecycle()
@@ -74,45 +75,99 @@ class MainActivity : ComponentActivity() {
             val systemStatus by viewModel.systemStatus.collectAsStateWithLifecycle()
             val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
 
-            GCESHostelTheme(isFemale = isFemale) {
-                //if (isMaintenanceTime && !isDevAdmin) { // TODO UNCOMMAND
-                  //  com.barath.gceshostel.ui.screen.MaintenanceScreen()
-                //} else 
-                if (systemStatus?.isAppLocked == true && !isDevAdmin) {
-                    com.barath.gceshostel.ui.screen.UpdateScreen(
-                        lockMessage = systemStatus?.lockMessage,
-                        onRefresh = { viewModel.refreshUserStatus() },
-                        isRefreshing = isRefreshing
-                    )
-                } else if (!isUserEnabled) {
-                    DisabledUserOverlay(
-                        reason = disableReason,
-                        disabledUntil = disabledUntil,
-                        onLogout = { viewModel.logout() },
-                        onRefresh = { viewModel.refreshUserStatus() },
-                        isRefreshing = isRefreshing
-                    )
-                } else if (hasNotificationPermission) {
-                    val targetScreen = intent.getStringExtra("TARGET_SCREEN") ?: intent.getStringExtra("screen")
-                    MainApp(
-                        windowSizeClass = windowSizeClass,
-                        deepLinkDestination = targetScreen
-                    )
-                } else {
-                    PermissionRequiredScreen(
-                        onGrantClick = {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                requestPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            val themeOverride by viewModel.themeOverride.collectAsStateWithLifecycle()
+            val finalIsFemale = when (val t = themeOverride) {
+                com.barath.gceshostel.ui.theme.ThemeOverride.ForceFemaleLight, com.barath.gceshostel.ui.theme.ThemeOverride.ForceFemaleDark -> true
+                com.barath.gceshostel.ui.theme.ThemeOverride.ForceMaleLight, com.barath.gceshostel.ui.theme.ThemeOverride.ForceMaleDark -> false
+                is com.barath.gceshostel.ui.theme.ThemeOverride.CustomTheme -> false // Unused when overriding colorScheme directly
+                com.barath.gceshostel.ui.theme.ThemeOverride.SystemDefault -> isFemale
+            }
+
+            val finalIsDarkTheme = when (val t = themeOverride) {
+                com.barath.gceshostel.ui.theme.ThemeOverride.ForceFemaleDark, com.barath.gceshostel.ui.theme.ThemeOverride.ForceMaleDark -> true
+                com.barath.gceshostel.ui.theme.ThemeOverride.ForceFemaleLight, com.barath.gceshostel.ui.theme.ThemeOverride.ForceMaleLight -> false
+                is com.barath.gceshostel.ui.theme.ThemeOverride.CustomTheme -> t.isDark
+                com.barath.gceshostel.ui.theme.ThemeOverride.SystemDefault -> androidx.compose.foundation.isSystemInDarkTheme()
+            }
+
+            if (themeOverride is com.barath.gceshostel.ui.theme.ThemeOverride.CustomTheme) {
+                MaterialTheme(
+                    colorScheme = (themeOverride as com.barath.gceshostel.ui.theme.ThemeOverride.CustomTheme).colorScheme,
+                    typography = com.barath.gceshostel.ui.theme.Typography,
+                    shapes = com.barath.gceshostel.ui.theme.AppShapes
+                ) {
+                    if (systemStatus?.isAppLocked == true && !isDevAdmin) {
+                        com.barath.gceshostel.ui.screen.UpdateScreen(
+                            lockMessage = systemStatus?.lockMessage,
+                            onRefresh = { viewModel.refreshUserStatus() },
+                            isRefreshing = isRefreshing
+                        )
+                    } else if (!isUserEnabled) {
+                        DisabledUserOverlay(
+                            reason = disableReason,
+                            disabledUntil = disabledUntil,
+                            onLogout = { viewModel.logout() },
+                            onRefresh = { viewModel.refreshUserStatus() },
+                            isRefreshing = isRefreshing
+                        )
+                    } else if (hasNotificationPermission) {
+                        val targetScreen = intent.getStringExtra("TARGET_SCREEN") ?: intent.getStringExtra("screen")
+                        MainApp(
+                            windowSizeClass = windowSizeClass,
+                            deepLinkDestination = targetScreen
+                        )
+                    } else {
+                        PermissionRequiredScreen(
+                            onGrantClick = {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    requestPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                            },
+                            onOpenSettingsClick = {
+                                openAppSettings()
                             }
-                        },
-                        onOpenSettingsClick = {
-                            openAppSettings()
-                        }
-                    )
+                        )
+                    }
+                }
+            } else {
+                GCESHostelTheme(isFemale = finalIsFemale, darkTheme = finalIsDarkTheme) {
+                    if (systemStatus?.isAppLocked == true && !isDevAdmin) {
+                        com.barath.gceshostel.ui.screen.UpdateScreen(
+                            lockMessage = systemStatus?.lockMessage,
+                            onRefresh = { viewModel.refreshUserStatus() },
+                            isRefreshing = isRefreshing
+                        )
+                    } else if (!isUserEnabled) {
+                        DisabledUserOverlay(
+                            reason = disableReason,
+                            disabledUntil = disabledUntil,
+                            onLogout = { viewModel.logout() },
+                            onRefresh = { viewModel.refreshUserStatus() },
+                            isRefreshing = isRefreshing
+                        )
+                    } else if (hasNotificationPermission) {
+                        val targetScreen = intent.getStringExtra("TARGET_SCREEN") ?: intent.getStringExtra("screen")
+                        MainApp(
+                            windowSizeClass = windowSizeClass,
+                            deepLinkDestination = targetScreen
+                        )
+                    } else {
+                        PermissionRequiredScreen(
+                            onGrantClick = {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    requestPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                            },
+                            onOpenSettingsClick = {
+                                openAppSettings()
+                            }
+                        )
+                    }
                 }
             }
         }
     }
+
 
     override fun onResume() {
         super.onResume()

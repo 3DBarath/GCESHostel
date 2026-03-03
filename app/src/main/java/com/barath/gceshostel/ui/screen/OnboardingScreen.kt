@@ -13,6 +13,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -35,11 +38,7 @@ fun OnboardingScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Complete Your Profile") },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                title = { Text("Complete Your Profile") }
             )
         }
     ) { paddingValues ->
@@ -110,28 +109,24 @@ fun OnboardingScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(text = "Select Gender", style = MaterialTheme.typography.titleMedium)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    val genderOptions = listOf("Male", "Female")
+                    val selectedGenderIndex = when (formState.gender) {
+                        "MALE" -> 0
+                        "FEMALE" -> 1
+                        else -> -1
+                    }
+                    SingleChoiceSegmentedButtonRow(
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        FilterChip(
-                            selected = formState.gender == "MALE",
-                            onClick = { viewModel.onFormEvent { it.copy(gender = "MALE") } },
-                            label = { Text("Male") },
-                            leadingIcon = if (formState.gender == "MALE") {
-                                { Icon(Icons.Default.Check, contentDescription = null) }
-                            } else null,
-                            modifier = Modifier.weight(1f)
-                        )
-                        FilterChip(
-                            selected = formState.gender == "FEMALE",
-                            onClick = { viewModel.onFormEvent { it.copy(gender = "FEMALE") } },
-                            label = { Text("Female") },
-                            leadingIcon = if (formState.gender == "FEMALE") {
-                                { Icon(Icons.Default.Check, contentDescription = null) }
-                            } else null,
-                            modifier = Modifier.weight(1f)
-                        )
+                        genderOptions.forEachIndexed { index, string ->
+                            SegmentedButton(
+                                selected = index == selectedGenderIndex,
+                                onClick = {
+                                    viewModel.onFormEvent { it.copy(gender = string.uppercase()) }
+                                },
+                                shape = SegmentedButtonDefaults.itemShape(index = index, count = genderOptions.size)
+                            ) { Text(string) }
+                        }
                     }
                 }
             }
@@ -167,7 +162,7 @@ fun OnboardingScreen(
                             IconButton(onClick = { passwordVisible = !passwordVisible }) {
                                 Icon(
                                     imageVector = if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                                    contentDescription = null
+                                    contentDescription = if (passwordVisible) "Hide password" else "Show password"
                                 )
                             }
                         },
@@ -196,7 +191,7 @@ fun OnboardingScreen(
                             IconButton(onClick = { confirmPasswordVisible = !confirmPasswordVisible }) {
                                 Icon(
                                     imageVector = if (confirmPasswordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                                    contentDescription = null
+                                    contentDescription = if (confirmPasswordVisible) "Hide password" else "Show password"
                                 )
                             }
                         },
@@ -216,14 +211,16 @@ fun OnboardingScreen(
                         Text(
                             text = error,
                             color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                         )
                     }
                     if (uiState is UiState.Error) {
                         Text(
                             text = (uiState as UiState.Error).message,
                             color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                         )
                     }
                 }

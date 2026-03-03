@@ -8,6 +8,8 @@ import com.barath.gceshostel.domain.repository.AdminRepository
 import com.barath.gceshostel.domain.repository.MenuRepository
 import com.barath.gceshostel.domain.repository.SmartFoodRepository
 import com.barath.gceshostel.domain.usecase.GetUserUseCase
+import com.barath.gceshostel.ui.theme.ThemeManager
+import com.barath.gceshostel.ui.theme.ThemeOverride
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -27,7 +29,8 @@ class ProfileViewmodel @Inject constructor(
     private val getUserUseCase: GetUserUseCase,
     private val smartFoodRepository: SmartFoodRepository,
     private val menuRepository: MenuRepository,
-    private val adminRepository: AdminRepository
+    private val adminRepository: AdminRepository,
+    private val themeManager: ThemeManager
 ) : ViewModel() {
     val userUiState: StateFlow<ProfileData> =
         getUserUseCase().map { ProfileData(it, loading = false) }
@@ -36,6 +39,16 @@ class ProfileViewmodel @Inject constructor(
                 started = SharingStarted.WhileSubscribed(5000),
                 initialValue = ProfileData()
             )
+
+    val themeOverride: StateFlow<ThemeOverride> = themeManager.themeOverride
+
+    fun setThemeOverride(override: ThemeOverride) {
+        themeManager.setOverride(override)
+    }
+
+    fun generateRandomTheme(baseColor: androidx.compose.ui.graphics.Color, isDark: Boolean) {
+        themeManager.generateThemeFromColor(baseColor, isDark)
+    }
 
     fun onLogout() {
         viewModelScope.launch {

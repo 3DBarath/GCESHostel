@@ -7,6 +7,9 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
@@ -24,7 +27,6 @@ fun PassAdminAccessScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var targetRegNo by remember { mutableStateOf(TextFieldValue("")) }
     var confirmText by remember { mutableStateOf(TextFieldValue("")) }
-    var showWarningDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(uiState.transferSuccess) {
         if (uiState.transferSuccess) {
@@ -40,10 +42,7 @@ fun PassAdminAccessScreen(
                     IconButton(onClick = onNavigateBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.errorContainer
-                )
+                }
             )
         }
     ) { padding ->
@@ -136,10 +135,7 @@ fun PassAdminAccessScreen(
                 modifier = Modifier.fillMaxWidth(),
                 enabled = !uiState.isLoading,
                 singleLine = true,
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = if (confirmText.text == "TRANSFER ADMIN ACCESS")
-                        MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
-                )
+                isError = confirmText.text.isNotEmpty() && confirmText.text != "TRANSFER ADMIN ACCESS"
             )
 
 
@@ -148,7 +144,9 @@ fun PassAdminAccessScreen(
                     text = error,
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics { liveRegion = LiveRegionMode.Polite }
                 )
             }
 
@@ -156,7 +154,12 @@ fun PassAdminAccessScreen(
 
 
             Button(
-                onClick = { showWarningDialog = true },
+                onClick = {
+                    viewModel.transferAdminAccess(
+                        targetUserId = targetRegNo.text,
+                        confirmation = confirmText.text
+                    )
+                },
                 modifier = Modifier.fillMaxWidth(),
                 enabled = !uiState.isLoading &&
                         targetRegNo.text.isNotBlank() &&
@@ -178,37 +181,4 @@ fun PassAdminAccessScreen(
         }
     }
 
-
-    if (showWarningDialog) {
-        AlertDialog(
-            onDismissRequest = { showWarningDialog = false },
-            icon = { Icon(Icons.Default.Warning, null, tint = MaterialTheme.colorScheme.error) },
-            title = { Text("Final Confirmation") },
-            text = {
-                Text(
-                    "Are you ABSOLUTELY SURE you want to transfer HEAD privileges to ${targetRegNo.text}?\n\n" +
-                            "You will be demoted to NONE and logged out immediately."
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showWarningDialog = false
-                        viewModel.transferAdminAccess(
-                            targetUserId = targetRegNo.text,
-                            confirmation = confirmText.text
-                        )
-                    },
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
-                ) {
-                    Text("YES, TRANSFER", fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showWarningDialog = false }) {
-                    Text("Cancel")
-                }
-            }
-        )
-    }
 }
