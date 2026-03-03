@@ -119,9 +119,11 @@ fun ExpressiveHeroCard(
     subtitle: String? = null,
     icon: @Composable (() -> Unit)? = null,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    containerColor: Color = Color.Unspecified
 ) {
     val shape = RoundedCornerShape(22.dp)
+    val resolvedColor = if (containerColor != Color.Unspecified) containerColor else MaterialTheme.colorScheme.primaryContainer
     ElevatedCard(
         onClick = onClick,
         modifier = modifier
@@ -136,10 +138,9 @@ fun ExpressiveHeroCard(
             .dropShadow(shape = shape, shadow = Shadow(radius = 3.dp, color = MaterialTheme.colorScheme.background)),
         shape = shape,
         colors = CardDefaults.elevatedCardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            containerColor = resolvedColor,
             contentColor = MaterialTheme.colorScheme.onPrimaryContainer
         ),
-
         elevation = CardDefaults.elevatedCardElevation(defaultElevation = 6.dp)
     ) {
         Column(
@@ -195,6 +196,7 @@ fun ExpressiveScaffold(
     topBar: @Composable () -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
     floatingActionButton: @Composable () -> Unit = {},
+    snackbarHost: @Composable () -> Unit = {},
     containerColor: Color = MaterialTheme.colorScheme.background,
     content: @Composable (PaddingValues) -> Unit
 ) {
@@ -203,6 +205,7 @@ fun ExpressiveScaffold(
         topBar = topBar,
         bottomBar = bottomBar,
         floatingActionButton = floatingActionButton,
+        snackbarHost = snackbarHost,
         containerColor = containerColor,
         content = content
     )

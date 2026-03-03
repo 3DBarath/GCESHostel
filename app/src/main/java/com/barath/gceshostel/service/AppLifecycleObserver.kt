@@ -9,6 +9,7 @@ import com.barath.gceshostel.data.local.SessionManager
 import com.barath.gceshostel.domain.repository.AuthRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -19,6 +20,9 @@ class AppLifecycleObserver @Inject constructor(
     private val authRepository: AuthRepository
 ) : LifecycleEventObserver {
 
+    private val appScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+
+
     fun setupLifecycleObserver() {
         ProcessLifecycleOwner.get().lifecycle.addObserver(this)
     }
@@ -27,7 +31,7 @@ class AppLifecycleObserver @Inject constructor(
         when (event) {
             Lifecycle.Event.ON_RESUME -> {
 
-                CoroutineScope(Dispatchers.IO).launch {
+                appScope.launch {
                     refreshTokenIfNeeded()
                 }
             }

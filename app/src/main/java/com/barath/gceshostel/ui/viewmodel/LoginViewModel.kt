@@ -3,9 +3,9 @@ package com.barath.gceshostel.ui.viewmodel
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.viewModelScope
 import com.barath.gceshostel.data.local.SessionManager
-import com.barath.gceshostel.data.usecase.ClearCachesUseCase
-import com.barath.gceshostel.data.usecase.LoginUseCase
-import com.barath.gceshostel.data.usecase.LoginUseCaseResult
+import com.barath.gceshostel.domain.usecase.ClearCachesUseCase
+import com.barath.gceshostel.domain.usecase.LoginUseCase
+import com.barath.gceshostel.domain.usecase.LoginUseCaseResult
 import com.barath.gceshostel.ui.common.BaseViewModel
 import com.barath.gceshostel.ui.common.UiState
 import com.barath.gceshostel.ui.util.InputValidator

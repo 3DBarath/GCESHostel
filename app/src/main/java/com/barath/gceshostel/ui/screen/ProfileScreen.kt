@@ -1,7 +1,9 @@
 package com.barath.gceshostel.ui.screen
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -16,12 +18,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.data.*
 import com.barath.gceshostel.Screen
+import com.barath.gceshostel.ui.components.SkeletonCard
 import com.barath.gceshostel.ui.theme.AppShapes
 import com.barath.gceshostel.ui.viewmodel.ProfileViewmodel
 
@@ -35,8 +39,13 @@ fun ProfileRoute(
     val userUiState by viewModel.userUiState.collectAsStateWithLifecycle()
 
     if (userUiState.loading) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator()
+        Column(
+            modifier = Modifier.fillMaxSize().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            SkeletonCard(lines = 2, hasTitle = false)
+            SkeletonCard(lines = 3)
+            SkeletonCard(lines = 2)
         }
     } else if (userUiState.user != null) {
         ProfileScreen(
@@ -221,16 +230,12 @@ fun ProfileDetailsSection(user: User, onNavigateToManageUsers: (List<String>) ->
             SectionTitle("Admin Console")
 
             val routes = mutableListOf<String>()
-
             routes.add(Screen.AddStudent.route)
-
             if (u.gender == Gender.MALE) {
                 routes.add(Screen.BulkDisable.route)
                 routes.add(Screen.PromotionScreen.route)
             }
             routes.add(Screen.PassAdminAccess.route)
-
-            AdminBadge(u.admin_level)
 
             ElevatedCard(
                 onClick = { onNavigateToManageUsers(routes) },
@@ -272,14 +277,39 @@ fun ProfileDetailsSection(user: User, onNavigateToManageUsers: (List<String>) ->
 
 @Composable
 fun ProfileHeader(user: User) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        InitialsAvatar(
-            name = user.name,
-            size = 120.dp,
-            style = MaterialTheme.typography.displayMedium,
+    val adminLevel = (user as? Student)?.admin_level
+    val ringModifier = when (adminLevel) {
+        AdminLevel.DEV_ADMIN -> Modifier.border(
+            width = 3.dp,
+            brush = Brush.linearGradient(
+                listOf(
+                    MaterialTheme.colorScheme.primary,
+                    MaterialTheme.colorScheme.tertiary
+                )
+            ),
+            shape = CircleShape
         )
+        AdminLevel.HEAD -> Modifier.border(
+            width = 3.dp,
+            color = MaterialTheme.colorScheme.primary,
+            shape = CircleShape
+        )
+        AdminLevel.HEAD_DEPT -> Modifier.border(
+            width = 3.dp,
+            color = MaterialTheme.colorScheme.secondary,
+            shape = CircleShape
+        )
+        else -> Modifier
+    }
 
-        Spacer(Modifier.height(16.dp))
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(modifier = ringModifier.padding(if (adminLevel != null && adminLevel != AdminLevel.NORMAL) 3.dp else 0.dp)) {
+            InitialsAvatar(
+                name = user.name,
+                size = 120.dp,
+                style = MaterialTheme.typography.displayMedium,
+            )
+        }
 
         Text(
             text = user.name,
@@ -288,21 +318,24 @@ fun ProfileHeader(user: User) {
             color = MaterialTheme.colorScheme.onBackground
         )
 
-        Spacer(Modifier.height(8.dp))
-
-        SuggestionChip(
-            onClick = {},
-            label = {
-                Text(
-                    if (user is Student) "Student" else "Staff",
-                    style = MaterialTheme.typography.labelLarge
-                )
-            },
-            colors = SuggestionChipDefaults.suggestionChipColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-            ),
-            border = null
-        )
+        // Show admin badge directly below name if applicable
+        if (adminLevel != null && adminLevel != AdminLevel.NORMAL) {
+            AdminBadge(adminLevel)
+        } else {
+            SuggestionChip(
+                onClick = {},
+                label = {
+                    Text(
+                        if (user is Student) "Student" else "Staff",
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                },
+                colors = SuggestionChipDefaults.suggestionChipColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                ),
+                border = null
+            )
+        }
     }
 }
 

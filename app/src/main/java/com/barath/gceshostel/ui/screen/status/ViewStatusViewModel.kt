@@ -4,8 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.barath.common.dto.DailyMessStatsDto
 import com.barath.common.dto.SQLAttendance
-import com.barath.gceshostel.data.usecase.GetAttendanceUseCase
 import com.barath.gceshostel.domain.repository.SmartFoodRepository
+import com.barath.gceshostel.domain.usecase.GetAttendanceUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow

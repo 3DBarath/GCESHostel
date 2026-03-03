@@ -5,8 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.barath.common.data.Student
 import com.barath.common.data.User
 import com.barath.common.dto.SQLToken
-import com.barath.gceshostel.data.usecase.GetTokenUseCase
-import com.barath.gceshostel.data.usecase.GetUserUseCase
+import com.barath.gceshostel.domain.usecase.GetTokenUseCase
+import com.barath.gceshostel.domain.usecase.GetUserUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import jakarta.inject.Inject
 import kotlinx.coroutines.flow.*

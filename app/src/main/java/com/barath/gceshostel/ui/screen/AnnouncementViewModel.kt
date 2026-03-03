@@ -8,7 +8,7 @@ import com.barath.common.dto.AnnouncementRequest
 import com.barath.common.dto.AnnouncementResponse
 import com.barath.common.dto.TargetFilters
 import com.barath.gceshostel.data.repository.AnnouncementRepository
-import com.barath.gceshostel.data.usecase.GetUserUseCase
+import com.barath.gceshostel.domain.usecase.GetUserUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow

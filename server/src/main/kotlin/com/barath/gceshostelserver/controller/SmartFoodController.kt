@@ -201,14 +201,15 @@ class SmartFoodController(
         var total_unverified = 0L
 
         for (row in aggregatedStats) {
-            val gender = row[0].toString()
-            val bfTotal = row[1].toString().toLongOrNull() ?: 0L
-            val lnTotal = row[2].toString().toLongOrNull() ?: 0L
-            val dnTotal = row[3].toString().toLongOrNull() ?: 0L
-            val bfVer = row[4].toString().toLongOrNull() ?: 0L
-            val lnVer = row[5].toString().toLongOrNull() ?: 0L
-            val dnVer = row[6].toString().toLongOrNull() ?: 0L
-            val unv = row[7].toString().toLongOrNull() ?: 0L
+            if (row.size < 8) continue
+            val gender = row[0]?.toString() ?: "unknown"
+            val bfTotal = (row[1] as? Number)?.toLong() ?: 0L
+            val lnTotal = (row[2] as? Number)?.toLong() ?: 0L
+            val dnTotal = (row[3] as? Number)?.toLong() ?: 0L
+            val bfVer = (row[4] as? Number)?.toLong() ?: 0L
+            val lnVer = (row[5] as? Number)?.toLong() ?: 0L
+            val dnVer = (row[6] as? Number)?.toLong() ?: 0L
+            val unv = (row[7] as? Number)?.toLong() ?: 0L
 
             total_unverified += unv
 

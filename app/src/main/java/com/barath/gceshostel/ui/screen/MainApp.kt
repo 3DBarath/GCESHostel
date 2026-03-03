@@ -41,7 +41,7 @@ fun MainApp(
     deepLinkDestination: String? = null
 ) {
     val viewmodel: MainViewModel = hiltViewModel()
-    val startDestination by viewmodel.startDestination.collectAsState()
+    val startDestination by viewmodel.startDestination.collectAsStateWithLifecycle()
     val user by viewmodel.user.collectAsStateWithLifecycle()
     val navController = rememberNavController()
     val context = LocalContext.current

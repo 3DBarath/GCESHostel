@@ -1,4 +1,4 @@
-package com.barath.gceshostel.data.usecase
+package com.barath.gceshostel.domain.usecase
 
 import com.barath.common.dto.ViewAttendanceResponse
 import com.barath.gceshostel.data.cloud.ApiService

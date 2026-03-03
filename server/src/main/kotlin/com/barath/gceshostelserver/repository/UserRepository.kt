@@ -204,7 +204,7 @@ interface UserRepository : JpaRepository<UserEntity, String> {
     @Query("SELECT s FROM StudentEntity s WHERE s.isEnabled = false AND s.disabledUntil <= :now")
     fun findExpiredStudents(@Param("now") now: java.time.LocalDateTime): List<StudentEntity>
 
-    @org.springframework.data.jpa.repository.Modifying
+    @org.springframework.data.jpa.repository.Modifying(clearAutomatically = true)
     @Query("UPDATE StudentEntity s SET s.isEnabled = true, s.disabledUntil = null, s.disableReason = null, s.attendance = true WHERE s.isEnabled = false AND s.disabledUntil <= :now")
     fun bulkEnableExpiredStudents(@Param("now") now: java.time.LocalDateTime): Int
 }

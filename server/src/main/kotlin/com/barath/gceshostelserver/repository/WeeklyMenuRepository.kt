@@ -22,4 +22,13 @@ interface WeeklyMenuRepository : JpaRepository<WeeklyMenuEntity, MealTime> {
     
     @CacheEvict(value = ["weeklyMenus", "weeklyMenusById"], allEntries = true)
     override fun <S : WeeklyMenuEntity> saveAll(entities: Iterable<S>): List<S>
+
+    @CacheEvict(value = ["weeklyMenus", "weeklyMenusById"], allEntries = true)
+    override fun deleteById(id: MealTime)
+
+    @CacheEvict(value = ["weeklyMenus", "weeklyMenusById"], allEntries = true)
+    override fun delete(entity: WeeklyMenuEntity)
+
+    @CacheEvict(value = ["weeklyMenus", "weeklyMenusById"], allEntries = true)
+    override fun deleteAll()
 }

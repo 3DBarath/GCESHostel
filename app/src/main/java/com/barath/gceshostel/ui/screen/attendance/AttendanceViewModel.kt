@@ -1,23 +1,28 @@
 package com.barath.gceshostel.ui.screen.attendance
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.barath.common.data.User
-import com.barath.gceshostel.data.usecase.GetUserUseCase
-import com.barath.gceshostel.data.usecase.UpdateAttendanceUseCase
+import com.barath.gceshostel.domain.usecase.GetUserUseCase
+import com.barath.gceshostel.domain.usecase.UpdateAttendanceUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import jakarta.inject.Inject
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.*
 
 sealed interface UiEvent {
     data class ShowToast(val message: String) : UiEvent
 }
 
+@Immutable
 data class AttendanceUiState(
     val isLoading: Boolean = false,
-    val user: User? = null
+    val user: User? = null,
+    val todayDate: String = SimpleDateFormat("EEEE, d MMM", Locale.getDefault()).format(Date())
 )
 
 @HiltViewModel

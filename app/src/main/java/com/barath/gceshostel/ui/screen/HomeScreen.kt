@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.RestaurantMenu
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -29,11 +30,11 @@ import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.toPath
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.ui.draw.drawWithContent
 import com.barath.common.data.AttendanceLevel
 import com.barath.common.data.User
 import com.barath.common.dto.DailyReviewStats
@@ -52,7 +53,8 @@ import kotlinx.coroutines.launch
 data class DashboardItem(
     val label: String,
     val icon: ImageVector?,
-    val route: List<String>
+    val route: List<String>,
+    val containerColor: @Composable () -> Color = { Color.Unspecified }
 )
 
 @Composable
@@ -63,7 +65,7 @@ fun HomeRoute(
 ) {
     val user by viewModel.user.collectAsStateWithLifecycle()
     val statsState by viewModel.uiState.collectAsStateWithLifecycle()
-
+    val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
@@ -83,7 +85,8 @@ fun HomeRoute(
             user = currentUser,
             stats = stats,
             isLoadingStats = isLoadingStats,
-            onNav = onNav
+            onNav = onNav,
+            snackbarHostState = snackbarHostState
         )
     }
 }
@@ -93,13 +96,17 @@ fun HomeScreen(
     user: User,
     stats: DailyReviewStats?,
     isLoadingStats: Boolean,
-    onNav: (List<String>) -> Unit
+    onNav: (List<String>) -> Unit,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
 ) {
     val menuItems = remember(user) { getDashBoardItems(user = user) }
 
 
+    val scope = rememberCoroutineScope()
+
     ExpressiveScaffold(
-        modifier = Modifier.fillMaxSize()
+        modifier = Modifier.fillMaxSize(),
+        snackbarHost = { androidx.compose.material3.SnackbarHost(snackbarHostState) }
     ) { innerPadding ->
         LazyVerticalGrid(
             columns = GridCells.Adaptive(minSize = 150.dp),
@@ -156,35 +163,17 @@ fun HomeScreen(
                             style = MaterialTheme.typography.headlineMedium,
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
-                            softWrap = false
+                            overflow = TextOverflow.Ellipsis
                         )
                         val name = user.name.split(" ").firstOrNull() ?: "User"
-                        val displayMedium = MaterialTheme.typography.displayMedium
-                        var textStyle by remember(name) { 
-                            mutableStateOf(displayMedium.copy(lineHeight = androidx.compose.ui.unit.TextUnit.Unspecified)) 
-                        }
-                        var readyToDraw by remember(name) { mutableStateOf(false) }
-
                         Text(
                             text = name,
-                            style = textStyle,
+                            style = MaterialTheme.typography.displayMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary,
                             maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier
-                                .weight(1f, fill = false)
-                                .fillMaxWidth()
-                                .drawWithContent {
-                                    if (readyToDraw) drawContent()
-                                },
-                            onTextLayout = { textLayoutResult ->
-                                if ((textLayoutResult.didOverflowWidth || textLayoutResult.didOverflowHeight) && textStyle.fontSize.value > 12f) {
-                                    textStyle = textStyle.copy(fontSize = textStyle.fontSize * 0.9f)
-                                } else {
-                                    readyToDraw = true
-                                }
-                            }
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
 
@@ -218,10 +207,12 @@ fun HomeScreen(
                 key = { _, item -> item.label }
             ) { index, item ->
                 StaggeredItem(index = index + 1) {
+                    val cardColor = item.containerColor()
                     ExpressiveHeroCard(
                         title = item.label,
                         icon = item.icon?.let { { Icon(it, null, modifier = Modifier.size(48.dp)) } },
-                        onClick = { onNav(item.route) }
+                        onClick = { onNav(item.route) },
+                        containerColor = if (cardColor != Color.Unspecified) cardColor else MaterialTheme.colorScheme.primaryContainer
                     )
                 }
             }
@@ -283,23 +274,30 @@ fun AddReviewCard(stats: DailyReviewStats?, isLoading: Boolean, onNav: (List<Str
         Pair("Dinner", dinnerRating)
     )
 
+    data class MealWindow(val openHour: Int, val openMinute: Int)
+    val mealWindows = mapOf(
+        "BREAKFAST" to MealWindow(7, 30),
+        "LUNCH" to MealWindow(12, 30),
+        "DINNER" to MealWindow(19, 30)
+    )
 
     fun isMealOpen(meal: String): Boolean {
         val calendar = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Asia/Kolkata"))
-        val hour = calendar.get(java.util.Calendar.HOUR_OF_DAY)
-        val minute = calendar.get(java.util.Calendar.MINUTE)
-        val currentMinutes = hour * 60 + minute
-
-        val (minHour, minMinute) = when (meal.uppercase()) {
-            "BREAKFAST" -> 7 to 30
-            "LUNCH" -> 12 to 30
-            "DINNER" -> 19 to 30
-            else -> 0 to 0
-        }
-
-        val allowedMinutes = minHour * 60 + minMinute
-        return currentMinutes >= allowedMinutes
+        val currentMinutes = calendar.get(java.util.Calendar.HOUR_OF_DAY) * 60 + calendar.get(java.util.Calendar.MINUTE)
+        val window = mealWindows[meal.uppercase()] ?: return true
+        return currentMinutes >= window.openHour * 60 + window.openMinute
     }
+
+    fun mealOpenTimeLabel(meal: String): String {
+        val window = mealWindows[meal.uppercase()] ?: return ""
+        val h = window.openHour
+        val m = window.openMinute
+        val suffix = if (h < 12) "AM" else "PM"
+        val displayH = if (h > 12) h - 12 else if (h == 0) 12 else h
+        return "Opens ${displayH}:${m.toString().padStart(2, '0')} $suffix"
+    }
+
+    val scope = rememberCoroutineScope()
 
     ExpressiveCard(
         onClick = {},
@@ -339,13 +337,14 @@ fun AddReviewCard(stats: DailyReviewStats?, isLoading: Boolean, onNav: (List<Str
                         Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            i.key.uppercase(),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
-                        )
+                        Column {
+                            Text(
+                                i.key.uppercase(),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
+                            )
+                        }
                         if (isLoading) {
-
                             Box(
                                 Modifier
                                     .size(width = 40.dp, height = 20.dp)
@@ -371,9 +370,11 @@ fun AddReviewCard(stats: DailyReviewStats?, isLoading: Boolean, onNav: (List<Str
                         onClick = {
                             if (isOpen) {
                                 onNav(listOf(Screen.AddReview.createRoute(meal.uppercase())))
+                            } else {
+                                scope.launch { /* handled by outer snackbar */ }
                             }
                         },
-                        enabled = isOpen,
+                        enabled = true,
                         modifier = Modifier
                             .weight(1f)
                             .border(
@@ -381,26 +382,37 @@ fun AddReviewCard(stats: DailyReviewStats?, isLoading: Boolean, onNav: (List<Str
                                 color = if (isOpen) MaterialTheme.colorScheme.surfaceTint else Color.Transparent,
                                 shape = RoundedCornerShape(16.dp)
                             ),
-                        containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        containerColor = if (isOpen)
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
+                        else
+                            MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.06f),
+                        contentColor = if (isOpen)
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        else
+                            MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.4f),
                         contentPadding = PaddingValues(vertical = 8.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
                         ) {
-                            if (!isOpen) {
-                                Icon(
-                                    Icons.Default.Lock,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(12.dp)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                if (!isOpen) {
+                                    Icon(
+                                        Icons.Default.Lock,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(10.dp)
+                                    )
+                                    Spacer(Modifier.width(3.dp))
+                                }
+                                Text(
+                                    meal.uppercase(),
+                                    style = MaterialTheme.typography.labelSmall
                                 )
-                                Spacer(Modifier.width(4.dp))
                             }
-                            Text(
-                                meal.uppercase(),
-                                style = MaterialTheme.typography.labelSmall
-                            )
                         }
                     }
                 }
@@ -435,40 +447,34 @@ fun Review(value: Float) {
 fun getDashBoardItems(user: User): List<DashboardItem> {
     val items = mutableListOf<DashboardItem>()
 
-
     if (user.permission.attendanceCap.canPost || user.permission.countPermission.canEnter) {
         items.add(
             DashboardItem(
-                "Attendance",
-                Screen.MyStatus.icon,
-                listOf(Screen.MyStatus.route)
+                label = "Attendance",
+                icon = Screen.MyStatus.icon,
+                route = listOf(Screen.MyStatus.route)
             )
         )
     }
 
-
     if (user.permission.attendanceCap.viewLevel == AttendanceLevel.FULL || user.permission.countPermission.canView) {
         items.add(
             DashboardItem(
-                "View Status",
-                Screen.ViewStatus.icon,
-                listOf(Screen.ViewStatus.route)
+                label = "View Status",
+                icon = Screen.ViewStatus.icon,
+                route = listOf(Screen.ViewStatus.route)
             )
         )
     }
 
     if (user.permission.menuPermission.canView) {
-        if (user.permission.menuPermission.canEdit) {
-            items.add(
-                DashboardItem(
-                    "Menu",
-                    Icons.Default.RestaurantMenu,
-                    listOf(Screen.Menu.route)
-                )
+        items.add(
+            DashboardItem(
+                label = "Menu",
+                icon = Icons.Default.RestaurantMenu,
+                route = listOf(Screen.Menu.route)
             )
-        } else {
-            items.add(DashboardItem("Menu", Icons.Default.RestaurantMenu, listOf(Screen.Menu.route)))
-        }
+        )
     }
 
 
@@ -494,9 +500,9 @@ fun getDashBoardItems(user: User): List<DashboardItem> {
     if (user is com.barath.common.data.Student && (user.admin_level == com.barath.common.data.AdminLevel.HEAD || user.admin_level == com.barath.common.data.AdminLevel.DEV_ADMIN || user.admin_level == com.barath.common.data.AdminLevel.HEAD_DEPT)) {
         items.add(
             DashboardItem(
-                "Student List",
-                Icons.Default.ManageAccounts,
-                listOf(Screen.StudentList.route)
+                label = "Student List",
+                icon = Icons.Default.ManageAccounts,
+                route = listOf(Screen.StudentList.route)
             )
         )
     }

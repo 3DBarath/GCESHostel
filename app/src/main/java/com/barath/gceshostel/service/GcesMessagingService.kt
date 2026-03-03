@@ -9,6 +9,7 @@ import com.google.firebase.messaging.RemoteMessage
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -21,11 +22,19 @@ class GcesMessagingService : FirebaseMessagingService() {
     @Inject
     lateinit var sessionManager: SessionManager
 
+    private val job = SupervisorJob()
+    private val serviceScope = CoroutineScope(Dispatchers.IO + job)
+
+    override fun onDestroy() {
+        super.onDestroy()
+        job.cancel()
+    }
+
     override fun onNewToken(token: String) {
         super.onNewToken(token)
         Log.d("FCM", "New token: $token")
 
-        CoroutineScope(Dispatchers.IO).launch {
+        serviceScope.launch {
             try {
                 val userId = sessionManager.getUserId()
                 if (userId != null) {
@@ -56,7 +65,7 @@ class GcesMessagingService : FirebaseMessagingService() {
 
 
         if (message.from?.endsWith("/topics/menu_updates") == true || title.contains("Menu", ignoreCase = true)) {
-            CoroutineScope(Dispatchers.IO).launch {
+            serviceScope.launch {
                 try {
                     sessionManager.setMenuUpdateNeeded(true)
                     sessionManager.invalidateAnalytics()
@@ -79,7 +88,7 @@ class GcesMessagingService : FirebaseMessagingService() {
 
 
         if (action == "ACCOUNT_DISABLED" || action == "ACCOUNT_ENABLED") {
-            CoroutineScope(Dispatchers.IO).launch {
+            serviceScope.launch {
                 try {
                     val isEnabled = message.data["isEnabled"]?.toBoolean() ?: true
                     val disabledUntil = message.data["disabledUntil"]
@@ -94,7 +103,7 @@ class GcesMessagingService : FirebaseMessagingService() {
         }
         
         if (action == "PROMOTION" || action == "PROMOTED") {
-            CoroutineScope(Dispatchers.IO).launch {
+            serviceScope.launch {
                 try {
                     val newYear = message.data["newYear"]?.toIntOrNull()
                     if (newYear != null) {
@@ -108,7 +117,7 @@ class GcesMessagingService : FirebaseMessagingService() {
         }
 
         if (action == "ROLE_UPDATED") {
-            CoroutineScope(Dispatchers.IO).launch {
+            serviceScope.launch {
                 try {
                     val newRoleStr = message.data["newRole"]
                     if (newRoleStr != null) {
@@ -127,7 +136,7 @@ class GcesMessagingService : FirebaseMessagingService() {
         }
 
         if (action == "SYSTEM_STATUS_UPDATE") {
-            CoroutineScope(Dispatchers.IO).launch {
+            serviceScope.launch {
                 try {
                     val isAppLocked = message.data["isAppLocked"]?.toBoolean() ?: false
                     val lockMessage = message.data["lockMessage"] ?: ""
@@ -148,7 +157,7 @@ class GcesMessagingService : FirebaseMessagingService() {
     private fun handleForceLogout(reason: String) {
         Log.d("FCM", "Handling force logout: $reason")
 
-        CoroutineScope(Dispatchers.IO).launch {
+        serviceScope.launch {
             try {
                 sessionManager.logout()
                 Log.d("FCM", "Session data cleared successfully")

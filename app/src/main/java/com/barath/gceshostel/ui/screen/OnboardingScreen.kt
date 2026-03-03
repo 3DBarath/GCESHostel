@@ -2,6 +2,8 @@ package com.barath.gceshostel.ui.screen
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -9,16 +11,14 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.focus.FocusDirection
-import androidx.compose.ui.platform.LocalFocusManager
 import com.barath.gceshostel.ui.common.UiState
 import com.barath.gceshostel.ui.viewmodel.OnboardingViewModel
 
@@ -28,6 +28,7 @@ fun OnboardingScreen(
     viewModel: OnboardingViewModel,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val formState by viewModel.formState.collectAsStateWithLifecycle()
     val focusManager = LocalFocusManager.current
 
 
@@ -68,10 +69,9 @@ fun OnboardingScreen(
                     )
 
                     OutlinedTextField(
-                        value = viewModel.name,
+                        value = formState.name,
                         onValueChange = {
-                            viewModel.name = it.uppercase()
-                            viewModel.errorMessage = null
+                            viewModel.onFormEvent { state -> state.copy(name = it.uppercase(), errorMessage = null) }
                         },
                         label = { Text("Full Name") },
                         modifier = Modifier.fillMaxWidth(),
@@ -82,16 +82,18 @@ fun OnboardingScreen(
                     )
 
                     OutlinedTextField(
-                        value = viewModel.email,
+                        value = formState.email,
                         onValueChange = {
-                            viewModel.email = it
-                            viewModel.errorMessage = null
+                            viewModel.onFormEvent { state -> state.copy(email = it, errorMessage = null) }
                         },
                         label = { Text("Email Address") },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                         leadingIcon = { Icon(Icons.Default.Email, contentDescription = null) },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Email,
+                            imeAction = ImeAction.Next
+                        ),
                         keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) })
                     )
                 }
@@ -113,19 +115,19 @@ fun OnboardingScreen(
                         horizontalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
                         FilterChip(
-                            selected = viewModel.gender == "MALE",
-                            onClick = { viewModel.gender = "MALE" },
+                            selected = formState.gender == "MALE",
+                            onClick = { viewModel.onFormEvent { it.copy(gender = "MALE") } },
                             label = { Text("Male") },
-                            leadingIcon = if (viewModel.gender == "MALE") {
+                            leadingIcon = if (formState.gender == "MALE") {
                                 { Icon(Icons.Default.Check, contentDescription = null) }
                             } else null,
                             modifier = Modifier.weight(1f)
                         )
                         FilterChip(
-                            selected = viewModel.gender == "FEMALE",
-                            onClick = { viewModel.gender = "FEMALE" },
+                            selected = formState.gender == "FEMALE",
+                            onClick = { viewModel.onFormEvent { it.copy(gender = "FEMALE") } },
                             label = { Text("Female") },
-                            leadingIcon = if (viewModel.gender == "FEMALE") {
+                            leadingIcon = if (formState.gender == "FEMALE") {
                                 { Icon(Icons.Default.Check, contentDescription = null) }
                             } else null,
                             modifier = Modifier.weight(1f)
@@ -150,8 +152,15 @@ fun OnboardingScreen(
                     Text(text = "Set New Password", style = MaterialTheme.typography.titleMedium)
 
                     OutlinedTextField(
-                        value = viewModel.password,
-                        onValueChange = { viewModel.password = it; viewModel.errorMessage = null },
+                        value = formState.password,
+                        onValueChange = {
+                            viewModel.onFormEvent { state ->
+                                state.copy(
+                                    password = it,
+                                    errorMessage = null
+                                )
+                            }
+                        },
                         label = { Text("New Password") },
                         visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                         trailingIcon = {
@@ -164,13 +173,23 @@ fun OnboardingScreen(
                         },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Password,
+                            imeAction = ImeAction.Next
+                        ),
                         keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) })
                     )
 
                     OutlinedTextField(
-                        value = viewModel.confirmPassword,
-                        onValueChange = { viewModel.confirmPassword = it; viewModel.errorMessage = null },
+                        value = formState.confirmPassword,
+                        onValueChange = {
+                            viewModel.onFormEvent { state ->
+                                state.copy(
+                                    confirmPassword = it,
+                                    errorMessage = null
+                                )
+                            }
+                        },
                         label = { Text("Confirm Password") },
                         visualTransformation = if (confirmPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                         trailingIcon = {
@@ -183,16 +202,19 @@ fun OnboardingScreen(
                         },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { 
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Password,
+                            imeAction = ImeAction.Done
+                        ),
+                        keyboardActions = KeyboardActions(onDone = {
                             focusManager.clearFocus()
-                            viewModel.submitOnboarding() 
+                            viewModel.submitOnboarding()
                         })
                     )
 
-                    if (viewModel.errorMessage != null) {
+                    formState.errorMessage?.let { error ->
                         Text(
-                            text = viewModel.errorMessage!!,
+                            text = error,
                             color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodySmall
                         )
@@ -214,9 +236,9 @@ fun OnboardingScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(56.dp),
-                enabled = !viewModel.isLoading
+                enabled = !formState.isLoading
             ) {
-                if (viewModel.isLoading) {
+                if (formState.isLoading) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(24.dp),
                         color = MaterialTheme.colorScheme.onPrimary

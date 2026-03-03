@@ -1,6 +1,5 @@
 package com.barath.gceshostel.domain.usecase
 
-import com.barath.gceshostel.data.usecase.GetWeeklyMenuUseCase
 import com.barath.gceshostel.ui.screen.token.TokenItem
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map

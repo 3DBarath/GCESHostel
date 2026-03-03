@@ -9,11 +9,11 @@ import com.barath.common.dto.DailyStatusResponse
 import com.barath.common.dto.MenuResponse
 import com.barath.common.dto.WeeklyDietPlanRequest
 import com.barath.gceshostel.data.local.SessionManager
-import com.barath.gceshostel.data.usecase.GetMenuForDayUseCase
-import com.barath.gceshostel.data.usecase.GetUserUseCase
-import com.barath.gceshostel.data.usecase.UpdateAttendanceUseCase
 import com.barath.gceshostel.domain.repository.MenuRepository
 import com.barath.gceshostel.domain.repository.SmartFoodRepository
+import com.barath.gceshostel.domain.usecase.GetMenuForDayUseCase
+import com.barath.gceshostel.domain.usecase.GetUserUseCase
+import com.barath.gceshostel.domain.usecase.UpdateAttendanceUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.*

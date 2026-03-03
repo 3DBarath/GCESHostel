@@ -4,10 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.barath.common.data.User
 import com.barath.gceshostel.data.local.SessionManager
-import com.barath.gceshostel.data.usecase.GetUserUseCase
 import com.barath.gceshostel.domain.repository.AdminRepository
 import com.barath.gceshostel.domain.repository.MenuRepository
 import com.barath.gceshostel.domain.repository.SmartFoodRepository
+import com.barath.gceshostel.domain.usecase.GetUserUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow

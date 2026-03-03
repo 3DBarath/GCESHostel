@@ -75,36 +75,41 @@ fun AttendanceScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            Spacer(Modifier.height(128.dp))
-            Header(isPresent)
-            Spacer(Modifier.height(128.dp))
+            Spacer(Modifier.weight(1f))
+            Header(isPresent = isPresent, todayDate = uiState.todayDate)
+            Spacer(Modifier.weight(1f))
             SwipeToToggle(isPresent = isPresent, isLoading = uiState.isLoading, onToggle = {
                 onToggleAttendance(it)
             })
-
-            Spacer(Modifier.height(32.dp))
+            Spacer(Modifier.height(16.dp))
             Text(
-                text = if (isPresent) "Slide to mark yourself when leaving campus" else
-                    "Slide to mark yourself when arrived on campus",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.tertiary
+                text = if (isPresent) "Slide left to mark yourself when leaving campus"
+                else "Slide right to mark yourself when arriving at hostel",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
             )
+            Spacer(Modifier.weight(0.5f))
         }
     }
 }
 
 @Composable
-fun Header(isPresent: Boolean) {
+fun Header(isPresent: Boolean, todayDate: String) {
     val color by animateColorAsState(
         if (isPresent) MaterialTheme.colorScheme.primary
         else MaterialTheme.colorScheme.error
     )
     val icon = if (isPresent) Icons.Default.Apartment else Icons.Default.Home
-    val text = if (isPresent) "YOU ARE AT HOSTEL" else "YOU ARE AT HOME"
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    val text = if (isPresent) "AT HOSTEL" else "AT HOME"
+
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Icon(icon, contentDescription = "Icon", modifier = Modifier.size(80.dp), tint = color)
-        Spacer(Modifier.height(16.dp))
         Text(text = text, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, color = color)
+        Text(
+            text = todayDate,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+        )
     }
 }
 
@@ -142,12 +147,14 @@ fun SwipeToToggle(isPresent: Boolean, isLoading: Boolean, onToggle: (Boolean) ->
             .padding(padding)
     ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(
-                text = if (isPresent) " SLIDE TO LEAVE" else "SLIDE TO ENTER ",
-                color = thumbColor.copy(0.5f),
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 2.sp
-            )
+            if (!isLoading) {
+                Text(
+                    text = if (isPresent) " SLIDE TO LEAVE" else "SLIDE TO ENTER ",
+                    color = thumbColor.copy(0.5f),
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 2.sp
+                )
+            }
         }
         Box(
             modifier = Modifier

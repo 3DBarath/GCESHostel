@@ -1,4 +1,4 @@
-package com.barath.gceshostel.data.usecase
+package com.barath.gceshostel.domain.usecase
 
 import com.barath.common.dto.MealTime
 import com.barath.common.dto.MenuResponse

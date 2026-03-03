@@ -4,14 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.barath.gceshostel.Screen
 import com.barath.gceshostel.data.local.SessionManager
-import com.barath.gceshostel.data.usecase.GetUserUseCase
 import com.barath.gceshostel.domain.repository.AuthRepository
+import com.barath.gceshostel.domain.usecase.GetUserUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.firstOrNull
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -23,15 +19,16 @@ class MainViewModel @Inject constructor(
 ) : ViewModel() {
     val systemStatus = sessionManager.isAppLocked().map { isLocked ->
         if (isLocked) {
-             val msg = sessionManager.getAppLockMessage().firstOrNull()
-             com.barath.common.dto.SystemStatusResponse(isAppLocked = true, lockMessage = msg)
+            val msg = sessionManager.getAppLockMessage().firstOrNull()
+            com.barath.common.dto.SystemStatusResponse(isAppLocked = true, lockMessage = msg)
         } else {
-             null
+            null
         }
     }.stateIn(viewModelScope, started = SharingStarted.WhileSubscribed(5000), null)
 
     private val _isMaintenanceTime = MutableStateFlow(false)
-    val isMaintenanceTime = _isMaintenanceTime.stateIn(viewModelScope, started = SharingStarted.WhileSubscribed(5000), false)
+    val isMaintenanceTime =
+        _isMaintenanceTime.stateIn(viewModelScope, started = SharingStarted.WhileSubscribed(5000), false)
 
     val startDestination = sessionManager.isLogged().map { isLoggedIn ->
         when {
@@ -76,10 +73,10 @@ class MainViewModel @Inject constructor(
 
             val isMaintenance = com.barath.gceshostel.ui.util.TimeUtil.isMaintenanceTime()
             _isMaintenanceTime.value = isMaintenance
-            
+
             if (isMaintenance) {
-                 _isRefreshing.value = false
-                 return@launch
+                _isRefreshing.value = false
+                return@launch
             }
 
             authRepository.getSystemStatus()

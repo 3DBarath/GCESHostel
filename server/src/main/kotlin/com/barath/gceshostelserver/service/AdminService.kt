@@ -1088,9 +1088,9 @@ class AdminService(
     fun updateStudentField(adminId: String, request: AdminEditRequest): String {
         val admin = userRepository.getStudentOrThrow(adminId)
         val student = userRepository.getStudentOrThrow(request.targetUserId)
+        val adminRole = admin.role ?: "NONE"
 
-
-        if (admin.admin_level !in listOf("HEAD", "HEAD_DEPT")) {
+        if (adminRole != "DEV_ADMIN" && admin.admin_level !in listOf("HEAD", "HEAD_DEPT")) {
             throw PermissionDeniedException("Insufficient permissions to edit students")
         }
 

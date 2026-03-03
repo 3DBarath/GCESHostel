@@ -1,8 +1,9 @@
 package com.barath.gceshostel.ui.screen.menu
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
-import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -11,6 +12,7 @@ import androidx.compose.ui.unit.dp
 import com.barath.common.dto.WeeklyMenuDto
 import com.barath.gceshostel.ui.components.ExpressiveCard
 import java.util.*
+
 
 
 val DAYS_OF_WEEK = listOf("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN")
@@ -45,40 +47,55 @@ fun DaySelector(
     selectedDayIndex: Int,
     onDaySelected: (Int) -> Unit
 ) {
-    ScrollableTabRow(
-        selectedTabIndex = selectedDayIndex,
-        edgePadding = 16.dp,
-        containerColor = Color.Transparent,
-        contentColor = MaterialTheme.colorScheme.primary,
-        indicator = { tabPositions ->
-            if (selectedDayIndex < tabPositions.size) {
-                TabRowDefaults.SecondaryIndicator(
-                    Modifier.tabIndicatorOffset(tabPositions[selectedDayIndex]),
-                    height = 3.dp,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-        },
-        divider = {}
+    val scrollState = rememberScrollState()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(scrollState)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         DAYS_OF_WEEK.forEachIndexed { index, title ->
-            Tab(
+            FilterChip(
                 selected = selectedDayIndex == index,
                 onClick = { onDaySelected(index) },
-                text = {
+                label = {
                     Text(
                         text = title,
-                        style = if (selectedDayIndex == index) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,
+                        style = if (selectedDayIndex == index)
+                            MaterialTheme.typography.titleSmall
+                        else
+                            MaterialTheme.typography.bodyMedium,
                         fontWeight = if (selectedDayIndex == index) FontWeight.Bold else FontWeight.Normal
                     )
                 },
-                selectedContentColor = MaterialTheme.colorScheme.primary,
-                unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = MaterialTheme.colorScheme.primary,
+                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                    containerColor = Color.Transparent,
+                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+                ),
+                border = FilterChipDefaults.filterChipBorder(
+                    enabled = true,
+                    selected = selectedDayIndex == index,
+                    borderColor = MaterialTheme.colorScheme.outlineVariant,
+                    selectedBorderColor = Color.Transparent
+                )
             )
         }
     }
 }
 
+private val mealColors: @Composable (String) -> Color = { title ->
+    when (title.lowercase()) {
+        "breakfast" -> MaterialTheme.colorScheme.secondaryContainer
+        "lunch" -> MaterialTheme.colorScheme.primaryContainer
+        "dinner" -> MaterialTheme.colorScheme.tertiaryContainer
+        else -> MaterialTheme.colorScheme.surfaceContainerHigh
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun GenericMenuCard(
     title: String,
@@ -86,12 +103,13 @@ fun GenericMenuCard(
     isEditable: Boolean = false,
     onValueChange: ((String) -> Unit)? = null
 ) {
+    val cardColor = if (isEditable) MaterialTheme.colorScheme.surface else mealColors(title)
     ExpressiveCard(
         onClick = {},
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 8.dp),
-        containerColor = if (isEditable) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainerHigh
+        containerColor = cardColor
     ) {
         Column {
             Text(
@@ -113,12 +131,45 @@ fun GenericMenuCard(
                         unfocusedContainerColor = MaterialTheme.colorScheme.surface,
                     )
                 )
-            } else {
+            } else if (content.isBlank() || content == "Not Set") {
                 Text(
-                    text = content,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface
+                    text = "Not set",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
                 )
+            } else {
+                // Split by comma or newline and render as chips
+                val items = content.split(",", "\n")
+                    .map { it.trim() }
+                    .filter { it.isNotBlank() }
+                if (items.size <= 1) {
+                    Text(
+                        text = content,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                } else {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        items.forEach { item ->
+                            SuggestionChip(
+                                onClick = {},
+                                label = {
+                                    Text(
+                                        text = item,
+                                        style = MaterialTheme.typography.labelMedium
+                                    )
+                                },
+                                colors = SuggestionChipDefaults.suggestionChipColors(
+                                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)
+                                ),
+                                border = null
+                            )
+                        }
+                    }
+                }
             }
         }
     }

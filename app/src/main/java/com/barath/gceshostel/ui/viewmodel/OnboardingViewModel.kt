@@ -1,8 +1,5 @@
 package com.barath.gceshostel.ui.viewmodel
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewModelScope
 import com.barath.common.dto.OnboardingRequest
 import com.barath.gceshostel.data.local.SessionManager
@@ -11,6 +8,10 @@ import com.barath.gceshostel.ui.common.BaseViewModel
 import com.barath.gceshostel.ui.common.UiState
 import com.google.firebase.messaging.FirebaseMessaging
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import javax.inject.Inject
@@ -19,59 +20,69 @@ sealed class OnboardingResult {
     data object Success : OnboardingResult()
 }
 
+data class OnboardingFormState(
+    val name: String = "",
+    val gender: String? = null,
+    val email: String = "",
+    val password: String = "",
+    val confirmPassword: String = "",
+    val isLoading: Boolean = false,
+    val errorMessage: String? = null
+)
+
 @HiltViewModel
 class OnboardingViewModel @Inject constructor(
     private val authRepository: AuthRepository,
     private val sessionManager: SessionManager
 ) : BaseViewModel<OnboardingResult>() {
 
-    var name by mutableStateOf("")
-    var gender by mutableStateOf<String?>(null)
-    var email by mutableStateOf("")
-    var password by mutableStateOf("")
-    var confirmPassword by mutableStateOf("")
-    var isLoading by mutableStateOf(false)
-    var errorMessage by mutableStateOf<String?>(null)
+    private val _formState = MutableStateFlow(OnboardingFormState())
+    val formState: StateFlow<OnboardingFormState> = _formState.asStateFlow()
+
+    fun onFormEvent(update: (OnboardingFormState) -> OnboardingFormState) {
+        _formState.update(update)
+    }
 
     fun submitOnboarding() {
-        if (name.isBlank()) {
-            errorMessage = "Please enter your name"
+        val state = _formState.value
+        if (state.name.isBlank()) {
+            _formState.update { it.copy(errorMessage = "Please enter your name") }
             return
         }
-        if (gender == null) {
-            errorMessage = "Please select your gender"
+        if (state.gender == null) {
+            _formState.update { it.copy(errorMessage = "Please select your gender") }
             return
         }
-        if (email.isBlank() || !android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
-            errorMessage = "Please enter a valid email address"
+        if (state.email.isBlank() || !android.util.Patterns.EMAIL_ADDRESS.matcher(state.email).matches()) {
+            _formState.update { it.copy(errorMessage = "Please enter a valid email address") }
             return
         }
-        if (password.length < 6) {
-            errorMessage = "Password must be at least 6 characters"
+        if (state.password.length < 6) {
+            _formState.update { it.copy(errorMessage = "Password must be at least 6 characters") }
             return
         }
-        if (password != confirmPassword) {
-            errorMessage = "Passwords do not match"
+        if (state.password != state.confirmPassword) {
+            _formState.update { it.copy(errorMessage = "Passwords do not match") }
             return
         }
-        errorMessage = null
+        _formState.update { it.copy(errorMessage = null) }
 
         viewModelScope.launch {
-            isLoading = true
+            _formState.update { it.copy(isLoading = true) }
             try {
                 val token = sessionManager.getOnboardingToken()
                 if (token == null) {
                     setState(UiState.Error("Session expired. Please login again.", null))
-                    isLoading = false
+                    _formState.update { it.copy(isLoading = false) }
                     return@launch
                 }
 
                 val request = OnboardingRequest(
-                    name = name,
-                    gender = gender!!,
-                    email = email,
-                    newPassword = password,
-                    confirmPassword = password
+                    name = state.name,
+                    gender = state.gender,
+                    email = state.email,
+                    newPassword = state.password,
+                    confirmPassword = state.password
                 )
 
                 val result = authRepository.completeOnboarding(token, request)
@@ -90,7 +101,7 @@ class OnboardingViewModel @Inject constructor(
             } catch (e: Exception) {
                 setState(UiState.Error(e.message ?: "Unknown error", e))
             } finally {
-                isLoading = false
+                _formState.update { it.copy(isLoading = false) }
             }
         }
     }

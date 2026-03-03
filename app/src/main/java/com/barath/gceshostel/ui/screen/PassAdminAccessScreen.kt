@@ -11,6 +11,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.gceshostel.ui.viewmodel.TransferAdminViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -20,7 +21,7 @@ fun PassAdminAccessScreen(
     onTransferComplete: () -> Unit,
     viewModel: TransferAdminViewModel = hiltViewModel()
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var targetRegNo by remember { mutableStateOf(TextFieldValue("")) }
     var confirmText by remember { mutableStateOf(TextFieldValue("")) }
     var showWarningDialog by remember { mutableStateOf(false) }

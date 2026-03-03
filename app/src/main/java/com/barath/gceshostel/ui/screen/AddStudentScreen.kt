@@ -4,6 +4,8 @@ import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -13,8 +15,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -105,6 +105,8 @@ fun AddStudentScreen(
                             style = MaterialTheme.typography.titleMedium
                         )
 
+                        val isHead = uiState.userRole == "HEAD" || uiState.userRole == "DEV_ADMIN"
+
                         val regValidation =
                             if (regnoInput.isNotBlank()) com.barath.gceshostel.ui.util.InputValidator.validateRegNo(
                                 regnoInput
@@ -120,8 +122,13 @@ fun AddStudentScreen(
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
                             enabled = !uiState.isLoading,
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                            keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) }),
+                            keyboardOptions = KeyboardOptions(
+                                imeAction = if (isHead) ImeAction.Next else ImeAction.Done
+                            ),
+                            keyboardActions = KeyboardActions(
+                                onNext = { focusManager.moveFocus(FocusDirection.Next) },
+                                onDone = { focusManager.clearFocus() }
+                            ),
                             isError = isRegError,
                             supportingText = {
                                 if (isRegError) {
@@ -142,8 +149,6 @@ fun AddStudentScreen(
                         var yearInput by remember { mutableStateOf("") }
                         val genderInput = uiState.userGender
 
-
-                        val isHead = uiState.userRole == "HEAD" || uiState.userRole == "DEV_ADMIN"
                         if (isHead) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 val deptVal =

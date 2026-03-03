@@ -15,13 +15,18 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.data.AnnouncementLevel
+import com.barath.gceshostel.ui.components.SkeletonCard
+import java.text.SimpleDateFormat
+import java.util.*
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -29,7 +34,7 @@ fun AnnouncementScreen(
     viewModel: AnnouncementViewModel = hiltViewModel(),
     onShowToast: (String) -> Unit
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var showCreateDialog by remember { mutableStateOf(false) }
 
@@ -68,7 +73,12 @@ fun AnnouncementScreen(
                 .padding(padding)
         ) {
             if (uiState.isLoading && uiState.announcements.isEmpty()) {
-                CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    repeat(4) { SkeletonCard(lines = 3) }
+                }
             } else if (uiState.announcements.isEmpty()) {
                 Column(
                     modifier = Modifier.align(Alignment.Center),
@@ -115,14 +125,28 @@ fun AnnouncementScreen(
 
 @Composable
 fun AnnouncementCard(announcement: com.barath.common.dto.AnnouncementResponse) {
+    val accentColor = when (announcement.level) {
+        AnnouncementLevel.ALL -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.secondary
+    }
+    val accent = accentColor
+
     Card(
-        modifier = Modifier.fillMaxWidth(),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        modifier = Modifier
+            .fillMaxWidth()
+            .drawBehind {
+                drawRect(
+                    color = accent,
+                    topLeft = Offset(0f, 0f),
+                    size = androidx.compose.ui.geometry.Size(6.dp.toPx(), size.height)
+                )
+            },
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        shape = RoundedCornerShape(topStart = 4.dp, topEnd = 12.dp, bottomStart = 4.dp, bottomEnd = 12.dp)
     ) {
         Column(
-            modifier = Modifier
-                .padding(16.dp)
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -133,24 +157,28 @@ fun AnnouncementCard(announcement: com.barath.common.dto.AnnouncementResponse) {
                     text = announcement.title,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f)
                 )
-
-                Badge(
-                    containerColor = when (announcement.level) {
-                        AnnouncementLevel.ALL -> MaterialTheme.colorScheme.tertiary
-                        else -> MaterialTheme.colorScheme.secondary
-                    }
-                ) {
-                    Text(
-                        text = announcement.level.name,
-                        modifier = Modifier.padding(horizontal = 4.dp),
-                        color = Color.White
-                    )
-                }
+                Spacer(Modifier.width(8.dp))
+                SuggestionChip(
+                    onClick = {},
+                    label = {
+                        Text(
+                            text = announcement.level.name,
+                            style = MaterialTheme.typography.labelSmall,
+                            modifier = Modifier.padding(horizontal = 2.dp)
+                        )
+                    },
+                    colors = SuggestionChipDefaults.suggestionChipColors(
+                        containerColor = accentColor.copy(alpha = 0.15f),
+                        labelColor = accentColor
+                    ),
+                    border = null
+                )
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
             Text(
                 text = announcement.message,
@@ -158,14 +186,36 @@ fun AnnouncementCard(announcement: com.barath.common.dto.AnnouncementResponse) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             Text(
-                text = announcement.date,
+                text = formatAnnouncementDate(announcement.date),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.outline
             )
         }
+    }
+}
+
+fun formatAnnouncementDate(rawDate: String): String {
+    return try {
+        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+        val date = sdf.parse(rawDate) ?: return rawDate
+        val today = Calendar.getInstance()
+        val cal = Calendar.getInstance().apply { time = date }
+        when {
+            today.get(Calendar.DATE) == cal.get(Calendar.DATE) &&
+                    today.get(Calendar.MONTH) == cal.get(Calendar.MONTH) &&
+                    today.get(Calendar.YEAR) == cal.get(Calendar.YEAR) -> "Today"
+
+            today.get(Calendar.DATE) - cal.get(Calendar.DATE) == 1 &&
+                    today.get(Calendar.MONTH) == cal.get(Calendar.MONTH) &&
+                    today.get(Calendar.YEAR) == cal.get(Calendar.YEAR) -> "Yesterday"
+
+            else -> SimpleDateFormat("d MMM", Locale.getDefault()).format(date)
+        }
+    } catch (e: Exception) {
+        rawDate
     }
 }
 

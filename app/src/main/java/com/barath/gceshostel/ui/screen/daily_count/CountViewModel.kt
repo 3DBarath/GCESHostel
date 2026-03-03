@@ -7,9 +7,9 @@ import com.barath.common.dto.DailyStatusRequest
 import com.barath.common.dto.DailyStatusResponse
 import com.barath.common.dto.MenuResponse
 import com.barath.common.dto.WeeklyDietPlanRequest
-import com.barath.gceshostel.data.usecase.GetMenuForDayUseCase
 import com.barath.gceshostel.domain.repository.MenuRepository
 import com.barath.gceshostel.domain.repository.SmartFoodRepository
+import com.barath.gceshostel.domain.usecase.GetMenuForDayUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow

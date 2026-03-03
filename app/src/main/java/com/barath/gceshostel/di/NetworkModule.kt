@@ -1,6 +1,7 @@
 package com.barath.gceshostel.di
 
 import android.content.Context
+import android.util.Log
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import com.barath.gceshostel.BuildConfig
 import com.barath.gceshostel.data.api.AdminApi
@@ -63,12 +64,17 @@ object NetworkModule {
         }
 
         val connectionPool = ConnectionPool(5, 5, TimeUnit.MINUTES)
-        
+
         val cacheSize = 10L * 1024 * 1024 // 10 MB
-        val cache = okhttp3.Cache(java.io.File(context.cacheDir, "http_cache"), cacheSize)
+        val cache: okhttp3.Cache? = try {
+            okhttp3.Cache(java.io.File(context.cacheDir, "http_cache"), cacheSize)
+        } catch (e: Exception) {
+            Log.e("NetworkModule", "Failed to create HTTP cache, proceeding without it", e)
+            null
+        }
 
         val client = okhttp3.OkHttpClient.Builder()
-            .cache(cache)
+            .apply { if (cache != null) cache(cache) }
             .connectionPool(connectionPool)
             .addInterceptor(circuitBreakerInterceptor)
             .addInterceptor(retryInterceptor)

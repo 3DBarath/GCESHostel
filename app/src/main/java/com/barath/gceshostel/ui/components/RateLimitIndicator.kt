@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.gceshostel.data.cloud.RateLimitManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
@@ -23,9 +24,9 @@ import javax.inject.Inject
 fun RateLimitIndicator(
     rateLimitManager: RateLimitManager = hiltViewModel<RateLimitViewModel>().rateLimitManager
 ) {
-    val remaining by rateLimitManager.rateLimitRemaining.collectAsState()
-    val retryAfter by rateLimitManager.retryAfterSeconds.collectAsState()
-    val isBanned by rateLimitManager.isBanned.collectAsState()
+    val remaining by rateLimitManager.rateLimitRemaining.collectAsStateWithLifecycle()
+    val retryAfter by rateLimitManager.retryAfterSeconds.collectAsStateWithLifecycle()
+    val isBanned by rateLimitManager.isBanned.collectAsStateWithLifecycle()
 
 
     var countdown by remember { mutableStateOf(retryAfter ?: 0L) }

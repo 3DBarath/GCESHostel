@@ -75,9 +75,10 @@ class MainActivity : ComponentActivity() {
             val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
 
             GCESHostelTheme(isFemale = isFemale) {
-                if (isMaintenanceTime && !isDevAdmin) {
-                    com.barath.gceshostel.ui.screen.MaintenanceScreen()
-                } else if (systemStatus?.isAppLocked == true && !isDevAdmin) {
+                //if (isMaintenanceTime && !isDevAdmin) { // TODO UNCOMMAND
+                  //  com.barath.gceshostel.ui.screen.MaintenanceScreen()
+                //} else 
+                if (systemStatus?.isAppLocked == true && !isDevAdmin) {
                     com.barath.gceshostel.ui.screen.UpdateScreen(
                         lockMessage = systemStatus?.lockMessage,
                         onRefresh = { viewModel.refreshUserStatus() },

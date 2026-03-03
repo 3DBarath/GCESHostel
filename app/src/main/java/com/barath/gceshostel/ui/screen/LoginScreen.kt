@@ -1,7 +1,6 @@
 package com.barath.gceshostel.ui.screen
 
 import android.annotation.SuppressLint
-import android.util.Log
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -20,7 +19,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
@@ -58,8 +56,8 @@ fun LoginRoute(
             when (event) {
                 is UiEvent.ShowToast -> {
                     onShowToast(event.message)
-                    Log.d("",event.message)
                 }
+
                 else -> {}
             }
         }
@@ -116,9 +114,7 @@ fun LoginScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                color = Color.White
-            )
+            .background(MaterialTheme.colorScheme.background)
     ) {
         Column(
             modifier = Modifier
@@ -145,13 +141,13 @@ fun LoginScreen(
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.5.sp
                 ),
-                color = Color.Black
+                color = MaterialTheme.colorScheme.onBackground
             )
 
             Text(
                 text = "Sign in to continue",
                 style = MaterialTheme.typography.bodyLarge,
-                color = Color.Black.copy(alpha = 0.75f),
+                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
                 modifier = Modifier.padding(top = 8.dp, bottom = 48.dp)
             )
 
@@ -179,25 +175,7 @@ fun LoginScreen(
                 ),
                 keyboardActions = KeyboardActions(
                     onNext = { focusManager.moveFocus(FocusDirection.Down) }
-                ),
-                colors = OutlinedTextFieldDefaults.colors(
-                    disabledBorderColor = Color.Black,
-                    disabledLabelColor = Color.Black,
-                    disabledLeadingIconColor = Color.Black,
-                    disabledPlaceholderColor = Color.Black,
-                    disabledSupportingTextColor = Color.Black,
-                    disabledTextColor = Color.Black,
-                    focusedTextColor = Color.Black,
-                    unfocusedTextColor = Color.Black,
-                    focusedBorderColor = Color.Black,
-                    unfocusedBorderColor = Color.Black,
-                    focusedLabelColor = Color.Black,
-                    unfocusedLabelColor = Color.Black,
-                    focusedLeadingIconColor = Color.Black,
-                    unfocusedLeadingIconColor = Color.Black,
-                    focusedPlaceholderColor = Color.Black,
-
-                    )
+                )
             )
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -238,26 +216,6 @@ fun LoginScreen(
                         focusManager.clearFocus()
                         onEvent(LoginEvent.OnLogin)
                     }
-                ),
-                colors = OutlinedTextFieldDefaults.colors(
-                    disabledBorderColor = Color.Black,
-                    disabledLabelColor = Color.Black,
-                    disabledLeadingIconColor = Color.Black,
-                    disabledPlaceholderColor = Color.Black,
-                    disabledSupportingTextColor = Color.Black,
-                    disabledTrailingIconColor = Color.Black,
-                    disabledTextColor = Color.Black,
-                    focusedTextColor = Color.Black,
-                    unfocusedTextColor = Color.Black,
-                    focusedBorderColor = Color.Black,
-                    unfocusedBorderColor = Color.Black,
-                    focusedLabelColor = Color.Black,
-                    unfocusedLabelColor = Color.Black,
-                    focusedLeadingIconColor = Color.Black,
-                    unfocusedLeadingIconColor = Color.Black,
-                    focusedPlaceholderColor = Color.Black,
-                    focusedTrailingIconColor = Color.Black,
-                    unfocusedTrailingIconColor = Color.Black
                 )
             )
 
@@ -278,14 +236,10 @@ fun LoginScreen(
                         .fillMaxWidth()
                         .height(56.dp),
                     shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(221, 44, 0, 255)
-                    ),
                 ) {
                     Text(
                         text = "LOGIN",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = Color.White
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                     )
                 }
             }
@@ -298,8 +252,7 @@ fun LoginScreen(
             ) {
                 Text(
                     text = "Forgot Password?",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color(221, 44, 0, 255)
+                    style = MaterialTheme.typography.bodyMedium
                 )
             }
 
