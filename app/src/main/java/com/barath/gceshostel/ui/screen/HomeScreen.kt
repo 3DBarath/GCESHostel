@@ -525,13 +525,13 @@ fun HomeScreenPreview() {
     GCESHostelTheme {
         HomeScreen(
             user = Student(
-                id = "25CS501", 
-                name = "Christopher", 
-                dept = "CS", 
+                id = "25CS501",
+                name = "Christopher",
+                dept = "CS",
                 gender = Gender.MALE,
-                year = 3, 
+                year = 3,
                 attendance = true,
-                isEnabled = true, 
+                isEnabled = true,
                 admin_level = AdminLevel.DEV_ADMIN
             ),
             stats = null,

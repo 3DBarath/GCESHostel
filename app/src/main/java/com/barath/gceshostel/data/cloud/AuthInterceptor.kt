@@ -39,28 +39,20 @@ class AuthInterceptor @Inject constructor(
 
 
         if (response.code == 401) {
+            // Don't retry refresh calls or already-retried requests
+            if (originalRequest.header("X-Auth-Retry") != null ||
+                originalRequest.url.encodedPath.contains("/api/auth/refresh")
+            ) {
+                return response
+            }
+
             try {
-
-                if (originalRequest.header("X-Auth-Retry") != null) {
-                    return response
-                }
-
-
-                if (originalRequest.url.encodedPath.contains("/api/auth/refresh")) {
-                    return response
-                }
-
                 val responseBody = response.peekBody(Long.MAX_VALUE).string()
                 val jsonResponse = JSONObject(responseBody)
-
-
-                val errorCode = jsonResponse.optString("code")
+                val errorCode = jsonResponse.optString("code", "")
 
                 if (errorCode == "SESSION_REVOKED") {
-
-                    runBlocking {
-                        sessionManager.logout()
-                    }
+                    runBlocking { sessionManager.logout() }
                     val intent = Intent("SESSION_REVOKED")
                     intent.putExtra(
                         "message",
@@ -73,38 +65,30 @@ class AuthInterceptor @Inject constructor(
                     return response
                 }
 
-
-                if (errorCode == "TOKEN_EXPIRED" || errorCode.isEmpty() || errorCode == "null") {
-
+                // TOKEN_EXPIRED or a missing/empty errorCode — attempt silent refresh
+                if (errorCode == "TOKEN_EXPIRED" || errorCode.isEmpty()) {
                     val refreshToken = runBlocking { sessionManager.getRefreshToken() }
 
                     if (refreshToken != null) {
                         val refreshResult = runBlocking {
                             refreshMutex.withLock {
-
+                                // Another coroutine may have already refreshed the token
                                 val currentToken = sessionManager.getToken()
-                                if (currentToken != token) {
-
-                                    return@withLock true
-                                }
-
+                                if (currentToken != token) return@withLock true
 
                                 try {
                                     val refreshResponse = authRepository.get().refreshAccessToken(refreshToken)
                                     refreshResponse.isSuccess
                                 } catch (e: Exception) {
-                                    false
+                                    false // Refresh call itself failed → will logout below
                                 }
                             }
                         }
 
                         if (refreshResult) {
-
                             val newToken = runBlocking { sessionManager.getToken() }
                             if (newToken != null) {
-
                                 response.close()
-
                                 val newRequest = originalRequest.newBuilder()
                                     .header("Authorization", "Bearer $newToken")
                                     .header("X-Auth-Retry", "1")
@@ -113,17 +97,18 @@ class AuthInterceptor @Inject constructor(
                             }
                         }
                     }
+
+                    // Refresh token missing or refresh failed → force logout
+                    runBlocking { sessionManager.logout() }
+                    broadcastSessionRevoked()
+                    return response
                 }
+
             } catch (e: Exception) {
-
+                // Parsing the 401 body failed — force logout to be safe
+                runBlocking { sessionManager.logout() }
+                broadcastSessionRevoked()
             }
-
-
-
-
-
-            runBlocking { sessionManager.logout() }
-            broadcastSessionRevoked()
         }
 
         return response
