@@ -10,6 +10,7 @@ import com.barath.gceshostel.data.cloud.AuthInterceptor
 import com.barath.gceshostel.data.cloud.RateLimitHeaderInterceptor
 import com.barath.gceshostel.data.cloud.RateLimitManager
 import com.barath.gceshostel.data.cloud.interceptors.CircuitBreakerInterceptor
+import com.barath.gceshostel.data.cloud.interceptors.DynamicBaseUrlInterceptor
 import com.barath.gceshostel.data.cloud.interceptors.NetworkAnalyticsInterceptor
 import com.barath.gceshostel.data.cloud.interceptors.RetryInterceptor
 import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
@@ -48,6 +49,7 @@ object NetworkModule {
         rateLimitInterceptor: RateLimitHeaderInterceptor,
         retryInterceptor: RetryInterceptor,
         circuitBreakerInterceptor: CircuitBreakerInterceptor,
+        dynamicBaseUrlInterceptor: DynamicBaseUrlInterceptor,
         networkAnalyticsInterceptor: NetworkAnalyticsInterceptor,
         @BaseUrl baseUrl: String,
         @ApplicationContext context: Context
@@ -78,6 +80,7 @@ object NetworkModule {
             .connectionPool(connectionPool)
             .addInterceptor(circuitBreakerInterceptor)
             .addInterceptor(retryInterceptor)
+            .addInterceptor(dynamicBaseUrlInterceptor)
             .addInterceptor(authInterceptor)
             .addInterceptor(rateLimitInterceptor)
             .addInterceptor(networkAnalyticsInterceptor)

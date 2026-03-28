@@ -2,6 +2,7 @@ package com.barath.gceshostel.ui.screen
 
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -17,27 +18,23 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.ManageAccounts
 import androidx.compose.material.icons.filled.RestaurantMenu
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asComposePath
+import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Fill
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.graphics.shapes.toPath
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.barath.common.data.AttendanceLevel
-import com.barath.common.data.User
+import com.barath.common.data.*
 import com.barath.common.dto.DailyReviewStats
 import com.barath.gceshostel.Screen
 import com.barath.gceshostel.ui.common.UiEvent
@@ -47,8 +44,10 @@ import com.barath.gceshostel.ui.components.ExpressiveCard
 import com.barath.gceshostel.ui.components.ExpressiveHeroCard
 import com.barath.gceshostel.ui.components.ExpressiveScaffold
 import com.barath.gceshostel.ui.theme.ExpressiveTokens
+import com.barath.gceshostel.ui.theme.GCESHostelTheme
 import com.barath.gceshostel.ui.viewmodel.HomeViewModel
 import kotlinx.coroutines.launch
+import java.util.*
 
 @Immutable
 data class DashboardItem(
@@ -107,7 +106,7 @@ fun HomeScreen(
 
     ExpressiveScaffold(
         modifier = Modifier.fillMaxSize(),
-        snackbarHost = { androidx.compose.material3.SnackbarHost(snackbarHostState) }
+        snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { innerPadding ->
         LazyVerticalGrid(
             columns = GridCells.Adaptive(minSize = 150.dp),
@@ -117,7 +116,6 @@ fun HomeScreen(
                 start = 16.dp,
                 end = 16.dp
             ),
-            userScrollEnabled = false,
             verticalArrangement = Arrangement.spacedBy(16.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier.fillMaxSize()
@@ -125,8 +123,9 @@ fun HomeScreen(
 
             item(span = { GridItemSpan(maxLineSpan) }) {
                 val screenHeightDp = LocalConfiguration.current.screenHeightDp
-                // Scale header: 18% of screen height, clamped between 90 and 140dp
-                val headerHeight = (screenHeightDp * 0.18f).coerceIn(90f, 140f).dp
+                val screenWidthDp = LocalConfiguration.current.screenWidthDp
+                // Scale header: 18% of screen height, clamped between 100 and 160dp
+                val headerHeight = (screenHeightDp * 0.18f).coerceIn(100f, 160f).dp
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -141,11 +140,11 @@ fun HomeScreen(
                         val left = size.width / 2f - sizePx / 2
                         val top = size.height / 2f - sizePx / 2
 
-                        val matrix = androidx.compose.ui.graphics.Matrix()
+                        val matrix = Matrix()
                         matrix.translate(left, top)
                         matrix.scale(sizePx, sizePx)
 
-                        val finalPath = androidx.compose.ui.graphics.Path()
+                        val finalPath = Path()
                         finalPath.addPath(path)
                         finalPath.transform(matrix)
 
@@ -173,6 +172,7 @@ fun HomeScreen(
                         Text(
                             text = name,
                             style = MaterialTheme.typography.displayMedium,
+                            fontSize = (screenWidthDp * 0.092f).coerceIn(32f, 45f).sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary,
                             maxLines = 1,
@@ -216,6 +216,7 @@ fun HomeScreen(
                         title = item.label,
                         icon = item.icon?.let { { Icon(it, null, modifier = Modifier.size(48.dp)) } },
                         onClick = { onNav(item.route) },
+                        modifier = Modifier.aspectRatio(1f),
                         containerColor = if (cardColor != Color.Unspecified) cardColor else MaterialTheme.colorScheme.primaryContainer
                     )
                 }
@@ -230,28 +231,30 @@ fun StaggeredItem(
     index: Int,
     content: @Composable () -> Unit
 ) {
-    val offset = remember { Animatable(20f) }
-    val alphaAnim = remember { Animatable(0f) }
+    val isInspection = androidx.compose.ui.platform.LocalInspectionMode.current
+    val offset = remember { Animatable(if (isInspection) 0f else 20f) }
+    val alphaAnim = remember { Animatable(if (isInspection) 1f else 0f) }
 
     LaunchedEffect(Unit) {
-
-        launch {
-            offset.animateTo(
-                0f,
-                tween(
-                    durationMillis = 300,
-                    easing = androidx.compose.animation.core.FastOutSlowInEasing
+        if (!isInspection) {
+            launch {
+                offset.animateTo(
+                    0f,
+                    tween(
+                        durationMillis = 300,
+                        easing = FastOutSlowInEasing
+                    )
                 )
-            )
-        }
-        launch {
-            alphaAnim.animateTo(
-                1f,
-                tween(
-                    durationMillis = 200,
-                    delayMillis = 0
+            }
+            launch {
+                alphaAnim.animateTo(
+                    1f,
+                    tween(
+                        durationMillis = 200,
+                        delayMillis = 0
+                    )
                 )
-            )
+            }
         }
     }
 
@@ -279,6 +282,7 @@ fun AddReviewCard(stats: DailyReviewStats?, isLoading: Boolean, onNav: (List<Str
     )
 
     data class MealWindow(val openHour: Int, val openMinute: Int)
+
     val mealWindows = mapOf(
         "BREAKFAST" to MealWindow(7, 30),
         "LUNCH" to MealWindow(12, 30),
@@ -286,8 +290,8 @@ fun AddReviewCard(stats: DailyReviewStats?, isLoading: Boolean, onNav: (List<Str
     )
 
     fun isMealOpen(meal: String): Boolean {
-        val calendar = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Asia/Kolkata"))
-        val currentMinutes = calendar.get(java.util.Calendar.HOUR_OF_DAY) * 60 + calendar.get(java.util.Calendar.MINUTE)
+        val calendar = Calendar.getInstance(TimeZone.getTimeZone("Asia/Kolkata"))
+        val currentMinutes = calendar.get(Calendar.HOUR_OF_DAY) * 60 + calendar.get(Calendar.MINUTE)
         val window = mealWindows[meal.uppercase()] ?: return true
         return currentMinutes >= window.openHour * 60 + window.openMinute
     }
@@ -324,7 +328,7 @@ fun AddReviewCard(stats: DailyReviewStats?, isLoading: Boolean, onNav: (List<Str
                     fontWeight = FontWeight.Bold
                 )
                 if (isLoading) {
-                    androidx.compose.material3.CircularProgressIndicator(
+                    CircularProgressIndicator(
                         modifier = Modifier.size(24.dp),
                         strokeWidth = 2.dp,
                         color = MaterialTheme.colorScheme.primary
@@ -501,7 +505,7 @@ fun getDashBoardItems(user: User): List<DashboardItem> {
 
 
 
-    if (user is com.barath.common.data.Student && (user.admin_level == com.barath.common.data.AdminLevel.HEAD || user.admin_level == com.barath.common.data.AdminLevel.DEV_ADMIN || user.admin_level == com.barath.common.data.AdminLevel.HEAD_DEPT)) {
+    if (user is Student && (user.admin_level == AdminLevel.HEAD || user.admin_level == AdminLevel.DEV_ADMIN || user.admin_level == AdminLevel.HEAD_DEPT)) {
         items.add(
             DashboardItem(
                 label = "Student List",
@@ -513,3 +517,26 @@ fun getDashBoardItems(user: User): List<DashboardItem> {
     return items
 }
 
+@Preview(name = "Small Phone", device = "spec:width=360dp,height=640dp,dpi=320", showBackground = true)
+@Preview(name = "Normal Phone", device = "spec:width=390dp,height=844dp,dpi=320", showBackground = true)
+@Preview(name = "Large Phone", device = "spec:width=430dp,height=932dp,dpi=320", showBackground = true)
+@Composable
+fun HomeScreenPreview() {
+    GCESHostelTheme {
+        HomeScreen(
+            user = Student(
+                id = "25CS501", 
+                name = "Christopher", 
+                dept = "CS", 
+                gender = Gender.MALE,
+                year = 3, 
+                attendance = true,
+                isEnabled = true, 
+                admin_level = AdminLevel.DEV_ADMIN
+            ),
+            stats = null,
+            isLoadingStats = false,
+            onNav = {}
+        )
+    }
+}

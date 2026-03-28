@@ -20,8 +20,8 @@ class RoleService(
         val requester = userRepository.getOrThrow(requesterId, "User")
         val requesterRole = requester.role ?: "NONE"
 
-        if (requesterRole != "HEAD" && !requesterRole.startsWith("STAFF")) {
-            throw SecurityException("Only HEAD admins or Staff can promote/demote users.")
+        if (requesterRole != "DEV_ADMIN" && requesterRole != "HEAD" && requesterRole != "HEAD_DEPT" && !requesterRole.startsWith("STAFF")) {
+            throw SecurityException("Only authorized administrators can promote/demote users.")
         }
 
         if (requester.id == targetUserId) {

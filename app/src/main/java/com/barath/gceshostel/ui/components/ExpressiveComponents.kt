@@ -145,9 +145,9 @@ fun ExpressiveHeroCard(
     ) {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxSize()
                 .padding(vertical = 24.dp, horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
 
@@ -216,28 +216,30 @@ fun StaggeredItem(
     index: Int,
     content: @Composable () -> Unit
 ) {
-    val offset = remember { Animatable(20f) }
-    val alphaAnim = remember { Animatable(0f) }
+    val isInspection = androidx.compose.ui.platform.LocalInspectionMode.current
+    val offset = remember { Animatable(if (isInspection) 0f else 20f) }
+    val alphaAnim = remember { Animatable(if (isInspection) 1f else 0f) }
 
     LaunchedEffect(Unit) {
-
-        launch {
-            offset.animateTo(
-                0f,
-                tween(
-                    durationMillis = 300,
-                    easing = FastOutSlowInEasing
+        if (!isInspection) {
+            launch {
+                offset.animateTo(
+                    0f,
+                    tween(
+                        durationMillis = 300,
+                        easing = FastOutSlowInEasing
+                    )
                 )
-            )
-        }
-        launch {
-            alphaAnim.animateTo(
-                1f,
-                tween(
-                    durationMillis = 200,
-                    delayMillis = 0
+            }
+            launch {
+                alphaAnim.animateTo(
+                    1f,
+                    tween(
+                        durationMillis = 200,
+                        delayMillis = 0
+                    )
                 )
-            )
+            }
         }
     }
 

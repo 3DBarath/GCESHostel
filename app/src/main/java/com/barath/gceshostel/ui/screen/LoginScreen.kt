@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -129,11 +130,11 @@ fun LoginScreen(
                 Image(
                     painter = painterResource(id = R.drawable.gces),
                     contentDescription = "GCES Logo",
-                    modifier = Modifier.size(180.dp),
+                    modifier = Modifier.size((LocalConfiguration.current.screenWidthDp * 0.42f).coerceIn(120f, 180f).dp),
                     contentScale = ContentScale.Fit
                 )
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height((LocalConfiguration.current.screenHeightDp * 0.02f).coerceIn(8f, 16f).dp))
 
             Text(
                 text = "Welcome",
@@ -148,7 +149,7 @@ fun LoginScreen(
                 text = "Sign in to continue",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
-                modifier = Modifier.padding(top = 8.dp, bottom = 48.dp)
+                modifier = Modifier.padding(top = 8.dp, bottom = (LocalConfiguration.current.screenHeightDp * 0.06f).coerceIn(24f, 48f).dp)
             )
 
             OutlinedTextField(
@@ -219,7 +220,7 @@ fun LoginScreen(
                 )
             )
 
-            Spacer(modifier = Modifier.height(48.dp))
+            Spacer(modifier = Modifier.height((LocalConfiguration.current.screenHeightDp * 0.06f).coerceIn(24f, 48f).dp))
 
             if (isLoading) {
                 PolygonLoader(
@@ -262,15 +263,19 @@ fun LoginScreen(
 }
 
 @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
-@Preview(showBackground = true)
+@Preview(name = "Small Phone", device = "spec:width=360dp,height=640dp,dpi=320", showBackground = true)
+@Preview(name = "Normal Phone", device = "spec:width=390dp,height=844dp,dpi=320", showBackground = true)
+@Preview(name = "Large Phone", device = "spec:width=430dp,height=932dp,dpi=320", showBackground = true)
 @Composable
-fun LoginPrev() {
-    Scaffold {
-        LoginScreen(
-            formState = LoginFormState(rollNo = "910819106", password = "a"),
-            isLoading = false,
-            onEvent = {},
-            onForgotPassword = {}
-        )
+fun LoginPreview() {
+    com.barath.gceshostel.ui.theme.GCESHostelTheme {
+        Scaffold {
+            LoginScreen(
+                formState = LoginFormState(rollNo = "25CS501", password = ""),
+                isLoading = false,
+                onEvent = {},
+                onForgotPassword = {}
+            )
+        }
     }
 }
