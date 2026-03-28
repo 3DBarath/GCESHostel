@@ -5,8 +5,16 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.launch
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -20,12 +28,80 @@ sealed class ThemeOverride {
 }
 
 @Singleton
-class ThemeManager @Inject constructor() {
+class ThemeManager @Inject constructor(
+    private val dataStore: DataStore<Preferences>
+) {
+    private val THEME_KEY = stringPreferencesKey("theme_override")
+    private val scope = CoroutineScope(Dispatchers.IO)
+    
     private val _themeOverride = MutableStateFlow<ThemeOverride>(ThemeOverride.SystemDefault)
     val themeOverride: StateFlow<ThemeOverride> = _themeOverride
 
+    init {
+        scope.launch {
+            try {
+                val prefs = dataStore.data.firstOrNull()
+                val themeStr = prefs?.get(THEME_KEY)
+                if (themeStr != null) {
+                    _themeOverride.value = parseThemeString(themeStr)
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
+
     fun setOverride(override: ThemeOverride) {
         _themeOverride.value = override
+        scope.launch {
+            try {
+                dataStore.edit { prefs ->
+                    prefs[THEME_KEY] = serializeTheme(override)
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
+
+    private fun serializeTheme(override: ThemeOverride): String {
+        return when (override) {
+            ThemeOverride.SystemDefault -> "SYSTEM"
+            ThemeOverride.ForceMaleLight -> "MALE_LIGHT"
+            ThemeOverride.ForceMaleDark -> "MALE_DARK"
+            ThemeOverride.ForceFemaleLight -> "FEMALE_LIGHT"
+            ThemeOverride.ForceFemaleDark -> "FEMALE_DARK"
+            is ThemeOverride.CustomTheme -> {
+                val hex = override.seedName.replace("Custom ", "")
+                "CUSTOM_${hex}_${override.isDark}"
+            }
+        }
+    }
+
+    private fun parseThemeString(str: String): ThemeOverride {
+        return when {
+            str == "MALE_LIGHT" -> ThemeOverride.ForceMaleLight
+            str == "MALE_DARK" -> ThemeOverride.ForceMaleDark
+            str == "FEMALE_LIGHT" -> ThemeOverride.ForceFemaleLight
+            str == "FEMALE_DARK" -> ThemeOverride.ForceFemaleDark
+            str.startsWith("CUSTOM_") -> {
+                try {
+                    val parts = str.split("_")
+                    val hex = parts[1]
+                    val isDark = parts[2].toBoolean()
+                    val color = Color(android.graphics.Color.parseColor(hex))
+                    
+                    val hsl = FloatArray(3)
+                    androidx.core.graphics.ColorUtils.colorToHSL(color.toArgb(), hsl)
+                    val colorScheme = if (isDark) generateDarkPalette(hsl[0]) else generateLightPalette(hsl[0])
+                    
+                    ThemeOverride.CustomTheme(colorScheme, isDark, "Custom $hex")
+                } catch (e: Exception) {
+                    ThemeOverride.SystemDefault
+                }
+            }
+            else -> ThemeOverride.SystemDefault
+        }
     }
 
     fun generateThemeFromColor(baseColor: Color, isDark: Boolean) {
@@ -36,7 +112,8 @@ class ThemeManager @Inject constructor() {
         val colorScheme = if (isDark) generateDarkPalette(hue) else generateLightPalette(hue)
 
         val hexString = String.format("#%06X", 0xFFFFFF and baseColor.toArgb())
-        _themeOverride.value = ThemeOverride.CustomTheme(colorScheme, isDark, "Custom $hexString")
+        val newTheme = ThemeOverride.CustomTheme(colorScheme, isDark, "Custom $hexString")
+        setOverride(newTheme)
     }
 
     private fun generateLightPalette(hue: Float): ColorScheme {

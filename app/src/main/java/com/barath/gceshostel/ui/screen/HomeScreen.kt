@@ -112,7 +112,7 @@ fun HomeScreen(
             columns = GridCells.Adaptive(minSize = 150.dp),
             contentPadding = PaddingValues(
                 top = innerPadding.calculateTopPadding(),
-                bottom = innerPadding.calculateBottomPadding() + 16.dp,
+                bottom = innerPadding.calculateBottomPadding() + 80.dp, // Extra padding to clear bottom navigation and show end of list
                 start = 16.dp,
                 end = 16.dp
             ),
@@ -124,12 +124,11 @@ fun HomeScreen(
             item(span = { GridItemSpan(maxLineSpan) }) {
                 val screenHeightDp = LocalConfiguration.current.screenHeightDp
                 val screenWidthDp = LocalConfiguration.current.screenWidthDp
-                // Scale header: 18% of screen height, clamped between 100 and 160dp
-                val headerHeight = (screenHeightDp * 0.18f).coerceIn(100f, 160f).dp
+                // Scale header: even smaller footprint to reduce empty space
+                val headerHeight = (screenHeightDp * 0.11f).coerceIn(70f, 110f).dp
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 8.dp)
                         .height(headerHeight)
                 ) {
 
@@ -155,11 +154,10 @@ fun HomeScreen(
 
                     Column(
                         modifier = Modifier
-                            .align(Alignment.BottomStart)
+                            .align(Alignment.CenterStart)
                             .fillMaxWidth()
-                            .fillMaxHeight()
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.Bottom
+                            .padding(horizontal = 16.dp),
+                        verticalArrangement = Arrangement.Center
                     ) {
                         Text(
                             text = "Hello,",
@@ -216,7 +214,7 @@ fun HomeScreen(
                         title = item.label,
                         icon = item.icon?.let { { Icon(it, null, modifier = Modifier.size(48.dp)) } },
                         onClick = { onNav(item.route) },
-                        modifier = Modifier.aspectRatio(1f),
+                        modifier = Modifier.aspectRatio(1.3f),
                         containerColor = if (cardColor != Color.Unspecified) cardColor else MaterialTheme.colorScheme.primaryContainer
                     )
                 }

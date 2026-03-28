@@ -17,23 +17,23 @@ android {
         applicationId = "com.barath.gceshostel"
         minSdk = 24
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
         release {
-            buildConfigField("String", "API_BASE_URL", "\"https://gcesjar.onrender.com/\"")
-            buildConfigField("String", "API_BASE_URLS", "\"https://gcesjar.onrender.com/\"")
+            buildConfigField("String", "API_BASE_URL", "\"https://gcesjar-fast.onrender.com/\"")
+            buildConfigField("String", "API_BASE_URLS", "\"https://gcesjar-fast.onrender.com/\"")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
         debug {
-            buildConfigField("String", "API_BASE_URL", "\"https://gcesjar.onrender.com/\"")
-            buildConfigField("String", "API_BASE_URLS", "\"https://gcesjar.onrender.com/\"")
+            buildConfigField("String", "API_BASE_URL", "\"https://gcesjar-fast.onrender.com/\"")
+            buildConfigField("String", "API_BASE_URLS", "\"https://gcesjar-fast.onrender.com/\"")
             //buildConfigField("String", "API_BASE_URL", "\"http://127.0.0.1:8080/\"")
 //            buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8080/\"")
         }

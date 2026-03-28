@@ -36,6 +36,7 @@ fun ProfileRoute(
     windowSizeClass: WindowSizeClass
 ) {
     val userUiState by viewModel.userUiState.collectAsStateWithLifecycle()
+    val currentTheme by viewModel.themeOverride.collectAsStateWithLifecycle()
 
     if (userUiState.loading) {
         Column(
@@ -51,6 +52,7 @@ fun ProfileRoute(
     } else if (userUiState.user != null) {
         ProfileScreen(
             user = userUiState.user!!,
+            currentTheme = currentTheme,
             onShowToast = onShowToast,
             onLogout = viewModel::onLogout,
             onThemeOverride = viewModel::setThemeOverride,
@@ -69,6 +71,7 @@ fun ProfileRoute(
 @Composable
 fun ProfileScreen(
     user: User,
+    currentTheme: com.barath.gceshostel.ui.theme.ThemeOverride,
     onLogout: () -> Unit,
     onThemeOverride: (com.barath.gceshostel.ui.theme.ThemeOverride) -> Unit = {},
     onGenerateTheme: (androidx.compose.ui.graphics.Color, Boolean) -> Unit = { _, _ -> },
@@ -184,7 +187,7 @@ fun ProfileScreen(
                     verticalArrangement = Arrangement.spacedBy(24.dp)
                 ) {
                     Spacer(Modifier.height(24.dp))
-                    ProfileDetailsSection(user, onNavigateToManageUsers)
+                    ProfileDetailsSection(user, currentTheme, onThemeOverride, onNavigateToManageUsers)
 
                     OutlinedButton(
                         onClick = {
@@ -221,7 +224,7 @@ fun ProfileScreen(
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
-                ProfileDetailsSection(user, onNavigateToManageUsers)
+                ProfileDetailsSection(user, currentTheme, onThemeOverride, onNavigateToManageUsers)
 
                 OutlinedButton(
                     onClick = {
@@ -247,7 +250,67 @@ fun ProfileScreen(
 }
 
 @Composable
-fun ProfileDetailsSection(user: User, onNavigateToManageUsers: (List<String>) -> Unit) {
+fun ProfileDetailsSection(
+    user: User,
+    currentTheme: com.barath.gceshostel.ui.theme.ThemeOverride,
+    onThemeOverride: (com.barath.gceshostel.ui.theme.ThemeOverride) -> Unit,
+    onNavigateToManageUsers: (List<String>) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        SectionTitle("App Settings")
+        
+        Card(
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+            ),
+            shape = AppShapes.large
+        ) {
+            val isDark = when (currentTheme) {
+                com.barath.gceshostel.ui.theme.ThemeOverride.ForceMaleDark, com.barath.gceshostel.ui.theme.ThemeOverride.ForceFemaleDark -> true
+                com.barath.gceshostel.ui.theme.ThemeOverride.ForceMaleLight, com.barath.gceshostel.ui.theme.ThemeOverride.ForceFemaleLight -> false
+                is com.barath.gceshostel.ui.theme.ThemeOverride.CustomTheme -> currentTheme.isDark
+                com.barath.gceshostel.ui.theme.ThemeOverride.SystemDefault -> androidx.compose.foundation.isSystemInDarkTheme()
+            }
+            
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = if (isDark) Icons.Default.DarkMode else Icons.Default.LightMode,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Spacer(Modifier.width(16.dp))
+                    Text(
+                        text = "Dark Mode",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+                
+                Switch(
+                    checked = isDark,
+                    onCheckedChange = { checked ->
+                        val isFemale = (user as? Student)?.gender == Gender.FEMALE
+                        val overrideParams = when {
+                            checked && isFemale -> com.barath.gceshostel.ui.theme.ThemeOverride.ForceFemaleDark
+                            checked && !isFemale -> com.barath.gceshostel.ui.theme.ThemeOverride.ForceMaleDark
+                            !checked && isFemale -> com.barath.gceshostel.ui.theme.ThemeOverride.ForceFemaleLight
+                            else -> com.barath.gceshostel.ui.theme.ThemeOverride.ForceMaleLight
+                        }
+                        onThemeOverride(overrideParams)
+                    }
+                )
+            }
+        }
+    }
+
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         SectionTitle("Personal Information")
 
