@@ -3,6 +3,9 @@ package com.barath.common.data
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
+@Serializable
+enum class StudentType { STANDARD, LATERAL, TRANSFER }
+
 
 val baseStudentPermission = UserPermission(
     announcementCapabilities = AnnouncementCapabilities(canReceive = true),
@@ -34,7 +37,11 @@ data class Student(
     val isProfileComplete: Boolean = false,
     val isEnabled: Boolean = true,
     val disabledUntil: String? = null,
-    val disableReason: String? = null
+    val disableReason: String? = null,
+    // Identifier fields
+    val rollNumber: String = id,        // always present; same as id for existing students
+    val registerNumber: String? = null, // populated ~6 months after enrollment
+    val studentType: StudentType = StudentType.STANDARD
 ) : User() {
     override val permission: UserPermission = when (admin_level) {
         AdminLevel.NONE -> baseStudentPermission

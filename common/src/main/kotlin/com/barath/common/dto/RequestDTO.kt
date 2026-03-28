@@ -4,7 +4,8 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class LoginRequest(
-    val id: String,
+    val identifier: String = "",   // accepts roll number OR register number
+    val id: String = "",            // TODO(CLEANUP): Remove after app vNEXT is fully rolled out
     val password: String,
     val fcmToken: String? = null,
     val deviceId: String? = null

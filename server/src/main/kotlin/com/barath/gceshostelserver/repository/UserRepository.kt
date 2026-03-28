@@ -10,6 +10,12 @@ import org.springframework.stereotype.Repository
 @Repository
 interface UserRepository : JpaRepository<UserEntity, String> {
 
+    // Flexible login lookup — accepts roll number OR register number
+    @Query("SELECT u FROM UserEntity u WHERE u.rollNumber = :identifier OR u.registerNumber = :identifier")
+    fun findByIdentifier(@Param("identifier") identifier: String): UserEntity?
+
+    fun findByRegisterNumber(registerNumber: String): UserEntity?
+
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT u FROM UserEntity u WHERE u.id = :id")
     fun findByIdForUpdate(@Param("id") id: String): java.util.Optional<UserEntity>

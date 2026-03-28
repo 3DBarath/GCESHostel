@@ -23,6 +23,12 @@ abstract class UserEntity(
     @Id val id: String,
     var name: String,
 
+    @Column(name = "roll_number", unique = true, nullable = false)
+    var rollNumber: String = id,
+
+    @Column(name = "register_number", unique = true, nullable = true)
+    var registerNumber: String? = null,
+
     @Column(name = "email", unique = true)
     var email: String? = null,
 
@@ -83,6 +89,10 @@ open class StudentEntity(
     var attendance: Boolean = false,
     admin_level: String,
     isProfileComplete: Boolean = true,
+
+    @Column(name = "student_type", nullable = false)
+    var studentType: String = detectStudentType(id),
+
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(
         name = "student_active_tokens",
@@ -101,6 +111,7 @@ open class StudentEntity(
         this.password = password
         this.role = admin_level
         this.isProfileComplete = isProfileComplete
+        this.rollNumber = id
     }
 
     var admin_level: String
@@ -115,6 +126,19 @@ open class StudentEntity(
     @com.fasterxml.jackson.annotation.JsonManagedReference
     @OneToOne(mappedBy = "student", cascade = [CascadeType.ALL], orphanRemoval = true, fetch = FetchType.LAZY)
     var studentDailyStatus: StudentDailyStatusEntity? = null
+
+    companion object {
+        /** Derives student type from roll number format:
+         *  23CS512  → STANDARD
+         *  23LCS512 → LATERAL
+         *  23TCS512 → TRANSFER
+         */
+        fun detectStudentType(rollNo: String): String = when {
+            rollNo.matches(Regex("""^\d{2}[Ll][A-Za-z].*""")) -> "LATERAL"
+            rollNo.matches(Regex("""^\d{2}[Tt][A-Za-z].*""")) -> "TRANSFER"
+            else -> "STANDARD"
+        }
+    }
 
 }
 

@@ -34,10 +34,11 @@ class LoginController(
             val response = transactionTemplate.execute {
                 val localNotifications = mutableListOf<Runnable>()
 
-                val userOptional = repository.findById(loginRequest.id)
+                // TODO(CLEANUP): Remove 'id' fallback after app vNEXT is fully rolled out
+                val loginIdentifier = loginRequest.identifier.ifBlank { loginRequest.id }
+                val userEntity = repository.findByIdentifier(loginIdentifier)
 
-                if (userOptional.isPresent) {
-                    val userEntity = userOptional.get()
+                if (userEntity != null) {
                     
                     println("DEBUG: User found: ${userEntity.id}, type: ${userEntity::class.simpleName}")
                     println("DEBUG: User has password: ${userEntity.password != null}")

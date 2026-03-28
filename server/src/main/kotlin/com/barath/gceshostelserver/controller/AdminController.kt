@@ -163,7 +163,8 @@ class AdminController(
             targetId = request.targetId,
             newYear = request.newYear,
             newDept = request.newDept,
-            newGender = request.newGender
+            newGender = request.newGender,
+            newRegisterNumber = request.newRegisterNumber
         )
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
     }

@@ -235,7 +235,8 @@ class AdminService(
             year = year,
             gender = gender,
             admin_level = "NONE",
-            isProfileComplete = false
+            isProfileComplete = false,
+            studentType = StudentEntity.detectStudentType(regno)
         )
 
         userRepository.save(skeletonStudent)
@@ -286,7 +287,8 @@ class AdminService(
             year = year,
             gender = gender,
             admin_level = "NONE",
-            isProfileComplete = name.isNotBlank()
+            isProfileComplete = name.isNotBlank(),
+            studentType = StudentEntity.detectStudentType(regno)
         )
 
         userRepository.save(student)
@@ -348,7 +350,8 @@ class AdminService(
                 year = year,
                 gender = gender,
                 admin_level = "NONE",
-                isProfileComplete = false
+                isProfileComplete = false,
+                studentType = StudentEntity.detectStudentType(id)
             )
         }.toList()
 
@@ -701,7 +704,8 @@ class AdminService(
         targetId: String,
         newYear: Int? = null,
         newDept: String? = null,
-        newGender: String? = null
+        newGender: String? = null,
+        newRegisterNumber: String? = null
     ): String {
         val head = userRepository.getOrThrow(headId, "User")
         val role = head.role ?: "NONE"
@@ -728,6 +732,12 @@ class AdminService(
         }
         newDept?.let { student.dept = it }
         newGender?.let { student.gender = it }
+        newRegisterNumber?.let { regNo ->
+            if (userRepository.findByRegisterNumber(regNo) != null) {
+                throw ValidationException("Register number $regNo is already assigned to another student")
+            }
+            student.registerNumber = regNo
+        }
 
         userRepository.save(student)
         return "Student details updated successfully"

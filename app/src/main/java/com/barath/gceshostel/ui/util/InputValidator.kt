@@ -2,7 +2,10 @@ package com.barath.gceshostel.ui.util
 
 object InputValidator {
 
-    private val REGNO_PATTERN = Regex("^[0-9]{2}[A-Z]{2,4}[0-9]{3}$")
+    // Standard:  23CS512   → YY + DEPT(2-4) + NUM(3)
+    // Lateral:   23LCS512  → YY + L + DEPT(2-4) + NUM(3)
+    // Transfer:  23TCS512  → YY + T + DEPT(2-4) + NUM(3)
+    private val REGNO_PATTERN = Regex("^[0-9]{2}[LTlt]?[A-Z]{2,4}[0-9]{3}$")
     private val DEPT_PATTERN = Regex("^[A-Z]{2,5}$")
     private val YEAR_PATTERN = Regex("^[1-4]$")
 
