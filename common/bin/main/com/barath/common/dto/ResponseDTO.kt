@@ -1,8 +1,21 @@
 package com.barath.common.dto
 
-
 import com.barath.common.data.User
 import kotlinx.serialization.Serializable
+
+/**
+ * Type-safe discriminator for authentication outcomes.
+ *
+ * Used in [AuthResponse.authStatus] to replace stringly-typed protocol messages
+ * like `response.message == "ONBOARDING_REQUIRED"`. Both the server and client
+ * use this shared enum, giving compile-time safety across the boundary.
+ */
+@Serializable
+enum class AuthStatus {
+    SUCCESS,
+    ONBOARDING_REQUIRED,
+    ERROR
+}
 
 @Serializable
 data class MessageResponse(
@@ -16,7 +29,10 @@ data class AuthResponse(
     val message: String? = null,
     val user: User? = null,
     val token: String? = null,
-    val refreshToken: String? = null
+    val refreshToken: String? = null,
+    // Null-default preserves backward-compat with server responses that don't yet send this field.
+    // Prefer checking authStatus over message strings wherever possible.
+    val authStatus: AuthStatus? = null
 )
 
 

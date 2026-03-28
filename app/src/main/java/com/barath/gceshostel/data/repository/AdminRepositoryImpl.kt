@@ -51,7 +51,7 @@ class AdminRepositoryImpl @Inject constructor(
         forceRefresh: Boolean
     ): Result<com.barath.common.dto.ManagedStudentsResponse> {
 
-        val cacheKey = "students_${scope}_${filterDept}_${filterYear}"
+        val cacheKey = buildStudentCacheKey(scope, filterDept, filterYear)
 
 
         if (!forceRefresh) {
@@ -416,18 +416,16 @@ class AdminRepositoryImpl @Inject constructor(
         }
     }
 
+    private fun buildStudentCacheKey(scope: String?, dept: String?, year: Int?): String {
+        return "students_${scope}_${dept}_${year}"
+    }
+
     private suspend fun invalidateStudentCache() {
-
-
         sessionManager.invalidateCaches(
-            "students_null_null_null",
-            "students_MY_HOSTEL_null_null",
-            "students_MY_CLASS_null_null"
-
-
+            buildStudentCacheKey(null, null, null),
+            buildStudentCacheKey("MY_HOSTEL", null, null),
+            buildStudentCacheKey("MY_CLASS", null, null)
         )
-
-
     }
 
     override fun clearCache() {

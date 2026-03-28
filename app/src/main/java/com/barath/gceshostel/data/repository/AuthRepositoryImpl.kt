@@ -23,27 +23,28 @@ class AuthRepositoryImpl(
             val request = LoginRequest(id = id, password = password, fcmToken = fcmToken, deviceId = deviceId)
             val response = apiService.login(request = request)
 
-            if (response.success) {
+            // Prefer the type-safe enum field; fall back to the legacy message string
+            // to remain compatible with server versions that haven't been updated yet.
+            val isOnboarding = response.authStatus == com.barath.common.dto.AuthStatus.ONBOARDING_REQUIRED
+                || response.message == "ONBOARDING_REQUIRED"
 
-                if (response.token != null) {
-                    sessionManager.saveToken(response.token!!)
-                }
-                if (response.refreshToken != null) {
-                    sessionManager.saveRefreshToken(response.refreshToken!!)
-                }
-                Pair(response.user!!, response.token)
-            } else if (response.message == "ONBOARDING_REQUIRED") {
-                val tempToken = response.token
-                if (tempToken != null) {
+            when {
+                isOnboarding -> {
+                    val tempToken = response.token
+                        ?: throw Exception("Onboarding required but token missing")
                     Pair(null, tempToken)
-                } else {
-                    throw Exception("Onboarding required but token missing")
                 }
-            } else {
-                throw Exception(response.message ?: "Login Failed")
+                response.success -> {
+                    if (response.token != null) sessionManager.saveToken(response.token!!)
+                    if (response.refreshToken != null) sessionManager.saveRefreshToken(response.refreshToken!!)
+                    sessionManager.saveUser(response.user!!)
+                    Pair(response.user!!, response.token)
+                }
+                else -> throw Exception(response.message ?: "Login Failed")
             }
         }
     }
+
 
     override suspend fun completeOnboarding(
         token: String,
@@ -53,17 +54,7 @@ class AuthRepositoryImpl(
             val response = apiService.completeOnboarding(token = "Bearer $token", request = request)
             if (response.success && response.user != null && response.token != null) {
                 sessionManager.saveToken(response.token!!)
-
-
-
-
-
-
-
-
-                sessionManager.saveToken(response.token!!)
                 sessionManager.saveUser(response.user!!)
-
                 Pair(response.user!!, response.token!!)
             } else {
                 throw Exception(response.message ?: "Onboarding failed")

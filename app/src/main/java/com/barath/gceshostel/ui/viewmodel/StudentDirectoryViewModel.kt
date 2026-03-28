@@ -9,6 +9,8 @@ import com.barath.gceshostel.domain.usecase.admin.GetStudentsUseCase
 import com.barath.gceshostel.domain.usecase.admin.ManageStudentUseCase
 import com.barath.gceshostel.domain.usecase.admin.SearchStudentsUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -361,8 +363,18 @@ class StudentDirectoryViewModel @Inject constructor(
             var failureCount = 0
             val errors = mutableListOf<String>()
 
-            selected.forEach { studentId ->
-                updateStudentUseCase.toggleUserStatus(studentId, enabled, option, date, reason).fold(
+            // Fire all N requests in parallel instead of sequentially.
+            // Reduces total latency from O(N × RTT) to O(max RTT).
+            val results = kotlinx.coroutines.coroutineScope {
+                selected.map { studentId ->
+                    async {
+                        updateStudentUseCase.toggleUserStatus(studentId, enabled, option, date, reason)
+                    }
+                }.map { it.await() }
+            }
+
+            results.forEach { result ->
+                result.fold(
                     onSuccess = { successCount++ },
                     onFailure = {
                         failureCount++
@@ -395,6 +407,7 @@ class StudentDirectoryViewModel @Inject constructor(
             }
         }
     }
+
 
     fun disableClass(
         dept: String,
