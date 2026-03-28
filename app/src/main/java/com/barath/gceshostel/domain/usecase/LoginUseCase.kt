@@ -1,10 +1,7 @@
 package com.barath.gceshostel.domain.usecase
 
-import android.content.Context
-import com.barath.gceshostel.data.local.SessionManager
+import com.barath.gceshostel.domain.DeviceInfoProvider
 import com.barath.gceshostel.domain.repository.AuthRepository
-import com.barath.gceshostel.utils.DeviceIdProvider
-import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 
 sealed class LoginUseCaseResult {
@@ -13,10 +10,19 @@ sealed class LoginUseCaseResult {
     data class Error(val message: String) : LoginUseCaseResult()
 }
 
+/**
+ * Orchestrates the login flow. Owns validation logic and result routing.
+ *
+ * Persistence (token/user save) is the repository's responsibility — this use
+ * case does NOT duplicate those saves. It only reads the result and maps it to
+ * a UI-facing outcome.
+ *
+ * This class has zero Android imports — it is a pure Kotlin domain class and
+ * can be unit-tested on the JVM without Robolectric or a device.
+ */
 class LoginUseCase @Inject constructor(
     private val authRepository: AuthRepository,
-    private val sessionManager: SessionManager,
-    @ApplicationContext private val context: Context
+    private val deviceInfoProvider: DeviceInfoProvider
 ) {
     suspend operator fun invoke(id: String, password: String, fcmToken: String?): LoginUseCaseResult {
 
@@ -28,9 +34,7 @@ class LoginUseCase @Inject constructor(
             return LoginUseCaseResult.Error("Please Enter Password")
         }
 
-
-        val deviceId = DeviceIdProvider.getDeviceId(context)
-
+        val deviceId = deviceInfoProvider.getDeviceId()
 
         val result = authRepository.login(
             id = id,
@@ -39,28 +43,15 @@ class LoginUseCase @Inject constructor(
             deviceId = deviceId
         )
 
-
         return result.fold(
             onSuccess = { (user, token) ->
-
-                if (user == null && token != null) {
-
-                    sessionManager.saveOnboardingToken(token)
-                    return@fold LoginUseCaseResult.OnboardingRequired(token)
+                when {
+                    user == null && token != null -> LoginUseCaseResult.OnboardingRequired(token)
+                    user != null && token != null -> LoginUseCaseResult.Success
+                    else -> LoginUseCaseResult.Error("Login failed: Invalid server response")
                 }
-
-
-                if (user != null && token != null) {
-                    sessionManager.saveUser(user)
-                    sessionManager.saveToken(token)
-                    return@fold LoginUseCaseResult.Success
-                }
-
-
-                LoginUseCaseResult.Error("Login failed: Invalid server response")
             },
             onFailure = { throwable ->
-
                 LoginUseCaseResult.Error(throwable.message ?: "An unknown error occurred")
             }
         )
