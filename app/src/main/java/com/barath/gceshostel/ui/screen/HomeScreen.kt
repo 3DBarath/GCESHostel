@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.drawscope.Fill
@@ -123,11 +124,14 @@ fun HomeScreen(
         ) {
 
             item(span = { GridItemSpan(maxLineSpan) }) {
+                val screenHeightDp = LocalConfiguration.current.screenHeightDp
+                // Scale header: 18% of screen height, clamped between 90 and 140dp
+                val headerHeight = (screenHeightDp * 0.18f).coerceIn(90f, 140f).dp
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(bottom = 8.dp)
-                        .height(110.dp)
+                        .height(headerHeight)
                 ) {
 
                     val primaryColor = MaterialTheme.colorScheme.primaryContainer

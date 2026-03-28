@@ -1,0 +1,49 @@
+package com.barath.common.dto
+
+
+import com.barath.common.data.User
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class MessageResponse(
+    val message: String,
+    val success: Boolean = false
+)
+
+@Serializable
+data class AuthResponse(
+    val success: Boolean = false,
+    val message: String? = null,
+    val user: User? = null,
+    val token: String? = null,
+    val refreshToken: String? = null
+)
+
+
+@Serializable
+data class ViewAttendanceResponse(
+    val success: Boolean = false,
+    val message: String,
+    val attendanceData: List<SQLAttendance>? = null
+)
+
+@Serializable
+data class SQLAttendance(
+    val year: Int = -1,
+    val dept: String = "",
+    val gender: String = "",
+    val totalDeptWise: Int = -1,
+    val presentCount: Int = -1
+)
+
+@Serializable
+data class ViewTokenResponse(
+    val success: Boolean = false,
+    val message: String = "",
+    val data: List<SQLToken>? = null
+)
+
+@Serializable
+data class SQLToken(
+    val name: String
+)

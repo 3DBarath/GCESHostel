@@ -24,23 +24,28 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.*
+import androidx.compose.ui.unit.min
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.data.Student
 import com.barath.gceshostel.ui.screen.LocalOnBack
 import com.barath.gceshostel.ui.screen.NavBackTopBar
 import com.barath.gceshostel.ui.theme.GCESHostelTheme
+import androidx.compose.material3.windowsizeclass.WindowHeightSizeClass
+import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import kotlin.math.roundToInt
 
 @Composable
-fun AttendanceRoute(onShowToast: (String) -> Unit) {
+fun AttendanceRoute(
+    onShowToast: (String) -> Unit,
+    windowSizeClass: WindowSizeClass
+) {
     val viewModel: AttendanceViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(key1 = true) {
         viewModel.uiEvent.collect { uiEvent ->
             when (uiEvent) {
                 is UiEvent.ShowToast -> onShowToast(uiEvent.message)
-
             }
         }
     }
@@ -49,12 +54,12 @@ fun AttendanceRoute(onShowToast: (String) -> Unit) {
             AttendanceScreen(
                 uiState = uiState,
                 isPresent = state.attendance,
+                windowSizeClass = windowSizeClass,
                 onToggleAttendance = { newState ->
                     (viewModel::onToggleAttendance)(newState)
                 }
             )
         }
-
         else -> {}
     }
 }
@@ -64,7 +69,10 @@ fun AttendanceScreen(
     uiState: AttendanceUiState,
     isPresent: Boolean,
     onToggleAttendance: (Boolean) -> Unit,
+    windowSizeClass: WindowSizeClass? = null,
 ) {
+    val isCompactHeight = windowSizeClass?.heightSizeClass == WindowHeightSizeClass.Compact
+
     Scaffold(
         topBar = NavBackTopBar("Attendance", onNavBack = LocalOnBack.current)
     ) { padding ->
@@ -75,9 +83,17 @@ fun AttendanceScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            Spacer(Modifier.weight(1f))
-            Header(isPresent = isPresent, todayDate = uiState.todayDate)
-            Spacer(Modifier.weight(1f))
+            if (isCompactHeight) {
+                Spacer(Modifier.height(8.dp))
+            } else {
+                Spacer(Modifier.weight(1f))
+            }
+            Header(isPresent = isPresent, todayDate = uiState.todayDate, compact = isCompactHeight)
+            if (isCompactHeight) {
+                Spacer(Modifier.height(16.dp))
+            } else {
+                Spacer(Modifier.weight(1f))
+            }
             SwipeToToggle(isPresent = isPresent, isLoading = uiState.isLoading, onToggle = {
                 onToggleAttendance(it)
             })
@@ -88,22 +104,28 @@ fun AttendanceScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
             )
-            Spacer(Modifier.weight(0.5f))
+            if (!isCompactHeight) {
+                Spacer(Modifier.weight(0.5f))
+            } else {
+                Spacer(Modifier.height(8.dp))
+            }
         }
     }
 }
 
 @Composable
-fun Header(isPresent: Boolean, todayDate: String) {
+fun Header(isPresent: Boolean, todayDate: String, compact: Boolean = false) {
     val color by animateColorAsState(
         if (isPresent) MaterialTheme.colorScheme.primary
-        else MaterialTheme.colorScheme.error
+        else MaterialTheme.colorScheme.error,
+        label = "headerColor"
     )
     val icon = if (isPresent) Icons.Default.Apartment else Icons.Default.Home
     val text = if (isPresent) "AT HOSTEL" else "AT HOME"
+    val iconSize = if (compact) 48.dp else 80.dp
 
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Icon(icon, contentDescription = "Icon", modifier = Modifier.size(80.dp), tint = color)
+        Icon(icon, contentDescription = "Icon", modifier = Modifier.size(iconSize), tint = color)
         Text(text = text, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, color = color)
         Text(
             text = todayDate,
@@ -115,100 +137,108 @@ fun Header(isPresent: Boolean, todayDate: String) {
 
 @Composable
 fun SwipeToToggle(isPresent: Boolean, isLoading: Boolean, onToggle: (Boolean) -> Unit) {
-    val width = 300.dp
     val height = 64.dp
     val thumbSize = 56.dp
     val padding = 4.dp
-    val density = LocalDensity.current
-    val widthPx = width.toPx(density)
-    val paddingPx = padding.toPx(density)
-    val thumbPx = thumbSize.toPx(density)
 
-    val endX = widthPx - thumbPx - (paddingPx * 2)
-
-    var offsetX by remember { mutableFloatStateOf(if (isPresent) endX else 0f) }
-
-    LaunchedEffect(isPresent) {
-        offsetX = if (isPresent) endX else 0f
-    }
     val trackColor by animateColorAsState(
-        if (isPresent) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer
+        if (isPresent) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer,
+        label = "trackColor"
     )
     val thumbColor by animateColorAsState(
-        if (isPresent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+        if (isPresent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+        label = "thumbColor"
     )
 
-    Box(
+    // Use all available width, capped at 400dp so it doesn't stretch awkwardly on large screens
+    BoxWithConstraints(
         modifier = Modifier
-            .width(width)
-            .height(height)
-            .clip(RoundedCornerShape(100.dp))
-            .background(trackColor)
-            .padding(padding)
+            .fillMaxWidth()
+            .wrapContentWidth(Alignment.CenterHorizontally)
     ) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            if (!isLoading) {
-                Text(
-                    text = if (isPresent) " SLIDE TO LEAVE" else "SLIDE TO ENTER ",
-                    color = thumbColor.copy(0.5f),
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 2.sp
-                )
-            }
+        val density = LocalDensity.current
+        val trackWidth = min(maxWidth, 400.dp)
+        val widthPx = with(density) { trackWidth.toPx() }
+        val paddingPx = with(density) { padding.toPx() }
+        val thumbPx = with(density) { thumbSize.toPx() }
+        val endX = widthPx - thumbPx - (paddingPx * 2)
+
+        var offsetX by remember { mutableFloatStateOf(if (isPresent) endX else 0f) }
+
+        // Snap position when isPresent changes from outside (e.g. server update)
+        LaunchedEffect(isPresent) {
+            offsetX = if (isPresent) endX else 0f
         }
+        // Also re-snap if endX changes (e.g. orientation / window resize)
+        LaunchedEffect(endX) {
+            offsetX = if (isPresent) endX else 0f
+        }
+
         Box(
             modifier = Modifier
-                .offset { IntOffset(offsetX.roundToInt(), 0) }
-                .size(thumbSize)
-                .shadow(4.dp, CircleShape)
-                .clip(CircleShape)
-                .background(thumbColor)
-                .draggable(
-                    enabled = !isLoading,
-                    orientation = Orientation.Horizontal,
-                    state = rememberDraggableState { delta ->
-                        val newOffset = (offsetX + delta).coerceIn(0f, endX)
-                        offsetX = newOffset
-                    },
-                    onDragStopped = {
-                        val threshold = endX / 2
-                        val targetState = if (offsetX > threshold) true else false
-                        offsetX = if (targetState) endX else 0f
-                        onToggle(targetState)
-                    }
-                ),
-            contentAlignment = Alignment.Center
+                .width(trackWidth)
+                .height(height)
+                .clip(RoundedCornerShape(100.dp))
+                .background(trackColor)
+                .padding(padding)
         ) {
-            AnimatedContent(isPresent) { checked ->
-                if (isLoading) {
-                    CircularProgressIndicator(
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        strokeWidth = 3.dp,
-                        modifier = Modifier.size(32.dp)
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                if (!isLoading) {
+                    Text(
+                        text = if (isPresent) " SLIDE TO LEAVE" else "SLIDE TO ENTER ",
+                        color = thumbColor.copy(0.5f),
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 2.sp
                     )
-                } else {
-                    if (checked) {
-                        Icon(
-                            Icons.Default.KeyboardDoubleArrowLeft,
-                            contentDescription = "",
-                            tint = MaterialTheme.colorScheme.onPrimary
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .offset { IntOffset(offsetX.roundToInt(), 0) }
+                    .size(thumbSize)
+                    .shadow(4.dp, CircleShape)
+                    .clip(CircleShape)
+                    .background(thumbColor)
+                    .draggable(
+                        enabled = !isLoading,
+                        orientation = Orientation.Horizontal,
+                        state = rememberDraggableState { delta ->
+                            offsetX = (offsetX + delta).coerceIn(0f, endX)
+                        },
+                        onDragStopped = {
+                            val targetState = offsetX > endX / 2
+                            offsetX = if (targetState) endX else 0f
+                            onToggle(targetState)
+                        }
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                AnimatedContent(isPresent, label = "thumbContent") { checked ->
+                    if (isLoading) {
+                        CircularProgressIndicator(
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            strokeWidth = 3.dp,
+                            modifier = Modifier.size(32.dp)
                         )
                     } else {
-                        Icon(
-                            Icons.Default.KeyboardDoubleArrowRight,
-                            contentDescription = "",
-                            tint = MaterialTheme.colorScheme.onError
-                        )
-
+                        if (checked) {
+                            Icon(
+                                Icons.Default.KeyboardDoubleArrowLeft,
+                                contentDescription = "Slide to leave",
+                                tint = MaterialTheme.colorScheme.onPrimary
+                            )
+                        } else {
+                            Icon(
+                                Icons.Default.KeyboardDoubleArrowRight,
+                                contentDescription = "Slide to enter",
+                                tint = MaterialTheme.colorScheme.onError
+                            )
+                        }
                     }
                 }
             }
         }
     }
-}
-
-fun Dp.toPx(density: Density): Float {
-    return with(density) { this@toPx.toPx() }
 }
 
 @Composable

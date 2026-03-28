@@ -293,7 +293,7 @@ fun NavGraph(
             )
         }
         composable(Screen.ViewStatus.route) {
-            ViewStatusRoute(onShowToast = onShowToast)
+            ViewStatusRoute(onShowToast = onShowToast, windowSizeClass = windowSizeClass)
         }
 
         composable(Screen.Menu.route) {

@@ -34,14 +34,18 @@ import com.barath.gceshostel.ui.components.ExpressiveCard
 import com.barath.gceshostel.ui.screen.LocalOnBack
 import com.barath.gceshostel.ui.screen.NavBackTopBar
 import com.barath.gceshostel.ui.theme.AppShapes
+import androidx.compose.material3.windowsizeclass.WindowHeightSizeClass
+import androidx.compose.material3.windowsizeclass.WindowSizeClass
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ViewStatusRoute(
     onShowToast: (String) -> Unit,
+    windowSizeClass: WindowSizeClass? = null,
     viewModel: ViewStatusViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val isCompactHeight = windowSizeClass?.heightSizeClass == WindowHeightSizeClass.Compact
 
     Scaffold(
         topBar = NavBackTopBar("View Status", LocalOnBack.current) {
@@ -67,7 +71,8 @@ fun ViewStatusRoute(
                     attendanceData = uiState.attendanceData,
                     isLoading = uiState.attendanceLoading,
                     error = uiState.attendanceError,
-                    onRetry = { viewModel.loadAttendanceData(onShowToast) }
+                    onRetry = { viewModel.loadAttendanceData(onShowToast) },
+                    isCompactHeight = isCompactHeight
                 )
                 1 -> FoodCountTabContent(
                     stats = uiState.countStats,
@@ -125,7 +130,8 @@ fun AttendanceTabContent(
     attendanceData: List<SQLAttendance>,
     isLoading: Boolean,
     error: String?,
-    onRetry: () -> Unit
+    onRetry: () -> Unit,
+    isCompactHeight: Boolean = false
 ) {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         when {
@@ -186,7 +192,8 @@ fun AttendanceTabContent(
                         AttendanceHeroCard(
                             present = stats.present,
                             total = stats.capacity,
-                            label = if (selectedGender == "All") "Total Attendance" else "$selectedGender Attendance"
+                            label = if (selectedGender == "All") "Total Attendance" else "$selectedGender Attendance",
+                            compact = isCompactHeight
                         )
                     }
 
@@ -210,7 +217,7 @@ fun AttendanceTabContent(
 }
 
 @Composable
-fun AttendanceHeroCard(present: Int, total: Int, label: String) {
+fun AttendanceHeroCard(present: Int, total: Int, label: String, compact: Boolean = false) {
     val percentage = if (total > 0) present.toFloat() / total else 0f
     val animatedPct by animateFloatAsState(
         targetValue = percentage,
@@ -281,7 +288,7 @@ fun AttendanceHeroCard(present: Int, total: Int, label: String) {
             // Radial arc progress
             Box(
                 modifier = Modifier
-                    .size(90.dp)
+                    .size(if (compact) 70.dp else 90.dp)
                     .drawBehind {
                         val strokeWidth = 10.dp.toPx()
                         val sweepAngle = animatedPct * 270f
