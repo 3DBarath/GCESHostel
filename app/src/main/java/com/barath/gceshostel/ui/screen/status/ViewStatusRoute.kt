@@ -143,8 +143,9 @@ fun AttendanceTabContent(
                 val options = listOf("All", "Male", "Female")
 
                 val filteredData = remember(attendanceData, selectedGender) {
-                    if (selectedGender == "All") attendanceData
-                    else attendanceData.filter { it.gender.equals(selectedGender, ignoreCase = true) }
+                    val validData = attendanceData.filter { it.year != 0 }
+                    if (selectedGender == "All") validData
+                    else validData.filter { it.gender.equals(selectedGender, ignoreCase = true) }
                 }
 
                 val stats = remember(filteredData, attendanceData) {
