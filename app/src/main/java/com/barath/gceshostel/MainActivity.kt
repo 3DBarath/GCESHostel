@@ -149,6 +149,7 @@ class MainActivity : ComponentActivity() {
                         CircularRevealOverlay(
                             snapshot = snapshot,
                             origin = ThemeTransitionController.revealOrigin,
+                            revealMode = ThemeTransitionController.revealMode,
                             onRevealFinished = { ThemeTransitionController.endReveal() }
                         )
                     }

@@ -10,29 +10,45 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.unit.IntSize
 import kotlin.math.hypot
 
+enum class RevealMode {
+    /** Circle expands outward from origin → new theme revealed inside (→ Light) */
+    EXPAND,
+
+    /** Circle shrinks inward toward origin → old theme collapses into button (→ Dark) */
+    CONTRACT
+}
+
 /**
- * Draws the [snapshot] (old theme screenshot) on top of the screen.
- * An expanding transparent circle punches through it from [origin],
- * revealing the new theme that was rendered underneath.
+ * Circular reveal overlay inspired by Hyprland's wipe animation.
  *
- * Uses BlendMode.DstOut on an offscreen compositing layer — the circle
- * "erases" the old bitmap, progressively exposing the new theme below.
+ * EXPAND (→ Light): old dark screenshot sits on top; a transparent hole grows from the Switch
+ *   outward, revealing the new light theme underneath.
+ *
+ * CONTRACT (→ Dark): old light screenshot is drawn clipped to a circle that shrinks back
+ *   into the Switch; the new dark theme shows around it from the edges inward.
  */
 @Composable
 fun CircularRevealOverlay(
     snapshot: ImageBitmap,
     origin: Offset,
+    revealMode: RevealMode = RevealMode.EXPAND,
     onRevealFinished: () -> Unit
 ) {
-    val animatedRadius = remember { Animatable(0f) }
+    // EXPAND: 0→1 (circle grows)   CONTRACT: 1→0 (circle shrinks)
+    val animatedFraction = remember {
+        Animatable(if (revealMode == RevealMode.EXPAND) 0f else 1f)
+    }
 
     LaunchedEffect(Unit) {
-        animatedRadius.animateTo(
-            targetValue = 1f, // normalised; multiplied by diagonal in Canvas draw
-            animationSpec = tween(durationMillis = 550, easing = FastOutSlowInEasing)
+        animatedFraction.animateTo(
+            targetValue = if (revealMode == RevealMode.EXPAND) 1f else 0f,
+            animationSpec = tween(durationMillis = 580, easing = FastOutSlowInEasing)
         )
         onRevealFinished()
     }
@@ -41,27 +57,37 @@ fun CircularRevealOverlay(
         modifier = Modifier
             .fillMaxSize()
             .graphicsLayer {
-                // Offscreen layer is required so BlendMode.DstOut punches
-                // through the drawn image rather than the Window background.
+                // Offscreen layer required for BlendMode.DstOut to punch through correctly
                 compositingStrategy = CompositingStrategy.Offscreen
             }
     ) {
         val diagonal = hypot(size.width, size.height)
+        val currentRadius = animatedFraction.value * diagonal
+        val dstSize = IntSize(size.width.toInt(), size.height.toInt())
 
-        // 1. Paint the old-theme screenshot across the entire surface
-        drawImage(
-            image = snapshot,
-            dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt())
-        )
+        when (revealMode) {
+            RevealMode.EXPAND -> {
+                // 1. Draw old dark screenshot covering entire surface
+                drawImage(image = snapshot, dstSize = dstSize)
+                // 2. Punch an expanding transparent hole → new light theme shows through
+                drawCircle(
+                    color = Color.Black,
+                    radius = currentRadius,
+                    center = origin,
+                    blendMode = BlendMode.DstOut
+                )
+            }
 
-        // 2. Erase an ever-growing circle from the origin point.
-        //    DstOut: wherever this circle is drawn, it clears the destination
-        //    pixels, making them transparent — so the new theme shows through.
-        drawCircle(
-            color = Color.Black,
-            radius = animatedRadius.value * diagonal,
-            center = origin,
-            blendMode = BlendMode.DstOut
-        )
+            RevealMode.CONTRACT -> {
+                // Draw old light screenshot ONLY inside the shrinking circle.
+                // New dark theme shows in the uncovered area from the very start.
+                val clipCircle = Path().apply {
+                    addOval(Rect(center = origin, radius = currentRadius))
+                }
+                clipPath(clipCircle) {
+                    drawImage(image = snapshot, dstSize = dstSize)
+                }
+            }
+        }
     }
 }

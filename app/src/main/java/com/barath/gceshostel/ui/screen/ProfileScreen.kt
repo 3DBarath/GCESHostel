@@ -30,6 +30,7 @@ import com.barath.common.data.*
 import com.barath.gceshostel.Screen
 import com.barath.gceshostel.ui.components.SkeletonCard
 import com.barath.gceshostel.ui.theme.AppShapes
+import com.barath.gceshostel.ui.theme.RevealMode
 import com.barath.gceshostel.ui.theme.ThemeTransitionController
 import com.barath.gceshostel.ui.viewmodel.ProfileViewmodel
 
@@ -315,7 +316,10 @@ fun ProfileDetailsSection(
 
                         // 2. Start the circular reveal from the Switch centre
                         if (bitmap != null) {
-                            ThemeTransitionController.startReveal(bitmap, switchCenter)
+                            // → Light: circle EXPANDS (bright spreads out from switch)
+                            // → Dark:  circle CONTRACTS (old light collapses into switch)
+                            val mode = if (checked) RevealMode.CONTRACT else RevealMode.EXPAND
+                            ThemeTransitionController.startReveal(bitmap, switchCenter, mode)
                         }
 
                         // 3. Switch theme — Compose re-renders new theme underneath the overlay

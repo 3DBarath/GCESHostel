@@ -15,12 +15,15 @@ object ThemeTransitionController {
         private set
     var revealOrigin: Offset by mutableStateOf(Offset.Zero)
         private set
+    var revealMode: RevealMode by mutableStateOf(RevealMode.EXPAND)
+        private set
     var isRevealing: Boolean by mutableStateOf(false)
         private set
 
-    fun startReveal(bitmap: ImageBitmap, origin: Offset) {
-        snapshot  = bitmap
+    fun startReveal(bitmap: ImageBitmap, origin: Offset, mode: RevealMode) {
+        snapshot    = bitmap
         revealOrigin = origin
+        revealMode   = mode
         isRevealing  = true
     }
 
