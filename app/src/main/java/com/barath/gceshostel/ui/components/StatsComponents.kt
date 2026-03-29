@@ -107,7 +107,7 @@ fun GenderStatsRow(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = if (gender == "Male") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
+                    tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(20.dp)
                 )
                 Text(gender, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)

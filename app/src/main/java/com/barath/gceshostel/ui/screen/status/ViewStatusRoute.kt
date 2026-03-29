@@ -660,7 +660,7 @@ fun MealDetailCard(
                     verified = maleVerified,
                     auto = maleAuto,
                     color = MaterialTheme.colorScheme.primary,
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                     modifier = Modifier.weight(1f)
                 )
                 GenderMealChip(
@@ -669,8 +669,8 @@ fun MealDetailCard(
                     count = female,
                     verified = femaleVerified,
                     auto = femaleAuto,
-                    color = MaterialTheme.colorScheme.secondary,
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    color = MaterialTheme.colorScheme.primary,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                     modifier = Modifier.weight(1f)
                 )
             }

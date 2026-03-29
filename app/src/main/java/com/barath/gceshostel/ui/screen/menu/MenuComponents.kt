@@ -87,12 +87,7 @@ fun DaySelector(
 }
 
 private val mealColors: @Composable (String) -> Color = { title ->
-    when (title.lowercase()) {
-        "breakfast" -> MaterialTheme.colorScheme.secondaryContainer
-        "lunch" -> MaterialTheme.colorScheme.primaryContainer
-        "dinner" -> MaterialTheme.colorScheme.tertiaryContainer
-        else -> MaterialTheme.colorScheme.surfaceContainerHigh
-    }
+    MaterialTheme.colorScheme.surfaceContainer
 }
 
 @OptIn(ExperimentalLayoutApi::class)

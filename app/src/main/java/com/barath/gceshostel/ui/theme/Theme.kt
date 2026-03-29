@@ -4,7 +4,6 @@
 
 package com.barath.gceshostel.ui.theme
 
-
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.*
@@ -13,215 +12,188 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
 val DarkColorScheme = darkColorScheme(
+    primary = MaleDarkPrimary,
+    onPrimary = Color(0xFF003258),
+    primaryContainer = Color(0xFF00497D),
+    onPrimaryContainer = Color(0xFFD1E4FF),
+    inversePrimary = MaleLightPrimary,
 
-    primary = Color(0xFF81D4FA),
-    onPrimary = Color(0xFF003545),
-    primaryContainer = Color(0xFF004B5F),
-    onPrimaryContainer = Color(0xFFC3E7FF),
-    inversePrimary = Color(0xFF0277BD),
+    secondary = MaleDarkSecondary,
+    onSecondary = Color(0xFF00354A),
+    secondaryContainer = Color(0xFF004D6A),
+    onSecondaryContainer = Color(0xFFC7E7FF),
 
-    secondary = Color(0xFF80CBC4),
-    onSecondary = Color(0xFF003734),
-    secondaryContainer = Color(0xFF004F45),
-    onSecondaryContainer = Color(0xFF9DECE1),
+    tertiary = MaleDarkTertiary,
+    onTertiary = Color(0xFF332D41),
+    tertiaryContainer = Color(0xFF4A4458),
+    onTertiaryContainer = Color(0xFFE8DEFF),
 
-    tertiary = Color(0xFFFFCC80),
-    onTertiary = Color(0xFF4B2C00),
-    tertiaryContainer = Color(0xFF6C4000),
-    onTertiaryContainer = Color(0xFFFFDCC1),
+    background = MaleDarkBackground,
+    onBackground = Color(0xFFE2E2E6),
+    surface = MaleDarkSurface,
+    onSurface = Color(0xFFE2E2E6),
+    surfaceVariant = Color(0xFF43474E),
+    onSurfaceVariant = Color(0xFFC3C7CF),
+    surfaceTint = MaleDarkPrimary,
+    inverseSurface = Color(0xFFE2E2E6),
+    inverseOnSurface = Color(0xFF2E3033),
 
-    background = Color(0xFF0E131A),
-    onBackground = Color(0xFFE1E2E1),
-    surface = Color(0xFF0E131A),
-    onSurface = Color(0xFFE1E2E1),
-    surfaceVariant = Color(0xFF40484C),
-    onSurfaceVariant = Color(0xFFC0C8CC),
-    surfaceTint = Color(0xFF81D4FA),
-    inverseSurface = Color(0xFFE1E2E1),
-    inverseOnSurface = Color(0xFF2E3132),
-
-    error = Color(0xFFFFB4AB),
+    error = MaleDarkError,
     onError = Color(0xFF690005),
     errorContainer = Color(0xFF93000A),
     onErrorContainer = Color(0xFFFFDAD6),
 
-    outline = Color(0xFF8A9296),
-    outlineVariant = Color(0xFF40484C),
+    outline = Color(0xFF8D9199),
+    outlineVariant = Color(0xFF43474E),
     scrim = Color.Black,
 
-    surfaceBright = Color(0xFF37393A),
-    surfaceDim = Color(0xFF111415),
-    surfaceContainer = Color(0xFF1D2022),
-    surfaceContainerHigh = Color(0xFF272A2C),
-    surfaceContainerHighest = Color(0xFF323537),
-    surfaceContainerLow = Color(0xFF191C1E),
-    surfaceContainerLowest = Color(0xFF0C0F11),
+    surfaceBright = Color(0xFF37393C),
+    surfaceDim = Color(0xFF111318),
+    surfaceContainer = Color(0xFF1D2024),
+    surfaceContainerHigh = Color(0xFF282A2F),
+    surfaceContainerHighest = Color(0xFF33353A),
+    surfaceContainerLow = Color(0xFF191C20),
+    surfaceContainerLowest = Color(0xFF0C0E13),
 )
 
 val LightColorScheme = lightColorScheme(
-
-    primary = Color(0xFF0277BD),
+    primary = MaleLightPrimary,
     onPrimary = Color.White,
     primaryContainer = Color(0xFFD1E4FF),
     onPrimaryContainer = Color(0xFF001D36),
-    inversePrimary = Color(0xFF81D4FA),
+    inversePrimary = MaleDarkPrimary,
 
-
-    secondary = Color(0xFF00695C),
+    secondary = MaleLightSecondary,
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFC4E7E3),
-    onSecondaryContainer = Color(0xFF00201C),
+    secondaryContainer = Color(0xFFC7E7FF),
+    onSecondaryContainer = Color(0xFF001E2E),
 
-    tertiary = Color(0xFFFD9517),
-    onTertiary = Color(0xFF321200),
-    tertiaryContainer = Color(0xFFFFDCC1),
-    onTertiaryContainer = Color(0xFF321200),
+    tertiary = MaleLightTertiary,
+    onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFE8DEFF),
+    onTertiaryContainer = Color(0xFF1E192B),
 
+    background = MaleLightBackground,
+    onBackground = Color(0xFF1A1C1E),
+    surface = MaleLightSurface,
+    onSurface = Color(0xFF1A1C1E),
+    surfaceVariant = Color(0xFFDFE2EB),
+    onSurfaceVariant = Color(0xFF43474E),
+    surfaceTint = MaleLightPrimary,
+    inverseSurface = Color(0xFF2E3033),
+    inverseOnSurface = Color(0xFFF1F0F4),
 
-    background = Color(0xFFF0F9FF),
-    onBackground = Color(0xFF1C1B1F),
-    surface = Color(0xFFF0F9FF),
-    onSurface = Color(0xFF1C1B1F),
-    surfaceVariant = Color(0xFFDCE4E8),
-    onSurfaceVariant = Color(0xFF40484C),
-    surfaceTint = Color(0xFF0277BD),
-    inverseSurface = Color(0xFF313033),
-    inverseOnSurface = Color(0xFFF4F0F4),
-
-
-    error = Color(0xFFBA1A1A),
+    error = MaleLightError,
     onError = Color.White,
     errorContainer = Color(0xFFFFDAD6),
     onErrorContainer = Color(0xFF410002),
 
-
-    outline = Color(0xFF70787C),
-    outlineVariant = Color(0xFFC0C8CC),
+    outline = Color(0xFF73777F),
+    outlineVariant = Color(0xFFC3C7CF),
     scrim = Color.Black,
 
-
-    surfaceBright = Color(0xFFF9F9F9),
-    surfaceDim = Color(0xFFDADADA),
-    surfaceContainer = Color(0xFFEEEEEE),
-    surfaceContainerHigh = Color(0xFFE8E8E8),
-    surfaceContainerHighest = Color(0xFFE2E2E2),
-    surfaceContainerLow = Color(0xFFF3F3F3),
+    surfaceBright = Color(0xFFFAF9FD),
+    surfaceDim = Color(0xFFDAD9DD),
+    surfaceContainer = Color(0xFFEEEEF2),
+    surfaceContainerHigh = Color(0xFFE8E8EC),
+    surfaceContainerHighest = Color(0xFFE2E2E6),
+    surfaceContainerLow = Color(0xFFF4F3F7),
     surfaceContainerLowest = Color(0xFFFFFFFF),
 )
 
 
 val FemaleDarkColorScheme = darkColorScheme(
-
     primary = FemaleDarkPrimary,
-    onPrimary = Color(0xFF5D0033),
-    primaryContainer = Color(0xFF8A205A),
-    onPrimaryContainer = Color(0xFFFFD9E3),
+    onPrimary = Color(0xFF650039),
+    primaryContainer = Color(0xFF8D0052),
+    onPrimaryContainer = Color(0xFFFFD8E5),
 
     inversePrimary = FemaleLightPrimary,
 
-
     secondary = FemaleDarkSecondary,
-    onSecondary = Color(0xFF6F1E72),
-
-    secondaryContainer = Color(0xFF4F378B),
-    onSecondaryContainer = Color(0xFFEADDFF),
-
+    onSecondary = Color(0xFF581333),
+    secondaryContainer = Color(0xFF742A4A),
+    onSecondaryContainer = Color(0xFFFFD8E4),
 
     tertiary = FemaleDarkTertiary,
-    onTertiary = Color(0xFF3E2E00),
-    tertiaryContainer = Color(0xFF584400),
-    onTertiaryContainer = Color(0xFFFFEE9D),
+    onTertiary = Color(0xFF492532),
+    tertiaryContainer = Color(0xFF633B49),
+    onTertiaryContainer = Color(0xFFFFD8E4),
 
+    background = FemaleDarkBackground,
+    onBackground = Color(0xFFEBE0E3),
+    surface = FemaleDarkSurface,
+    onSurface = Color(0xFFEBE0E3),
 
-    background = Color(0xFF181215),
-    onBackground = Color(0xFFECE0E4),
-    surface = Color(0xFF181215),
-    onSurface = Color(0xFFECE0E4),
-
-
-    surfaceVariant = Color(0xFF4E444B),
-    onSurfaceVariant = Color(0xFFD0C3CC),
+    surfaceVariant = Color(0xFF514347),
+    onSurfaceVariant = Color(0xFFD5C2C7),
     surfaceTint = FemaleDarkPrimary,
-    inverseSurface = Color(0xFFECE0E4),
-    inverseOnSurface = Color(0xFF362F32),
+    inverseSurface = Color(0xFFEBE0E3),
+    inverseOnSurface = Color(0xFF352D30),
 
-
-    error = Color(0xFFFFB4AB),
+    error = FemaleDarkError,
     onError = Color(0xFF690005),
     errorContainer = Color(0xFF93000A),
     onErrorContainer = Color(0xFFFFDAD6),
 
-
-    outline = Color(0xFF9A8D96),
-    outlineVariant = Color(0xFF4E444B),
+    outline = Color(0xFF9E8D91),
+    outlineVariant = Color(0xFF514347),
     scrim = Color.Black,
 
-
-    surfaceBright = Color(0xFF42373C),
+    surfaceBright = Color(0xFF41373A),
     surfaceDim = Color(0xFF181215),
-    surfaceContainer = Color(0xFF251F22),
-    surfaceContainerHigh = Color(0xFF2F292D),
-    surfaceContainerHighest = Color(0xFF3A3438),
-    surfaceContainerLow = Color(0xFF201A1D),
+    surfaceContainer = Color(0xFF251D20),
+    surfaceContainerHigh = Color(0xFF2F282A),
+    surfaceContainerHighest = Color(0xFF3A3235),
+    surfaceContainerLow = Color(0xFF1F181B),
     surfaceContainerLowest = Color(0xFF120D10),
-
-    )
+)
 
 val FemaleLightColorScheme = lightColorScheme(
-
     primary = FemaleLightPrimary,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFFFD9E3),
-
-    onPrimaryContainer = Color(0xFF3E001D),
+    primaryContainer = Color(0xFFFFD8E5),
+    onPrimaryContainer = Color(0xFF3D0020),
     inversePrimary = FemaleDarkPrimary,
-
 
     secondary = FemaleLightSecondary,
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFEADDFF),
-    onSecondaryContainer = Color(0xFF21005D),
-
+    secondaryContainer = Color(0xFFFFD8E4),
+    onSecondaryContainer = Color(0xFF3A061F),
 
     tertiary = FemaleLightTertiary,
     onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFFFDF9E),
-    onTertiaryContainer = Color(0xFF251A00),
+    tertiaryContainer = Color(0xFFFFD8E4),
+    onTertiaryContainer = Color(0xFF31111E),
 
+    background = FemaleLightBackground,
+    onBackground = Color(0xFF201A1C),
+    surface = FemaleLightSurface,
+    onSurface = Color(0xFF201A1C),
 
-    background = Color(0xFFFFF8FA),
-    onBackground = Color(0xFF201A1D),
-    surface = Color(0xFFFFF8FA),
-    onSurface = Color(0xFF201A1D),
-
-
-    surfaceVariant = Color(0xFFF4DDDD),
-    onSurfaceVariant = Color(0xFF524347),
+    surfaceVariant = Color(0xFFF2DDE2),
+    onSurfaceVariant = Color(0xFF514347),
     surfaceTint = FemaleLightPrimary,
-    inverseSurface = Color(0xFF362F32),
+    inverseSurface = Color(0xFF352D30),
     inverseOnSurface = Color(0xFFFAEEEF),
 
-
-    error = Color(0xFFBA1A1A),
+    error = FemaleLightError,
     onError = Color.White,
-    errorContainer = Color(0xFFF89288),
+    errorContainer = Color(0xFFFFDAD6),
     onErrorContainer = Color(0xFF410002),
 
-
-    outline = Color(0xFF857377),
-    outlineVariant = Color(0xFFD7C1C6),
+    outline = Color(0xFF837377),
+    outlineVariant = Color(0xFFD5C2C7),
     scrim = Color.Black,
 
-
-    surfaceBright = Color(0xFFFFF8F9),
-    surfaceDim = Color(0xFFE4D7D9),
-    surfaceContainer = Color(0xFFF8EBED),
-    surfaceContainerHigh = Color(0xFFF2E5E7),
-    surfaceContainerHighest = Color(0xFFECE0E2),
-    surfaceContainerLow = Color(0xFFFEF1F3),
+    surfaceBright = Color(0xFFFFF8F8),
+    surfaceDim = Color(0xFFE2D6D9),
+    surfaceContainer = Color(0xFFF7EBEF),
+    surfaceContainerHigh = Color(0xFFF0E5E7),
+    surfaceContainerHighest = Color(0xFFEBE0E3),
+    surfaceContainerLow = Color(0xFFFDF1F4),
     surfaceContainerLowest = Color(0xFFFFFFFF),
-
-    )
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -237,10 +209,8 @@ fun GCESHostelTheme(
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
 
-
         isFemale && darkTheme -> FemaleDarkColorScheme
         isFemale && !darkTheme -> FemaleLightColorScheme
-
 
         darkTheme -> DarkColorScheme
         else -> LightColorScheme
@@ -250,7 +220,6 @@ fun GCESHostelTheme(
         colorScheme = colorScheme,
         typography = Typography,
         shapes = AppShapes,
-
         content = content
     )
 }
