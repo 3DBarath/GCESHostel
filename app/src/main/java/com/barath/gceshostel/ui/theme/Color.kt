@@ -2,41 +2,114 @@ package com.barath.gceshostel.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// ─── Base Palette ─────────────────────────────────────────────────────────────
+// ─── Male Light Palette
+val MaleLightPrimary = Color(0xFF006493)
+val MaleLightOnPrimary = Color(0xFFFFFFFF)
+val MaleLightPrimaryContainer = Color(0xFFCBE6FF)
+val MaleLightOnPrimaryContainer = Color(0xFF001E30)
+val MaleLightSecondary = Color(0xFF006874)
+val MaleLightOnSecondary = Color(0xFFFFFFFF)
+val MaleLightSecondaryContainer = Color(0xFF9EEFFD)
+val MaleLightOnSecondaryContainer = Color(0xFF001F24)
+val MaleLightTertiary = Color(0xFFE5A100)
+val MaleLightOnTertiary = Color(0xFF382600)
+val MaleLightTertiaryContainer = Color(0xFFFFDEAD)
+val MaleLightOnTertiaryContainer = Color(0xFF261900)
+val MaleLightBackground = Color(0xFFF8FDFF)
+val MaleLightOnBackground = Color(0xFF001F25)
+val MaleLightSurface = Color(0xFFF8FDFF)
+val MaleLightOnSurface = Color(0xFF001F25)
+val MaleLightSurfaceVariant = Color(0xFFDDE3EA)
+val MaleLightOnSurfaceVariant = Color(0xFF41474D)
+val MaleLightOutline = Color(0xFF72787E)
+val MaleLightSurfaceBright = Color(0xFFFFFFFF)
+val MaleLightSurfaceDim = Color(0xFFD9DFE4)
+val MaleLightSurfaceContainerLowest = Color(0xFFFFFFFF)
+val MaleLightSurfaceContainerLow = Color(0xFFF1F7FC)
+val MaleLightSurfaceContainer = Color(0xFFEAF1F6)
+val MaleLightSurfaceContainerHigh = Color(0xFFE5EBF1)
+val MaleLightSurfaceContainerHighest = Color(0xFFDFE6EB)
 
-// Blue-Teal (Male theme)
-val Blue40  = Color(0xFF0277BD)
-val Blue80  = Color(0xFF81D4FA)
+// ─── Female Light Palette
+val FemaleLightPrimary = Color(0xFFC4446D)
+val FemaleLightOnPrimary = Color(0xFFFFFFFF)
+val FemaleLightPrimaryContainer = Color(0xFFFFD9E0)
+val FemaleLightOnPrimaryContainer = Color(0xFF3F0018)
+val FemaleLightSecondary = Color(0xFF75565C)
+val FemaleLightOnSecondary = Color(0xFFFFFFFF)
+val FemaleLightSecondaryContainer = Color(0xFFFFD9E0)
+val FemaleLightOnSecondaryContainer = Color(0xFF2B151A)
+val FemaleLightTertiary = Color(0xFFDDA638)
+val FemaleLightOnTertiary = Color(0xFF3B2700)
+val FemaleLightTertiaryContainer = Color(0xFFFFDEAA)
+val FemaleLightOnTertiaryContainer = Color(0xFF2A1700)
+val FemaleLightBackground = Color(0xFFFFF8F8)
+val FemaleLightOnBackground = Color(0xFF201A1B)
+val FemaleLightSurface = Color(0xFFFFF8F8)
+val FemaleLightOnSurface = Color(0xFF201A1B)
+val FemaleLightSurfaceVariant = Color(0xFFF3DFE2)
+val FemaleLightOnSurfaceVariant = Color(0xFF524345)
+val FemaleLightOutline = Color(0xFF847376)
+val FemaleLightSurfaceBright = Color(0xFFFFFFFF)
+val FemaleLightSurfaceDim = Color(0xFFE6D6D9)
+val FemaleLightSurfaceContainerLowest = Color(0xFFFFFFFF)
+val FemaleLightSurfaceContainerLow = Color(0xFFFCF0F3)
+val FemaleLightSurfaceContainer = Color(0xFFF6EAEB)
+val FemaleLightSurfaceContainerHigh = Color(0xFFF0E3E6)
+val FemaleLightSurfaceContainerHighest = Color(0xFFEADEE1)
 
-val Teal40  = Color(0xFF00695C)
-val Teal80  = Color(0xFF80CBC4)
+// ─── Male Dark Palette
+val MaleDarkPrimary = Color(0xFF8DCDFF)
+val MaleDarkOnPrimary = Color(0xFF00344F)
+val MaleDarkPrimaryContainer = Color(0xFF004B70)
+val MaleDarkOnPrimaryContainer = Color(0xFFCBE6FF)
+val MaleDarkSecondary = Color(0xFF4FD8EB)
+val MaleDarkOnSecondary = Color(0xFF00363D)
+val MaleDarkSecondaryContainer = Color(0xFF004F58)
+val MaleDarkOnSecondaryContainer = Color(0xFF9EEFFD)
+val MaleDarkTertiary = Color(0xFFF2C044)
+val MaleDarkOnTertiary = Color(0xFF402D00)
+val MaleDarkTertiaryContainer = Color(0xFF5C4200)
+val MaleDarkOnTertiaryContainer = Color(0xFFFFDEAD)
+val MaleDarkBackground = Color(0xFF001F25)
+val MaleDarkOnBackground = Color(0xFFA6EEFF)
+val MaleDarkSurface = Color(0xFF001F25)
+val MaleDarkOnSurface = Color(0xFFA6EEFF)
+val MaleDarkSurfaceVariant = Color(0xFF41474D)
+val MaleDarkOnSurfaceVariant = Color(0xFFC1C7CE)
+val MaleDarkOutline = Color(0xFF8B9198)
+val MaleDarkSurfaceBright = Color(0xFF343A3F)
+val MaleDarkSurfaceDim = Color(0xFF001519)
+val MaleDarkSurfaceContainerLowest = Color(0xFF001519)
+val MaleDarkSurfaceContainerLow = Color(0xFF002730)
+val MaleDarkSurfaceContainer = Color(0xFF00313C)
+val MaleDarkSurfaceContainerHigh = Color(0xFF003A46)
+val MaleDarkSurfaceContainerHighest = Color(0xFF004351)
 
-val Orange40 = Color(0xFFEF6C00)
-val Orange80 = Color(0xFFFFCC80)
-
-// ─── Rose/Blush (Female theme)
-val Rose40  = Color(0xFFD81B60)  // Vibrant true pink
-val Rose80  = Color(0xFFF48FB1)  // Light luminous pink
-
-val Blush40 = Color(0xFF74565F)  // Dusty blush 
-val Blush80 = Color(0xFFE3BDC6)  // Soft blush
-
-val Gold40  = Color(0xFF7D5610)  // Rich gold/amber
-val Gold80  = Color(0xFFEFC06C)  // Soft gold
-
-// ─── Gender-aware Semantic Roles ──────────────────────────────────────────────
-
-val MaleLightPrimary   = Blue40
-val MaleLightSecondary = Teal40
-val MaleLightTertiary  = Orange40
-val MaleDarkPrimary    = Blue80
-val MaleDarkSecondary  = Teal80
-val MaleDarkTertiary   = Orange80
-
-val FemaleLightPrimary   = Rose40
-val FemaleLightSecondary = Blush40
-val FemaleLightTertiary  = Gold40
-
-val FemaleDarkPrimary   = Rose80
-val FemaleDarkSecondary = Blush80
-val FemaleDarkTertiary  = Gold80
+// ─── Female Dark Palette
+val FemaleDarkPrimary = Color(0xFFE88AA0)
+val FemaleDarkOnPrimary = Color(0xFF960A42)
+val FemaleDarkPrimaryContainer = Color(0xFF9A2D54)
+val FemaleDarkOnPrimaryContainer = Color(0xFFFFD9E0)
+val FemaleDarkSecondary = Color(0xFFE5BDBA)
+val FemaleDarkOnSecondary = Color(0xFF43292F)
+val FemaleDarkSecondaryContainer = Color(0xFF5C3E44)
+val FemaleDarkOnSecondaryContainer = Color(0xFFFFD9E0)
+val FemaleDarkTertiary = Color(0xFFEEB95D)
+val FemaleDarkOnTertiary = Color(0xFF432B00)
+val FemaleDarkTertiaryContainer = Color(0xFF5F4100)
+val FemaleDarkOnTertiaryContainer = Color(0xFFFFDEAA)
+val FemaleDarkBackground = Color(0xFF201A1B)
+val FemaleDarkOnBackground = Color(0xFFEBE0E1)
+val FemaleDarkSurface = Color(0xFF201A1B)
+val FemaleDarkOnSurface = Color(0xFFEBE0E1)
+val FemaleDarkSurfaceVariant = Color(0xFF524345)
+val FemaleDarkOnSurfaceVariant = Color(0xFFD6C2C5)
+val FemaleDarkOutline = Color(0xFF9E8C8F)
+val FemaleDarkSurfaceBright = Color(0xFF483A3C)
+val FemaleDarkSurfaceDim = Color(0xFF151012)
+val FemaleDarkSurfaceContainerLowest = Color(0xFF151012)
+val FemaleDarkSurfaceContainerLow = Color(0xFF2C2426)
+val FemaleDarkSurfaceContainer = Color(0xFF342A2C)
+val FemaleDarkSurfaceContainerHigh = Color(0xFF3E3234)
+val FemaleDarkSurfaceContainerHighest = Color(0xFF483A3C)
