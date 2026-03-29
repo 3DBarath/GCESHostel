@@ -2,41 +2,37 @@ package com.barath.gceshostel.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Male Base Professional Blue/Teal (Deep Azure)
-val MaleLightPrimary = Color(0xFF0061A4)
-val MaleLightSecondary = Color(0xFF0A6789)
-val MaleLightTertiary = Color(0xFF625B71)
-val MaleLightError = Color(0xFFBA1A1A)
-val MaleLightBackground = Color(0xFFF7F9FF)
-val MaleLightSurface = Color(0xFFF7F9FF)
 
-val MaleDarkPrimary = Color(0xFF9ECAFF)
-val MaleDarkSecondary = Color(0xFF75D1FF)
-val MaleDarkTertiary = Color(0xFFC9BFFF)
-val MaleDarkError = Color(0xFFFFB4AB)
-val MaleDarkBackground = Color(0xFF0F141A)
-val MaleDarkSurface = Color(0xFF0F141A)
+val Blue40 = Color(0xFF0277BD)
+val Blue80 = Color(0xFF81D4FA)
+val Teal40 = Color(0xFF00695C)
+val Teal80 = Color(0xFF80CBC4)
+val Orange40 = Color(0xFFEF6C00)
+val Orange80 = Color(0xFFFFCC80)
 
-// Female Base Orchid/Rose (Modern Fuchsia)
-val FemaleLightPrimary = Color(0xFFB01D69)
-val FemaleLightSecondary = Color(0xFF904261)
-val FemaleLightTertiary = Color(0xFF7D5260)
-val FemaleLightError = Color(0xFFBA1A1A)
-val FemaleLightBackground = Color(0xFFFFF8F8)
-val FemaleLightSurface = Color(0xFFFFF8F8)
 
-val FemaleDarkPrimary = Color(0xFFFFB0CB)
-val FemaleDarkSecondary = Color(0xFFFFB0C6)
-val FemaleDarkTertiary = Color(0xFFEFB8C8)
-val FemaleDarkError = Color(0xFFFFB4AB)
-val FemaleDarkBackground = Color(0xFF1A1115)
-val FemaleDarkSurface = Color(0xFF1A1115)
+val Pink40 = Color(0xFFD81B60)
+val Pink80 = Color(0xFFF48FB1)
+val Purple40 = Color(0xFF8E24AA)
+val Purple80 = Color(0xFFCE93D8)
+val Yellow40 = Color(0xFFF9A825)  // Deep amber — for light theme use
+val Yellow80 = Color(0xFFFFCC80)  // Soft amber — for dark theme use
 
-// The old color variables matching the current codebase for backward-compatibility in ThemeManager, etc.
-// Deep amber — for light theme use
-val Yellow40 = Color(0xFF795900)
-// Soft amber — for dark theme use
-val Yellow80 = Color(0xFFF0BD27)
 
-// Soft Orchid
-val Pink80 = Color(0xFFFFB0CB)
+val MaleLightPrimary = Blue40
+val MaleLightSecondary = Teal40
+val MaleLightTertiary = Orange40
+val MaleDarkPrimary = Blue80
+val MaleDarkSecondary = Teal80
+val MaleDarkTertiary = Orange80
+
+val FemaleLightPrimary = Color(0xFFF5357B)
+val FemaleLightSecondary = Color(0xFFBC3FCA)  // Soft orchid purple — harmonises with pink primary
+val FemaleLightTertiary = Color(0xFFEF6C00)
+
+val FemaleDarkPrimary = Pink80
+val FemaleDarkSecondary = Color(0xFFE091B8)  // Muted rose — readable on dark backgrounds
+val FemaleDarkTertiary = Yellow80
+
+val FemaleLightBackground = Color(0xFFFFF0F5)
+val FemaleDarkBackground = Color(0xFF1A0E13)
