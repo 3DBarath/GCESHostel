@@ -133,38 +133,16 @@ fun GenericMenuCard(
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
                 )
             } else {
-                // Split by comma or newline and render as chips
+                // Split by comma or newline, trim, and join with comma+space
                 val items = content.split(",", "\n")
                     .map { it.trim() }
                     .filter { it.isNotBlank() }
-                if (items.size <= 1) {
-                    Text(
-                        text = content,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                } else {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        items.forEach { item ->
-                            SuggestionChip(
-                                onClick = {},
-                                label = {
-                                    Text(
-                                        text = item,
-                                        style = MaterialTheme.typography.labelMedium
-                                    )
-                                },
-                                colors = SuggestionChipDefaults.suggestionChipColors(
-                                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)
-                                ),
-                                border = null
-                            )
-                        }
-                    }
-                }
+                val displayText = if (items.isEmpty()) content else items.joinToString(", ")
+                Text(
+                    text = displayText,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
             }
         }
     }
