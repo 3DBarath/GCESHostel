@@ -243,4 +243,7 @@ interface ApiService {
     suspend fun updateSystemLock(
         @Body request: UpdateSystemStatusRequest
     ): ApiResponse<SystemStatusResponse>
+
+    @GET("/api/update-config")
+    suspend fun getUpdateConfig(): com.barath.gceshostel.data.model.update.UpdateConfigResponse
 }
