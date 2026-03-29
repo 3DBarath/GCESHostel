@@ -252,3 +252,82 @@ private fun StatefulEditableCard(
         }
     )
 }
+
+private val DAY_KEYS = listOf("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+
+private fun getTodayDayIndex(): Int {
+    val calendar = java.util.Calendar.getInstance()
+    val dayOfWeek = calendar.get(java.util.Calendar.DAY_OF_WEEK)
+    return when (dayOfWeek) {
+        java.util.Calendar.MONDAY -> 0
+        java.util.Calendar.TUESDAY -> 1
+        java.util.Calendar.WEDNESDAY -> 2
+        java.util.Calendar.THURSDAY -> 3
+        java.util.Calendar.FRIDAY -> 4
+        java.util.Calendar.SATURDAY -> 5
+        java.util.Calendar.SUNDAY -> 6
+        else -> 0
+    }
+}
+
+private fun getMenuValueForDay(dto: WeeklyMenuDto?, dayKey: String): String {
+    if (dto == null) return ""
+    return when (dayKey) {
+        "mon" -> dto.mon
+        "tue" -> dto.tue
+        "wed" -> dto.wed
+        "thu" -> dto.thu
+        "fri" -> dto.fri
+        "sat" -> dto.sat
+        "sun" -> dto.sun
+        else -> ""
+    }
+}
+
+@Composable
+private fun GenericMenuCard(
+    title: String,
+    content: String,
+    isEditable: Boolean = false,
+    onValueChange: (String) -> Unit = {}
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors()
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(text = title, style = MaterialTheme.typography.titleMedium)
+            if (isEditable) {
+                OutlinedTextField(
+                    value = content,
+                    onValueChange = onValueChange,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            } else {
+                Text(text = content, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DaySelector(
+    selectedDayIndex: Int,
+    onDaySelected: (Int) -> Unit
+) {
+    val days = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        days.forEachIndexed { index, day ->
+            FilterChip(
+                selected = selectedDayIndex == index,
+                onClick = { onDaySelected(index) },
+                label = { Text(day) }
+            )
+        }
+    }
+}
