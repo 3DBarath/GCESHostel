@@ -19,6 +19,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
@@ -111,12 +112,27 @@ fun LoginScreen(
 ) {
     val focusManager = LocalFocusManager.current
     var passwordVisible by remember { mutableStateOf(false) }
+    val primaryColor = MaterialTheme.colorScheme.primary
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
+        // Subtle radial gradient: adds depth without redesigning the layout (Option A)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(
+                            primaryColor.copy(alpha = 0.10f),
+                            primaryColor.copy(alpha = 0.0f)
+                        ),
+                        radius = 900f
+                    )
+                )
+        )
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -266,6 +282,8 @@ fun LoginScreen(
 @Preview(name = "Small Phone", device = "spec:width=360dp,height=640dp,dpi=320", showBackground = true)
 @Preview(name = "Normal Phone", device = "spec:width=390dp,height=844dp,dpi=320", showBackground = true)
 @Preview(name = "Large Phone", device = "spec:width=430dp,height=932dp,dpi=320", showBackground = true)
+@Preview(name = "Dark Theme", device = "spec:width=390dp,height=844dp,dpi=320", showBackground = true,
+    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
 @Composable
 fun LoginPreview() {
     com.barath.gceshostel.ui.theme.GCESHostelTheme {

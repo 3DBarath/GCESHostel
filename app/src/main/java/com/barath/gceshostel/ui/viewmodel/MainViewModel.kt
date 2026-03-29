@@ -119,7 +119,7 @@ class MainViewModel @Inject constructor(
     fun logout() {
         viewModelScope.launch {
             authRepository.logout()
-            sessionManager.clearTokens()
+            sessionManager.logout()  // sets IS_LOGGED=false → startDestination flips to Login
         }
     }
 }

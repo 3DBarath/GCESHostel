@@ -980,14 +980,22 @@ fun InitialsAvatar(
 ) {
     val displayChar = if (name.isNotBlank()) name.first().uppercaseChar() else '0'
     val colorIndex = displayChar.code % 5
+    
     val bgColor = when (colorIndex) {
-        0 -> Color(0xFFE1BEE7)
-        1 -> Color(0xFFC5CAE9)
-        2 -> Color(0xFFB2DFDB)
-        3 -> Color(0xFFFFCCBC)
-        else -> Color(0xFFF0F4C3)
+        0 -> MaterialTheme.colorScheme.primaryContainer
+        1 -> MaterialTheme.colorScheme.secondaryContainer
+        2 -> MaterialTheme.colorScheme.tertiaryContainer
+        3 -> MaterialTheme.colorScheme.errorContainer
+        else -> MaterialTheme.colorScheme.surfaceVariant
     }
-    val textColor = Color.Black.copy(alpha = 0.7f)
+    
+    val textColor = when (colorIndex) {
+        0 -> MaterialTheme.colorScheme.onPrimaryContainer
+        1 -> MaterialTheme.colorScheme.onSecondaryContainer
+        2 -> MaterialTheme.colorScheme.onTertiaryContainer
+        3 -> MaterialTheme.colorScheme.onErrorContainer
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
 
     Surface(
         shape = CircleShape,

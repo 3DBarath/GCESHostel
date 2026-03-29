@@ -23,6 +23,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.view.drawToBitmap
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -30,6 +31,7 @@ import com.barath.common.data.*
 import com.barath.gceshostel.Screen
 import com.barath.gceshostel.ui.components.SkeletonCard
 import com.barath.gceshostel.ui.theme.AppShapes
+import com.barath.gceshostel.ui.theme.GCESHostelTheme
 import com.barath.gceshostel.ui.theme.RevealMode
 import com.barath.gceshostel.ui.theme.ThemeTransitionController
 import com.barath.gceshostel.ui.viewmodel.ProfileViewmodel
@@ -514,13 +516,28 @@ fun ProfileHeader(user: User) {
 
 @Composable
 fun SectionTitle(title: String) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        fontWeight = FontWeight.Bold,
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.padding(start = 4.dp)
-    )
+    ) {
+        // Left accent bar — premium pattern used in high-end Material apps
+        Box(
+            modifier = Modifier
+                .width(3.dp)
+                .height(18.dp)
+                .background(
+                    MaterialTheme.colorScheme.primary,
+                    shape = RoundedCornerShape(2.dp)
+                )
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.primary,
+            fontWeight = FontWeight.Bold
+        )
+    }
 }
 
 @Composable
@@ -654,4 +671,51 @@ fun ColorPickerDialog(
             }
         }
     )
+}
+
+// ─── Previews ─────────────────────────────────────────────────────────────────
+
+@Preview(name = "Profile Header Light", showBackground = true)
+@Preview(name = "Profile Header Dark", showBackground = true,
+    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun ProfileHeaderPreview() {
+    GCESHostelTheme {
+        Surface(
+            color = MaterialTheme.colorScheme.background,
+            modifier = Modifier.padding(24.dp)
+        ) {
+            ProfileHeader(
+                user = Student(
+                    id = "25CS501",
+                    name = "Barath",
+                    dept = "CS",
+                    gender = Gender.MALE,
+                    year = 3,
+                    attendance = true,
+                    isEnabled = true,
+                    admin_level = AdminLevel.HEAD
+                )
+            )
+        }
+    }
+}
+
+@Preview(name = "Section Titles Light", showBackground = true)
+@Preview(name = "Section Titles Dark", showBackground = true,
+    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun SectionTitlePreview() {
+    GCESHostelTheme {
+        Surface(
+            color = MaterialTheme.colorScheme.background,
+            modifier = Modifier.padding(16.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                SectionTitle("App Settings")
+                SectionTitle("Personal Information")
+                SectionTitle("Admin Console")
+            }
+        }
+    }
 }

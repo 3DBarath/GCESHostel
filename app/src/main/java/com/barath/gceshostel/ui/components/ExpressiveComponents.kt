@@ -15,15 +15,16 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.dropShadow
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.barath.gceshostel.ui.theme.AppShapes
+import com.barath.gceshostel.ui.theme.GCESHostelTheme
 import com.barath.gceshostel.ui.theme.MotionTokens
 import kotlinx.coroutines.launch
 
@@ -41,7 +42,6 @@ fun ExpressiveCard(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
-
     val scale by animateFloatAsState(
         targetValue = if (isPressed) 0.96f else 1f,
         animationSpec = MotionTokens.SpringStiff,
@@ -54,7 +54,12 @@ fun ExpressiveCard(
                 scaleX = scale
                 scaleY = scale
             }
-            .border(width = 1.dp, color = MaterialTheme.colorScheme.surfaceTint, shape = shape)
+            // Subtle outline — only visible in dark theme where outlineVariant has contrast
+            .border(
+                width = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f),
+                shape = shape
+            )
             .clickable(
                 interactionSource = interactionSource,
                 indication = null
@@ -123,7 +128,8 @@ fun ExpressiveHeroCard(
     containerColor: Color = Color.Unspecified
 ) {
     val shape = RoundedCornerShape(22.dp)
-    val resolvedColor = if (containerColor != Color.Unspecified) containerColor else MaterialTheme.colorScheme.primaryContainer
+    val resolvedColor =
+        if (containerColor != Color.Unspecified) containerColor else MaterialTheme.colorScheme.primaryContainer
     ElevatedCard(
         onClick = onClick,
         modifier = modifier
@@ -131,11 +137,17 @@ fun ExpressiveHeroCard(
             .border(
                 BorderStroke(
                     width = 1.dp,
-                    color = MaterialTheme.colorScheme.surfaceTint
+                    // Subtle structural border — not the accent surfaceTint which was too noisy
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
                 ),
                 shape = shape
             )
-            .dropShadow(shape = shape, shadow = Shadow(radius = 3.dp, color = MaterialTheme.colorScheme.background)),
+            .shadow(
+                elevation = 12.dp,
+                shape = shape,
+                spotColor = Color.Black.copy(alpha = 0.2f),
+                ambientColor = Color.Black.copy(alpha = 0.1f)
+            ),
         shape = shape,
         colors = CardDefaults.elevatedCardColors(
             containerColor = resolvedColor,
@@ -251,5 +263,73 @@ fun StaggeredItem(
             }
     ) {
         content()
+    }
+}
+
+// ─── Previews ─────────────────────────────────────────────────────────────────
+
+@Preview(name = "ExpressiveCard Light", showBackground = true)
+@Preview(
+    name = "ExpressiveCard Dark", showBackground = true,
+    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES
+)
+@Composable
+private fun ExpressiveCardPreview() {
+    GCESHostelTheme {
+        Surface(color = MaterialTheme.colorScheme.background) {
+            ExpressiveCard(
+                onClick = {},
+                modifier = Modifier
+                    .padding(16.dp)
+                    .fillMaxWidth(),
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Today's Menu",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Text(
+                        "Breakfast · Lunch · Dinner",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = LocalContentColor.current.copy(alpha = 0.7f)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Preview(name = "HeroCard Light", showBackground = true)
+@Preview(
+    name = "HeroCard Dark", showBackground = true,
+    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES
+)
+@Composable
+private fun ExpressiveHeroCardPreview() {
+    GCESHostelTheme {
+        Surface(color = MaterialTheme.colorScheme.background) {
+            Row(
+                modifier = Modifier.padding(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                ExpressiveHeroCard(
+                    title = "Attendance",
+                    subtitle = "Mark daily",
+                    onClick = {},
+                    modifier = Modifier
+                        .weight(1f)
+                        .aspectRatio(1.3f)
+                )
+                ExpressiveHeroCard(
+                    title = "View Status",
+                    onClick = {},
+                    modifier = Modifier
+                        .weight(1f)
+                        .aspectRatio(1.3f)
+                )
+            }
+        }
     }
 }

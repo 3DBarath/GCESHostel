@@ -28,7 +28,10 @@ class AuthInterceptor @Inject constructor(
 
         val token = runBlocking { sessionManager.getToken() }
 
-        val response = if (token != null && !originalRequest.url.encodedPath.contains("/api/auth/refresh")) {
+        val isPublicPath = originalRequest.url.encodedPath.contains("/api/auth/refresh") || 
+                          originalRequest.url.encodedPath.contains("/api/login")
+
+        val response = if (token != null && !isPublicPath) {
             val newRequest = originalRequest.newBuilder()
                 .header("Authorization", "Bearer $token")
                 .build()
@@ -39,9 +42,10 @@ class AuthInterceptor @Inject constructor(
 
 
         if (response.code == 401) {
-            // Don't retry refresh calls or already-retried requests
+            // Don't retry refresh calls, login calls, or already-retried requests
             if (originalRequest.header("X-Auth-Retry") != null ||
-                originalRequest.url.encodedPath.contains("/api/auth/refresh")
+                originalRequest.url.encodedPath.contains("/api/auth/refresh") ||
+                originalRequest.url.encodedPath.contains("/api/login")
             ) {
                 return response
             }
@@ -65,8 +69,8 @@ class AuthInterceptor @Inject constructor(
                     return response
                 }
 
-                // TOKEN_EXPIRED or a missing/empty errorCode — attempt silent refresh
-                if (errorCode == "TOKEN_EXPIRED" || errorCode.isEmpty()) {
+                // Any 401 (except explicit SESSION_REVOKED) should attempt a silent token refresh
+                if (errorCode != "SESSION_REVOKED") {
                     val refreshToken = runBlocking { sessionManager.getRefreshToken() }
 
                     if (refreshToken != null) {

@@ -28,7 +28,10 @@ class JwtAuthenticationFilter(
     ) {
         try {
 
-            if (request.requestURI.contains("/api/auth/refresh")) {
+            val path = request.requestURI
+            if (path.contains("/api/auth/refresh") || 
+                path.contains("/api/login") || 
+                path.contains("/api/register")) {
                 filterChain.doFilter(request, response)
                 return
             }

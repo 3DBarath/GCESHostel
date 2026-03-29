@@ -63,3 +63,4 @@ gradle.properties
 gradle.properties
 /server/.env
 /gces-office/
+.aider*

@@ -20,9 +20,12 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.gceshostel.ui.common.UiState
+import com.barath.gceshostel.ui.theme.GCESHostelTheme
+import com.barath.gceshostel.ui.viewmodel.OnboardingFormState
 import com.barath.gceshostel.ui.viewmodel.OnboardingViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -32,8 +35,24 @@ fun OnboardingScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val formState by viewModel.formState.collectAsStateWithLifecycle()
-    val focusManager = LocalFocusManager.current
 
+    OnboardingContent(
+        formState = formState,
+        uiState = uiState,
+        onFormEvent = viewModel::onFormEvent,
+        onSubmit = viewModel::submitOnboarding
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun OnboardingContent(
+    formState: OnboardingFormState,
+    uiState: UiState<*>,
+    onFormEvent: ((OnboardingFormState) -> OnboardingFormState) -> Unit,
+    onSubmit: () -> Unit
+) {
+    val focusManager = LocalFocusManager.current
 
     Scaffold(
         topBar = {
@@ -55,7 +74,8 @@ fun OnboardingScreen(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant
+                    // surfaceContainerLow respects the new surface elevation ladder
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
                 )
             ) {
                 Column(
@@ -70,7 +90,7 @@ fun OnboardingScreen(
                     OutlinedTextField(
                         value = formState.name,
                         onValueChange = {
-                            viewModel.onFormEvent { state -> state.copy(name = it.uppercase(), errorMessage = null) }
+                            onFormEvent { state -> state.copy(name = it.uppercase(), errorMessage = null) }
                         },
                         label = { Text("Full Name") },
                         modifier = Modifier.fillMaxWidth(),
@@ -83,7 +103,7 @@ fun OnboardingScreen(
                     OutlinedTextField(
                         value = formState.email,
                         onValueChange = {
-                            viewModel.onFormEvent { state -> state.copy(email = it, errorMessage = null) }
+                            onFormEvent { state -> state.copy(email = it, errorMessage = null) }
                         },
                         label = { Text("Email Address") },
                         modifier = Modifier.fillMaxWidth(),
@@ -101,7 +121,7 @@ fun OnboardingScreen(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
                 )
             ) {
                 Column(
@@ -122,7 +142,7 @@ fun OnboardingScreen(
                             SegmentedButton(
                                 selected = index == selectedGenderIndex,
                                 onClick = {
-                                    viewModel.onFormEvent { it.copy(gender = string.uppercase()) }
+                                    onFormEvent { it.copy(gender = string.uppercase()) }
                                 },
                                 shape = SegmentedButtonDefaults.itemShape(index = index, count = genderOptions.size)
                             ) { Text(string) }
@@ -134,7 +154,7 @@ fun OnboardingScreen(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
                 )
             ) {
                 Column(
@@ -149,7 +169,7 @@ fun OnboardingScreen(
                     OutlinedTextField(
                         value = formState.password,
                         onValueChange = {
-                            viewModel.onFormEvent { state ->
+                            onFormEvent { state ->
                                 state.copy(
                                     password = it,
                                     errorMessage = null
@@ -178,7 +198,7 @@ fun OnboardingScreen(
                     OutlinedTextField(
                         value = formState.confirmPassword,
                         onValueChange = {
-                            viewModel.onFormEvent { state ->
+                            onFormEvent { state ->
                                 state.copy(
                                     confirmPassword = it,
                                     errorMessage = null
@@ -203,7 +223,7 @@ fun OnboardingScreen(
                         ),
                         keyboardActions = KeyboardActions(onDone = {
                             focusManager.clearFocus()
-                            viewModel.submitOnboarding()
+                            onSubmit()
                         })
                     )
 
@@ -229,7 +249,7 @@ fun OnboardingScreen(
             Spacer(modifier = Modifier.weight(1f))
 
             Button(
-                onClick = { viewModel.submitOnboarding() },
+                onClick = onSubmit,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(56.dp),
@@ -247,5 +267,28 @@ fun OnboardingScreen(
                 }
             }
         }
+    }
+}
+
+// ─── Previews ─────────────────────────────────────────────────────────────────
+
+@Preview(name = "Onboarding Light", device = "spec:width=390dp,height=844dp,dpi=320", showBackground = true)
+@Preview(name = "Onboarding Dark", device = "spec:width=390dp,height=844dp,dpi=320", showBackground = true,
+    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun OnboardingPreview() {
+    GCESHostelTheme {
+        OnboardingContent(
+            formState = OnboardingFormState(
+                name = "BARATH KUMAR",
+                email = "barath@example.com",
+                gender = "MALE",
+                password = "",
+                confirmPassword = ""
+            ),
+            uiState = UiState.Idle,
+            onFormEvent = {},
+            onSubmit = {}
+        )
     }
 }

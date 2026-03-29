@@ -124,14 +124,13 @@ fun HomeScreen(
             item(span = { GridItemSpan(maxLineSpan) }) {
                 val screenHeightDp = LocalConfiguration.current.screenHeightDp
                 val screenWidthDp = LocalConfiguration.current.screenWidthDp
-                // Scale header: even smaller footprint to reduce empty space
                 val headerHeight = (screenHeightDp * 0.11f).coerceIn(70f, 110f).dp
+
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(headerHeight)
                 ) {
-
                     val primaryColor = MaterialTheme.colorScheme.primaryContainer
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         val path = ExpressiveTokens.ShapeHero.toPath().asComposePath()
@@ -147,10 +146,8 @@ fun HomeScreen(
                         finalPath.addPath(path)
                         finalPath.transform(matrix)
 
-
                         drawPath(path = finalPath, color = primaryColor, style = Fill)
                     }
-
 
                     Column(
                         modifier = Modifier
@@ -179,7 +176,6 @@ fun HomeScreen(
                         )
                     }
 
-
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
@@ -191,7 +187,7 @@ fun HomeScreen(
                             }
                             .background(
                                 MaterialTheme.colorScheme.primary,
-                                shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)
+                                shape = RoundedCornerShape(24.dp)
                             )
                     )
                 }
@@ -518,6 +514,8 @@ fun getDashBoardItems(user: User): List<DashboardItem> {
 @Preview(name = "Small Phone", device = "spec:width=360dp,height=640dp,dpi=320", showBackground = true)
 @Preview(name = "Normal Phone", device = "spec:width=390dp,height=844dp,dpi=320", showBackground = true)
 @Preview(name = "Large Phone", device = "spec:width=430dp,height=932dp,dpi=320", showBackground = true)
+@Preview(name = "Dark Theme", device = "spec:width=390dp,height=844dp,dpi=320", showBackground = true,
+    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
 @Composable
 fun HomeScreenPreview() {
     GCESHostelTheme {

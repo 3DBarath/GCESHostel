@@ -86,6 +86,24 @@ fun MainApp(
         }
     }
 
+    // Watch for session expiry: when startDestination flips back to Login after being Home,
+    // the AuthInterceptor has logged the user out. Navigate imperatively so the NavGraph
+    // (which receives startDestination only once) actually reacts.
+    var initialised by remember { mutableStateOf(false) }
+    LaunchedEffect(startDestination) {
+        val dest = startDestination ?: return@LaunchedEffect
+        if (!initialised) {
+            initialised = true  // first emission — this is the startup route, skip
+            return@LaunchedEffect
+        }
+        if (dest == Screen.Login.route) {
+            navController.navigate(Screen.Login.route) {
+                popUpTo(0) { inclusive = true }   // clear entire back stack
+                launchSingleTop = true
+            }
+        }
+    }
+
     val isExpanded = windowSizeClass.widthSizeClass != WindowWidthSizeClass.Compact
 
     if (startDestination != null) {
@@ -140,28 +158,35 @@ fun MainApp(
 @Composable
 fun AppBottomBar(isVisible: Boolean, currentRoute: String, user: User?, onNav: (String) -> Unit) {
     AnimatedVisibility(visible = isVisible) {
-        NavigationBar(
-            containerColor = MaterialTheme.colorScheme.background
-        ) {
-            val items = remember(user) {
-                listOf(
-                    Triple(Screen.Home.route, "Home", Icons.Rounded.Home),
-                    Triple(Screen.Analytics.route, "Review", Icons.Rounded.Reviews),
-                    Triple(Screen.Profile.route, "Profile", Icons.Rounded.Person)
-                )
-            }
-            items.forEach { (screen, name, icon) ->
-                NavigationBarItem(
-                    selected = screen == currentRoute,
-                    onClick = { onNav(screen) },
-                    icon = { Icon(icon, name) },
-                    label = { Text(name, style = MaterialTheme.typography.labelMedium) },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = MaterialTheme.colorScheme.primary,
-                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                        indicatorColor = Color.Transparent
+        Column {
+            // Thin separator clearly lifts nav bar above content
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                thickness = 1.dp
+            )
+            NavigationBar(
+                containerColor = MaterialTheme.colorScheme.surfaceContainer
+            ) {
+                val items = remember(user) {
+                    listOf(
+                        Triple(Screen.Home.route, "Home", Icons.Rounded.Home),
+                        Triple(Screen.Analytics.route, "Review", Icons.Rounded.Reviews),
+                        Triple(Screen.Profile.route, "Profile", Icons.Rounded.Person)
                     )
-                )
+                }
+                items.forEach { (screen, name, icon) ->
+                    NavigationBarItem(
+                        selected = screen == currentRoute,
+                        onClick = { onNav(screen) },
+                        icon = { Icon(icon, name) },
+                        label = { Text(name, style = MaterialTheme.typography.labelMedium) },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = MaterialTheme.colorScheme.primary,
+                            selectedTextColor = MaterialTheme.colorScheme.primary,
+                            indicatorColor = Color.Transparent
+                        )
+                    )
+                }
             }
         }
     }
@@ -171,7 +196,7 @@ fun AppBottomBar(isVisible: Boolean, currentRoute: String, user: User?, onNav: (
 fun AppNavRail(isVisible: Boolean, currentRoute: String, user: User?, onNav: (String) -> Unit) {
     AnimatedVisibility(visible = isVisible) {
         NavigationRail(
-            containerColor = MaterialTheme.colorScheme.background
+            containerColor = MaterialTheme.colorScheme.surfaceContainer
         ) {
             val items = remember(user) {
                 listOf(
@@ -216,8 +241,8 @@ fun NavBackTopBar(
                 }
             },
             actions = actions,
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.background
+            colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainer
             )
         )
     }

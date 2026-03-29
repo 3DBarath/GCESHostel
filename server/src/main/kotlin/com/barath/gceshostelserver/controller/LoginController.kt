@@ -28,125 +28,139 @@ class LoginController(
 
     @PostMapping("/login")
     fun login(@RequestBody loginRequest: LoginRequest): ResponseEntity<AuthResponse> {
-        try {
-            var postCommitActions: List<Runnable> = emptyList()
+        var attempts = 0
+        val maxAttempts = 3
+        
+        while (attempts < maxAttempts) {
+            try {
+                var postCommitActions: List<Runnable> = emptyList()
 
-            val response = transactionTemplate.execute {
-                val localNotifications = mutableListOf<Runnable>()
+                val response = transactionTemplate.execute {
+                    val localNotifications = mutableListOf<Runnable>()
 
-                // TODO(CLEANUP): Remove 'id' fallback after app vNEXT is fully rolled out
-                val loginIdentifier = loginRequest.identifier.ifBlank { loginRequest.id }
-                val userEntity = repository.findByIdentifier(loginIdentifier)
+                    // TODO(CLEANUP): Remove 'id' fallback after app vNEXT is fully rolled out
+                    val loginIdentifier = loginRequest.identifier.ifBlank { loginRequest.id }
+                    val userEntity = repository.findByIdentifier(loginIdentifier)
 
-                if (userEntity != null) {
-                    
-                    println("DEBUG: User found: ${userEntity.id}, type: ${userEntity::class.simpleName}")
-                    println("DEBUG: User has password: ${userEntity.password != null}")
-                    
-                    // Check password for any user type (Student or Staff)
-                    if (userEntity.password != null && passwordEncoder.matches(loginRequest.password, userEntity.password)) {
+                    if (userEntity != null) {
+                        
+                        println("DEBUG: User found: ${userEntity.id}, type: ${userEntity::class.simpleName}")
+                        println("DEBUG: User has password: ${userEntity.password != null}")
+                        
+                        // Check password for any user type (Student or Staff)
+                        if (userEntity.password != null && passwordEncoder.matches(loginRequest.password, userEntity.password)) {
 
-                        if (!userEntity.isProfileComplete) {
-                            val tempToken = jwtUtils.generateTempToken(userEntity.id)
+                            if (!userEntity.isProfileComplete) {
+                                val tempToken = jwtUtils.generateTempToken(userEntity.id)
+                                return@execute ResponseEntity.ok(
+                                    AuthResponse(
+                                        success = false,
+                                        message = "ONBOARDING_REQUIRED",
+                                        token = tempToken,
+                                        user = null
+                                    )
+                                )
+                            }
+
+                            val existingSessions = sessionRepository.findByUserIdAndIsActive(userEntity.id, true)
+                            if (existingSessions.isNotEmpty()) {
+                                sessionRepository.invalidateAllUserSessions(userEntity.id)
+                            }
+
+                            val newSession = SessionEntity(
+                                userId = userEntity.id,
+                                deviceId = loginRequest.deviceId ?: "unknown",
+                                accessToken = "",
+                                isActive = true
+                            )
+                            val savedSession = sessionRepository.save(newSession)
+
+                            if (!loginRequest.fcmToken.isNullOrBlank()) {
+                                userEntity.fcmToken = loginRequest.fcmToken
+                            }
+
+                            userEntity.lastLogin = java.time.LocalDateTime.now()
+                            repository.save(userEntity)
+
+                            val token = jwtUtils.generateToken(
+                                userId = userEntity.id,
+                                role = userEntity.role ?: "STUDENT", // Fallback for safety
+                                sessionId = savedSession.sessionId
+                            )
+                            if (savedSession.sessionId == null) {
+                                throw IllegalStateException("SessionId must not be null after session creation")
+                            }
+                            val refreshToken = java.util.UUID.randomUUID().toString()
+                            val refreshTokenEntity = com.barath.gceshostelserver.entity.RefreshTokenEntity(
+                                token = refreshToken,
+                                userId = userEntity.id,
+                                expiresAt = java.time.LocalDateTime.now().plusDays(365)
+                            )
+                            refreshTokenRepository.save(refreshTokenEntity)
+
+                            savedSession.accessToken = token
+                            sessionRepository.save(savedSession)
+
+
+                            localNotifications.add {
+                                try {
+                                    fcmService.sendNotification(
+                                        targetUserId = userEntity.id,
+                                        title = "Welcome",
+                                        body = "Welcome back, ${userEntity.name}!"
+                                    )
+                                } catch (e: Exception) {
+                                    println("Failed to send welcome notification: ${e.message}")
+                                }
+                            }
+
+
+                            postCommitActions = localNotifications
+                            
+                            println("DEBUG: About to call toDomain() on ${userEntity::class.simpleName}")
+                            val domainUser = try {
+                                userEntity.toDomain()
+                            } catch (e: Exception) {
+                                println("ERROR in toDomain(): ${e.message}")
+                                e.printStackTrace()
+                                throw e
+                            }
+                            println("DEBUG: Successfully converted to domain user")
+
                             return@execute ResponseEntity.ok(
                                 AuthResponse(
-                                    success = false,
-                                    message = "ONBOARDING_REQUIRED",
-                                    token = tempToken,
-                                    user = null
+                                    success = true,
+                                    user = domainUser,
+                                    token = token,
+                                    refreshToken = refreshToken
                                 )
                             )
+                        } else {
+                            return@execute ResponseEntity.ok(AuthResponse(message = "Incorrect Password"))
                         }
-
-                        val existingSessions = sessionRepository.findByUserIdAndIsActive(userEntity.id, true)
-                        if (existingSessions.isNotEmpty()) {
-                            sessionRepository.invalidateAllUserSessions(userEntity.id)
-                        }
-
-                        val newSession = SessionEntity(
-                            userId = userEntity.id,
-                            deviceId = loginRequest.deviceId ?: "unknown",
-                            accessToken = "",
-                            isActive = true
-                        )
-                        val savedSession = sessionRepository.save(newSession)
-
-                        if (!loginRequest.fcmToken.isNullOrBlank()) {
-                            userEntity.fcmToken = loginRequest.fcmToken
-                        }
-
-                        userEntity.lastLogin = java.time.LocalDateTime.now()
-                        repository.save(userEntity)
-
-                        val token = jwtUtils.generateToken(
-                            userId = userEntity.id,
-                            role = userEntity.role ?: "STUDENT", // Fallback for safety
-                            sessionId = savedSession.sessionId
-                        )
-                        if (savedSession.sessionId == null) {
-                            throw IllegalStateException("SessionId must not be null after session creation")
-                        }
-                        val refreshToken = java.util.UUID.randomUUID().toString()
-                        val refreshTokenEntity = com.barath.gceshostelserver.entity.RefreshTokenEntity(
-                            token = refreshToken,
-                            userId = userEntity.id,
-                            expiresAt = java.time.LocalDateTime.now().plusDays(7)
-                        )
-                        refreshTokenRepository.save(refreshTokenEntity)
-
-                        savedSession.accessToken = token
-                        sessionRepository.save(savedSession)
-
-
-                        localNotifications.add {
-                            try {
-                                fcmService.sendNotification(
-                                    targetUserId = userEntity.id,
-                                    title = "Welcome",
-                                    body = "Welcome back, ${userEntity.name}!"
-                                )
-                            } catch (e: Exception) {
-                                println("Failed to send welcome notification: ${e.message}")
-                            }
-                        }
-
-
-                        postCommitActions = localNotifications
-                        
-                        println("DEBUG: About to call toDomain() on ${userEntity::class.simpleName}")
-                        val domainUser = try {
-                            userEntity.toDomain()
-                        } catch (e: Exception) {
-                            println("ERROR in toDomain(): ${e.message}")
-                            e.printStackTrace()
-                            throw e
-                        }
-                        println("DEBUG: Successfully converted to domain user")
-
-                        return@execute ResponseEntity.ok(
-                            AuthResponse(
-                                success = true,
-                                user = domainUser,
-                                token = token,
-                                refreshToken = refreshToken
-                            )
-                        )
                     } else {
-                        return@execute ResponseEntity.ok(AuthResponse(message = "Incorrect Password"))
+                        return@execute ResponseEntity.ok(AuthResponse(message = "Incorrect username"))
                     }
-                } else {
-                    return@execute ResponseEntity.ok(AuthResponse(message = "Incorrect username"))
                 }
+
+                postCommitActions.forEach { it.run() }
+                return response!!
+                
+            } catch (e: org.springframework.orm.ObjectOptimisticLockingFailureException) {
+                attempts++
+                if (attempts >= maxAttempts) {
+                    println("ERROR in login after $maxAttempts attempts: ${e.message}")
+                    return ResponseEntity.status(500).body(AuthResponse(success = false, message = "Server busy, please try again."))
+                }
+                // Small delay and then retry
+                Thread.sleep(100)
+            } catch (e: Exception) {
+                println("ERROR in login: ${e.message}")
+                e.printStackTrace()
+                return ResponseEntity.status(500).body(AuthResponse(success = false, message = e.message ?: "Login Failed"))
             }
-
-            postCommitActions.forEach { it.run() }
-
-            return response!!
-        } catch (e: Exception) {
-            println("ERROR in login: ${e.message}")
-            e.printStackTrace()
-            return ResponseEntity.ok(AuthResponse(message = "Login failed: ${e.message}"))
         }
+        return ResponseEntity.status(500).body(AuthResponse(success = false, message = "Login Failed"))
     }
 
 }

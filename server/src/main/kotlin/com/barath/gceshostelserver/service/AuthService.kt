@@ -77,7 +77,7 @@ class AuthService(
         val newRefreshEntity = RefreshTokenEntity(
             token = newRefreshToken,
             userId = userId,
-            expiresAt = LocalDateTime.now().plusDays(7)
+            expiresAt = LocalDateTime.now().plusDays(365)
         )
         refreshTokenRepository.save(newRefreshEntity)
 
