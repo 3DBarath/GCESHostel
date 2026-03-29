@@ -88,11 +88,11 @@ class AnnouncementService(
         var year: String? = null
         var gender: String? = null
 
-        val student = userRepository.findAllStudents().find { it.id == userId }
-        if (student != null) {
-            dept = student.dept
-            year = student.year.toString()
-            gender = student.gender
+        val studentEntity = userRepository.findByIdentifier(userId)
+        if (studentEntity is com.barath.gceshostelserver.data.entity.StudentEntity) {
+            dept = studentEntity.dept
+            year = studentEntity.year.toString()
+            gender = studentEntity.gender
         }
 
 

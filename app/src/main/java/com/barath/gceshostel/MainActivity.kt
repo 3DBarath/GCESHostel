@@ -64,7 +64,8 @@ class MainActivity : ComponentActivity() {
 
         enableEdgeToEdge()
         setContent {
-            val windowSizeClass = calculateWindowSizeClass(this)
+            com.barath.gceshostel.ui.update.UpdateWrapper {
+                val windowSizeClass = calculateWindowSizeClass(this)
             val user by viewModel.user.collectAsStateWithLifecycle()
             val isFemale = (user as? com.barath.common.data.Student)?.gender == com.barath.common.data.Gender.FEMALE
             val isDevAdmin =
@@ -153,6 +154,7 @@ class MainActivity : ComponentActivity() {
                             onRevealFinished = { ThemeTransitionController.endReveal() }
                         )
                     }
+                }
                 }
             }
         }

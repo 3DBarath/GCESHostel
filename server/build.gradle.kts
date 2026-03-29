@@ -85,3 +85,7 @@ tasks.withType<Test> {
         events("passed", "skipped", "failed")
     }
 }
+
+tasks.withType<org.springframework.boot.gradle.tasks.run.BootRun> {
+    args("--spring.profiles.active=dev")
+}
