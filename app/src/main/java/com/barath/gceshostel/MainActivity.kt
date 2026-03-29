@@ -30,7 +30,9 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.gceshostel.ui.screen.MainApp
+import com.barath.gceshostel.ui.theme.CircularRevealOverlay
 import com.barath.gceshostel.ui.theme.GCESHostelTheme
+import com.barath.gceshostel.ui.theme.ThemeTransitionController
 import com.barath.gceshostel.ui.util.DisabledUserOverlay
 import com.barath.gceshostel.ui.viewmodel.MainViewModel
 import com.barath.gceshostel.utils.NotificationHelper
@@ -79,7 +81,7 @@ class MainActivity : ComponentActivity() {
             val finalIsFemale = when (val t = themeOverride) {
                 com.barath.gceshostel.ui.theme.ThemeOverride.ForceFemaleLight, com.barath.gceshostel.ui.theme.ThemeOverride.ForceFemaleDark -> true
                 com.barath.gceshostel.ui.theme.ThemeOverride.ForceMaleLight, com.barath.gceshostel.ui.theme.ThemeOverride.ForceMaleDark -> false
-                is com.barath.gceshostel.ui.theme.ThemeOverride.CustomTheme -> false // Unused when overriding colorScheme directly
+                is com.barath.gceshostel.ui.theme.ThemeOverride.CustomTheme -> false
                 com.barath.gceshostel.ui.theme.ThemeOverride.SystemDefault -> isFemale
             }
 
@@ -90,77 +92,64 @@ class MainActivity : ComponentActivity() {
                 com.barath.gceshostel.ui.theme.ThemeOverride.SystemDefault -> androidx.compose.foundation.isSystemInDarkTheme()
             }
 
-            if (themeOverride is com.barath.gceshostel.ui.theme.ThemeOverride.CustomTheme) {
-                MaterialTheme(
-                    colorScheme = (themeOverride as com.barath.gceshostel.ui.theme.ThemeOverride.CustomTheme).colorScheme,
-                    typography = com.barath.gceshostel.ui.theme.Typography,
-                    shapes = com.barath.gceshostel.ui.theme.AppShapes
-                ) {
-                    if (systemStatus?.isAppLocked == true && !isDevAdmin) {
-                        com.barath.gceshostel.ui.screen.UpdateScreen(
-                            lockMessage = systemStatus?.lockMessage,
-                            onRefresh = { viewModel.refreshUserStatus() },
-                            isRefreshing = isRefreshing
-                        )
-                    } else if (!isUserEnabled) {
-                        DisabledUserOverlay(
-                            reason = disableReason,
+            // Root Box: themed content sits below; CircularRevealOverlay floats on top
+            Box(modifier = Modifier.fillMaxSize()) {
+
+                if (themeOverride is com.barath.gceshostel.ui.theme.ThemeOverride.CustomTheme) {
+                    MaterialTheme(
+                        colorScheme = (themeOverride as com.barath.gceshostel.ui.theme.ThemeOverride.CustomTheme).colorScheme,
+                        typography = com.barath.gceshostel.ui.theme.Typography,
+                        shapes = com.barath.gceshostel.ui.theme.AppShapes
+                    ) {
+                        AppContent(
+                            systemStatus = systemStatus,
+                            isDevAdmin = isDevAdmin,
+                            isUserEnabled = isUserEnabled,
+                            disableReason = disableReason,
                             disabledUntil = disabledUntil,
+                            hasNotificationPermission = hasNotificationPermission,
+                            isRefreshing = isRefreshing,
+                            windowSizeClass = windowSizeClass,
                             onLogout = { viewModel.logout() },
                             onRefresh = { viewModel.refreshUserStatus() },
-                            isRefreshing = isRefreshing
-                        )
-                    } else if (hasNotificationPermission) {
-                        val targetScreen = intent.getStringExtra("TARGET_SCREEN") ?: intent.getStringExtra("screen")
-                        MainApp(
-                            windowSizeClass = windowSizeClass,
-                            deepLinkDestination = targetScreen
-                        )
-                    } else {
-                        PermissionRequiredScreen(
-                            onGrantClick = {
+                            onGrantNotification = {
                                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                                     requestPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                                 }
                             },
-                            onOpenSettingsClick = {
-                                openAppSettings()
-                            }
+                            onOpenSettings = { openAppSettings() }
+                        )
+                    }
+                } else {
+                    GCESHostelTheme(isFemale = finalIsFemale, darkTheme = finalIsDarkTheme) {
+                        AppContent(
+                            systemStatus = systemStatus,
+                            isDevAdmin = isDevAdmin,
+                            isUserEnabled = isUserEnabled,
+                            disableReason = disableReason,
+                            disabledUntil = disabledUntil,
+                            hasNotificationPermission = hasNotificationPermission,
+                            isRefreshing = isRefreshing,
+                            windowSizeClass = windowSizeClass,
+                            onLogout = { viewModel.logout() },
+                            onRefresh = { viewModel.refreshUserStatus() },
+                            onGrantNotification = {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    requestPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                            },
+                            onOpenSettings = { openAppSettings() }
                         )
                     }
                 }
-            } else {
-                GCESHostelTheme(isFemale = finalIsFemale, darkTheme = finalIsDarkTheme) {
-                    if (systemStatus?.isAppLocked == true && !isDevAdmin) {
-                        com.barath.gceshostel.ui.screen.UpdateScreen(
-                            lockMessage = systemStatus?.lockMessage,
-                            onRefresh = { viewModel.refreshUserStatus() },
-                            isRefreshing = isRefreshing
-                        )
-                    } else if (!isUserEnabled) {
-                        DisabledUserOverlay(
-                            reason = disableReason,
-                            disabledUntil = disabledUntil,
-                            onLogout = { viewModel.logout() },
-                            onRefresh = { viewModel.refreshUserStatus() },
-                            isRefreshing = isRefreshing
-                        )
-                    } else if (hasNotificationPermission) {
-                        val targetScreen = intent.getStringExtra("TARGET_SCREEN") ?: intent.getStringExtra("screen")
-                        MainApp(
-                            windowSizeClass = windowSizeClass,
-                            deepLinkDestination = targetScreen
-                        )
-                    } else {
-                        PermissionRequiredScreen(
-                            onGrantClick = {
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                    requestPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                }
-                            },
-                            onOpenSettingsClick = {
-                                openAppSettings()
-                            }
+
+                // Circular reveal overlay — sits above everything, theme-agnostic
+                if (ThemeTransitionController.isRevealing) {
+                    ThemeTransitionController.snapshot?.let { snapshot ->
+                        CircularRevealOverlay(
+                            snapshot = snapshot,
+                            origin = ThemeTransitionController.revealOrigin,
+                            onRevealFinished = { ThemeTransitionController.endReveal() }
                         )
                     }
                 }
@@ -207,6 +196,64 @@ class MainActivity : ComponentActivity() {
 fun notifiationSubscribe() {
     FirebaseMessaging.getInstance().subscribeToTopic("menu_updates")
     FirebaseMessaging.getInstance().subscribeToTopic("announcements_all")
+}
+
+/**
+ * Renders the appropriate screen depending on app lock, user enabled, and notification
+ * permission state. Called inside both MaterialTheme and GCESHostelTheme branches.
+ */
+@Composable
+private fun AppContent(
+    systemStatus: com.barath.common.dto.SystemStatusResponse?,
+    isDevAdmin: Boolean,
+    isUserEnabled: Boolean,
+    disableReason: String?,
+    disabledUntil: String?,
+    hasNotificationPermission: Boolean,
+    isRefreshing: Boolean,
+    windowSizeClass: androidx.compose.material3.windowsizeclass.WindowSizeClass,
+    onLogout: () -> Unit,
+    onRefresh: () -> Unit,
+    onGrantNotification: () -> Unit,
+    onOpenSettings: () -> Unit
+) {
+    val activity = androidx.activity.compose.LocalActivity.current
+    val targetScreen = activity?.intent?.getStringExtra("TARGET_SCREEN")
+        ?: activity?.intent?.getStringExtra("screen")
+
+    when {
+        systemStatus?.isAppLocked == true && !isDevAdmin -> {
+            com.barath.gceshostel.ui.screen.UpdateScreen(
+                lockMessage = systemStatus.lockMessage,
+                onRefresh = onRefresh,
+                isRefreshing = isRefreshing
+            )
+        }
+
+        !isUserEnabled -> {
+            DisabledUserOverlay(
+                reason = disableReason,
+                disabledUntil = disabledUntil,
+                onLogout = onLogout,
+                onRefresh = onRefresh,
+                isRefreshing = isRefreshing
+            )
+        }
+
+        hasNotificationPermission -> {
+            MainApp(
+                windowSizeClass = windowSizeClass,
+                deepLinkDestination = targetScreen
+            )
+        }
+
+        else -> {
+            PermissionRequiredScreen(
+                onGrantClick = onGrantNotification,
+                onOpenSettingsClick = onOpenSettings
+            )
+        }
+    }
 }
 
 @Composable

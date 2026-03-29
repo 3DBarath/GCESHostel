@@ -12,20 +12,25 @@ import androidx.compose.material.icons.outlined.School
 import androidx.compose.material3.*
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.view.drawToBitmap
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.data.*
 import com.barath.gceshostel.Screen
 import com.barath.gceshostel.ui.components.SkeletonCard
 import com.barath.gceshostel.ui.theme.AppShapes
+import com.barath.gceshostel.ui.theme.ThemeTransitionController
 import com.barath.gceshostel.ui.viewmodel.ProfileViewmodel
 
 @Composable
@@ -256,9 +261,13 @@ fun ProfileDetailsSection(
     onThemeOverride: (com.barath.gceshostel.ui.theme.ThemeOverride) -> Unit,
     onNavigateToManageUsers: (List<String>) -> Unit
 ) {
+    val view = LocalView.current
+    // Tracks the Switch centre in root-relative coordinates
+    var switchCenter by remember { mutableStateOf(Offset.Zero) }
+
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         SectionTitle("App Settings")
-        
+
         Card(
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainerLow
@@ -271,7 +280,7 @@ fun ProfileDetailsSection(
                 is com.barath.gceshostel.ui.theme.ThemeOverride.CustomTheme -> currentTheme.isDark
                 com.barath.gceshostel.ui.theme.ThemeOverride.SystemDefault -> androidx.compose.foundation.isSystemInDarkTheme()
             }
-            
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -293,10 +302,23 @@ fun ProfileDetailsSection(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
-                
+
                 Switch(
                     checked = isDark,
                     onCheckedChange = { checked ->
+                        // 1. Capture the current screen BEFORE the theme recomposes
+                        val bitmap = try {
+                            view.drawToBitmap().asImageBitmap()
+                        } catch (e: Exception) {
+                            null
+                        }
+
+                        // 2. Start the circular reveal from the Switch centre
+                        if (bitmap != null) {
+                            ThemeTransitionController.startReveal(bitmap, switchCenter)
+                        }
+
+                        // 3. Switch theme — Compose re-renders new theme underneath the overlay
                         val isFemale = (user as? Student)?.gender == Gender.FEMALE
                         val overrideParams = when {
                             checked && isFemale -> com.barath.gceshostel.ui.theme.ThemeOverride.ForceFemaleDark
@@ -305,6 +327,13 @@ fun ProfileDetailsSection(
                             else -> com.barath.gceshostel.ui.theme.ThemeOverride.ForceMaleLight
                         }
                         onThemeOverride(overrideParams)
+                    },
+                    modifier = Modifier.onGloballyPositioned { coords ->
+                        // Keep track of the Switch centre in root coordinates
+                        switchCenter = coords.positionInRoot() + Offset(
+                            coords.size.width / 2f,
+                            coords.size.height / 2f
+                        )
                     }
                 )
             }
