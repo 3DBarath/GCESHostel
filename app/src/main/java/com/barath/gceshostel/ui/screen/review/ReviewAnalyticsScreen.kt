@@ -44,18 +44,18 @@ import kotlinx.coroutines.launch
 @Composable
 fun getRatingColor(rating: Double): Color {
     return when {
-        rating >= 4.0 -> MaterialTheme.colorScheme.secondary
+        rating >= 4.0 -> MaterialTheme.colorScheme.primary
         rating < 3.0 -> MaterialTheme.colorScheme.error
-        else -> MaterialTheme.colorScheme.tertiary
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 }
 
 @Composable
 fun getRatingContainerColor(rating: Double): Color {
     return when {
-        rating >= 4.0 -> MaterialTheme.colorScheme.secondaryContainer
+        rating >= 4.0 -> MaterialTheme.colorScheme.primaryContainer
         rating < 3.0 -> MaterialTheme.colorScheme.errorContainer
-        else -> MaterialTheme.colorScheme.tertiaryContainer
+        else -> MaterialTheme.colorScheme.surfaceVariant
     }
 }
 
@@ -605,14 +605,14 @@ fun AnalyticsCard(item: FoodAnalyticsDTO) {
             ) {
                 Surface(
                     shape = RoundedCornerShape(6.dp),
-                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    color = MaterialTheme.colorScheme.surfaceVariant,
                     modifier = Modifier.padding(bottom = 2.dp)
                 ) {
                     Text(
                         text = item.mealType.uppercase(),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                     )
                 }
@@ -745,7 +745,7 @@ fun GlobalStatsCard(stats: com.barath.common.dto.RangeSummaryDTO) {
 fun ItemPerformanceCard(item: com.barath.common.dto.ItemPerformanceDTO, isPositive: Boolean) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = if (isPositive) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.errorContainer)
+        colors = CardDefaults.cardColors(containerColor = if (isPositive) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer)
     ) {
         Row(
             Modifier
@@ -770,7 +770,7 @@ fun ItemPerformanceCard(item: com.barath.common.dto.ItemPerformanceDTO, isPositi
                     String.format("%.1f", item.avgRating),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
-                    color = if (isPositive) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error
+                    color = if (isPositive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
                 )
                 Text(item.trend.name, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -916,19 +916,19 @@ fun AlertSection(worstItems: List<com.barath.common.dto.ItemPerformanceDTO>) {
     } else {
         ExpressiveCard(
             onClick = {},
-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
+                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(8.dp))
                 Text(
                     "All items performing well",
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
             }
         }
@@ -1007,9 +1007,9 @@ fun TrendGraphSection(dailyTrend: List<com.barath.common.dto.DailyRating>) {
                     Text("No trend data available", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
-                val secondaryColor = MaterialTheme.colorScheme.secondary
+                val primaryColor = MaterialTheme.colorScheme.primary
                 val errorColor = MaterialTheme.colorScheme.error
-                val tertiaryColor = MaterialTheme.colorScheme.tertiary
+                val neutralColor = MaterialTheme.colorScheme.onSurfaceVariant
                 val pathColor = MaterialTheme.colorScheme.outlineVariant
 
                 Canvas(modifier = Modifier.fillMaxSize()) {
@@ -1027,7 +1027,7 @@ fun TrendGraphSection(dailyTrend: List<com.barath.common.dto.DailyRating>) {
                         if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
 
                         drawCircle(
-                            color = if (rating >= 4.0) secondaryColor else if (rating < 3.0) errorColor else tertiaryColor,
+                            color = if (rating >= 4.0) primaryColor else if (rating < 3.0) errorColor else neutralColor,
                             radius = 4.dp.toPx(),
                             center = androidx.compose.ui.geometry.Offset(x, y)
                         )
@@ -1086,8 +1086,8 @@ fun ItemPerformanceRow(item: com.barath.common.dto.ItemPerformanceDTO) {
 @Composable
 fun ParticipationInsight(rate: Double) {
     val (color, container) = when {
-        rate >= 70 -> MaterialTheme.colorScheme.secondary to MaterialTheme.colorScheme.secondaryContainer
-        rate >= 40 -> MaterialTheme.colorScheme.tertiary to MaterialTheme.colorScheme.tertiaryContainer
+        rate >= 70 -> MaterialTheme.colorScheme.primary to MaterialTheme.colorScheme.primaryContainer
+        rate >= 40 -> MaterialTheme.colorScheme.onSurfaceVariant to MaterialTheme.colorScheme.surfaceVariant
         else -> MaterialTheme.colorScheme.error to MaterialTheme.colorScheme.errorContainer
     }
 

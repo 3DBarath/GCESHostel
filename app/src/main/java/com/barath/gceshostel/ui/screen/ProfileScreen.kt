@@ -91,79 +91,7 @@ fun ProfileScreen(
     val isExpanded = windowSizeClass.widthSizeClass != WindowWidthSizeClass.Compact
 
     Scaffold(
-        topBar = {
-            val u = user as? Student
-            if (u != null && u.admin_level == AdminLevel.DEV_ADMIN) {
-                var expanded by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-                var showColorPicker by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-                var isPickingDarkTheme by androidx.compose.runtime.remember {
-                    androidx.compose.runtime.mutableStateOf(
-                        false
-                    )
-                }
-
-                TopAppBar(
-                    title = { },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
-                    actions = {
-                        Box {
-                            IconButton(onClick = { expanded = true }) {
-                                Icon(Icons.Default.Palette, contentDescription = "Theme Switcher")
-                            }
-                            DropdownMenu(
-                                expanded = expanded,
-                                onDismissRequest = { expanded = false }
-                            ) {
-                                val overrides = listOf(
-                                    com.barath.gceshostel.ui.theme.ThemeOverride.SystemDefault to "System Default",
-                                    com.barath.gceshostel.ui.theme.ThemeOverride.ForceMaleLight to "Force Male Light",
-                                    com.barath.gceshostel.ui.theme.ThemeOverride.ForceMaleDark to "Force Male Dark",
-                                    com.barath.gceshostel.ui.theme.ThemeOverride.ForceFemaleLight to "Force Female Light",
-                                    com.barath.gceshostel.ui.theme.ThemeOverride.ForceFemaleDark to "Force Female Dark"
-                                )
-                                overrides.forEach { (override, label) ->
-                                    DropdownMenuItem(
-                                        text = { Text(label) },
-                                        onClick = {
-                                            onThemeOverride(override)
-                                            expanded = false
-                                        }
-                                    )
-                                }
-                                HorizontalDivider()
-                                DropdownMenuItem(
-                                    text = { Text("Custom Color (Light)...") },
-                                    onClick = {
-                                        showColorPicker = true
-                                        isPickingDarkTheme = false
-                                        expanded = false
-                                    }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Custom Color (Dark)...") },
-                                    onClick = {
-                                        showColorPicker = true
-                                        isPickingDarkTheme = true
-                                        expanded = false
-                                    }
-                                )
-                            }
-                        }
-                    }
-                )
-
-                if (showColorPicker) {
-                    ColorPickerDialog(
-                        isDark = isPickingDarkTheme,
-                        onDismiss = { showColorPicker = false },
-                        onColorSelected = { color: androidx.compose.ui.graphics.Color, dark: Boolean ->
-                            onGenerateTheme(color, dark)
-                            showColorPicker = false
-                        }
-                    )
-                }
-            }
-        },
+        topBar = { },
         containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
         if (isExpanded) {
@@ -184,7 +112,9 @@ fun ProfileScreen(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Spacer(Modifier.height(24.dp))
-                    ProfileHeader(user)
+                    ProfileHeader(
+                        user = user
+                    )
                 }
 
                 // Right Column: Details + Actions
@@ -195,7 +125,7 @@ fun ProfileScreen(
                     verticalArrangement = Arrangement.spacedBy(24.dp)
                 ) {
                     Spacer(Modifier.height(24.dp))
-                    ProfileDetailsSection(user, currentTheme, onThemeOverride, onNavigateToManageUsers)
+                    ProfileDetailsSection(user, currentTheme, onThemeOverride, onGenerateTheme, onNavigateToManageUsers)
 
                     OutlinedButton(
                         onClick = {
@@ -228,11 +158,13 @@ fun ProfileScreen(
                 verticalArrangement = Arrangement.spacedBy(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                ProfileHeader(user)
+                ProfileHeader(
+                    user = user
+                )
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
-                ProfileDetailsSection(user, currentTheme, onThemeOverride, onNavigateToManageUsers)
+                ProfileDetailsSection(user, currentTheme, onThemeOverride, onGenerateTheme, onNavigateToManageUsers)
 
                 OutlinedButton(
                     onClick = {
@@ -262,6 +194,7 @@ fun ProfileDetailsSection(
     user: User,
     currentTheme: com.barath.gceshostel.ui.theme.ThemeOverride,
     onThemeOverride: (com.barath.gceshostel.ui.theme.ThemeOverride) -> Unit,
+    onGenerateTheme: (androidx.compose.ui.graphics.Color, Boolean) -> Unit,
     onNavigateToManageUsers: (List<String>) -> Unit
 ) {
     val view = LocalView.current
@@ -342,6 +275,94 @@ fun ProfileDetailsSection(
                         )
                     }
                 )
+            }
+            if ((user as? Student)?.admin_level == AdminLevel.DEV_ADMIN) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                
+                var expanded by remember { mutableStateOf(false) }
+                var showColorPicker by remember { mutableStateOf(false) }
+                var isPickingDarkTheme by remember { mutableStateOf(false) }
+                
+                Box {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { expanded = true }
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                Icons.Default.Palette,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(24.dp)
+                            )
+                            Spacer(Modifier.width(16.dp))
+                            Text(
+                                text = "Theme Palette",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        Icon(
+                            Icons.Default.ArrowDropDown,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    
+                    DropdownMenu(
+                        expanded = expanded,
+                        onDismissRequest = { expanded = false }
+                    ) {
+                        val overrides = listOf(
+                            com.barath.gceshostel.ui.theme.ThemeOverride.SystemDefault to "System Default",
+                            com.barath.gceshostel.ui.theme.ThemeOverride.ForceMaleLight to "Force Male Light",
+                            com.barath.gceshostel.ui.theme.ThemeOverride.ForceMaleDark to "Force Male Dark",
+                            com.barath.gceshostel.ui.theme.ThemeOverride.ForceFemaleLight to "Force Female Light",
+                            com.barath.gceshostel.ui.theme.ThemeOverride.ForceFemaleDark to "Force Female Dark"
+                        )
+                        overrides.forEach { (override, label) ->
+                            DropdownMenuItem(
+                                text = { Text(label) },
+                                onClick = {
+                                    onThemeOverride(override)
+                                    expanded = false
+                                }
+                            )
+                        }
+                        HorizontalDivider()
+                        DropdownMenuItem(
+                            text = { Text("Custom Color (Light)...") },
+                            onClick = {
+                                showColorPicker = true
+                                isPickingDarkTheme = false
+                                expanded = false
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Custom Color (Dark)...") },
+                            onClick = {
+                                showColorPicker = true
+                                isPickingDarkTheme = true
+                                expanded = false
+                            }
+                        )
+                    }
+                }
+                
+                if (showColorPicker) {
+                    ColorPickerDialog(
+                        isDark = isPickingDarkTheme,
+                        onDismiss = { showColorPicker = false },
+                        onColorSelected = { color: androidx.compose.ui.graphics.Color, dark: Boolean ->
+                            onGenerateTheme(color, dark)
+                            showColorPicker = false
+                        }
+                    )
+                }
             }
         }
     }
@@ -448,7 +469,9 @@ fun ProfileDetailsSection(
 }
 
 @Composable
-fun ProfileHeader(user: User) {
+fun ProfileHeader(
+    user: User
+) {
     val adminLevel = (user as? Student)?.admin_level
     val ringModifier = when (adminLevel) {
         AdminLevel.DEV_ADMIN -> Modifier.border(
@@ -478,12 +501,14 @@ fun ProfileHeader(user: User) {
     }
 
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(modifier = ringModifier.padding(if (adminLevel != null && adminLevel != AdminLevel.NORMAL) 3.dp else 0.dp)) {
-            InitialsAvatar(
-                name = user.name,
-                size = 120.dp,
-                style = MaterialTheme.typography.displayMedium,
-            )
+        Box(contentAlignment = Alignment.BottomEnd) {
+            Box(modifier = ringModifier.padding(if (adminLevel != null && adminLevel != AdminLevel.NORMAL) 3.dp else 0.dp)) {
+                InitialsAvatar(
+                    name = user.name,
+                    size = 120.dp,
+                    style = MaterialTheme.typography.displayMedium,
+                )
+            }
         }
 
         Text(
