@@ -18,12 +18,16 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalAutofillManager
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -52,6 +56,7 @@ fun LoginRoute(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val formState by viewModel.formState.collectAsStateWithLifecycle()
+    val autofillManager = LocalAutofillManager.current
 
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
@@ -67,6 +72,7 @@ fun LoginRoute(
     LaunchedEffect(uiState) {
         when (val currentUiState = uiState) {
             is UiState.Success -> {
+                autofillManager?.commit()
                 when (val result = currentUiState.data) {
                     is com.barath.gceshostel.ui.viewmodel.LoginResult.Success -> {
                         onNavHome()
@@ -146,7 +152,12 @@ fun LoginScreen(
                 Image(
                     painter = painterResource(id = R.drawable.gces),
                     contentDescription = "GCES Logo",
-                    modifier = Modifier.size((LocalConfiguration.current.screenWidthDp * 0.42f).coerceIn(120f, 180f).dp),
+                    modifier = Modifier.size(
+                        (LocalConfiguration.current.screenWidthDp * 0.42f).coerceIn(
+                            120f,
+                            180f
+                        ).dp
+                    ),
                     contentScale = ContentScale.Fit
                 )
             }
@@ -165,7 +176,10 @@ fun LoginScreen(
                 text = "Sign in to continue",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
-                modifier = Modifier.padding(top = 8.dp, bottom = (LocalConfiguration.current.screenHeightDp * 0.06f).coerceIn(24f, 48f).dp)
+                modifier = Modifier.padding(
+                    top = 8.dp,
+                    bottom = (LocalConfiguration.current.screenHeightDp * 0.06f).coerceIn(24f, 48f).dp
+                )
             )
 
             OutlinedTextField(
@@ -178,7 +192,11 @@ fun LoginScreen(
                     Icon(imageVector = Icons.Default.Person, contentDescription = null)
                 },
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics {
+                        contentType = ContentType.Username
+                    },
                 shape = RoundedCornerShape(12.dp),
                 isError = formState.rollNoError != null,
                 supportingText = {
@@ -222,7 +240,11 @@ fun LoginScreen(
                     }
                 },
                 visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics {
+                        contentType = ContentType.Password
+                    },
                 shape = RoundedCornerShape(12.dp),
                 keyboardOptions = KeyboardOptions(
                     imeAction = ImeAction.Done,
@@ -236,7 +258,14 @@ fun LoginScreen(
                 )
             )
 
-            Spacer(modifier = Modifier.height((LocalConfiguration.current.screenHeightDp * 0.06f).coerceIn(24f, 48f).dp))
+            Spacer(
+                modifier = Modifier.height(
+                    (LocalConfiguration.current.screenHeightDp * 0.06f).coerceIn(
+                        24f,
+                        48f
+                    ).dp
+                )
+            )
 
             if (isLoading) {
                 PolygonLoader(
@@ -282,8 +311,10 @@ fun LoginScreen(
 @Preview(name = "Small Phone", device = "spec:width=360dp,height=640dp,dpi=320", showBackground = true)
 @Preview(name = "Normal Phone", device = "spec:width=390dp,height=844dp,dpi=320", showBackground = true)
 @Preview(name = "Large Phone", device = "spec:width=430dp,height=932dp,dpi=320", showBackground = true)
-@Preview(name = "Dark Theme", device = "spec:width=390dp,height=844dp,dpi=320", showBackground = true,
-    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
+@Preview(
+    name = "Dark Theme", device = "spec:width=390dp,height=844dp,dpi=320", showBackground = true,
+    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES
+)
 @Composable
 fun LoginPreview() {
     com.barath.gceshostel.ui.theme.GCESHostelTheme {

@@ -11,9 +11,12 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.platform.LocalAutofillManager
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -35,6 +38,13 @@ fun OnboardingScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val formState by viewModel.formState.collectAsStateWithLifecycle()
+    val autofillManager = LocalAutofillManager.current
+
+    LaunchedEffect(uiState) {
+        if (uiState is UiState.Success) {
+            autofillManager?.commit()
+        }
+    }
 
     OnboardingContent(
         formState = formState,
@@ -93,7 +103,11 @@ fun OnboardingContent(
                             onFormEvent { state -> state.copy(name = it.uppercase(), errorMessage = null) }
                         },
                         label = { Text("Full Name") },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .semantics {
+                                contentType = ContentType.PersonFullName
+                            },
                         singleLine = true,
                         leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
@@ -106,7 +120,11 @@ fun OnboardingContent(
                             onFormEvent { state -> state.copy(email = it, errorMessage = null) }
                         },
                         label = { Text("Email Address") },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .semantics {
+                                contentType = ContentType.EmailAddress
+                            },
                         singleLine = true,
                         leadingIcon = { Icon(Icons.Default.Email, contentDescription = null) },
                         keyboardOptions = KeyboardOptions(
@@ -186,7 +204,11 @@ fun OnboardingContent(
                                 )
                             }
                         },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .semantics {
+                                contentType = ContentType.NewPassword
+                            },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Password,
@@ -273,8 +295,10 @@ fun OnboardingContent(
 // ─── Previews ─────────────────────────────────────────────────────────────────
 
 @Preview(name = "Onboarding Light", device = "spec:width=390dp,height=844dp,dpi=320", showBackground = true)
-@Preview(name = "Onboarding Dark", device = "spec:width=390dp,height=844dp,dpi=320", showBackground = true,
-    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
+@Preview(
+    name = "Onboarding Dark", device = "spec:width=390dp,height=844dp,dpi=320", showBackground = true,
+    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES
+)
 @Composable
 private fun OnboardingPreview() {
     GCESHostelTheme {

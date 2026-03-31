@@ -15,8 +15,12 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.platform.LocalAutofillManager
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -43,6 +47,7 @@ fun ResetPasswordRoute(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val formState by viewModel.formState.collectAsStateWithLifecycle()
+    val autofillManager = LocalAutofillManager.current
 
     LaunchedEffect(token) {
         token?.let { viewModel.setToken(it) }
@@ -59,6 +64,7 @@ fun ResetPasswordRoute(
 
     LaunchedEffect(uiState) {
         if (uiState is UiState.Success) {
+            autofillManager?.commit()
             onNavigateToLogin()
             viewModel.resetState()
         }
@@ -176,7 +182,11 @@ fun ResetPasswordScreen(
                     }
                 },
                 visualTransformation = if (newPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics {
+                        contentType = ContentType.NewPassword
+                    },
                 shape = RoundedCornerShape(12.dp),
                 keyboardOptions = KeyboardOptions(
                     imeAction = ImeAction.Next,
