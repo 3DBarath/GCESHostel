@@ -12,7 +12,6 @@ import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -54,7 +53,7 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
 
 
     data object Onboarding : Screen("onboarding", "Onboarding")
-    
+
 
     data object AddStudent : Screen("add_student", "Add Student", icon = Icons.Rounded.GroupAdd)
     data object EditStudent : Screen("edit_student/{studentId}", "Edit Student") {
@@ -119,6 +118,7 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
                 ViewToken,
                 Announcement,
                 Complaint,
+                TimeTable
 */
                 PromotionScreen,
                 PassAdminAccess,

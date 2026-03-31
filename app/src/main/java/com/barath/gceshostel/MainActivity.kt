@@ -20,7 +20,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
@@ -65,7 +68,8 @@ class MainActivity : ComponentActivity() {
         // Create AdView before setContent — Compose never owns this object
         adView = AdView(this).apply {
             setAdSize(AdSize.BANNER)
-            adUnitId = "ca-app-pub-2740473542426336/8263741279"
+            adUnitId = "ca-app-pub-3940256099942544/6300978111"
+//            adUnitId = "ca-app-pub-2740473542426336/8263741279"
         }
 
         // Initialize SDK first, then load ad — correct order
@@ -100,8 +104,10 @@ class MainActivity : ComponentActivity() {
                         val finalIsFemale = when (val t = themeOverride) {
                             com.barath.gceshostel.ui.theme.ThemeOverride.ForceFemaleLight,
                             com.barath.gceshostel.ui.theme.ThemeOverride.ForceFemaleDark -> true
+
                             com.barath.gceshostel.ui.theme.ThemeOverride.ForceMaleLight,
                             com.barath.gceshostel.ui.theme.ThemeOverride.ForceMaleDark -> false
+
                             is com.barath.gceshostel.ui.theme.ThemeOverride.CustomTheme -> false
                             com.barath.gceshostel.ui.theme.ThemeOverride.SystemDefault -> isFemale
                         }
@@ -109,8 +115,10 @@ class MainActivity : ComponentActivity() {
                         val finalIsDarkTheme = when (val t = themeOverride) {
                             com.barath.gceshostel.ui.theme.ThemeOverride.ForceFemaleDark,
                             com.barath.gceshostel.ui.theme.ThemeOverride.ForceMaleDark -> true
+
                             com.barath.gceshostel.ui.theme.ThemeOverride.ForceFemaleLight,
                             com.barath.gceshostel.ui.theme.ThemeOverride.ForceMaleLight -> false
+
                             is com.barath.gceshostel.ui.theme.ThemeOverride.CustomTheme -> t.isDark
                             com.barath.gceshostel.ui.theme.ThemeOverride.SystemDefault -> isSystemInDarkTheme()
                         }

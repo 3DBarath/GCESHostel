@@ -1,6 +1,8 @@
 package com.barath.gceshostel.ui.components
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -11,11 +13,11 @@ import com.google.android.gms.ads.AdView
 fun BannerAdView(adView: AdView, modifier: Modifier = Modifier) {
     // Wrap in a Surface/Box with a fixed height to reserved space and prevent layout shifts.
     // The fixed height of 50.dp ensures the ad is "static" and doesn't jump during load.
-    androidx.compose.material3.Surface(
+    Surface(
         modifier = modifier
             .fillMaxWidth()
             .height(50.dp),
-        color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer,
+        color = MaterialTheme.colorScheme.surfaceContainer,
         shadowElevation = 0.dp
     ) {
         AndroidView(
