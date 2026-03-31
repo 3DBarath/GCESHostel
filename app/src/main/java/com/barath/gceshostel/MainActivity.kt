@@ -20,11 +20,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
@@ -39,11 +35,12 @@ import com.barath.gceshostel.ui.theme.ThemeTransitionController
 import com.barath.gceshostel.ui.util.DisabledUserOverlay
 import com.barath.gceshostel.ui.viewmodel.MainViewModel
 import com.barath.gceshostel.utils.NotificationHelper
+import com.google.android.gms.ads.AdRequest
+import com.google.android.gms.ads.AdSize
+import com.google.android.gms.ads.AdView
 import com.google.android.gms.ads.MobileAds
 import com.google.firebase.messaging.FirebaseMessaging
-import com.barath.gceshostel.ui.components.BannerAdView
 import dagger.hilt.android.AndroidEntryPoint
-
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -58,11 +55,24 @@ class MainActivity : ComponentActivity() {
 
     private val viewModel: MainViewModel by viewModels()
 
+    // AdView lives at Activity level — completely outside Compose's lifecycle
+    private lateinit var adView: AdView
+
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        MobileAds.initialize(this) {}
+        // Create AdView before setContent — Compose never owns this object
+        adView = AdView(this).apply {
+            setAdSize(AdSize.BANNER)
+            adUnitId = "ca-app-pub-2740473542426336/8263741279"
+        }
+
+        // Initialize SDK first, then load ad — correct order
+        MobileAds.initialize(this) {
+            adView.loadAd(AdRequest.Builder().build())
+        }
+
         NotificationHelper.createNotificationChannel(this)
         notifiationSubscribe()
         checkPermissionStatus()
@@ -73,34 +83,38 @@ class MainActivity : ComponentActivity() {
             val themeOverride by viewModel.themeOverride.collectAsStateWithLifecycle()
             val user by viewModel.user.collectAsStateWithLifecycle()
             val isFemale = (user as? com.barath.common.data.Student)?.gender == com.barath.common.data.Gender.FEMALE
-            val isDevAdmin = (user as? com.barath.common.data.Student)?.admin_level == com.barath.common.data.AdminLevel.DEV_ADMIN
+            val isDevAdmin =
+                (user as? com.barath.common.data.Student)?.admin_level == com.barath.common.data.AdminLevel.DEV_ADMIN
 
             val isUserEnabled by viewModel.isUserEnabled.collectAsStateWithLifecycle()
             val disabledUntil by viewModel.disabledUntil.collectAsStateWithLifecycle()
             val disableReason by viewModel.disableReason.collectAsStateWithLifecycle()
             val isMaintenanceTime by viewModel.isMaintenanceTime.collectAsStateWithLifecycle()
             val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
-            
+
             val windowSizeClass = calculateWindowSizeClass(this)
 
             Column(modifier = Modifier.fillMaxSize()) {
                 Box(modifier = Modifier.weight(1f)) {
                     com.barath.gceshostel.ui.update.UpdateWrapper {
                         val finalIsFemale = when (val t = themeOverride) {
-                            com.barath.gceshostel.ui.theme.ThemeOverride.ForceFemaleLight, com.barath.gceshostel.ui.theme.ThemeOverride.ForceFemaleDark -> true
-                            com.barath.gceshostel.ui.theme.ThemeOverride.ForceMaleLight, com.barath.gceshostel.ui.theme.ThemeOverride.ForceMaleDark -> false
+                            com.barath.gceshostel.ui.theme.ThemeOverride.ForceFemaleLight,
+                            com.barath.gceshostel.ui.theme.ThemeOverride.ForceFemaleDark -> true
+                            com.barath.gceshostel.ui.theme.ThemeOverride.ForceMaleLight,
+                            com.barath.gceshostel.ui.theme.ThemeOverride.ForceMaleDark -> false
                             is com.barath.gceshostel.ui.theme.ThemeOverride.CustomTheme -> false
                             com.barath.gceshostel.ui.theme.ThemeOverride.SystemDefault -> isFemale
                         }
 
                         val finalIsDarkTheme = when (val t = themeOverride) {
-                            com.barath.gceshostel.ui.theme.ThemeOverride.ForceFemaleDark, com.barath.gceshostel.ui.theme.ThemeOverride.ForceMaleDark -> true
-                            com.barath.gceshostel.ui.theme.ThemeOverride.ForceFemaleLight, com.barath.gceshostel.ui.theme.ThemeOverride.ForceMaleLight -> false
+                            com.barath.gceshostel.ui.theme.ThemeOverride.ForceFemaleDark,
+                            com.barath.gceshostel.ui.theme.ThemeOverride.ForceMaleDark -> true
+                            com.barath.gceshostel.ui.theme.ThemeOverride.ForceFemaleLight,
+                            com.barath.gceshostel.ui.theme.ThemeOverride.ForceMaleLight -> false
                             is com.barath.gceshostel.ui.theme.ThemeOverride.CustomTheme -> t.isDark
                             com.barath.gceshostel.ui.theme.ThemeOverride.SystemDefault -> isSystemInDarkTheme()
                         }
 
-                        // Root Box: themed content sits below; CircularRevealOverlay floats on top
                         Box(modifier = Modifier.fillMaxSize()) {
                             if (themeOverride is com.barath.gceshostel.ui.theme.ThemeOverride.CustomTheme) {
                                 MaterialTheme(
@@ -166,14 +180,19 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
-                BannerAdView(modifier = Modifier.navigationBarsPadding())
+
+                // Pass the Activity-owned AdView directly — Compose just mounts it
+                BannerAdView(
+                    adView = adView,
+                    modifier = Modifier.navigationBarsPadding()
+                )
             }
         }
     }
 
-
     override fun onResume() {
         super.onResume()
+        adView.resume()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             hasNotificationPermission = ContextCompat.checkSelfPermission(
                 this,
@@ -181,6 +200,16 @@ class MainActivity : ComponentActivity() {
             ) == PackageManager.PERMISSION_GRANTED
         }
         viewModel.refreshUserStatus()
+    }
+
+    override fun onPause() {
+        adView.pause()
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        adView.destroy()
+        super.onDestroy()
     }
 
     private fun checkPermissionStatus() {
@@ -206,16 +235,11 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-
 fun notifiationSubscribe() {
     FirebaseMessaging.getInstance().subscribeToTopic("menu_updates")
     FirebaseMessaging.getInstance().subscribeToTopic("announcements_all")
 }
 
-/**
- * Renders the appropriate screen depending on app lock, user enabled, and notification
- * permission state. Called inside both MaterialTheme and GCESHostelTheme branches.
- */
 @Composable
 private fun AppContent(
     systemStatus: com.barath.common.dto.SystemStatusResponse?,
