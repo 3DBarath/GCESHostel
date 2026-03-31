@@ -196,7 +196,7 @@ fun HomeScreen(
             item(span = { GridItemSpan(maxLineSpan) }) {
 
                 StaggeredItem(index = 0) {
-                    AddReviewCard(stats, isLoadingStats, onNav)
+                    AddReviewCard(user, stats, isLoadingStats, onNav)
                 }
             }
 
@@ -264,7 +264,7 @@ fun StaggeredItem(
 }
 
 @Composable
-fun AddReviewCard(stats: DailyReviewStats?, isLoading: Boolean, onNav: (List<String>) -> Unit) {
+fun AddReviewCard(user: User, stats: DailyReviewStats?, isLoading: Boolean, onNav: (List<String>) -> Unit) {
     val breakfastRating = stats?.breakfastStats?.averageRating?.toFloat() ?: 0f
     val lunchRating = stats?.lunchStats?.averageRating?.toFloat() ?: 0f
     val dinnerRating = stats?.dinnerStats?.averageRating?.toFloat() ?: 0f
@@ -367,7 +367,8 @@ fun AddReviewCard(stats: DailyReviewStats?, isLoading: Boolean, onNav: (List<Str
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 listOf("Breakfast", "Lunch", "Dinner").forEach { meal ->
-                    val isOpen = isMealOpen(meal)
+                    val isUserAtHome = user is Student && !user.attendance
+                    val isOpen = isMealOpen(meal) && user.permission.reviewCap.canPost && !isUserAtHome
                     ExpressiveButton(
                         onClick = {
                             if (isOpen) {
