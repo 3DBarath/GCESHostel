@@ -12,6 +12,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -20,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -29,6 +31,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.barath.gceshostel.ui.components.BannerAdView
 import com.barath.gceshostel.ui.screen.MainApp
 import com.barath.gceshostel.ui.theme.CircularRevealOverlay
 import com.barath.gceshostel.ui.theme.GCESHostelTheme
@@ -38,6 +41,7 @@ import com.barath.gceshostel.ui.viewmodel.MainViewModel
 import com.barath.gceshostel.utils.NotificationHelper
 import com.google.android.gms.ads.MobileAds
 import com.google.firebase.messaging.FirebaseMessaging
+import com.barath.gceshostel.ui.components.BannerAdView
 import dagger.hilt.android.AndroidEntryPoint
 
 
@@ -65,100 +69,104 @@ class MainActivity : ComponentActivity() {
 
         enableEdgeToEdge()
         setContent {
-            com.barath.gceshostel.ui.update.UpdateWrapper {
-                val windowSizeClass = calculateWindowSizeClass(this)
-                val user by viewModel.user.collectAsStateWithLifecycle()
-                val isFemale = (user as? com.barath.common.data.Student)?.gender == com.barath.common.data.Gender.FEMALE
-                val isDevAdmin =
-                    (user as? com.barath.common.data.Student)?.admin_level == com.barath.common.data.AdminLevel.DEV_ADMIN
+            val systemStatus by viewModel.systemStatus.collectAsStateWithLifecycle()
+            val themeOverride by viewModel.themeOverride.collectAsStateWithLifecycle()
+            val user by viewModel.user.collectAsStateWithLifecycle()
+            val isFemale = (user as? com.barath.common.data.Student)?.gender == com.barath.common.data.Gender.FEMALE
+            val isDevAdmin = (user as? com.barath.common.data.Student)?.admin_level == com.barath.common.data.AdminLevel.DEV_ADMIN
 
-                val isUserEnabled by viewModel.isUserEnabled.collectAsStateWithLifecycle()
-                val disabledUntil by viewModel.disabledUntil.collectAsStateWithLifecycle()
-                val disableReason by viewModel.disableReason.collectAsStateWithLifecycle()
-                val isMaintenanceTime by viewModel.isMaintenanceTime.collectAsStateWithLifecycle()
-                val systemStatus by viewModel.systemStatus.collectAsStateWithLifecycle()
-                val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
+            val isUserEnabled by viewModel.isUserEnabled.collectAsStateWithLifecycle()
+            val disabledUntil by viewModel.disabledUntil.collectAsStateWithLifecycle()
+            val disableReason by viewModel.disableReason.collectAsStateWithLifecycle()
+            val isMaintenanceTime by viewModel.isMaintenanceTime.collectAsStateWithLifecycle()
+            val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
+            
+            val windowSizeClass = calculateWindowSizeClass(this)
 
-                val themeOverride by viewModel.themeOverride.collectAsStateWithLifecycle()
-                val finalIsFemale = when (val t = themeOverride) {
-                    com.barath.gceshostel.ui.theme.ThemeOverride.ForceFemaleLight, com.barath.gceshostel.ui.theme.ThemeOverride.ForceFemaleDark -> true
-                    com.barath.gceshostel.ui.theme.ThemeOverride.ForceMaleLight, com.barath.gceshostel.ui.theme.ThemeOverride.ForceMaleDark -> false
-                    is com.barath.gceshostel.ui.theme.ThemeOverride.CustomTheme -> false
-                    com.barath.gceshostel.ui.theme.ThemeOverride.SystemDefault -> isFemale
-                }
-
-                val finalIsDarkTheme = when (val t = themeOverride) {
-                    com.barath.gceshostel.ui.theme.ThemeOverride.ForceFemaleDark, com.barath.gceshostel.ui.theme.ThemeOverride.ForceMaleDark -> true
-                    com.barath.gceshostel.ui.theme.ThemeOverride.ForceFemaleLight, com.barath.gceshostel.ui.theme.ThemeOverride.ForceMaleLight -> false
-                    is com.barath.gceshostel.ui.theme.ThemeOverride.CustomTheme -> t.isDark
-                    com.barath.gceshostel.ui.theme.ThemeOverride.SystemDefault -> androidx.compose.foundation.isSystemInDarkTheme()
-                }
-
-                // Root Box: themed content sits below; CircularRevealOverlay floats on top
-                Box(modifier = Modifier.fillMaxSize()) {
-
-                    if (themeOverride is com.barath.gceshostel.ui.theme.ThemeOverride.CustomTheme) {
-                        MaterialTheme(
-                            colorScheme = (themeOverride as com.barath.gceshostel.ui.theme.ThemeOverride.CustomTheme).colorScheme,
-                            typography = com.barath.gceshostel.ui.theme.Typography,
-                            shapes = com.barath.gceshostel.ui.theme.AppShapes
-                        ) {
-                            AppContent(
-                                systemStatus = systemStatus,
-                                isDevAdmin = isDevAdmin,
-                                isMaintenanceTime = isMaintenanceTime,
-                                isUserEnabled = isUserEnabled,
-                                disableReason = disableReason,
-                                disabledUntil = disabledUntil,
-                                hasNotificationPermission = hasNotificationPermission,
-                                isRefreshing = isRefreshing,
-                                windowSizeClass = windowSizeClass,
-                                onLogout = { viewModel.logout() },
-                                onRefresh = { viewModel.refreshUserStatus() },
-                                onGrantNotification = {
-                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                        requestPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                    }
-                                },
-                                onOpenSettings = { openAppSettings() }
-                            )
+            Column(modifier = Modifier.fillMaxSize()) {
+                Box(modifier = Modifier.weight(1f)) {
+                    com.barath.gceshostel.ui.update.UpdateWrapper {
+                        val finalIsFemale = when (val t = themeOverride) {
+                            com.barath.gceshostel.ui.theme.ThemeOverride.ForceFemaleLight, com.barath.gceshostel.ui.theme.ThemeOverride.ForceFemaleDark -> true
+                            com.barath.gceshostel.ui.theme.ThemeOverride.ForceMaleLight, com.barath.gceshostel.ui.theme.ThemeOverride.ForceMaleDark -> false
+                            is com.barath.gceshostel.ui.theme.ThemeOverride.CustomTheme -> false
+                            com.barath.gceshostel.ui.theme.ThemeOverride.SystemDefault -> isFemale
                         }
-                    } else {
-                        GCESHostelTheme(isFemale = finalIsFemale, darkTheme = finalIsDarkTheme) {
-                            AppContent(
-                                systemStatus = systemStatus,
-                                isDevAdmin = isDevAdmin,
-                                isMaintenanceTime = isMaintenanceTime,
-                                isUserEnabled = isUserEnabled,
-                                disableReason = disableReason,
-                                disabledUntil = disabledUntil,
-                                hasNotificationPermission = hasNotificationPermission,
-                                isRefreshing = isRefreshing,
-                                windowSizeClass = windowSizeClass,
-                                onLogout = { viewModel.logout() },
-                                onRefresh = { viewModel.refreshUserStatus() },
-                                onGrantNotification = {
-                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                        requestPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                    }
-                                },
-                                onOpenSettings = { openAppSettings() }
-                            )
+
+                        val finalIsDarkTheme = when (val t = themeOverride) {
+                            com.barath.gceshostel.ui.theme.ThemeOverride.ForceFemaleDark, com.barath.gceshostel.ui.theme.ThemeOverride.ForceMaleDark -> true
+                            com.barath.gceshostel.ui.theme.ThemeOverride.ForceFemaleLight, com.barath.gceshostel.ui.theme.ThemeOverride.ForceMaleLight -> false
+                            is com.barath.gceshostel.ui.theme.ThemeOverride.CustomTheme -> t.isDark
+                            com.barath.gceshostel.ui.theme.ThemeOverride.SystemDefault -> isSystemInDarkTheme()
+                        }
+
+                        // Root Box: themed content sits below; CircularRevealOverlay floats on top
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            if (themeOverride is com.barath.gceshostel.ui.theme.ThemeOverride.CustomTheme) {
+                                MaterialTheme(
+                                    colorScheme = (themeOverride as com.barath.gceshostel.ui.theme.ThemeOverride.CustomTheme).colorScheme,
+                                    typography = com.barath.gceshostel.ui.theme.Typography,
+                                    shapes = com.barath.gceshostel.ui.theme.AppShapes
+                                ) {
+                                    AppContent(
+                                        systemStatus = systemStatus,
+                                        isDevAdmin = isDevAdmin,
+                                        isMaintenanceTime = isMaintenanceTime,
+                                        isUserEnabled = isUserEnabled,
+                                        disableReason = disableReason,
+                                        disabledUntil = disabledUntil,
+                                        hasNotificationPermission = hasNotificationPermission,
+                                        isRefreshing = isRefreshing,
+                                        windowSizeClass = windowSizeClass,
+                                        onLogout = { viewModel.logout() },
+                                        onRefresh = { viewModel.refreshUserStatus() },
+                                        onGrantNotification = {
+                                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                                requestPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                            }
+                                        },
+                                        onOpenSettings = { openAppSettings() }
+                                    )
+                                }
+                            } else {
+                                GCESHostelTheme(isFemale = finalIsFemale, darkTheme = finalIsDarkTheme) {
+                                    AppContent(
+                                        systemStatus = systemStatus,
+                                        isDevAdmin = isDevAdmin,
+                                        isMaintenanceTime = isMaintenanceTime,
+                                        isUserEnabled = isUserEnabled,
+                                        disableReason = disableReason,
+                                        disabledUntil = disabledUntil,
+                                        hasNotificationPermission = hasNotificationPermission,
+                                        isRefreshing = isRefreshing,
+                                        windowSizeClass = windowSizeClass,
+                                        onLogout = { viewModel.logout() },
+                                        onRefresh = { viewModel.refreshUserStatus() },
+                                        onGrantNotification = {
+                                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                                requestPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                            }
+                                        },
+                                        onOpenSettings = { openAppSettings() }
+                                    )
+                                }
+                            }
+
+                            // Circular reveal overlay — sits above everything, theme-agnostic
+                            if (ThemeTransitionController.isRevealing) {
+                                ThemeTransitionController.snapshot?.let { snapshot ->
+                                    CircularRevealOverlay(
+                                        snapshot = snapshot,
+                                        origin = ThemeTransitionController.revealOrigin,
+                                        revealMode = ThemeTransitionController.revealMode,
+                                        onRevealFinished = { ThemeTransitionController.endReveal() }
+                                    )
+                                }
+                            }
                         }
                     }
-
-                    // Circular reveal overlay — sits above everything, theme-agnostic
-                    if (ThemeTransitionController.isRevealing) {
-                        ThemeTransitionController.snapshot?.let { snapshot ->
-                            CircularRevealOverlay(
-                                snapshot = snapshot,
-                                origin = ThemeTransitionController.revealOrigin,
-                                revealMode = ThemeTransitionController.revealMode,
-                                onRevealFinished = { ThemeTransitionController.endReveal() }
-                            )
-                        }
-                    }
                 }
+                BannerAdView(modifier = Modifier.navigationBarsPadding())
             }
         }
     }
