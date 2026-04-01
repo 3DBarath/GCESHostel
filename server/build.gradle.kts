@@ -94,12 +94,10 @@ tasks.withType<org.springframework.boot.gradle.tasks.run.BootRun> {
     args("--spring.profiles.active=dev")
 }
 
-val projectVersion = project.version.toString()
 tasks.processResources {
-    inputs.property("version", projectVersion)
+    val tokens = mapOf("projectVersion" to project.version.toString())
+    inputs.properties(tokens)
     filesMatching("application.properties") {
-        filter { line: String ->
-            line.replace("@projectVersion@", projectVersion)
-        }
+        filter(org.apache.tools.ant.filters.ReplaceTokens::class, "tokens" to tokens)
     }
 }

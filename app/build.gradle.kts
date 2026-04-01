@@ -17,7 +17,7 @@ android {
         applicationId = "com.barath.gceshostel"
         minSdk = 24
         targetSdk = 36
-        versionCode = 8
+        versionCode = (project.property("appVersionCode") as String).toInt()
         versionName = project.property("appVersion") as String
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
