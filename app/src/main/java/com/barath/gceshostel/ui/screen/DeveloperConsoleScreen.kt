@@ -15,6 +15,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -47,10 +48,7 @@ fun VersionControlScreen(
                     IconButton(onClick = onNavigateBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
-                )
+                }
             )
         }
     ) { padding ->
@@ -59,24 +57,24 @@ fun VersionControlScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(scrollState)
-                .padding(16.dp),
+                .padding(horizontal = 16.dp, vertical = 24.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
             // Version Comparison Card
             ElevatedCard(
                 shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.elevatedCardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(2.dp)
+                    containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp)
                 )
             ) {
-                Column(Modifier.padding(24.dp)) {
+                Column(Modifier.padding(20.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         VersionBadge(label = "INSTALLED", version = BuildConfig.VERSION_NAME, color = MaterialTheme.colorScheme.primary)
-                        Icon(Icons.Default.ArrowForward, contentDescription = null, tint = MaterialTheme.colorScheme.outline)
+                        Icon(Icons.Default.ArrowForward, contentDescription = null, tint = MaterialTheme.colorScheme.outlineVariant)
                         VersionBadge(
                             label = "TARGET",
                             version = if (minVersionInput.isBlank()) "—" else minVersionInput,
@@ -84,18 +82,16 @@ fun VersionControlScreen(
                         )
                     }
 
-                    Spacer(Modifier.height(24.dp))
-                    
+                    Spacer(Modifier.height(20.dp))
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
-                    
                     Spacer(Modifier.height(16.dp))
                     
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(12.dp))
+                        Icon(Icons.Default.Shield, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(8.dp))
                         Text(
-                            "Safe Range Check: Only versions ≤ ${BuildConfig.VERSION_NAME} are allowed to prevent owner lockout.",
-                            style = MaterialTheme.typography.bodySmall,
+                            "Safety Check: Changes affect all users immediately.",
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -104,18 +100,23 @@ fun VersionControlScreen(
 
             // Input Section
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Update Target Version", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp))
+                Text("Update Target Version", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp))
                 OutlinedTextField(
                     value = minVersionInput,
-                    onValueChange = {
-                        minVersionInput = it
-                        inputError = null
+                    onValueChange = { input ->
+                        if (input.all { it.isDigit() || it == '.' }) {
+                            minVersionInput = input
+                            inputError = null
+                        }
                     },
                     placeholder = { Text("e.g. 1.1.0") },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
                     isError = inputError != null,
                     supportingText = { if (inputError != null) Text(inputError!!) },
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal
+                    ),
                     trailingIcon = {
                         if (minVersionInput.isNotEmpty()) {
                             IconButton(onClick = { minVersionInput = "" }) {
@@ -135,13 +136,9 @@ fun VersionControlScreen(
                         viewModel.updateAppMinVersion(minVersionInput)
                     }
                 },
-                modifier = Modifier.fillMaxWidth().height(64.dp),
+                modifier = Modifier.fillMaxWidth().height(60.dp),
                 enabled = uiState !is DeveloperConsoleUiState.Loading && minVersionInput.isNotBlank(),
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                shape = RoundedCornerShape(16.dp)
             ) {
                 if (uiState is DeveloperConsoleUiState.Loading) {
                     CircularProgressIndicator(modifier = Modifier.size(24.dp), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 3.dp)
@@ -169,7 +166,7 @@ fun VersionControlScreen(
 @Composable
 private fun VersionBadge(label: String, version: String, color: Color) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black, color = color.copy(alpha = 0.7f))
+        Text(label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black, color = color.copy(alpha = 0.6f))
         Text(version, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold, color = color)
     }
 }
@@ -183,7 +180,7 @@ private fun StatusAlert(state: DeveloperConsoleUiState) {
     }
 
     Surface(
-        color = color.copy(alpha = 0.1f),
+        color = color.copy(alpha = 0.08f),
         shape = RoundedCornerShape(16.dp),
         border = androidx.compose.foundation.BorderStroke(1.dp, color.copy(alpha = 0.2f)),
         modifier = Modifier.fillMaxWidth()
@@ -205,6 +202,7 @@ fun ServerEnvironmentScreen(
     val manualServerUrl by viewModel.manualServerUrl.collectAsState()
     val disabledServers by viewModel.disabledServers.collectAsState()
     val serverHealthMap by viewModel.serverHealthMap.collectAsState()
+    val isCheckingHealth by viewModel.isCheckingHealth.collectAsState()
     val allServers = viewModel.allServers
     val scrollState = rememberScrollState()
 
@@ -215,15 +213,30 @@ fun ServerEnvironmentScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Network Dashboard", fontWeight = FontWeight.Black) },
+                title = { Text("Environment Manager", fontWeight = FontWeight.Black) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
                 actions = {
+                    val infiniteTransition = rememberInfiniteTransition(label = "sync")
+                    val rotation by infiniteTransition.animateFloat(
+                        initialValue = 0f,
+                        targetValue = 360f,
+                        animationSpec = infiniteRepeatable(
+                            animation = tween(1000, easing = LinearEasing),
+                            repeatMode = RepeatMode.Restart
+                        ),
+                        label = "rotation"
+                    )
+                    
                     IconButton(onClick = { viewModel.checkAllServers() }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Sync Health")
+                        Icon(
+                            Icons.Default.Sync, 
+                            contentDescription = "Sync Health",
+                            modifier = if (isCheckingHealth) Modifier.rotate(rotation) else Modifier
+                        )
                     }
                 }
             )
@@ -240,42 +253,123 @@ fun ServerEnvironmentScreen(
             // High Level Summary
             HealthSummaryHeader(serverHealthMap, allServers)
 
-            // Current Active Environment
-            ActiveEnvironmentBanner(manualServerUrl)
+            // Unified Active Dropdown
+            ActiveEnvironmentDropdown(
+                manualUrl = manualServerUrl,
+                allServers = allServers,
+                onSelectNode = { viewModel.selectServer(it) }
+            )
 
             Spacer(Modifier.height(8.dp))
             
             Text(
-                "Environment Pool",
-                style = MaterialTheme.typography.titleMedium,
+                "Health & Deployment Pool",
+                style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.ExtraBold,
                 modifier = Modifier.padding(start = 4.dp)
             )
 
-            // Automatic Option Card
-            EnvironmentOptionCard(
-                title = "Cloud Failover (Auto)",
-                subtitle = "App determines the best healthy node dynamically",
-                isActive = manualServerUrl == null,
-                icon = Icons.Default.AutoMode,
-                onClick = { viewModel.selectServer(null) }
-            )
-
-            HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
-
-            // Manual Servers
+            // Manual Servers List (Streamlined)
             allServers.forEach { url ->
-                ServerListItem(
+                ServerInventoryItem(
                     url = url,
-                    isSelected = manualServerUrl == url,
+                    isActive = manualServerUrl == url,
                     isEnabled = !disabledServers.contains(url),
-                    health = serverHealthMap[url] ?: ServerHealthStatus.Up,
-                    onSelect = { viewModel.selectServer(url) },
-                    onToggleEnabled = { viewModel.toggleServerAllowed(url, it) }
+                    health = serverHealthMap[url] ?: ServerHealthStatus.Checking,
+                    onTogglePool = { viewModel.toggleServerAllowed(url, it) }
                 )
             }
             
             Spacer(Modifier.height(32.dp))
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ActiveEnvironmentDropdown(
+    manualUrl: String?,
+    allServers: List<String>,
+    onSelectNode: (String?) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    
+    val brush = Brush.linearGradient(
+        colors = if (manualUrl == null) 
+            listOf(Color(0xFF6200EE), Color(0xFF9162E4)) 
+        else 
+            listOf(MaterialTheme.colorScheme.secondary, Color(0xFF607D8B))
+    )
+
+    ExposedDropdownMenuBox(
+        expanded = expanded,
+        onExpandedChange = { expanded = it },
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Card(
+            modifier = Modifier.menuAnchor(),
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.Transparent)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(brush)
+                    .padding(horizontal = 20.dp, vertical = 18.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "CURRENTLY BROADCASTING TO",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Black,
+                        color = Color.White.copy(alpha = 0.7f)
+                    )
+                    Text(
+                        manualUrl ?: "Automatic Failover Pool",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        maxLines = 1
+                    )
+                }
+                Icon(
+                    if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = Color.White
+                )
+            }
+        }
+
+        ExposedDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.background(MaterialTheme.colorScheme.surface)
+        ) {
+            DropdownMenuItem(
+                text = { Text("Automatic Failover (Recommended)", fontWeight = FontWeight.Bold) },
+                onClick = {
+                    onSelectNode(null)
+                    expanded = false
+                },
+                leadingIcon = { Icon(Icons.Default.Bolt, contentDescription = null, tint = MaterialTheme.colorScheme.primary) }
+            )
+            
+            HorizontalDivider(Modifier.padding(vertical = 4.dp))
+            
+            allServers.forEach { url ->
+                DropdownMenuItem(
+                    text = { Text(url) },
+                    onClick = {
+                        onSelectNode(url)
+                        expanded = false
+                    },
+                    leadingIcon = { Icon(Icons.Default.Dns, contentDescription = null) },
+                    trailingIcon = if (manualUrl == url) {
+                        { Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary) }
+                    } else null
+                )
+            }
         }
     }
 }
@@ -289,32 +383,34 @@ private fun HealthSummaryHeader(
     val totalCount = allServers.size
     val isChecking = healthMap.values.any { it is ServerHealthStatus.Checking }
 
-    ElevatedCard(
+    Card(
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = if (onlineCount == totalCount) Color(0xFF1B5E20) else MaterialTheme.colorScheme.surfaceVariant
-        )
+        colors = CardDefaults.cardColors(
+            containerColor = if (onlineCount == totalCount && !isChecking) 
+                Color(0xFF1B5E20).copy(alpha = 0.05f) 
+            else 
+                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+        ),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
     ) {
         Row(
-            modifier = Modifier.padding(24.dp).fillMaxWidth(),
+            modifier = Modifier.padding(18.dp).fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column {
                 Text(
-                    if (isChecking) "SCANNING NODES..." else if (onlineCount == totalCount) "SYSTEM: OPTIMAL" else "SYSTEM: DEGRADED",
-                    style = MaterialTheme.typography.labelLarge,
+                    if (isChecking) "SYNCING NODES..." else if (onlineCount == totalCount) "SYSTEM OPTIMAL" else "ENVIRONMENT DEGRADED",
+                    style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Black,
-                    color = if (onlineCount == totalCount) Color.White.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant
+                    color = if (onlineCount == totalCount && !isChecking) Color(0xFF2E7D32) else MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
                     "$onlineCount of $totalCount Nodes Online",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = if (onlineCount == totalCount) Color.White else MaterialTheme.colorScheme.onSurface
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.ExtraBold
                 )
             }
-            
             StatusPulse(isChecking = isChecking, allOnline = onlineCount == totalCount)
         }
     }
@@ -327,7 +423,7 @@ private fun StatusPulse(isChecking: Boolean, allOnline: Boolean) {
         initialValue = 0.4f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(1000, easing = LinearEasing),
+            animation = tween(800, easing = LinearEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "alpha"
@@ -335,11 +431,11 @@ private fun StatusPulse(isChecking: Boolean, allOnline: Boolean) {
 
     Box(
         modifier = Modifier
-            .size(12.dp)
+            .size(10.dp)
             .background(
                 color = when {
                     isChecking -> MaterialTheme.colorScheme.primary
-                    allOnline -> Color(0xFF81C784)
+                    allOnline -> Color(0xFF4CAF50)
                     else -> MaterialTheme.colorScheme.error
                 }.copy(alpha = if (isChecking) alpha else 1f),
                 shape = CircleShape
@@ -348,156 +444,49 @@ private fun StatusPulse(isChecking: Boolean, allOnline: Boolean) {
 }
 
 @Composable
-private fun ActiveEnvironmentBanner(manualUrl: String?) {
-    val brush = Brush.linearGradient(
-        colors = if (manualUrl == null) 
-            listOf(Color(0xFF6200EE), Color(0xFFBB86FC)) 
-        else 
-            listOf(MaterialTheme.colorScheme.secondary, MaterialTheme.colorScheme.secondaryContainer)
-    )
-
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier
-                .background(brush)
-                .padding(16.dp)
-        ) {
-            Text(
-                "ACTIVE ENDPOINT",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Black,
-                color = Color.White.copy(alpha = 0.8f)
-            )
-            Text(
-                manualUrl ?: "Failover Strategy Active (Load Balanced)",
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Bold,
-                color = Color.White
-            )
-        }
-    }
-}
-
-@Composable
-private fun EnvironmentOptionCard(
-    title: String,
-    subtitle: String,
+fun ServerInventoryItem(
+    url: String,
     isActive: Boolean,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    onClick: () -> Unit
+    isEnabled: Boolean,
+    health: ServerHealthStatus,
+    onTogglePool: (Boolean) -> Unit
 ) {
-    OutlinedCard(
-        onClick = onClick,
+    ElevatedCard(
+        modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.outlinedCardColors(
-            containerColor = if (isActive) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f) else Color.Transparent
-        ),
-        border = androidx.compose.foundation.BorderStroke(
-            width = if (isActive) 2.dp else 1.dp,
-            color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+        colors = CardDefaults.elevatedCardColors(
+            containerColor = if (isActive) MaterialTheme.colorScheme.surfaceColorAtElevation(8.dp) else MaterialTheme.colorScheme.surface
         )
     ) {
         Row(
-            Modifier.padding(16.dp).fillMaxWidth(),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(icon, contentDescription = null, tint = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)
-            Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
-                Text(title, fontWeight = FontWeight.Bold)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if (isActive) {
-                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-            }
-        }
-    }
-}
-
-@Composable
-fun ServerListItem(
-    url: String,
-    isSelected: Boolean,
-    isEnabled: Boolean,
-    health: ServerHealthStatus,
-    onSelect: () -> Unit,
-    onToggleEnabled: (Boolean) -> Unit
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (isSelected) MaterialTheme.colorScheme.surfaceColorAtElevation(4.dp) else MaterialTheme.colorScheme.surface
-        )
-    ) {
-        Column(Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Default.Dns, contentDescription = null, modifier = Modifier.size(20.dp))
-                }
-                
-                Spacer(Modifier.width(12.dp))
-                
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        url.substringAfter("https://").substringBefore("/"),
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        StatusChip(health)
-                        if (!isEnabled) {
-                            Spacer(Modifier.width(8.dp))
-                            Text("DISABLED IN POOL", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
-                        }
+                Text(
+                    url.substringAfter("https://").substringBefore("/").uppercase(),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Black,
+                    color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    StatusChip(health)
+                    if (isActive) {
+                        Spacer(Modifier.width(8.dp))
+                        Text("ACTIVE", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
+                    }
+                    if (!isEnabled) {
+                        Spacer(Modifier.width(8.dp))
+                        Text("MUTED", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
                     }
                 }
-                
-                Switch(
-                    checked = isEnabled,
-                    onCheckedChange = onToggleEnabled,
-                    modifier = Modifier.scale(0.8f)
-                )
             }
             
-            Spacer(Modifier.height(12.dp))
-            
-            if (!isSelected) {
-                Button(
-                    onClick = onSelect,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                    )
-                ) {
-                    Text("Switch to this Node", fontWeight = FontWeight.Bold)
-                }
-            } else {
-                Surface(
-                    color = MaterialTheme.colorScheme.primary,
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        "PRIMARY NODE ACTIVE",
-                        modifier = Modifier.padding(8.dp),
-                        textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Black,
-                        color = MaterialTheme.colorScheme.onPrimary
-                    )
-                }
-            }
+            Switch(
+                checked = isEnabled,
+                onCheckedChange = onTogglePool,
+                modifier = Modifier.scale(0.75f)
+            )
         }
     }
 }
@@ -507,20 +496,31 @@ private fun StatusChip(health: ServerHealthStatus) {
     val (color, text) = when (health) {
         is ServerHealthStatus.Up -> Color(0xFF4CAF50) to "Online"
         is ServerHealthStatus.Down -> MaterialTheme.colorScheme.error to "Offline"
-        is ServerHealthStatus.Checking -> MaterialTheme.colorScheme.outline to "Syncing..."
+        is ServerHealthStatus.Checking -> MaterialTheme.colorScheme.outline to "Syncing"
     }
 
     Surface(
-        color = color.copy(alpha = 0.1f),
-        shape = RoundedCornerShape(8.dp)
+        color = color.copy(alpha = 0.08f),
+        shape = RoundedCornerShape(6.dp)
     ) {
-        Text(
-            text.uppercase(),
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Black,
-            color = color
-        )
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)) {
+            Text(
+                text.uppercase(),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Black,
+                color = color,
+                fontSize = 9.sp
+            )
+            if (health is ServerHealthStatus.Up) {
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    "${health.latencyMs}ms",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontSize = 8.sp,
+                    color = color.copy(alpha = 0.7f)
+                )
+            }
+        }
     }
 }
 

@@ -2,7 +2,6 @@ package com.barath.gceshostel.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.barath.gceshostel.domain.repository.AdminRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -39,6 +38,9 @@ class DeveloperConsoleViewModel @Inject constructor(
     private val _serverHealthMap = MutableStateFlow<Map<String, com.barath.gceshostel.domain.usecase.developer.ServerHealthStatus>>(emptyMap())
     val serverHealthMap: StateFlow<Map<String, com.barath.gceshostel.domain.usecase.developer.ServerHealthStatus>> = _serverHealthMap
 
+    private val _isCheckingHealth = MutableStateFlow(false)
+    val isCheckingHealth: StateFlow<Boolean> = _isCheckingHealth
+
     init {
         // Collect current settings from SessionManager
         viewModelScope.launch {
@@ -66,16 +68,29 @@ class DeveloperConsoleViewModel @Inject constructor(
     }
 
     fun checkAllServers() {
-        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+        if (_isCheckingHealth.value) return
+        
+        viewModelScope.launch {
+            _isCheckingHealth.value = true
+            
+            // Set all to checking initially
             val initial = allServers.associateWith { com.barath.gceshostel.domain.usecase.developer.ServerHealthStatus.Checking }
             _serverHealthMap.value = initial
 
-            val results = allServers.associateWith { url ->
-                val isUp = healthCheckUseCase.checkServer(url)
-                if (isUp) com.barath.gceshostel.domain.usecase.developer.ServerHealthStatus.Up 
-                else com.barath.gceshostel.domain.usecase.developer.ServerHealthStatus.Down
+            // Launch individual checks to update the map incrementally
+            val jobs = allServers.map { url ->
+                launch(kotlinx.coroutines.Dispatchers.IO) {
+                    val status = healthCheckUseCase.checkServer(url)
+                    // Update only the specific server in the map
+                    val currentMap = _serverHealthMap.value.toMutableMap()
+                    currentMap[url] = status
+                    _serverHealthMap.value = currentMap
+                }
             }
-            _serverHealthMap.value = results
+            
+            // Wait for all checks to complete (or time out)
+            jobs.forEach { it.join() }
+            _isCheckingHealth.value = false
         }
     }
 

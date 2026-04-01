@@ -81,6 +81,7 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
 
     data object VersionControl : Screen("version_control", "Version Control", icon = Icons.Default.Update)
     data object ServerEnvironment : Screen("server_environment", "Server Environment", icon = Icons.Default.Dns)
+    data object DeveloperMetrics : Screen("developer_metrics", "Performance Metrics", icon = Icons.Default.QueryStats)
 
     /*    data object Complaint : Screen("complaint", "Complaint")
         data object Token : Screen("token", "Token", icon = Icons.Default.DeveloperBoard)
@@ -140,7 +141,8 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
                 PersonalSite,
                 DeveloperConsole,
                 VersionControl,
-                ServerEnvironment
+                ServerEnvironment,
+                DeveloperMetrics
             )
         }
 
@@ -309,7 +311,7 @@ fun NavGraph(
         composable(Screen.DeveloperConsole.route) {
             MultiScreen(
                 title = "Developer Console",
-                ids = listOf(Screen.VersionControl.route, Screen.ServerEnvironment.route),
+                ids = listOf(Screen.VersionControl.route, Screen.ServerEnvironment.route, Screen.DeveloperMetrics.route),
                 isColumn = true,
                 onNav = { selectedRoutes ->
                     onMultiRoutes(
@@ -330,6 +332,12 @@ fun NavGraph(
 
         composable(Screen.ServerEnvironment.route) {
             ServerEnvironmentScreen(
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(Screen.DeveloperMetrics.route) {
+            DeveloperMetricsScreen(
                 onNavigateBack = { navController.popBackStack() }
             )
         }
