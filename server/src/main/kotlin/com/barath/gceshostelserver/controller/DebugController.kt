@@ -11,7 +11,7 @@ import org.springframework.beans.factory.annotation.Value
 @RequestMapping("/api/debug")
 class DebugController(
     private val schedulerService: SmartFoodSchedulerService,
-    @Value("${app.version:0.0.1-SNAPSHOT}") private val appVersion: String
+    @Value("\${app.version:0.0.1-SNAPSHOT}") private val appVersion: String
 ) {
 
     @GetMapping("/version")
