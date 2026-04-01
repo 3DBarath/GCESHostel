@@ -246,4 +246,9 @@ interface ApiService {
 
     @GET("/api/update-config")
     suspend fun getUpdateConfig(): com.barath.gceshostel.data.model.update.UpdateConfigResponse
+
+    @PUT("/api/admin/system/min-version")
+    suspend fun updateAppMinVersion(
+        @Query("minVersion") minVersion: String
+    ): ApiResponse<String>
 }

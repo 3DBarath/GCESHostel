@@ -134,7 +134,7 @@ fun ProfileScreen(
                     verticalArrangement = Arrangement.spacedBy(24.dp)
                 ) {
                     Spacer(Modifier.height(24.dp))
-                    ProfileDetailsSection(user, currentTheme, onThemeOverride, onGenerateTheme, onNavigateToManageUsers)
+                    ProfileDetailsSection(user, currentTheme, onThemeOverride, onGenerateTheme, onNavigateToManageUsers, onNavigateToDeveloperConsole)
 
                     ClearancePortalCard(onNavigateToClearancePortal)
 
@@ -187,7 +187,7 @@ fun ProfileScreen(
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
-                ProfileDetailsSection(user, currentTheme, onThemeOverride, onGenerateTheme, onNavigateToManageUsers)
+                ProfileDetailsSection(user, currentTheme, onThemeOverride, onGenerateTheme, onNavigateToManageUsers, onNavigateToDeveloperConsole)
 
                 ClearancePortalCard(onNavigateToClearancePortal)
 
@@ -232,7 +232,8 @@ fun ProfileDetailsSection(
     currentTheme: com.barath.gceshostel.ui.theme.ThemeOverride,
     onThemeOverride: (com.barath.gceshostel.ui.theme.ThemeOverride) -> Unit,
     onGenerateTheme: (androidx.compose.ui.graphics.Color, Boolean) -> Unit,
-    onNavigateToManageUsers: (List<String>) -> Unit
+    onNavigateToManageUsers: (List<String>) -> Unit,
+    onNavigateToDeveloperConsole: () -> Unit
 ) {
     val view = LocalView.current
     // Tracks the Switch centre in root-relative coordinates

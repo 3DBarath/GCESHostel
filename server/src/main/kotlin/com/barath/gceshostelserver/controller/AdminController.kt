@@ -396,6 +396,13 @@ class AdminController(
         @RequestHeader("Authorization") authHeader: String,
         @RequestParam minVersion: String
     ): ResponseEntity<ApiResponse<String>> {
+        if (minVersion.isBlank() || minVersion.length > 32 || !minVersion.matches(Regex("""^\d+\.\d+\.\d+$"""))) {
+            return ResponseEntity.badRequest().body(ApiResponse(
+                success = false,
+                message = "Invalid version format. Must be X.Y.Z (e.g. 1.0.5) and <= 32 characters."
+            ))
+        }
+
         val requesterId = getUserIdFromHeader(authHeader)
         val admin = userRepository.findById(requesterId).orElseThrow { com.barath.common.exception.ResourceNotFoundException("User", requesterId) }
         if (admin.role != "DEV_ADMIN") {
