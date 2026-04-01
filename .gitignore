@@ -22,7 +22,7 @@ build/
 
 # Log/OS Files
 *.log
-deploy.sh
+# deploy.sh
 # Android Studio generated files and folders
 captures/
 .externalNativeBuild/

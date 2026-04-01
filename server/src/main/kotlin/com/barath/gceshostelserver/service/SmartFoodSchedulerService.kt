@@ -3,7 +3,9 @@ package com.barath.gceshostelserver.service
 import com.barath.gceshostelserver.data.entity.DailyMessStatsEntity
 import com.barath.gceshostelserver.data.entity.json.DailyGenderStats
 import com.barath.gceshostelserver.data.entity.json.MealStats
+import com.barath.gceshostelserver.data.entity.NotificationLogEntity
 import com.barath.gceshostelserver.repository.DailyMessStatsRepository
+import com.barath.gceshostelserver.repository.NotificationLogRepository
 import com.barath.gceshostelserver.repository.StudentDailyStatusRepository
 import jakarta.transaction.Transactional
 import org.slf4j.LoggerFactory
@@ -21,7 +23,8 @@ class SmartFoodSchedulerService(
     private val studentDailyStatusRepository: StudentDailyStatusRepository,
     private val dailyMessStatsRepository: DailyMessStatsRepository,
     private val studentRepository: com.barath.gceshostelserver.repository.StudentRepository,
-    private val fcmService: FCMService
+    private val fcmService: FCMService,
+    private val notificationLogRepository: NotificationLogRepository
 ) {
     private val logger = LoggerFactory.getLogger(SmartFoodSchedulerService::class.java)
 
@@ -153,24 +156,37 @@ class SmartFoodSchedulerService(
             .filter { it.isNotBlank() }
 
         if (tokens.isNotEmpty()) {
-            try {
-                fcmService.sendMulticastNotification(
-                    tokens = tokens,
-                    title = "Food Count Snapshot",
-                    body = "Verified: ${m_bf_ver + f_bf_ver + m_ln_ver + f_ln_ver + m_dn_ver + f_dn_ver} | Auto: ${m_bf_auto + f_bf_auto + m_ln_auto + f_ln_auto + m_dn_auto + f_dn_auto}",
-                    data = mapOf("screen" to "viewcount")
-                )
-                logger.info("Snapshot notification sent to ${tokens.size} admins")
-            } catch (e: Exception) {
-                logger.error("Failed to send snapshot notification: ${e.message}", e)
+            val today = LocalDate.now()
+            if (notificationLogRepository.existsByNotificationTypeAndReferenceDate("SNAPSHOT_NOTIFICATION", today)) {
+                logger.info("Snapshot notification already sent today, skipping")
+            } else {
+                try {
+                    notificationLogRepository.save(NotificationLogEntity(notificationType = "SNAPSHOT_NOTIFICATION", referenceDate = today))
+                    fcmService.sendMulticastNotification(
+                        tokens = tokens,
+                        title = "Food Count Snapshot",
+                        body = "Verified: ${m_bf_ver + f_bf_ver + m_ln_ver + f_ln_ver + m_dn_ver + f_dn_ver} | Auto: ${m_bf_auto + f_bf_auto + m_ln_auto + f_ln_auto + m_dn_auto + f_dn_auto}",
+                        data = mapOf("screen" to "viewcount")
+                    )
+                    logger.info("Snapshot notification sent to ${tokens.size} admins")
+                } catch (e: Exception) {
+                    logger.error("Failed to send snapshot notification: ${e.message}", e)
+                }
             }
         }
     }
 
     @Scheduled(cron = "0 0 8 * * *", zone = "Asia/Kolkata")
     @SchedulerLock(name = "sendEveningReminder", lockAtMostFor = "3m", lockAtLeastFor = "30s")
+    @Transactional
     fun sendEveningReminder() {
-        val tomorrow = LocalDate.now().plusDays(1)
+        val today = LocalDate.now()
+        if (notificationLogRepository.existsByNotificationTypeAndReferenceDate("EVENING_REMINDER", today)) {
+            logger.info("Evening reminder already sent today, skipping")
+            return
+        }
+
+        val tomorrow = today.plusDays(1)
         val dayOfWeek = tomorrow.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
         logger.info("Sending Evening Reminder")
 
@@ -180,6 +196,7 @@ class SmartFoodSchedulerService(
 
         if (tokens.isNotEmpty()) {
             try {
+                notificationLogRepository.save(NotificationLogEntity(notificationType = "EVENING_REMINDER", referenceDate = today))
                 fcmService.sendMulticastNotification(
                     tokens = tokens,
                     title = "Food Confirmation Reminder",
@@ -195,16 +212,18 @@ class SmartFoodSchedulerService(
 
     @Scheduled(cron = "0 0 9 * * *", zone = "Asia/Kolkata")
     @SchedulerLock(name = "sendUnverifiedReminder", lockAtMostFor = "3m", lockAtLeastFor = "30s")
+    @Transactional
     fun sendUnverifiedReminder() {
         logger.info("Sending Unverified Reminder (09:00)")
-        sendReminderToUnverifiedInternal()
+        sendReminderToUnverifiedInternal("UNVERIFIED_REMINDER_0900")
     }
 
     @Scheduled(cron = "0 0 10 * * *", zone = "Asia/Kolkata")
     @SchedulerLock(name = "sendReminderToUnverified", lockAtMostFor = "3m", lockAtLeastFor = "30s")
+    @Transactional
     fun sendReminderToUnverified() {
         logger.info("Sending Unverified Reminder (10:00)")
-        sendReminderToUnverifiedInternal()
+        sendReminderToUnverifiedInternal("UNVERIFIED_REMINDER_1000")
     }
 
     /**
@@ -212,13 +231,20 @@ class SmartFoodSchedulerService(
      * Kept private so it is never called through the Spring proxy — only
      * the two @Scheduled methods above are proxied (and eventually locked).
      */
-    private fun sendReminderToUnverifiedInternal() {
+    private fun sendReminderToUnverifiedInternal(notificationType: String) {
+        val today = LocalDate.now()
+        if (notificationLogRepository.existsByNotificationTypeAndReferenceDate(notificationType, today)) {
+            logger.info("Unverified reminder ($notificationType) already sent today, skipping")
+            return
+        }
+
         val tokens = studentRepository.findUnverifiedPresentTokens()
             .filterNotNull()
             .filter { it.isNotBlank() }
 
         if (tokens.isNotEmpty()) {
             try {
+                notificationLogRepository.save(NotificationLogEntity(notificationType = notificationType, referenceDate = today))
                 fcmService.sendMulticastNotification(
                     tokens = tokens,
                     title = "Action Required",
