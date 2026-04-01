@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.format.TextStyle
 import java.util.*
 
@@ -59,6 +60,7 @@ class SmartFoodSchedulerService(
 
     @Scheduled(cron = "0 0 11 * * *", zone = "Asia/Kolkata")
     @SchedulerLock(name = "takeSnapshot", lockAtMostFor = "5m", lockAtLeastFor = "30s")
+    @Transactional
     fun takeSnapshot() {
         try {
             takeSnapshotInternal()
@@ -72,7 +74,7 @@ class SmartFoodSchedulerService(
 
     @org.springframework.transaction.annotation.Transactional(isolation = Isolation.SERIALIZABLE)
     private fun takeSnapshotInternal() {
-        val nextDayDate = LocalDate.now().plusDays(1)
+        val nextDayDate = LocalDate.now(ZoneId.of("Asia/Kolkata")).plusDays(1)
         val targetDay = nextDayDate.dayOfWeek
 
         if (dailyMessStatsRepository.existsByDate(nextDayDate)) {
@@ -156,7 +158,7 @@ class SmartFoodSchedulerService(
             .filter { it.isNotBlank() }
 
         if (tokens.isNotEmpty()) {
-            val today = LocalDate.now()
+            val today = LocalDate.now(ZoneId.of("Asia/Kolkata"))
             if (notificationLogRepository.existsByNotificationTypeAndReferenceDate("SNAPSHOT_NOTIFICATION", today)) {
                 logger.info("Snapshot notification already sent today, skipping")
             } else {
@@ -171,6 +173,7 @@ class SmartFoodSchedulerService(
                     logger.info("Snapshot notification sent to ${tokens.size} admins")
                 } catch (e: Exception) {
                     logger.error("Failed to send snapshot notification: ${e.message}", e)
+                    throw e
                 }
             }
         }
@@ -180,7 +183,7 @@ class SmartFoodSchedulerService(
     @SchedulerLock(name = "sendEveningReminder", lockAtMostFor = "3m", lockAtLeastFor = "30s")
     @Transactional
     fun sendEveningReminder() {
-        val today = LocalDate.now()
+        val today = LocalDate.now(ZoneId.of("Asia/Kolkata"))
         if (notificationLogRepository.existsByNotificationTypeAndReferenceDate("EVENING_REMINDER", today)) {
             logger.info("Evening reminder already sent today, skipping")
             return
@@ -206,6 +209,7 @@ class SmartFoodSchedulerService(
                 logger.info("Evening reminder sent to ${tokens.size} students")
             } catch (e: Exception) {
                 logger.error("Failed to send evening reminder: ${e.message}", e)
+                throw e
             }
         }
     }
@@ -232,7 +236,7 @@ class SmartFoodSchedulerService(
      * the two @Scheduled methods above are proxied (and eventually locked).
      */
     private fun sendReminderToUnverifiedInternal(notificationType: String) {
-        val today = LocalDate.now()
+        val today = LocalDate.now(ZoneId.of("Asia/Kolkata"))
         if (notificationLogRepository.existsByNotificationTypeAndReferenceDate(notificationType, today)) {
             logger.info("Unverified reminder ($notificationType) already sent today, skipping")
             return
@@ -254,6 +258,7 @@ class SmartFoodSchedulerService(
                 logger.info("Unverified reminder sent to ${tokens.size} students")
             } catch (e: Exception) {
                 logger.error("Failed to send unverified reminder: ${e.message}", e)
+                throw e
             }
         }
     }
