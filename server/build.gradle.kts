@@ -8,7 +8,7 @@ plugins {
 }
 
 group = "com.barath"
-version = "0.0.1-SNAPSHOT"
+version = project.property("appVersion") as String
 description = "Spring Boot hostel server"
 
 java {

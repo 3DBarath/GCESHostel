@@ -18,7 +18,7 @@ android {
         minSdk = 24
         targetSdk = 36
         versionCode = 8
-        versionName = "1.4.0"
+        versionName = project.property("appVersion") as String
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
