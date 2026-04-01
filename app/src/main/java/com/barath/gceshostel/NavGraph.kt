@@ -76,7 +76,7 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
 
 
     data object ClearancePortal : Screen("clearance_portal", "No Due Clearance")
-    data object PersonalSite : Screen("personal_site", "Personal Site")
+    data object PersonalSite : Screen("personal_site", "Developer's Page")
 
     /*    data object Complaint : Screen("complaint", "Complaint")
         data object Token : Screen("token", "Token", icon = Icons.Default.DeveloperBoard)
@@ -290,7 +290,7 @@ fun NavGraph(
         composable(Screen.PersonalSite.route) {
             ClearancePortalScreen(
                 url = "https://3dbarath.github.io/",
-                title = "Personal Site",
+                title = "Developer's Page",
                 allowedHost = "github.io",
                 onNavigateBack = { navController.popBackStack() }
             )
