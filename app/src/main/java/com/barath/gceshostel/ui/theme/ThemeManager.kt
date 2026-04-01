@@ -98,7 +98,7 @@ class ThemeManager @Inject constructor(
                     
                     val hsl = FloatArray(3)
                     androidx.core.graphics.ColorUtils.colorToHSL(color.toArgb(), hsl)
-                    val colorScheme = if (isDark) generateDarkPalette(hsl[0]) else generateLightPalette(hsl[0])
+                    val colorScheme = generateColorScheme(hsl[0], hsl[1], isDark)
                     
                     ThemeOverride.CustomTheme(colorScheme, isDark, "Custom $hex")
                 } catch (e: Exception) {
@@ -115,54 +115,73 @@ class ThemeManager @Inject constructor(
         val hsl = FloatArray(3)
         androidx.core.graphics.ColorUtils.colorToHSL(baseColor.toArgb(), hsl)
         val hue = hsl[0]
+        val saturation = hsl[1]
 
-        val colorScheme = if (isDark) generateDarkPalette(hue) else generateLightPalette(hue)
+        val colorScheme = generateColorScheme(hue, saturation, isDark)
 
         val hexString = String.format("#%06X", 0xFFFFFF and baseColor.toArgb())
         val newTheme = ThemeOverride.CustomTheme(colorScheme, isDark, "Custom $hexString")
         setOverride(newTheme)
     }
 
-    private fun generateLightPalette(hue: Float): ColorScheme {
-        return lightColorScheme(
-            primary = hslToColor(hue, 0.7f, 0.4f),
-            onPrimary = Color.White,
-            primaryContainer = hslToColor(hue, 0.8f, 0.9f),
-            onPrimaryContainer = hslToColor(hue, 0.9f, 0.1f),
-            secondary = hslToColor((hue + 30) % 360, 0.5f, 0.4f),
-            onSecondary = Color.White,
-            secondaryContainer = hslToColor((hue + 30) % 360, 0.5f, 0.9f),
-            onSecondaryContainer = hslToColor((hue + 30) % 360, 0.8f, 0.1f),
-            tertiary = hslToColor((hue + 60) % 360, 0.5f, 0.4f),
-            onTertiary = Color.White,
-            tertiaryContainer = hslToColor((hue + 60) % 360, 0.5f, 0.9f),
-            onTertiaryContainer = hslToColor((hue + 60) % 360, 0.8f, 0.1f),
-            background = hslToColor(hue, 0.1f, 0.98f),
-            onBackground = Color(0xFF1C1B1F),
-            surface = hslToColor(hue, 0.1f, 0.98f),
-            onSurface = Color(0xFF1C1B1F),
-        )
-    }
-
-    private fun generateDarkPalette(hue: Float): ColorScheme {
-        return darkColorScheme(
-            primary = hslToColor(hue, 0.7f, 0.8f),
-            onPrimary = hslToColor(hue, 0.7f, 0.2f),
-            primaryContainer = hslToColor(hue, 0.8f, 0.3f),
-            onPrimaryContainer = hslToColor(hue, 0.8f, 0.9f),
-            secondary = hslToColor((hue + 30) % 360, 0.5f, 0.8f),
-            onSecondary = hslToColor((hue + 30) % 360, 0.5f, 0.2f),
-            secondaryContainer = hslToColor((hue + 30) % 360, 0.5f, 0.3f),
-            onSecondaryContainer = hslToColor((hue + 30) % 360, 0.5f, 0.9f),
-            tertiary = hslToColor((hue + 60) % 360, 0.5f, 0.8f),
-            onTertiary = hslToColor((hue + 60) % 360, 0.5f, 0.2f),
-            tertiaryContainer = hslToColor((hue + 60) % 360, 0.5f, 0.3f),
-            onTertiaryContainer = hslToColor((hue + 60) % 360, 0.5f, 0.9f),
-            background = hslToColor(hue, 0.1f, 0.08f),
-            onBackground = Color(0xFFE6E1E5),
-            surface = hslToColor(hue, 0.1f, 0.08f),
-            onSurface = Color(0xFFE6E1E5),
-        )
+    private fun generateColorScheme(hue: Float, baseSaturation: Float, isDark: Boolean): ColorScheme {
+        return if (isDark) {
+            darkColorScheme(
+                primary = hslToColor(hue, baseSaturation.coerceAtLeast(0.4f), 0.8f),
+                onPrimary = hslToColor(hue, baseSaturation, 0.2f),
+                primaryContainer = hslToColor(hue, baseSaturation, 0.3f),
+                onPrimaryContainer = hslToColor(hue, baseSaturation, 0.9f),
+                secondary = hslToColor((hue + 15) % 360, baseSaturation * 0.3f, 0.7f),
+                onSecondary = hslToColor((hue + 15) % 360, baseSaturation * 0.3f, 0.1f),
+                secondaryContainer = hslToColor((hue + 15) % 360, baseSaturation * 0.3f, 0.25f),
+                onSecondaryContainer = hslToColor((hue + 15) % 360, baseSaturation * 0.3f, 0.85f),
+                tertiary = hslToColor((hue + 60) % 360, baseSaturation * 0.5f, 0.75f),
+                onTertiary = hslToColor((hue + 60) % 360, baseSaturation * 0.5f, 0.15f),
+                tertiaryContainer = hslToColor((hue + 60) % 360, baseSaturation * 0.5f, 0.25f),
+                onTertiaryContainer = hslToColor((hue + 60) % 360, baseSaturation * 0.5f, 0.85f),
+                background = hslToColor(hue, 0.04f, 0.08f),
+                onBackground = hslToColor(hue, 0.04f, 0.9f),
+                surface = hslToColor(hue, 0.04f, 0.08f),
+                onSurface = hslToColor(hue, 0.04f, 0.9f),
+                surfaceVariant = hslToColor(hue, 0.08f, 0.22f),
+                onSurfaceVariant = hslToColor(hue, 0.08f, 0.8f),
+                outline = hslToColor(hue, 0.08f, 0.5f),
+                outlineVariant = hslToColor(hue, 0.08f, 0.3f),
+                surfaceContainerLowest = hslToColor(hue, 0.04f, 0.04f),
+                surfaceContainerLow = hslToColor(hue, 0.04f, 0.10f),
+                surfaceContainer = hslToColor(hue, 0.04f, 0.12f),
+                surfaceContainerHigh = hslToColor(hue, 0.04f, 0.15f),
+                surfaceContainerHighest = hslToColor(hue, 0.04f, 0.18f),
+            )
+        } else {
+            lightColorScheme(
+                primary = hslToColor(hue, baseSaturation.coerceAtLeast(0.5f), 0.4f),
+                onPrimary = Color.White,
+                primaryContainer = hslToColor(hue, baseSaturation * 0.8f, 0.9f),
+                onPrimaryContainer = hslToColor(hue, baseSaturation, 0.1f),
+                secondary = hslToColor((hue + 15) % 360, baseSaturation * 0.4f, 0.45f),
+                onSecondary = Color.White,
+                secondaryContainer = hslToColor((hue + 15) % 360, baseSaturation * 0.35f, 0.92f),
+                onSecondaryContainer = hslToColor((hue + 15) % 360, baseSaturation * 0.5f, 0.1f),
+                tertiary = hslToColor((hue + 60) % 360, baseSaturation * 0.6f, 0.45f),
+                onTertiary = Color.White,
+                tertiaryContainer = hslToColor((hue + 60) % 360, baseSaturation * 0.5f, 0.92f),
+                onTertiaryContainer = hslToColor((hue + 60) % 360, baseSaturation * 0.6f, 0.1f),
+                background = hslToColor(hue, 0.03f, 0.99f),
+                onBackground = Color(0xFF1C1B1F),
+                surface = hslToColor(hue, 0.03f, 0.99f),
+                onSurface = Color(0xFF1C1B1F),
+                surfaceVariant = hslToColor(hue, 0.08f, 0.94f),
+                onSurfaceVariant = hslToColor(hue, 0.08f, 0.25f),
+                outline = hslToColor(hue, 0.08f, 0.45f),
+                outlineVariant = hslToColor(hue, 0.08f, 0.8f),
+                surfaceContainerLowest = Color.White,
+                surfaceContainerLow = hslToColor(hue, 0.03f, 0.96f),
+                surfaceContainer = hslToColor(hue, 0.03f, 0.94f),
+                surfaceContainerHigh = hslToColor(hue, 0.03f, 0.92f),
+                surfaceContainerHighest = hslToColor(hue, 0.03f, 0.90f),
+            )
+        }
     }
 
     private fun hslToColor(h: Float, s: Float, l: Float): Color {

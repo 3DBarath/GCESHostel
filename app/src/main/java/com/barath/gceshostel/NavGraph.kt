@@ -276,14 +276,8 @@ fun NavGraph(
             ProfileRoute(
                 onShowToast = onShowToast,
                 viewModel = viewModel,
-                onNavigateToManageUsers = { routes ->
-                    onMultiRoutes(routes, navController = navController, title = "Manage Students", isColumn = null)
-                },
                 onNavigateToClearancePortal = {
                     navController.navigate(Screen.ClearancePortal.route)
-                },
-                onNavigateToPersonalSite = {
-                    navController.navigate(Screen.PersonalSite.route)
                 },
                 onNavigateToDeveloperConsole = {
                     navController.navigate(Screen.DeveloperConsole.route)
@@ -352,7 +346,12 @@ fun NavGraph(
             SettingsScreen(
                 viewModel = viewModel,
                 onNavigateBack = { navController.popBackStack() },
-                onNavigateToDeveloperMetrics = { navController.navigate(Screen.DeveloperMetrics.route) }
+                onNavigateToManageUsers = { routes ->
+                    onMultiRoutes(routes, navController = navController, title = "Manage Students", isColumn = null)
+                },
+                onNavigateToPortfolio = {
+                    navController.navigate(Screen.PersonalSite.route)
+                }
             )
         }
 

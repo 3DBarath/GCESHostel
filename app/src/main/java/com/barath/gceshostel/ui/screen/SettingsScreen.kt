@@ -6,7 +6,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.*
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -27,17 +27,20 @@ import com.barath.gceshostel.ui.theme.ThemeTransitionController
 import com.barath.gceshostel.ui.theme.RevealMode
 import com.barath.gceshostel.ui.viewmodel.SettingsViewModel
 import com.barath.gceshostel.ui.theme.AppShapes
+import com.barath.gceshostel.Screen
+import com.barath.gceshostel.ui.components.SectionTitle
+import com.barath.gceshostel.ui.components.ColorPickerDialog
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
     onNavigateBack: () -> Unit,
-    onNavigateToDeveloperMetrics: () -> Unit = {}
+    onNavigateToManageUsers: (List<String>) -> Unit,
+    onNavigateToPortfolio: () -> Unit
 ) {
     val themeOverride by viewModel.themeOverride.collectAsStateWithLifecycle()
-    val notificationsEnabled by viewModel.notificationsEnabled.collectAsStateWithLifecycle()
-    val mealRemindersEnabled by viewModel.mealRemindersEnabled.collectAsStateWithLifecycle()
+    val user by viewModel.userState.collectAsStateWithLifecycle()
 
     Scaffold(
         topBar = {
@@ -71,68 +74,76 @@ fun SettingsScreen(
                 )
             }
 
-            // Notifications Section
-            SettingsSection(title = "Notifications") {
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                    ),
-                    shape = AppShapes.large
-                ) {
-                    Column {
-                        SettingsSwitchItem(
-                            icon = Icons.Default.Notifications,
-                            label = "Allow Notifications",
-                            description = "Enable global app push notifications",
-                            checked = notificationsEnabled,
-                            onCheckedChange = viewModel::toggleNotifications
-                        )
-                        HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                        SettingsSwitchItem(
-                            icon = Icons.Default.Restaurant,
-                            label = "Meal Reminders",
-                            description = "Nudge to verify food confirm at 8:00 AM",
-                            checked = mealRemindersEnabled,
-                            onCheckedChange = viewModel::toggleMealReminders,
-                            enabled = notificationsEnabled
+            // Management Section (For Admins)
+            val u = user as? com.barath.common.data.Student
+            if (u != null && (u.admin_level == com.barath.common.data.AdminLevel.HEAD || u.admin_level == com.barath.common.data.AdminLevel.DEV_ADMIN)) {
+                SettingsSection(title = "Management") {
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                        ),
+                        shape = AppShapes.large, modifier = Modifier.fillMaxWidth()
+                    ) {
+                        val routes = mutableListOf<String>()
+                        routes.add(Screen.AddStudent.route)
+                        if (u.gender == com.barath.common.data.Gender.MALE) {
+                            routes.add(Screen.BulkDisable.route)
+                            routes.add(Screen.PromotionScreen.route)
+                        }
+                        routes.add(Screen.PassAdminAccess.route)
+
+                        SettingsClickItem(
+                            icon = Icons.Default.People,
+                            label = "Manage Students",
+                            description = "Add, disable, or promote students",
+                            onClick = { onNavigateToManageUsers(routes) }
                         )
                     }
                 }
             }
 
-            // Advanced Section (Optional, could be conditional)
-            SettingsSection(title = "Advanced") {
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                    ),
-                    shape = AppShapes.large
-                ) {
-                    SettingsClickItem(
-                        icon = Icons.Default.QueryStats,
-                        label = "Performance Metrics",
-                        description = "View real-time server telemetry",
-                        onClick = onNavigateToDeveloperMetrics
-                    )
-                }
-            }
-
             // About Section
             SettingsSection(title = "About") {
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                    ),
-                    shape = AppShapes.large
-                ) {
-                    Column(Modifier.padding(16.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                        ),
+                        shape = AppShapes.large, modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(Modifier.padding(16.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                Spacer(Modifier.width(16.dp))
+                                Column {
+                                    Text("GCES Hostel App", fontWeight = FontWeight.Bold)
+                                    Text("Version 1.4.1 (Stable)", style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                    }
+
+                    // Developer Section
+                    Card(
+                        onClick = onNavigateToPortfolio,
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
+                        ),
+                        shape = AppShapes.large,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Default.Code, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                             Spacer(Modifier.width(16.dp))
                             Column {
-                                Text("GCES Hostel App", fontWeight = FontWeight.Bold)
-                                Text("Version 1.4.1 (Stable)", style = MaterialTheme.typography.bodySmall)
+                                Text("About Developer", fontWeight = FontWeight.Bold)
+                                Text("Built by 3DBarath • View Portfolio", style = MaterialTheme.typography.bodySmall)
                             }
+                            Spacer(Modifier.weight(1f))
+                            Icon(Icons.AutoMirrored.Filled.ArrowForwardIos, contentDescription = null, modifier = Modifier.size(16.dp))
                         }
                     }
                 }
@@ -167,7 +178,8 @@ private fun ThemeSettings(
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         ),
-        shape = AppShapes.large
+        shape = AppShapes.large,
+        modifier = Modifier.fillMaxWidth()
     ) {
         val isDark = when (currentTheme) {
             ThemeOverride.ForceMaleDark, ThemeOverride.ForceFemaleDark -> true

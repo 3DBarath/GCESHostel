@@ -35,14 +35,16 @@ import com.barath.gceshostel.ui.theme.GCESHostelTheme
 import com.barath.gceshostel.ui.theme.RevealMode
 import com.barath.gceshostel.ui.theme.ThemeTransitionController
 import com.barath.gceshostel.ui.viewmodel.ProfileViewmodel
+import com.barath.gceshostel.ui.components.AdminBadge
+import com.barath.gceshostel.ui.components.ColorPickerDialog
+import com.barath.gceshostel.ui.components.ProfileItem
+import com.barath.gceshostel.ui.components.SectionTitle
 
 @Composable
 fun ProfileRoute(
     onShowToast: (String) -> Unit,
     viewModel: ProfileViewmodel,
-    onNavigateToManageUsers: (List<String>) -> Unit = {},
     onNavigateToClearancePortal: () -> Unit = {},
-    onNavigateToPersonalSite: () -> Unit = {},
     onNavigateToDeveloperConsole: () -> Unit = {},
     onNavigateToSettings: () -> Unit = {},
     windowSizeClass: WindowSizeClass
@@ -66,9 +68,7 @@ fun ProfileRoute(
             user = userUiState.user!!,
             onLogout = viewModel::onLogout,
             onShowToast = onShowToast,
-            onNavigateToManageUsers = onNavigateToManageUsers,
             onNavigateToClearancePortal = onNavigateToClearancePortal,
-            onNavigateToPersonalSite = onNavigateToPersonalSite,
             onNavigateToDeveloperConsole = onNavigateToDeveloperConsole,
             onNavigateToSettings = onNavigateToSettings,
             windowSizeClass = windowSizeClass
@@ -86,9 +86,7 @@ fun ProfileScreen(
     user: User,
     onLogout: () -> Unit,
     onShowToast: (String) -> Unit,
-    onNavigateToManageUsers: (List<String>) -> Unit = {},
     onNavigateToClearancePortal: () -> Unit = {},
-    onNavigateToPersonalSite: () -> Unit = {},
     onNavigateToDeveloperConsole: () -> Unit = {},
     onNavigateToSettings: () -> Unit = {},
     windowSizeClass: WindowSizeClass
@@ -131,21 +129,10 @@ fun ProfileScreen(
                     verticalArrangement = Arrangement.spacedBy(24.dp)
                 ) {
                     Spacer(Modifier.height(24.dp))
-                    ProfileDetailsSection(user, onNavigateToManageUsers, onNavigateToDeveloperConsole, onNavigateToSettings)
+                    ProfileDetailsSection(user, onNavigateToDeveloperConsole, onNavigateToSettings)
 
                     ClearancePortalCard(onNavigateToClearancePortal)
 
-                    val showPersonalSite = false
-                    if (showPersonalSite) {
-                        Spacer(Modifier.height(16.dp))
-                        Text(
-                            text = "Visit Personal Site",
-                            modifier = Modifier.clickable { onNavigateToPersonalSite() },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
 
                     OutlinedButton(
                         onClick = {
@@ -184,21 +171,10 @@ fun ProfileScreen(
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
-                ProfileDetailsSection(user, onNavigateToManageUsers, onNavigateToDeveloperConsole, onNavigateToSettings)
+                ProfileDetailsSection(user, onNavigateToDeveloperConsole, onNavigateToSettings)
 
                 ClearancePortalCard(onNavigateToClearancePortal)
 
-                val showPersonalSite = false
-                if (showPersonalSite) {
-                    Spacer(Modifier.height(16.dp))
-                    Text(
-                        text = "Visit Personal Site",
-                        modifier = Modifier.clickable { onNavigateToPersonalSite() },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
 
                 OutlinedButton(
                     onClick = {
@@ -226,11 +202,9 @@ fun ProfileScreen(
 @Composable
 fun ProfileDetailsSection(
     user: User,
-    onNavigateToManageUsers: (List<String>) -> Unit,
     onNavigateToDeveloperConsole: () -> Unit,
     onNavigateToSettings: () -> Unit
 ) {
-
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         SectionTitle("System")
 
@@ -307,25 +281,16 @@ fun ProfileDetailsSection(
         }
     }
 
-
     val u = user as? Student
-    if (u != null && (u.admin_level == AdminLevel.HEAD || u.admin_level == AdminLevel.DEV_ADMIN)) {
+    if (u != null && u.admin_level == AdminLevel.DEV_ADMIN) {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             SectionTitle("Admin Console")
 
-            val routes = mutableListOf<String>()
-            routes.add(Screen.AddStudent.route)
-            if (u.gender == Gender.MALE) {
-                routes.add(Screen.BulkDisable.route)
-                routes.add(Screen.PromotionScreen.route)
-            }
-            routes.add(Screen.PassAdminAccess.route)
-
             ElevatedCard(
-                onClick = { onNavigateToManageUsers(routes) },
+                onClick = onNavigateToDeveloperConsole,
                 colors = CardDefaults.elevatedCardColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer
                 ),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -333,18 +298,18 @@ fun ProfileDetailsSection(
                     modifier = Modifier.padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Default.AdminPanelSettings, contentDescription = null)
+                    Icon(Icons.Default.DeveloperMode, contentDescription = null)
                     Spacer(Modifier.width(16.dp))
                     Column {
                         Text(
-                            "Manage Students",
+                            "Developer Console",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            "Add, disable, or promote students",
+                            "Live Configure App Settings",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
+                            color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.8f)
                         )
                     }
                     Spacer(Modifier.weight(1f))
@@ -353,43 +318,6 @@ fun ProfileDetailsSection(
                         contentDescription = null,
                         modifier = Modifier.size(16.dp)
                     )
-                }
-            }
-
-            if (u.admin_level == AdminLevel.DEV_ADMIN) {
-                ElevatedCard(
-                    onClick = onNavigateToDeveloperConsole,
-                    colors = CardDefaults.elevatedCardColors(
-                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Default.DeveloperMode, contentDescription = null)
-                        Spacer(Modifier.width(16.dp))
-                        Column {
-                            Text(
-                                "Developer Console",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                "Live Configure App Settings",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.8f)
-                            )
-                        }
-                        Spacer(Modifier.weight(1f))
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowForwardIos,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
                 }
             }
         }
@@ -465,165 +393,6 @@ fun ProfileHeader(
             )
         }
     }
-}
-
-@Composable
-fun SectionTitle(title: String) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.padding(start = 4.dp)
-    ) {
-        // Left accent bar — premium pattern used in high-end Material apps
-        Box(
-            modifier = Modifier
-                .width(3.dp)
-                .height(18.dp)
-                .background(
-                    MaterialTheme.colorScheme.primary,
-                    shape = RoundedCornerShape(2.dp)
-                )
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary,
-            fontWeight = FontWeight.Bold
-        )
-    }
-}
-
-@Composable
-fun ProfileItem(icon: ImageVector, label: String, value: String) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(24.dp)
-        )
-        Spacer(Modifier.width(16.dp))
-        Column {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                text = value,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        }
-    }
-}
-
-@Composable
-fun AdminBadge(level: AdminLevel) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
-        shape = RoundedCornerShape(12.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
-        ) {
-            Icon(
-                Icons.Default.VerifiedUser,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onTertiaryContainer,
-                modifier = Modifier.size(20.dp)
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = "${level.name} ADMIN",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onTertiaryContainer,
-                fontWeight = FontWeight.Bold
-            )
-        }
-    }
-}
-
-@Composable
-fun ColorPickerDialog(
-    isDark: Boolean,
-    onDismiss: () -> Unit,
-    onColorSelected: (androidx.compose.ui.graphics.Color, Boolean) -> Unit
-) {
-    var hue by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
-
-    // Quick discrete standard colors 
-    val commonColors = listOf(
-        Pair("Red", androidx.compose.ui.graphics.Color(0xFFE53935)),
-        Pair("Pink", androidx.compose.ui.graphics.Color(0xFFD81B60)),
-        Pair("Purple", androidx.compose.ui.graphics.Color(0xFF8E24AA)),
-        Pair("Deep Purple", androidx.compose.ui.graphics.Color(0xFF5E35B1)),
-        Pair("Indigo", androidx.compose.ui.graphics.Color(0xFF3949AB)),
-        Pair("Blue", androidx.compose.ui.graphics.Color(0xFF1E88E5)),
-        Pair("Light Blue", androidx.compose.ui.graphics.Color(0xFF039BE5)),
-        Pair("Cyan", androidx.compose.ui.graphics.Color(0xFF00ACC1)),
-        Pair("Teal", androidx.compose.ui.graphics.Color(0xFF00897B)),
-        Pair("Green", androidx.compose.ui.graphics.Color(0xFF43A047)),
-        Pair("Light Green", androidx.compose.ui.graphics.Color(0xFF7CB342)),
-        Pair("Lime", androidx.compose.ui.graphics.Color(0xFFC0CA33)),
-        Pair("Yellow", androidx.compose.ui.graphics.Color(0xFFFDD835)),
-        Pair("Amber", androidx.compose.ui.graphics.Color(0xFFFFB300)),
-        Pair("Orange", androidx.compose.ui.graphics.Color(0xFFFB8C00)),
-        Pair("Deep Orange", androidx.compose.ui.graphics.Color(0xFFF4511E)),
-        Pair("Brown", androidx.compose.ui.graphics.Color(0xFF6D4C41)),
-        Pair("Blue Grey", androidx.compose.ui.graphics.Color(0xFF546E7A))
-    )
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Pick Custom Theme Color") },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                Text(
-                    "Select a base color. Material 3 will intelligently generate primary, secondary, tertiary, surface, and background tones based on this.",
-                    style = MaterialTheme.typography.bodySmall
-                )
-
-                // Colors Grid
-                val chunkedColors = commonColors.chunked(6)
-                chunkedColors.forEach { rowColors ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly
-                    ) {
-                        rowColors.forEach { (name, color) ->
-                            Box(
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .background(color = color, shape = CircleShape)
-                                    .clickable {
-                                        onColorSelected(color, isDark)
-                                    }
-                            )
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        }
-    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
