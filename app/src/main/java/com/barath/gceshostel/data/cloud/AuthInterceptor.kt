@@ -23,6 +23,14 @@ class AuthInterceptor @Inject constructor(
 
     private val refreshMutex = Mutex()
 
+    private data class RefreshAttempt(
+        val timestamp: Long,
+        val result: Result<com.barath.common.dto.AuthResponse>
+    )
+
+    private val lastAttempt = java.util.concurrent.atomic.AtomicReference<RefreshAttempt?>(null)
+    private val FAILURE_COOLDOWN_MS = 5000L
+
     override fun intercept(chain: Interceptor.Chain): Response {
         val originalRequest = chain.request()
 
@@ -88,7 +96,26 @@ class AuthInterceptor @Inject constructor(
                                     return@withLock Result.success(com.barath.common.dto.AuthResponse(success = true))
                                 }
 
-                                authRepository.get().refreshAccessToken(refreshToken)
+                                // 2. Check for recent memoized failure (Fail-Fast case)
+                                val last = lastAttempt.get()
+                                if (last != null && last.result.isFailure &&
+                                    System.currentTimeMillis() - last.timestamp < FAILURE_COOLDOWN_MS
+                                ) {
+                                    Log.w(
+                                        "AuthInterceptor",
+                                        "Bailing out early! A recent refresh attempt failed. Cooldown active."
+                                    )
+                                    return@withLock last.result
+                                }
+
+                                // 3. Execute actual refresh and update memoization state
+                                val result = authRepository.get().refreshAccessToken(refreshToken)
+                                if (result.isSuccess) {
+                                    lastAttempt.set(null) // Clear failure state on success
+                                } else {
+                                    lastAttempt.set(RefreshAttempt(System.currentTimeMillis(), result))
+                                }
+                                result
                             }
                         }
 

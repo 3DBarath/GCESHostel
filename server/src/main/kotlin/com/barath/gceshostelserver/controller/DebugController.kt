@@ -1,5 +1,6 @@
 package com.barath.gceshostelserver.controller
 
+import com.barath.common.dto.ApiResponse
 import com.barath.gceshostelserver.service.SmartFoodSchedulerService
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PostMapping
@@ -15,28 +16,32 @@ class DebugController(
 ) {
 
     @GetMapping("/version")
-    fun getVersion(): String {
-        return appVersion
+    fun getVersion(): ApiResponse<String> {
+        return ApiResponse(success = true, data = appVersion)
     }
 
     @GetMapping("/notify/1")
-    fun triggerFirstReminder() {
+    fun triggerFirstReminder(): ApiResponse<String> {
         schedulerService.sendEveningReminder()
+        return ApiResponse(success = true, message = "Evening reminder triggered")
     }
 
     @GetMapping("/notify/2")
-    fun triggerSecondReminder() {
+    fun triggerSecondReminder(): ApiResponse<String> {
         schedulerService.sendUnverifiedReminder()
+        return ApiResponse(success = true, message = "Unverified reminder triggered")
     }
 
     @GetMapping("/notify/3")
-    fun triggerFinalReminder() {
+    fun triggerFinalReminder(): ApiResponse<String> {
         schedulerService.sendReminderToUnverified()
+        return ApiResponse(success = true, message = "Final reminder triggered")
     }
 
     @PostMapping("/trigger/snap")
-    fun triggerSnapshot() {
+    fun triggerSnapshot(): ApiResponse<String> {
         schedulerService.takeSnapshot()
+        return ApiResponse(success = true, message = "System snapshot taken")
     }
 
     @GetMapping("/alive")

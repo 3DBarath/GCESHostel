@@ -18,6 +18,7 @@ sealed class DeveloperConsoleUiState {
 @HiltViewModel
 class DeveloperConsoleViewModel @Inject constructor(
     private val adminRepository: com.barath.gceshostel.domain.repository.AdminRepository,
+    private val developerRepository: com.barath.gceshostel.domain.repository.DeveloperRepository,
     private val serverRegistry: com.barath.gceshostel.data.cloud.ServerRegistry,
     private val sessionManager: com.barath.gceshostel.data.local.SessionManager,
     private val healthCheckUseCase: com.barath.gceshostel.domain.usecase.developer.ServerHealthCheckUseCase
@@ -105,7 +106,31 @@ class DeveloperConsoleViewModel @Inject constructor(
             }
         }
     }
-    
+
+    fun triggerSnapshot() {
+        viewModelScope.launch {
+            _uiState.value = DeveloperConsoleUiState.Loading
+            val result = developerRepository.triggerSnapshot()
+            if (result.isSuccess) {
+                _uiState.value = DeveloperConsoleUiState.Success(result.getOrDefault("Snapshot triggered successfully"))
+            } else {
+                _uiState.value = DeveloperConsoleUiState.Error(result.exceptionOrNull()?.message ?: "Failed to trigger snapshot")
+            }
+        }
+    }
+
+    fun triggerReminder(index: Int) {
+        viewModelScope.launch {
+            _uiState.value = DeveloperConsoleUiState.Loading
+            val result = developerRepository.triggerReminder(index)
+            if (result.isSuccess) {
+                _uiState.value = DeveloperConsoleUiState.Success(result.getOrDefault("Reminder $index triggered successfully"))
+            } else {
+                _uiState.value = DeveloperConsoleUiState.Error(result.exceptionOrNull()?.message ?: "Failed to trigger reminder $index")
+            }
+        }
+    }
+
     fun resetState() {
         _uiState.value = DeveloperConsoleUiState.Idle
     }

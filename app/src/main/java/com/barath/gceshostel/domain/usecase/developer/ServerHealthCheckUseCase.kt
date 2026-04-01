@@ -36,7 +36,10 @@ class ServerHealthCheckUseCase @Inject constructor(
             try {
                 val vResponse = client.newCall(versionRequest).execute()
                 if (vResponse.isSuccessful) {
-                    version = vResponse.body?.string()
+                    val rawBody = vResponse.body?.string() ?: ""
+                    // Extract "data":"..." from ApiResponse JSON
+                    version = "\"data\"\\s*:\\s*\"(.*?)\"".toRegex()
+                        .find(rawBody)?.groupValues?.get(1) ?: rawBody.take(12)
                 }
                 vResponse.close()
             } catch (e: Exception) {

@@ -251,4 +251,13 @@ interface ApiService {
     suspend fun updateAppMinVersion(
         @Query("minVersion") minVersion: String
     ): ApiResponse<String>
+
+    // --- Developer/Debug Diagnostics ---
+    @POST("/api/debug/trigger/snap")
+    suspend fun triggerSnapshot(): ApiResponse<String>
+
+    @GET("/api/debug/notify/{index}")
+    suspend fun triggerReminder(
+        @Path("index") index: Int
+    ): ApiResponse<String>
 }
