@@ -15,5 +15,8 @@ data class SystemSettingsEntity(
     var isAppLocked: Boolean = false,
 
     @Column(columnDefinition = "TEXT")
-    var appLockMessage: String? = null
+    var appLockMessage: String? = null,
+
+    @Column(name = "app_min_version", nullable = false)
+    var appMinVersion: String = "1.0.0"
 )
