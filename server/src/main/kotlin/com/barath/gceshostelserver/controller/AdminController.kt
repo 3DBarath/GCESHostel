@@ -390,5 +390,25 @@ class AdminController(
             lockMessage = settings.appLockMessage
         )))
     }
+
+    @PutMapping("/system/min-version")
+    fun updateAppMinVersion(
+        @RequestHeader("Authorization") authHeader: String,
+        @RequestParam minVersion: String
+    ): ResponseEntity<ApiResponse<String>> {
+        val requesterId = getUserIdFromHeader(authHeader)
+        val admin = userRepository.findById(requesterId).orElseThrow { com.barath.common.exception.ResourceNotFoundException("User", requesterId) }
+        if (admin.role != "DEV_ADMIN") {
+            throw com.barath.common.exception.PermissionDeniedException("Only DEV_ADMIN can update the minimum app version")
+        }
+
+        var settings = systemSettingsRepository.findById("GLOBAL").orElse(
+            com.barath.gceshostelserver.data.entity.SystemSettingsEntity()
+        )
+        settings.appMinVersion = minVersion
+        systemSettingsRepository.save(settings)
+
+        return ResponseEntity.ok(ApiResponse(success = true, message = "App Min Version updated to $minVersion", data = minVersion))
+    }
 }
 

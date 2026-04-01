@@ -50,4 +50,7 @@ interface AdminApi {
 
     @GET("admin/manage/profile-status/{userId}")
     suspend fun getProfileStatus(@Path("userId") userId: String): ApiResponse<Boolean>
+
+    @PUT("admin/system/min-version")
+    suspend fun updateAppMinVersion(@Query("minVersion") minVersion: String): ApiResponse<String>
 }

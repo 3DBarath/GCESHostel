@@ -43,6 +43,7 @@ fun ProfileRoute(
     onNavigateToManageUsers: (List<String>) -> Unit = {},
     onNavigateToClearancePortal: () -> Unit = {},
     onNavigateToPersonalSite: () -> Unit = {},
+    onNavigateToDeveloperConsole: () -> Unit = {},
     windowSizeClass: WindowSizeClass
 ) {
     val userUiState by viewModel.userUiState.collectAsStateWithLifecycle()
@@ -70,6 +71,7 @@ fun ProfileRoute(
             onNavigateToManageUsers = onNavigateToManageUsers,
             onNavigateToClearancePortal = onNavigateToClearancePortal,
             onNavigateToPersonalSite = onNavigateToPersonalSite,
+            onNavigateToDeveloperConsole = onNavigateToDeveloperConsole,
             windowSizeClass = windowSizeClass
         )
     } else {
@@ -91,6 +93,7 @@ fun ProfileScreen(
     onNavigateToManageUsers: (List<String>) -> Unit = {},
     onNavigateToClearancePortal: () -> Unit = {},
     onNavigateToPersonalSite: () -> Unit = {},
+    onNavigateToDeveloperConsole: () -> Unit = {},
     windowSizeClass: WindowSizeClass
 ) {
     val padding = LocalInnerPadding.current
@@ -496,6 +499,43 @@ fun ProfileDetailsSection(
                         contentDescription = null,
                         modifier = Modifier.size(16.dp)
                     )
+                }
+            }
+
+            if (u.admin_level == AdminLevel.DEV_ADMIN) {
+                ElevatedCard(
+                    onClick = onNavigateToDeveloperConsole,
+                    colors = CardDefaults.elevatedCardColors(
+                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.DeveloperMode, contentDescription = null)
+                        Spacer(Modifier.width(16.dp))
+                        Column {
+                            Text(
+                                "Developer Console",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                "Live Configure App Settings",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.8f)
+                            )
+                        }
+                        Spacer(Modifier.weight(1f))
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowForwardIos,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
             }
         }

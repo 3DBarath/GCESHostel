@@ -416,6 +416,12 @@ class AdminRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun updateAppMinVersion(minVersion: String): Result<String> {
+        return com.barath.gceshostel.data.cloud.safeApiMessage {
+            apiService.updateAppMinVersion(minVersion)
+        }
+    }
+
     private fun buildStudentCacheKey(scope: String?, dept: String?, year: Int?): String {
         return "students_${scope}_${dept}_${year}"
     }

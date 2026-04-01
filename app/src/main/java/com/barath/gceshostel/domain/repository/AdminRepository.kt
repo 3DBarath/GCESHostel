@@ -106,5 +106,7 @@ interface AdminRepository {
         lockMessage: String?
     ): Result<com.barath.common.dto.SystemStatusResponse>
 
+    suspend fun updateAppMinVersion(minVersion: String): Result<String>
+
     fun clearCache()
 }

@@ -77,6 +77,7 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
 
     data object ClearancePortal : Screen("clearance_portal", "No Due Clearance")
     data object PersonalSite : Screen("personal_site", "Developer's Page")
+    data object DeveloperConsole : Screen("developer_console", "Developer Console", icon = Icons.Default.DeveloperMode)
 
     /*    data object Complaint : Screen("complaint", "Complaint")
         data object Token : Screen("token", "Token", icon = Icons.Default.DeveloperBoard)
@@ -133,7 +134,8 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
                 ForgotPassword,
                 ResetPassword,
                 ClearancePortal,
-                PersonalSite
+                PersonalSite,
+                DeveloperConsole
             )
         }
 
@@ -274,6 +276,9 @@ fun NavGraph(
                 onNavigateToPersonalSite = {
                     navController.navigate(Screen.PersonalSite.route)
                 },
+                onNavigateToDeveloperConsole = {
+                    navController.navigate(Screen.DeveloperConsole.route)
+                },
                 windowSizeClass = windowSizeClass
             )
         }
@@ -292,6 +297,12 @@ fun NavGraph(
                 url = "https://3dbarath.github.io/",
                 title = "Developer's Page",
                 allowedHost = "github.io",
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(Screen.DeveloperConsole.route) {
+            DeveloperConsoleScreen(
                 onNavigateBack = { navController.popBackStack() }
             )
         }
