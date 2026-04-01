@@ -93,3 +93,11 @@ tasks.withType<Test> {
 tasks.withType<org.springframework.boot.gradle.tasks.run.BootRun> {
     args("--spring.profiles.active=dev")
 }
+
+tasks.processResources {
+    filesMatching("application.properties") {
+        filter { line: String ->
+            line.replace("@projectVersion@", project.version.toString())
+        }
+    }
+}

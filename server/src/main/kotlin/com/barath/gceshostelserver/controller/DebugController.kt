@@ -5,12 +5,19 @@ import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
+import org.springframework.beans.factory.annotation.Value
 
 @RestController
 @RequestMapping("/api/debug")
 class DebugController(
-    private val schedulerService: SmartFoodSchedulerService
+    private val schedulerService: SmartFoodSchedulerService,
+    @Value("${app.version:0.0.1-SNAPSHOT}") private val appVersion: String
 ) {
+
+    @GetMapping("/version")
+    fun getVersion(): String {
+        return appVersion
+    }
 
     @GetMapping("/notify/1")
     fun triggerFirstReminder() {

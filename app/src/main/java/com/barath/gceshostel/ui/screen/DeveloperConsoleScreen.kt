@@ -512,7 +512,21 @@ private fun StatusChip(health: ServerHealthStatus) {
                 fontSize = 9.sp
             )
             if (health is ServerHealthStatus.Up) {
-                Spacer(Modifier.width(4.dp))
+                health.version?.let { version ->
+                    Spacer(Modifier.width(6.dp))
+                    Box(Modifier.size(1.dp, 8.dp).background(color.copy(alpha = 0.3f)))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        version,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = color.copy(alpha = 0.8f)
+                    )
+                }
+                Spacer(Modifier.width(6.dp))
+                Box(Modifier.size(1.dp, 8.dp).background(color.copy(alpha = 0.3f)))
+                Spacer(Modifier.width(6.dp))
                 Text(
                     "${health.latencyMs}ms",
                     style = MaterialTheme.typography.labelSmall,
