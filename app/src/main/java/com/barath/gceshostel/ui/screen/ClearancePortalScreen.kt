@@ -3,11 +3,16 @@ package com.barath.gceshostel.ui.screen
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.graphics.Bitmap
+import android.net.Uri
 import android.webkit.CookieManager
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -22,6 +27,23 @@ fun ClearancePortalScreen(
 ) {
     var isLoading by remember { mutableStateOf(false) }
     var webView: WebView? by remember { mutableStateOf(null) }
+    
+    // File Chooser state
+    var filePathCallback by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }
+    
+    val filePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        filePathCallback?.onReceiveValue(if (uri != null) arrayOf(uri) else null)
+        filePathCallback = null
+    }
+
+    val multipleFilePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        filePathCallback?.onReceiveValue(if (uris.isNotEmpty()) uris.toTypedArray() else null)
+        filePathCallback = null
+    }
 
     // Intercept back actions
     BackHandler(enabled = webView != null && webView!!.canGoBack()) {
@@ -49,7 +71,19 @@ fun ClearancePortalScreen(
         ) {
             ClearanceWebContainer(
                 onLoadingStateChange = { isLoading = it },
-                onWebViewCreated = { webView = it }
+                onWebViewCreated = { webView = it },
+                onShowFileChooser = { callback, params ->
+                    filePathCallback?.onReceiveValue(null) // Cancel existing
+                    filePathCallback = callback
+                    
+                    val mimeTypes = params.acceptTypes
+                    if (params.mode == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE) {
+                        multipleFilePickerLauncher.launch(mimeTypes)
+                    } else {
+                        filePickerLauncher.launch(mimeTypes)
+                    }
+                    true
+                }
             )
 
             if (isLoading) {
@@ -70,7 +104,8 @@ fun ClearancePortalScreen(
 fun ClearanceWebContainer(
     modifier: Modifier = Modifier,
     onLoadingStateChange: (Boolean) -> Unit,
-    onWebViewCreated: (WebView) -> Unit
+    onWebViewCreated: (WebView) -> Unit,
+    onShowFileChooser: (ValueCallback<Array<Uri>>, WebChromeClient.FileChooserParams) -> Boolean
 ) {
     val baseUrl = "https://gces-no-due-clearance-portal.onrender.com/"
     val allowedHost = "onrender.com"
@@ -79,7 +114,6 @@ fun ClearanceWebContainer(
         modifier = modifier,
         factory = { context ->
             WebView(context).apply {
-                // Configure Cookie Manager for sessions
                 val cookieManager = CookieManager.getInstance()
                 cookieManager.setAcceptCookie(true)
                 cookieManager.setAcceptThirdPartyCookies(this, true)
@@ -90,6 +124,7 @@ fun ClearanceWebContainer(
                     databaseEnabled = true
                     loadWithOverviewMode = true
                     useWideViewPort = true
+                    allowFileAccess = true
                 }
 
                 webViewClient = object : WebViewClient() {
@@ -101,7 +136,6 @@ fun ClearanceWebContainer(
                     override fun onPageFinished(view: WebView?, url: String?) {
                         super.onPageFinished(view, url)
                         onLoadingStateChange(false)
-                        // Ensure cookies are flushed to disk
                         CookieManager.getInstance().flush()
                     }
 
@@ -111,12 +145,9 @@ fun ClearanceWebContainer(
                     ): Boolean {
                         val url = request?.url ?: return false
                         val host = url.host
-
                         return if (host != null && host.contains(allowedHost)) {
-                            // Load internal link in WebView
                             false
                         } else {
-                            // Launch external link in system browser
                             try {
                                 val intent = Intent(Intent.ACTION_VIEW, url)
                                 context.startActivity(intent)
@@ -127,12 +158,25 @@ fun ClearanceWebContainer(
                         }
                     }
                 }
+
+                webChromeClient = object : WebChromeClient() {
+                    override fun onShowFileChooser(
+                        webView: WebView?,
+                        filePathCallback: ValueCallback<Array<Uri>>?,
+                        fileChooserParams: FileChooserParams?
+                    ): Boolean {
+                        return if (filePathCallback != null && fileChooserParams != null) {
+                            onShowFileChooser(filePathCallback, fileChooserParams)
+                        } else {
+                            false
+                        }
+                    }
+                }
+
                 loadUrl(baseUrl)
                 onWebViewCreated(this)
             }
         },
-        update = {
-            // Keep the instance updated if necessary
-        }
+        update = {}
     )
 }
