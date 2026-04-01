@@ -41,6 +41,7 @@ fun ProfileRoute(
     onShowToast: (String) -> Unit,
     viewModel: ProfileViewmodel,
     onNavigateToManageUsers: (List<String>) -> Unit = {},
+    onNavigateToClearancePortal: () -> Unit = {},
     windowSizeClass: WindowSizeClass
 ) {
     val userUiState by viewModel.userUiState.collectAsStateWithLifecycle()
@@ -66,6 +67,7 @@ fun ProfileRoute(
             onThemeOverride = viewModel::setThemeOverride,
             onGenerateTheme = viewModel::generateRandomTheme,
             onNavigateToManageUsers = onNavigateToManageUsers,
+            onNavigateToClearancePortal = onNavigateToClearancePortal,
             windowSizeClass = windowSizeClass
         )
     } else {
@@ -85,6 +87,7 @@ fun ProfileScreen(
     onGenerateTheme: (androidx.compose.ui.graphics.Color, Boolean) -> Unit = { _, _ -> },
     onShowToast: (String) -> Unit,
     onNavigateToManageUsers: (List<String>) -> Unit = {},
+    onNavigateToClearancePortal: () -> Unit = {},
     windowSizeClass: WindowSizeClass
 ) {
     val padding = LocalInnerPadding.current
@@ -127,6 +130,8 @@ fun ProfileScreen(
                     Spacer(Modifier.height(24.dp))
                     ProfileDetailsSection(user, currentTheme, onThemeOverride, onGenerateTheme, onNavigateToManageUsers)
 
+                    ClearancePortalCard(onNavigateToClearancePortal)
+
                     OutlinedButton(
                         onClick = {
                             onLogout()
@@ -165,6 +170,8 @@ fun ProfileScreen(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
                 ProfileDetailsSection(user, currentTheme, onThemeOverride, onGenerateTheme, onNavigateToManageUsers)
+
+                ClearancePortalCard(onNavigateToClearancePortal)
 
                 OutlinedButton(
                     onClick = {
@@ -698,6 +705,49 @@ fun ColorPickerDialog(
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ClearancePortalCard(onNavigateToClearancePortal: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        SectionTitle("University Services")
+
+        ElevatedCard(
+            onClick = onNavigateToClearancePortal,
+            colors = CardDefaults.elevatedCardColors(
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+            ),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Default.School, contentDescription = null)
+                Spacer(Modifier.width(16.dp))
+                Column {
+                    Text(
+                        "No Due Clearance Portal",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "Access the official clearance portal",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowForwardIos,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        }
+    }
+}
+
 // ─── Previews ─────────────────────────────────────────────────────────────────
 
 @Preview(name = "Profile Header Light", showBackground = true)
@@ -740,6 +790,7 @@ private fun SectionTitlePreview() {
                 SectionTitle("App Settings")
                 SectionTitle("Personal Information")
                 SectionTitle("Admin Console")
+                SectionTitle("University Services")
             }
         }
     }

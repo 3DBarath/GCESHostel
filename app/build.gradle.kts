@@ -23,13 +23,23 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        create("release") {
+            storeFile = file("/home/barath/.android/keystore/key.jks")
+            storePassword = "gceskeybar"
+            keyAlias = "gces_key"
+            keyPassword = "gceskeybar"
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.getByName("release")
             buildConfigField("String", "API_BASE_URL", "\"https://gcesjar-fast.onrender.com/\"")
             buildConfigField(
                 "String",
                 "API_BASE_URLS",
-                "\"https://gcesjar-fast.onrender.com/,https://3dbarath-gcesjar.hf.space/,https://gcesjar.onrender.com/\""
+                "\"https://gcesjar-fast.onrender.com/,https://3dbarath-gcesjar.hf.space/\""
             )
             isMinifyEnabled = true
             isShrinkResources = true
@@ -40,7 +50,7 @@ android {
             buildConfigField(
                 "String",
                 "API_BASE_URLS",
-                "\"https://gcesjar-fast.onrender.com/,https://3dbarath-gcesjar.hf.space/,https://gcesjar.onrender.com\""
+                "\"https://gcesjar-fast.onrender.com/,https://3dbarath-gcesjar.hf.space/\""
             )
             //buildConfigField("String", "API_BASE_URL", "\"http://127.0.0.1:7860/\"")
 //            buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:7860/\"")

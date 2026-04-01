@@ -75,6 +75,8 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
     }
 
 
+    data object ClearancePortal : Screen("clearance_portal", "No Due Clearance")
+
     /*    data object Complaint : Screen("complaint", "Complaint")
         data object Token : Screen("token", "Token", icon = Icons.Default.DeveloperBoard)
         data object ViewToken : Screen("viewToken", "View Token", icon = Icons.Default.Receipt)
@@ -128,7 +130,8 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
                 AddStudent,
                 EditStudent,
                 ForgotPassword,
-                ResetPassword
+                ResetPassword,
+                ClearancePortal
             )
         }
 
@@ -263,7 +266,16 @@ fun NavGraph(
                 onNavigateToManageUsers = { routes ->
                     onMultiRoutes(routes, navController = navController, title = "Manage Students", isColumn = null)
                 },
+                onNavigateToClearancePortal = {
+                    navController.navigate(Screen.ClearancePortal.route)
+                },
                 windowSizeClass = windowSizeClass
+            )
+        }
+
+        composable(Screen.ClearancePortal.route) {
+            ClearancePortalScreen(
+                onNavigateBack = { navController.popBackStack() }
             )
         }
 
