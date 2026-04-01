@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.*
 
 
 @RestController
-@RequestMapping("/api/admin/manage")
+@RequestMapping("/api/admin")
 class AdminController(
     private val adminService: AdminService,
     private val jwtUtils: com.barath.gceshostelserver.security.JwtUtils,
@@ -28,7 +28,7 @@ class AdminController(
     }
 
 
-    @GetMapping("/students")
+    @GetMapping("/manage/students")
     fun getMyStudents(
         @RequestHeader("Authorization") authHeader: String,
         @RequestParam(required = false) scope: String?,
@@ -41,7 +41,7 @@ class AdminController(
     }
 
 
-    @PostMapping("/add")
+    @PostMapping("/manage/add")
     fun addSkeletonUser(
         @RequestHeader("Authorization") authHeader: String,
         @RequestBody request: AddSkeletonUserRequest
@@ -51,7 +51,7 @@ class AdminController(
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
     }
 
-    @PostMapping("/add-single")
+    @PostMapping("/manage/add-single")
     fun addSingleStudent(
         @RequestHeader("Authorization") authHeader: String,
         @RequestBody request: com.barath.common.dto.AddSingleStudentRequest
@@ -68,7 +68,7 @@ class AdminController(
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
     }
 
-    @PostMapping("/add-bundle")
+    @PostMapping("/manage/add-bundle")
     fun addBundleUser(
         @RequestHeader("Authorization") authHeader: String,
         @RequestBody request: com.barath.common.dto.BundleAddRequest
@@ -86,7 +86,7 @@ class AdminController(
     }
 
 
-    @DeleteMapping("/remove/{regno}")
+    @DeleteMapping("/manage/remove/{regno}")
     fun removeStudent(
         @RequestHeader("Authorization") authHeader: String,
         @PathVariable regno: String
@@ -97,21 +97,21 @@ class AdminController(
     }
 
 
-    @PostMapping("/complete-profile")
+    @PostMapping("/manage/complete-profile")
     fun completeProfile(@RequestBody request: CompleteProfileRequest): ResponseEntity<ApiResponse<String>> {
         val message = adminService.completeUserProfile(request.userId, request.name)
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
     }
 
 
-    @GetMapping("/profile-status/{userId}")
+    @GetMapping("/manage/profile-status/{userId}")
     fun getProfileStatus(@PathVariable userId: String): ResponseEntity<ApiResponse<Boolean>> {
         val isComplete = adminService.checkProfileStatus(userId)
         return ResponseEntity.ok(ApiResponse(success = true, data = isComplete))
     }
 
 
-    @PutMapping("/students/promote-year")
+    @PutMapping("/manage/students/promote-year")
     fun promoteYear(
         @RequestHeader("Authorization") authHeader: String,
         @RequestBody request: com.barath.common.dto.PromoteYearRequest
@@ -127,7 +127,7 @@ class AdminController(
     }
 
 
-    @DeleteMapping("/students/bulk")
+    @DeleteMapping("/manage/students/bulk")
     fun bulkDelete(
         @RequestHeader("Authorization") authHeader: String,
         @RequestBody request: com.barath.common.dto.BulkDeleteRequest
@@ -142,7 +142,7 @@ class AdminController(
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
     }
 
-    @GetMapping("/search")
+    @GetMapping("/manage/search")
     fun searchStudents(
         @RequestHeader("Authorization") authHeader: String,
         @RequestParam query: String
@@ -152,7 +152,7 @@ class AdminController(
         return ResponseEntity.ok(ApiResponse(success = true, data = response))
     }
 
-    @PutMapping("/student/update")
+    @PutMapping("/manage/student/update")
     fun updateStudent(
         @RequestHeader("Authorization") authHeader: String,
         @RequestBody request: com.barath.common.dto.UpdateStudentRequest
@@ -169,7 +169,7 @@ class AdminController(
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
     }
 
-    @PutMapping("/student/role")
+    @PutMapping("/manage/student/role")
     fun updateUserRole(
         @RequestHeader("Authorization") authHeader: String,
         @RequestParam targetId: String,
@@ -180,7 +180,7 @@ class AdminController(
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
     }
 
-    @GetMapping("/students/counts")
+    @GetMapping("/manage/students/counts")
     fun getStudentCounts(
         @RequestHeader("Authorization") authHeader: String,
         @RequestParam(required = false) dept: String?
@@ -190,7 +190,7 @@ class AdminController(
         return ResponseEntity.ok(ApiResponse(success = true, data = response))
     }
 
-    @DeleteMapping("/students/final-year")
+    @DeleteMapping("/manage/students/final-year")
     fun deleteFinalYear(
         @RequestHeader("Authorization") authHeader: String,
         @RequestBody request: com.barath.common.dto.DeleteFinalYearRequest
@@ -200,7 +200,7 @@ class AdminController(
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
     }
 
-    @PostMapping("/students/promote-cascade")
+    @PostMapping("/manage/students/promote-cascade")
     fun promoteCascade(
         @RequestHeader("Authorization") authHeader: String,
         @RequestBody request: com.barath.common.dto.CascadePromoteRequest
@@ -210,7 +210,7 @@ class AdminController(
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
     }
 
-    @PostMapping("/transfer-access")
+    @PostMapping("/manage/transfer-access")
     fun transferAdminAccess(
         @RequestHeader("Authorization") authHeader: String,
         @RequestBody request: com.barath.common.dto.TransferAdminAccessRequest
@@ -220,7 +220,7 @@ class AdminController(
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
     }
 
-    @GetMapping("/student/{id}/details")
+    @GetMapping("/manage/student/{id}/details")
     fun getStudentDetails(
         @RequestHeader("Authorization") authHeader: String,
         @PathVariable id: String
@@ -229,7 +229,7 @@ class AdminController(
         return ResponseEntity.ok(ApiResponse(success = true, data = response))
     }
 
-    @PostMapping("/student/admin-edit")
+    @PostMapping("/manage/student/admin-edit")
     fun adminEditStudent(
         @RequestHeader("Authorization") authHeader: String,
         @RequestBody request: com.barath.common.dto.AdminEditRequest
@@ -239,7 +239,7 @@ class AdminController(
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
     }
 
-    @GetMapping("/student/{id}/admin-logs")
+    @GetMapping("/manage/student/{id}/admin-logs")
     fun getAdminLogs(
         @RequestHeader("Authorization") authHeader: String,
         @PathVariable id: String
@@ -248,7 +248,7 @@ class AdminController(
         return ResponseEntity.ok(ApiResponse(success = true, data = logs))
     }
 
-    @DeleteMapping("/student/admin-logs/{logId}")
+    @DeleteMapping("/manage/student/admin-logs/{logId}")
     fun clearAdminLog(
         @RequestHeader("Authorization") authHeader: String,
         @PathVariable logId: Long
@@ -259,7 +259,7 @@ class AdminController(
     }
 
 
-    @PostMapping("/toggle-user-status")
+    @PostMapping("/manage/toggle-user-status")
     fun toggleUserStatus(
         @RequestHeader("Authorization") authHeader: String,
         @RequestBody request: com.barath.common.dto.ToggleUserStatusRequest
@@ -277,7 +277,7 @@ class AdminController(
     }
 
 
-    @PostMapping("/disable-class")
+    @PostMapping("/manage/disable-class")
     fun disableClass(
         @RequestHeader("Authorization") authHeader: String,
         @RequestBody request: com.barath.common.dto.DisableClassRequest
@@ -296,7 +296,7 @@ class AdminController(
     }
 
 
-    @PostMapping("/disable-year")
+    @PostMapping("/manage/disable-year")
     fun disableYear(
         @RequestHeader("Authorization") authHeader: String,
         @RequestBody request: com.barath.common.dto.DisableYearRequest
@@ -313,7 +313,7 @@ class AdminController(
         return ResponseEntity.ok(ApiResponse(success = true, data = response))
     }
 
-    @GetMapping("/staffs")
+    @GetMapping("/manage/staffs")
     fun getStaffs(
         @RequestHeader("Authorization") authHeader: String
     ): ResponseEntity<ApiResponse<com.barath.common.dto.ManagedStaffsResponse>> {
@@ -322,7 +322,7 @@ class AdminController(
         return ResponseEntity.ok(ApiResponse(success = true, data = response))
     }
 
-    @PostMapping("/staffs")
+    @PostMapping("/manage/staffs")
     fun addStaff(
         @RequestHeader("Authorization") authHeader: String,
         @RequestBody request: com.barath.common.dto.AddStaffRequest
@@ -332,7 +332,7 @@ class AdminController(
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
     }
 
-    @PutMapping("/staffs")
+    @PutMapping("/manage/staffs")
     fun updateStaff(
         @RequestHeader("Authorization") authHeader: String,
         @RequestBody request: com.barath.common.dto.UpdateStaffRequest
@@ -342,7 +342,7 @@ class AdminController(
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
     }
 
-    @DeleteMapping("/staffs/{staffId}")
+    @DeleteMapping("/manage/staffs/{staffId}")
     fun removeStaff(
         @RequestHeader("Authorization") authHeader: String,
         @PathVariable staffId: String

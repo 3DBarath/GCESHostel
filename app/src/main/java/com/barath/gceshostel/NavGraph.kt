@@ -79,6 +79,9 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
     data object PersonalSite : Screen("personal_site", "Developer's Page")
     data object DeveloperConsole : Screen("developer_console", "Developer Console", icon = Icons.Default.DeveloperMode)
 
+    data object VersionControl : Screen("version_control", "Version Control", icon = Icons.Default.Update)
+    data object ServerEnvironment : Screen("server_environment", "Server Environment", icon = Icons.Default.Dns)
+
     /*    data object Complaint : Screen("complaint", "Complaint")
         data object Token : Screen("token", "Token", icon = Icons.Default.DeveloperBoard)
         data object ViewToken : Screen("viewToken", "View Token", icon = Icons.Default.Receipt)
@@ -135,7 +138,9 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
                 ResetPassword,
                 ClearancePortal,
                 PersonalSite,
-                DeveloperConsole
+                DeveloperConsole,
+                VersionControl,
+                ServerEnvironment
             )
         }
 
@@ -302,7 +307,29 @@ fun NavGraph(
         }
 
         composable(Screen.DeveloperConsole.route) {
-            DeveloperConsoleScreen(
+            MultiScreen(
+                title = "Developer Console",
+                ids = listOf(Screen.VersionControl.route, Screen.ServerEnvironment.route),
+                isColumn = true,
+                onNav = { selectedRoutes ->
+                    onMultiRoutes(
+                        routes = selectedRoutes,
+                        navController = navController,
+                        title = "Developer Console",
+                        isColumn = true
+                    )
+                }
+            )
+        }
+
+        composable(Screen.VersionControl.route) {
+            VersionControlScreen(
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(Screen.ServerEnvironment.route) {
+            ServerEnvironmentScreen(
                 onNavigateBack = { navController.popBackStack() }
             )
         }
