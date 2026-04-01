@@ -19,6 +19,8 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
     private val IS_LOGGED = booleanPreferencesKey("islogged")
     private val USER_DATA = stringPreferencesKey("user_data")
     private val JWT_TOKEN = stringPreferencesKey("jwt_token")
+    private val MANUAL_SERVER_URL = stringPreferencesKey("manual_server_url")
+    private val DISABLED_SERVERS = stringSetPreferencesKey("disabled_servers")
     val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
@@ -478,5 +480,32 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
         }
         val prefs = dataStore.data.firstOrNull() ?: return false
         return prefs[key] == date
+    }
+
+    suspend fun saveManualServerUrl(url: String?) {
+        dataStore.edit {
+            if (url == null) it.remove(MANUAL_SERVER_URL)
+            else it[MANUAL_SERVER_URL] = url
+        }
+    }
+
+    fun getManualServerUrl(): Flow<String?> = dataStore.data.map {
+        it[MANUAL_SERVER_URL]
+    }
+
+    suspend fun updateServerAllowedStatus(url: String, allowed: Boolean) {
+        dataStore.edit { prefs ->
+            val currentDisabled = prefs[DISABLED_SERVERS] ?: emptySet()
+            val newDisabled = if (allowed) {
+                currentDisabled - url
+            } else {
+                currentDisabled + url
+            }
+            prefs[DISABLED_SERVERS] = newDisabled
+        }
+    }
+
+    fun getDisabledServers(): Flow<Set<String>> = dataStore.data.map {
+        it[DISABLED_SERVERS] ?: emptySet()
     }
 }

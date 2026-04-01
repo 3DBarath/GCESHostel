@@ -4,7 +4,6 @@ import android.content.Context
 import android.util.Log
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import com.barath.gceshostel.BuildConfig
-import com.barath.gceshostel.data.api.AdminApi
 import com.barath.gceshostel.data.cloud.ApiService
 import com.barath.gceshostel.data.cloud.AuthInterceptor
 import com.barath.gceshostel.data.cloud.RateLimitHeaderInterceptor
@@ -26,6 +25,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import java.util.concurrent.TimeUnit
+import javax.inject.Named
 
 @InstallIn(SingletonComponent::class)
 @Module
@@ -105,8 +105,12 @@ object NetworkModule {
 
     @Singleton
     @Provides
-    fun provideAdminApi(retrofit: Retrofit): AdminApi {
-        return retrofit.create(AdminApi::class.java)
+    @Named("Bare")
+    fun provideBareOkHttpClient(): okhttp3.OkHttpClient {
+        return okhttp3.OkHttpClient.Builder()
+            .connectTimeout(5, TimeUnit.SECONDS)
+            .readTimeout(5, TimeUnit.SECONDS)
+            .build()
     }
 
     @Singleton

@@ -39,14 +39,14 @@ android {
             buildConfigField(
                 "String",
                 "API_BASE_URLS",
-                "\"https://gcesjar-fast.onrender.com/,https://3dbarath-gcesjar.hf.space/\""
+                "\"https://gcesjar-fast.onrender.com/,https://3dbarath-gcesjar.hf.space/,https://gcesjar.onrender.com/\""
             )
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
         debug {
-            buildConfigField("String", "API_BASE_URL", "\"https://gcesjar-fast.onrender.com/\"")
+            buildConfigField("String", "API_BASE_URL", "\"https://gcesjar-fast.onrender.com/,https://gcesjar.onrender.com/\"")
             buildConfigField(
                 "String",
                 "API_BASE_URLS",
