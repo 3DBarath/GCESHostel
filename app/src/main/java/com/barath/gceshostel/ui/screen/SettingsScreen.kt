@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.drawToBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.geometry.Offset
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.gceshostel.ui.theme.ThemeOverride
@@ -205,8 +205,8 @@ private fun ThemeSettings(
                 val overrideParams = if (checked) ThemeOverride.ForceMaleDark else ThemeOverride.ForceMaleLight
                 onThemeOverride(overrideParams)
             },
-            modifier = Modifier.onGloballyPositioned { coords ->
-                switchCenter = coords.positionInWindow() + Offset(coords.size.width / 2f, coords.size.height / 2f)
+            onPositioned = { coords ->
+                switchCenter = coords.positionInRoot() + Offset(coords.size.width / 2f, coords.size.height / 2f)
             }
         )
         
@@ -259,7 +259,8 @@ private fun SettingsSwitchItem(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    onPositioned: (androidx.compose.ui.layout.LayoutCoordinates) -> Unit = {}
 ) {
     Row(
         modifier = modifier
@@ -278,7 +279,12 @@ private fun SettingsSwitchItem(
                 }
             }
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
+        Switch(
+            checked = checked, 
+            onCheckedChange = onCheckedChange, 
+            enabled = enabled,
+            modifier = Modifier.onGloballyPositioned { onPositioned(it) }
+        )
     }
 }
 
