@@ -19,9 +19,10 @@ if [ $? -ne 0 ]; then
     exit 1
 fi
 
-JAR_FILE=$(find "$JAR_SOURCE_DIR" -maxdepth 1 -name "*.jar" ! -name "*-plain.jar" | head -n 1)
+VERSION=$(grep "^appVersion=" gradle.properties | cut -d'=' -f2)
+JAR_FILE="$JAR_SOURCE_DIR/$MODULE_NAME-$VERSION.jar"
 
-if [ -z "$JAR_FILE" ]; then
+if [ ! -f "$JAR_FILE" ]; then
     echo "Error: Could not find the JAR file in $JAR_SOURCE_DIR"
     exit 1
 fi
