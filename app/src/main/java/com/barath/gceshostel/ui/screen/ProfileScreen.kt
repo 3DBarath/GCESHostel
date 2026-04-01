@@ -42,6 +42,7 @@ fun ProfileRoute(
     viewModel: ProfileViewmodel,
     onNavigateToManageUsers: (List<String>) -> Unit = {},
     onNavigateToClearancePortal: () -> Unit = {},
+    onNavigateToPersonalSite: () -> Unit = {},
     windowSizeClass: WindowSizeClass
 ) {
     val userUiState by viewModel.userUiState.collectAsStateWithLifecycle()
@@ -68,6 +69,7 @@ fun ProfileRoute(
             onGenerateTheme = viewModel::generateRandomTheme,
             onNavigateToManageUsers = onNavigateToManageUsers,
             onNavigateToClearancePortal = onNavigateToClearancePortal,
+            onNavigateToPersonalSite = onNavigateToPersonalSite,
             windowSizeClass = windowSizeClass
         )
     } else {
@@ -88,6 +90,7 @@ fun ProfileScreen(
     onShowToast: (String) -> Unit,
     onNavigateToManageUsers: (List<String>) -> Unit = {},
     onNavigateToClearancePortal: () -> Unit = {},
+    onNavigateToPersonalSite: () -> Unit = {},
     windowSizeClass: WindowSizeClass
 ) {
     val padding = LocalInnerPadding.current
@@ -132,6 +135,18 @@ fun ProfileScreen(
 
                     ClearancePortalCard(onNavigateToClearancePortal)
 
+                    val showPersonalSite = false
+                    if (showPersonalSite) {
+                        Spacer(Modifier.height(16.dp))
+                        Text(
+                            text = "Visit Personal Site",
+                            modifier = Modifier.clickable { onNavigateToPersonalSite() },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
                     OutlinedButton(
                         onClick = {
                             onLogout()
@@ -172,6 +187,18 @@ fun ProfileScreen(
                 ProfileDetailsSection(user, currentTheme, onThemeOverride, onGenerateTheme, onNavigateToManageUsers)
 
                 ClearancePortalCard(onNavigateToClearancePortal)
+
+                val showPersonalSite = false
+                if (showPersonalSite) {
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        text = "Visit Personal Site",
+                        modifier = Modifier.clickable { onNavigateToPersonalSite() },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
 
                 OutlinedButton(
                     onClick = {

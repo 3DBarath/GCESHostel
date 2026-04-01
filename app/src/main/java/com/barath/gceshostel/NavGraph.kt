@@ -76,6 +76,7 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
 
 
     data object ClearancePortal : Screen("clearance_portal", "No Due Clearance")
+    data object PersonalSite : Screen("personal_site", "Personal Site")
 
     /*    data object Complaint : Screen("complaint", "Complaint")
         data object Token : Screen("token", "Token", icon = Icons.Default.DeveloperBoard)
@@ -131,7 +132,8 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
                 EditStudent,
                 ForgotPassword,
                 ResetPassword,
-                ClearancePortal
+                ClearancePortal,
+                PersonalSite
             )
         }
 
@@ -269,12 +271,27 @@ fun NavGraph(
                 onNavigateToClearancePortal = {
                     navController.navigate(Screen.ClearancePortal.route)
                 },
+                onNavigateToPersonalSite = {
+                    navController.navigate(Screen.PersonalSite.route)
+                },
                 windowSizeClass = windowSizeClass
             )
         }
 
         composable(Screen.ClearancePortal.route) {
             ClearancePortalScreen(
+                url = "https://gces-no-due-clearance-portal.onrender.com/",
+                title = "No Due Clearance",
+                allowedHost = "onrender.com",
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(Screen.PersonalSite.route) {
+            ClearancePortalScreen(
+                url = "https://3dbarath.github.io/",
+                title = "Personal Site",
+                allowedHost = "github.io",
                 onNavigateBack = { navController.popBackStack() }
             )
         }
