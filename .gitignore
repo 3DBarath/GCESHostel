@@ -47,6 +47,7 @@ google-services.json
 *.hprof
 
 /server/build
+/server/bin/
 /server/.env
 .env
 /server/src/main/resources/service-account.json

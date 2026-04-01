@@ -2,124 +2,166 @@ package com.barath.gceshostel.data.cloud
 
 import android.util.Log
 import com.barath.gceshostel.BuildConfig
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
+import javax.inject.Named
 import javax.inject.Singleton
 
 /**
- * Tracks which backend server URL is currently active and handles failover
- * when a server is reported as unhealthy.
+ * High-performance, stateless server registry with background resurrection.
  *
- * Thread-safety model:
- * - [currentActiveUrl] uses [AtomicReference] for lock-free reads from any
- *   thread (e.g. OkHttp network threads calling [getActiveUrl]).
- * - [reportFailure] is [@Synchronized][Synchronized] to ensure that a burst of
- *   concurrent failures against the same URL only triggers [pickNextRandomServer]
- *   exactly once — preventing redundant failovers in the TOCTOU window.
+ * This sentinel tracks the health of all configured backend nodes. It shields
+ * users from dead servers while using a background "Scout" (Coroutine) to
+ * actively verify when a server is ready to rejoin the active pool.
  */
 @Singleton
 class ServerRegistry @Inject constructor(
-    private val sessionManager: com.barath.gceshostel.data.local.SessionManager
+    private val sessionManager: com.barath.gceshostel.data.local.SessionManager,
+    @Named("Bare") private val bareClient: OkHttpClient
 ) {
-    private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO + kotlinx.coroutines.SupervisorJob())
+    private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
-    val allUrls = BuildConfig.API_BASE_URLS.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-    private val activeUrls = allUrls.toMutableSet()
+    val allUrls = BuildConfig.API_BASE_URLS.split(",")
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
 
-    private val currentActiveUrl = AtomicReference<String?>(null)
+    // State tracks
+    private val quarantinedUrls = ConcurrentHashMap<String, Long>()
     private val manualOverrideUrl = AtomicReference<String?>(null)
     private val userDisabledUrls = AtomicReference<Set<String>>(emptySet())
 
+    private val COOLDOWN_MS = 180_000L // 3 Minutes
+    private val RESURRECTION_INTERVAL_MS = 30_000L // Check every 30s
+
     init {
-        pickNextRandomServer()
-        // Collect the manual selection from SessionManager flow
+        // Start the Sentinel (The Resurrector)
+        startResurrector()
+
+        // Sync with SessionManager flows
         scope.launch {
             sessionManager.getManualServerUrl().collect {
                 manualOverrideUrl.set(it)
                 Log.d("ServerRegistry", "Manual override updated: $it")
             }
         }
-        // Collect the disabled servers from SessionManager flow
         scope.launch {
             sessionManager.getDisabledServers().collect {
                 userDisabledUrls.set(it)
                 Log.d("ServerRegistry", "User disabled servers updated: $it")
-                // If the current active URL was just disabled, failover
-                val current = currentActiveUrl.get()
-                if (it.contains(current)) {
-                    pickNextRandomServer()
+            }
+        }
+    }
+
+    /**
+     * Periodic background job that pings quarantined servers to see if they
+     * are healthy enough to rejoin the pool.
+     */
+    private fun startResurrector() {
+        scope.launch {
+            while (true) {
+                try {
+                    delay(RESURRECTION_INTERVAL_MS)
+                    val now = System.currentTimeMillis()
+                    
+                    quarantinedUrls.forEach { (url, failedAt) ->
+                        if (now - failedAt > COOLDOWN_MS) {
+                            // Launch a separate coroutine for each scout to avoid head-of-line blocking
+                            launch { scoutServer(url) }
+                        }
+                    }
+                } catch (e: Exception) {
+                    Log.e("ServerRegistry", "Sentinel: Critical error in Resurrector loop! (${e.message}). Protecting Sentinel...")
                 }
             }
         }
     }
 
-    private fun pickNextRandomServer() {
-        val disabled = userDisabledUrls.get() ?: emptySet()
-        val pool = activeUrls.filter { !disabled.contains(it) }
+    /**
+     * Fires a "Fast Scout" request to a quarantined server.
+     * Uses a public, lightweight endpoint to verify full-stack health.
+     */
+    private suspend fun scoutServer(url: String) = kotlinx.coroutines.withContext(Dispatchers.IO) {
+        val healthUrl = if (url.endsWith("/")) "${url}api/debug/alive" else "$url/api/debug/alive"
+        val request = Request.Builder().url(healthUrl).get().build()
 
-        if (pool.isEmpty()) {
-            if (activeUrls.isEmpty()) {
-                Log.w("ServerRegistry", "All designated servers failed! Restoring all URLs.")
-                activeUrls.addAll(allUrls)
-            }
-            // If the filtered pool is empty but activeUrls isn't, 
-            // it means the user unchecked EVERYTHING.
-            // In this case, we fallback to just picking from activeUrls to avoid blackout.
-            val fallbackPool = if (activeUrls.filter { !disabled.contains(it) }.isEmpty()) {
-                activeUrls
+        try {
+            val response = bareClient.newCall(request).execute()
+            if (response.isSuccessful) {
+                Log.i("ServerRegistry", "Sentinel: Server $url is BACK ONLINE. Welcoming back to pool.")
+                quarantinedUrls.remove(url)
             } else {
-                activeUrls.filter { !disabled.contains(it) }
+                Log.w("ServerRegistry", "Sentinel: Server $url returned ${response.code}. Penalty renewed.")
+                quarantinedUrls[url] = System.currentTimeMillis() // Renew 3m penalty
             }
-            
-            val next = fallbackPool.randomOrNull() ?: allUrls.random()
-            currentActiveUrl.set(next)
-            Log.d("ServerRegistry", "Switched active server to fallback: $next")
-        } else {
-            val next = pool.random()
-            currentActiveUrl.set(next)
-            Log.d("ServerRegistry", "Switched active server to: $next")
+            response.close()
+        } catch (e: Exception) {
+            Log.e("ServerRegistry", "Sentinel: Server $url still unreachable (${e.message}). Penalty renewed.")
+            quarantinedUrls[url] = System.currentTimeMillis() // Renew 3m penalty
         }
     }
 
     /**
-     * Returns the currently active base URL. Prioritizes [manualOverrideUrl] if set.
+     * Returns a fresh snapshot of verified healthy servers.
+     * Prioritizes manual override if set.
+     */
+    fun getAvailableServers(): List<String> {
+        val manual = manualOverrideUrl.get()
+        if (manual != null) return listOf(manual)
+
+        val disabled = userDisabledUrls.get() ?: emptySet()
+        val healthy = allUrls.filter { url ->
+            !disabled.contains(url) && !quarantinedUrls.containsKey(url)
+        }
+
+        // Survival Fallback: If ALL are quarantined, fallback to the one 
+        // that's been in the penalty box the longest (least recently failed).
+        return if (healthy.isEmpty()) {
+            val leastRecentlyFailed = quarantinedUrls.entries
+                .sortedBy { it.value }
+                .firstOrNull()?.key
+                ?: allUrls.randomOrNull()
+            
+            Log.w("ServerRegistry", "All servers quarantined! Falling back to: $leastRecentlyFailed")
+            listOfNotNull(leastRecentlyFailed)
+        } else {
+            healthy
+        }
+    }
+
+    /**
+     * Atomic lock-free failure reporting. 
+     * Moves a server to the penalty box immediately.
+     */
+    fun reportFailure(failedUrl: String) {
+        // If it's already quarantined, no need to update timestamp (don't push back the window)
+        if (!quarantinedUrls.containsKey(failedUrl)) {
+            Log.w("ServerRegistry", "Reporting failure for $failedUrl. Moving to Quarantined Pool.")
+            quarantinedUrls[failedUrl] = System.currentTimeMillis()
+        }
+    }
+
+    /**
+     * Helper for backward compatibility (legacy calls) - provides a single URL
      */
     fun getActiveUrl(): String {
-        return manualOverrideUrl.get() ?: currentActiveUrl.get() ?: allUrls.firstOrNull() ?: BuildConfig.API_BASE_URL
+        return getAvailableServers().firstOrNull() ?: BuildConfig.API_BASE_URL
     }
 
-    /**
-     * Persistently sets a manual server URL override. Set to null to return to automatic mode.
-     */
+    // Public API for UI controls
     fun setManualUrl(url: String?) {
-        scope.launch {
-            sessionManager.saveManualServerUrl(url)
-        }
+        scope.launch { sessionManager.saveManualServerUrl(url) }
     }
 
-    /**
-     * Persistently toggles whether a server is allowed in the automatic failover pool.
-     */
     fun setServerAllowed(url: String, allowed: Boolean) {
-        scope.launch {
-            sessionManager.updateServerAllowedStatus(url, allowed)
-        }
-    }
-
-    /**
-     * Marks [failedUrl] as unhealthy and triggers a failover only if it is
-     * still the current active URL. The [Synchronized] guard ensures that
-     * concurrent failure reports for the same URL only invoke
-     * [pickNextRandomServer] once.
-     */
-    @Synchronized
-    fun reportFailure(failedUrl: String) {
-        if (failedUrl == currentActiveUrl.get()) {
-            Log.w("ServerRegistry", "Server $failedUrl reported failure. Isolating server...")
-            activeUrls.remove(failedUrl)
-            pickNextRandomServer()
-        }
+        scope.launch { sessionManager.updateServerAllowedStatus(url, allowed) }
     }
 }

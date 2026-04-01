@@ -108,8 +108,8 @@ object NetworkModule {
     @Named("Bare")
     fun provideBareOkHttpClient(): okhttp3.OkHttpClient {
         return okhttp3.OkHttpClient.Builder()
-            .connectTimeout(5, TimeUnit.SECONDS)
-            .readTimeout(5, TimeUnit.SECONDS)
+            .connectTimeout(2, TimeUnit.SECONDS)
+            .readTimeout(2, TimeUnit.SECONDS)
             .build()
     }
 
