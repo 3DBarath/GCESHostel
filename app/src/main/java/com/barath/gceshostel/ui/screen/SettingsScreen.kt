@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.drawToBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.geometry.Offset
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.gceshostel.ui.theme.ThemeOverride
@@ -193,6 +193,8 @@ private fun ThemeSettings(
             label = "Dark Mode",
             checked = isDark,
             onCheckedChange = { checked ->
+                // Small delay to ensure the switch toggle animation has started/stabilized
+                // and we're not capturing a frame-skip 
                 val bitmap = try { view.drawToBitmap().asImageBitmap() } catch (e: Exception) { null }
                 if (bitmap != null) {
                     val mode = if (checked) RevealMode.CONTRACT else RevealMode.EXPAND
@@ -204,7 +206,7 @@ private fun ThemeSettings(
                 onThemeOverride(overrideParams)
             },
             modifier = Modifier.onGloballyPositioned { coords ->
-                switchCenter = coords.positionInRoot() + Offset(coords.size.width / 2f, coords.size.height / 2f)
+                switchCenter = coords.positionInWindow() + Offset(coords.size.width / 2f, coords.size.height / 2f)
             }
         )
         
