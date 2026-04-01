@@ -8,6 +8,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CoroutineExceptionHandler
+import com.google.firebase.crashlytics.FirebaseCrashlytics
 
 
 abstract class BaseViewModel<T> : ViewModel() {
@@ -30,6 +32,11 @@ abstract class BaseViewModel<T> : ViewModel() {
                 val result = block()
                 _uiState.value = UiState.Success(result)
             } catch (e: Exception) {
+                if (e !is java.io.IOException) {
+                    FirebaseCrashlytics.getInstance().log("ViewModel: Unexpected anomaly in launchWithState pour ${this@BaseViewModel.javaClass.simpleName}: ${e.message}")
+                    FirebaseCrashlytics.getInstance().recordException(e)
+                }
+                
                 _uiState.value = UiState.Error(
                     message = e.message ?: "An unknown error occurred",
                     throwable = e
@@ -42,7 +49,11 @@ abstract class BaseViewModel<T> : ViewModel() {
 
 
     protected fun launch(block: suspend () -> Unit) {
-        viewModelScope.launch {
+        val exceptionHandler = CoroutineExceptionHandler { _, throwable ->
+            FirebaseCrashlytics.getInstance().log("Concurrency: Uncaught coroutine exception in ${this@BaseViewModel.javaClass.simpleName}")
+            FirebaseCrashlytics.getInstance().recordException(throwable)
+        }
+        viewModelScope.launch(exceptionHandler) {
             block()
         }
     }

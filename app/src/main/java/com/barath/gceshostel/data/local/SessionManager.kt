@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.*
 import com.barath.common.data.Student
 import com.barath.common.data.User
 import com.barath.common.dto.WeeklyMenuDto
+import com.google.firebase.crashlytics.FirebaseCrashlytics
 import kotlinx.coroutines.flow.*
 import kotlinx.serialization.*
 import kotlinx.serialization.json.*
@@ -88,6 +89,8 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
             }
             Log.d("SESSION_DEBUG", "Token Saved Successfully")
         } catch (e: Exception) {
+            FirebaseCrashlytics.getInstance().log("DataStore: Failed to save onboarding token: '$token'")
+            FirebaseCrashlytics.getInstance().recordException(e)
             Log.e("SESSION_DEBUG", "Failed to save token", e)
         }
     }
@@ -96,6 +99,7 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
         val token = dataStore.data
             .catch { exception ->
                 if (exception is IOException) {
+                    FirebaseCrashlytics.getInstance().log("DataStore: Read error while getting onboarding token (Environmental/Expected)")
                     Log.e("SESSION_DEBUG", "DataStore read error", exception)
                     emit(emptyPreferences())
                 } else {
@@ -132,6 +136,8 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
                 it[USER_DATA] = json.encodeToString<User>(updateUser)
 
             } catch (e: Exception) {
+                FirebaseCrashlytics.getInstance().log("Persistence: Failed to update attendance state to $isPresent")
+                FirebaseCrashlytics.getInstance().recordException(e)
                 e.printStackTrace()
             }
         }
@@ -163,6 +169,8 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
 
                 }
             } catch (e: Exception) {
+                FirebaseCrashlytics.getInstance().log("Persistence: Failed to update token subscription for $tokenId (isTaken=$isTaken, isAlways=$isAlways)")
+                FirebaseCrashlytics.getInstance().recordException(e)
                 e.printStackTrace()
             }
         }
@@ -176,6 +184,8 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
                 val user = json.decodeFromString<User>(jsonString)
                 user
             } catch (e: Exception) {
+                FirebaseCrashlytics.getInstance().log("Persistence: Decoding user data failed. rawStringLength=${jsonString.length}")
+                FirebaseCrashlytics.getInstance().recordException(e)
                 e.printStackTrace()
                 null
             }
@@ -197,6 +207,8 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
                     prefs[USER_DATA] = json.encodeToString<User>(updatedUser)
                 }
             } catch (e: Exception) {
+                FirebaseCrashlytics.getInstance().log("Persistence: Failed to update user disable status (enabled=$isEnabled, until=$disabledUntil)")
+                FirebaseCrashlytics.getInstance().recordException(e)
                 e.printStackTrace()
             }
         }
@@ -213,6 +225,8 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
                     Log.d("SessionManager", "Updated user year to $newYear")
                 }
             } catch (e: Exception) {
+                FirebaseCrashlytics.getInstance().log("Persistence: Failed to update user year to $newYear")
+                FirebaseCrashlytics.getInstance().recordException(e)
                 e.printStackTrace()
             }
         }
@@ -229,6 +243,8 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
                     Log.d("SessionManager", "Updated user role to $newRole")
                 }
             } catch (e: Exception) {
+                FirebaseCrashlytics.getInstance().log("Persistence: Failed to update user role to $newRole")
+                FirebaseCrashlytics.getInstance().recordException(e)
                 e.printStackTrace()
             }
         }
@@ -242,6 +258,8 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
                 val user = json.decodeFromString<User>(jsonString)
                 if (user is Student) user.isEnabled else true
             } catch (e: Exception) {
+                FirebaseCrashlytics.getInstance().log("Persistence: Failed to decode user data for enabled status check")
+                FirebaseCrashlytics.getInstance().recordException(e)
                 e.printStackTrace()
                 true
             }
@@ -314,6 +332,8 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
                 it[MENU_NEEDS_UPDATE] = false
             }
         } catch (e: Exception) {
+            FirebaseCrashlytics.getInstance().log("Persistence: Failed to save weekly menu data")
+            FirebaseCrashlytics.getInstance().recordException(e)
             e.printStackTrace()
         }
     }
@@ -325,6 +345,8 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
             try {
                 json.decodeFromString<List<WeeklyMenuDto>>(jsonString)
             } catch (e: Exception) {
+                FirebaseCrashlytics.getInstance().log("Persistence: Failed to decode weekly menu data")
+                FirebaseCrashlytics.getInstance().recordException(e)
                 e.printStackTrace()
                 null
             }
@@ -351,6 +373,8 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
                 it[ANALYTICS_DATA] = jsonString
             }
         } catch (e: Exception) {
+            FirebaseCrashlytics.getInstance().log("Persistence: Failed to save food analytics data")
+            FirebaseCrashlytics.getInstance().recordException(e)
             e.printStackTrace()
         }
     }
@@ -362,6 +386,8 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
             try {
                 json.decodeFromString<List<com.barath.common.dto.FoodAnalyticsDTO>>(jsonString)
             } catch (e: Exception) {
+                FirebaseCrashlytics.getInstance().log("Persistence: Failed to decode food analytics data")
+                FirebaseCrashlytics.getInstance().recordException(e)
                 e.printStackTrace()
                 null
             }
@@ -384,6 +410,8 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
                 it[WEEKLY_PLAN_DATA] = jsonString
             }
         } catch (e: Exception) {
+            FirebaseCrashlytics.getInstance().log("Persistence: Failed to save weekly diet plan")
+            FirebaseCrashlytics.getInstance().recordException(e)
             e.printStackTrace()
         }
     }
@@ -395,6 +423,8 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
             try {
                 json.decodeFromString<com.barath.common.dto.WeeklyDietPlanRequest>(jsonString)
             } catch (e: Exception) {
+                FirebaseCrashlytics.getInstance().log("Persistence: Failed to decode weekly diet plan")
+                FirebaseCrashlytics.getInstance().recordException(e)
                 e.printStackTrace()
                 null
             }
@@ -412,6 +442,8 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
                 prefs[longPreferencesKey("cache_ttl_$key")] = expiresAt
             }
         } catch (e: Exception) {
+            FirebaseCrashlytics.getInstance().log("Persistence: Global Cache write failed for key: $key")
+            FirebaseCrashlytics.getInstance().recordException(e)
             e.printStackTrace()
         }
     }
@@ -427,6 +459,8 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
                 null
             }
         } catch (e: Exception) {
+            FirebaseCrashlytics.getInstance().log("Persistence: Global Cache read failed for key: $key")
+            FirebaseCrashlytics.getInstance().recordException(e)
             e.printStackTrace()
             null
         }

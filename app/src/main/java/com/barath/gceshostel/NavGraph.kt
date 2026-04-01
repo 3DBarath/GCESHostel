@@ -82,6 +82,7 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
     data object VersionControl : Screen("version_control", "Version Control", icon = Icons.Default.Update)
     data object ServerEnvironment : Screen("server_environment", "Server Environment", icon = Icons.Default.Dns)
     data object DeveloperMetrics : Screen("developer_metrics", "Performance Metrics", icon = Icons.Default.QueryStats)
+    data object Settings : Screen("settings", "Settings", icon = Icons.Default.Settings)
 
     /*    data object Complaint : Screen("complaint", "Complaint")
         data object Token : Screen("token", "Token", icon = Icons.Default.DeveloperBoard)
@@ -142,7 +143,8 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
                 DeveloperConsole,
                 VersionControl,
                 ServerEnvironment,
-                DeveloperMetrics
+                DeveloperMetrics,
+                Settings
             )
         }
 
@@ -286,6 +288,9 @@ fun NavGraph(
                 onNavigateToDeveloperConsole = {
                     navController.navigate(Screen.DeveloperConsole.route)
                 },
+                onNavigateToSettings = {
+                    navController.navigate(Screen.Settings.route)
+                },
                 windowSizeClass = windowSizeClass
             )
         }
@@ -339,6 +344,15 @@ fun NavGraph(
         composable(Screen.DeveloperMetrics.route) {
             DeveloperMetricsScreen(
                 onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(Screen.Settings.route) { backStackEntry ->
+            val viewModel: SettingsViewModel = hiltViewModel(backStackEntry)
+            SettingsScreen(
+                viewModel = viewModel,
+                onNavigateBack = { navController.popBackStack() },
+                onNavigateToDeveloperMetrics = { navController.navigate(Screen.DeveloperMetrics.route) }
             )
         }
 

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -80,16 +81,12 @@ class DeveloperConsoleViewModel @Inject constructor(
 
             // Launch individual checks to update the map incrementally
             val jobs = allServers.map { url ->
-                launch(kotlinx.coroutines.Dispatchers.IO) {
+                launch {
                     val status = healthCheckUseCase.checkServer(url)
-                    // Update only the specific server in the map
-                    val currentMap = _serverHealthMap.value.toMutableMap()
-                    currentMap[url] = status
-                    _serverHealthMap.value = currentMap
+                    _serverHealthMap.update { it + (url to status) }
                 }
             }
             
-            // Wait for all checks to complete (or time out)
             jobs.forEach { it.join() }
             _isCheckingHealth.value = false
         }

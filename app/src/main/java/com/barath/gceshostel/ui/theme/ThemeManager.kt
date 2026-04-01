@@ -15,6 +15,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.google.firebase.crashlytics.FirebaseCrashlytics
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -46,6 +47,8 @@ class ThemeManager @Inject constructor(
                     _themeOverride.value = parseThemeString(themeStr)
                 }
             } catch (e: Exception) {
+                FirebaseCrashlytics.getInstance().log("Theme: Failed to read theme preference from DataStore")
+                FirebaseCrashlytics.getInstance().recordException(e)
                 e.printStackTrace()
             }
         }
@@ -59,6 +62,8 @@ class ThemeManager @Inject constructor(
                     prefs[THEME_KEY] = serializeTheme(override)
                 }
             } catch (e: Exception) {
+                FirebaseCrashlytics.getInstance().log("Theme: Failed to save theme preference: ${serializeTheme(override)}")
+                FirebaseCrashlytics.getInstance().recordException(e)
                 e.printStackTrace()
             }
         }
@@ -97,6 +102,8 @@ class ThemeManager @Inject constructor(
                     
                     ThemeOverride.CustomTheme(colorScheme, isDark, "Custom $hex")
                 } catch (e: Exception) {
+                    FirebaseCrashlytics.getInstance().log("Theme: Critical failure parsing custom theme string: '$str'")
+                    FirebaseCrashlytics.getInstance().recordException(e)
                     ThemeOverride.SystemDefault
                 }
             }

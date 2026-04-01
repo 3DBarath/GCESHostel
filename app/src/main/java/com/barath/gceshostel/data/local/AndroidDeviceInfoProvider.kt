@@ -29,6 +29,8 @@ class AndroidDeviceInfoProvider @Inject constructor(
         val androidId = try {
             Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID)
         } catch (e: Exception) {
+            com.google.firebase.crashlytics.FirebaseCrashlytics.getInstance().log("Hardware: Failed to retrieve Settings.Secure.ANDROID_ID")
+            com.google.firebase.crashlytics.FirebaseCrashlytics.getInstance().recordException(e)
             null
         }
 

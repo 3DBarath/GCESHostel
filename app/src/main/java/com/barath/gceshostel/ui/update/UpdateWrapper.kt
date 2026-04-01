@@ -74,9 +74,15 @@ fun UpdateWrapper(
                                     }
                                     context.startActivity(intent)
                                 } catch (e: ActivityNotFoundException) {
-                                    context.startActivity(
-                                        Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=${context.packageName}"))
-                                    )
+                                    com.google.firebase.crashlytics.FirebaseCrashlytics.getInstance().log("Hardware: Play Store (market://) not found. Falling back to browser.")
+                                    try {
+                                        context.startActivity(
+                                            Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=${context.packageName}"))
+                                        )
+                                    } catch (ex: Exception) {
+                                        com.google.firebase.crashlytics.FirebaseCrashlytics.getInstance().log("Hardware: Browser fallback for Play Store failed.")
+                                        com.google.firebase.crashlytics.FirebaseCrashlytics.getInstance().recordException(ex)
+                                    }
                                 }
                             },
                             modifier = Modifier.fillMaxWidth(),

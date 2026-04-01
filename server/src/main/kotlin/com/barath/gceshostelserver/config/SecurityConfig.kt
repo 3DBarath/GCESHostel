@@ -74,6 +74,7 @@ class SecurityConfig(
                     "/api/register",
                     "/api/user/fcm-token",
                     "/api/debug/alive",
+                    "/api/debug/version",
                     "/api/debug/notify/1",
                     "/api/debug/notify/2",
                     "/api/debug/notify/3",

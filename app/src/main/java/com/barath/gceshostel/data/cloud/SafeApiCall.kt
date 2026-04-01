@@ -1,6 +1,7 @@
 package com.barath.gceshostel.data.cloud
 
 import com.barath.common.dto.ApiResponse
+import com.google.firebase.crashlytics.FirebaseCrashlytics
 import retrofit2.HttpException
 import java.io.IOException
 
@@ -36,11 +37,21 @@ suspend fun <T> safeApiCall(apiCall: suspend () -> T): Result<T> {
         } else {
             parseErrorBody(e)
         }
+
+        if (code >= 500) {
+            FirebaseCrashlytics.getInstance().log("Network: Server error ($code) during API call")
+            FirebaseCrashlytics.getInstance().recordException(e)
+        }
+        
         Result.failure(ApiException(code, errorMessage, e))
     } catch (e: IOException) {
         Result.failure(NetworkException("Please check your internet connection.", e))
     } catch (e: Exception) {
         if (e is kotlinx.coroutines.CancellationException) throw e
+        
+        FirebaseCrashlytics.getInstance().log("Network: Unexpected exception during API call: ${e.message}")
+        FirebaseCrashlytics.getInstance().recordException(e)
+        
         val message = e.message ?: "An unexpected error occurred. Please try again."
         Result.failure(Exception(message, e))
     }
@@ -53,11 +64,9 @@ suspend fun <T> safeApiRequest(apiCall: suspend () -> ApiResponse<T>): Result<T>
         if (response.success) {
             val data = response.data
 
-
             if (data != null) {
                 Result.success(data)
             } else {
-
 
                 @Suppress("UNCHECKED_CAST")
                 Result.success(data as T)
@@ -70,8 +79,11 @@ suspend fun <T> safeApiRequest(apiCall: suspend () -> ApiResponse<T>): Result<T>
     } catch (e: IOException) {
         Result.failure(Exception("Please check your internet connection."))
     } catch (e: Exception) {
-
         if (e is kotlinx.coroutines.CancellationException) throw e
+        
+        FirebaseCrashlytics.getInstance().log("Network: Unexpected exception during safeApiRequest: ${e.message}")
+        FirebaseCrashlytics.getInstance().recordException(e)
+        
         val message = e.message ?: "An unexpected error occurred. Please try again."
         Result.failure(Exception(message))
     }
@@ -91,8 +103,11 @@ suspend fun safeApiMessage(apiCall: suspend () -> ApiResponse<String>): Result<S
     } catch (e: IOException) {
         Result.failure(Exception("Please check your internet connection."))
     } catch (e: Exception) {
-
         if (e is kotlinx.coroutines.CancellationException) throw e
+        
+        FirebaseCrashlytics.getInstance().log("Network: Unexpected exception during safeApiMessage: ${e.message}")
+        FirebaseCrashlytics.getInstance().recordException(e)
+        
         val message = e.message ?: "An unexpected error occurred. Please try again."
         Result.failure(Exception(message))
     }

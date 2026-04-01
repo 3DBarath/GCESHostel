@@ -4,6 +4,7 @@ import android.util.Log
 import com.barath.common.dto.FcmTokenRequest
 import com.barath.gceshostel.data.cloud.ApiService
 import com.barath.gceshostel.data.local.SessionManager
+import com.google.firebase.crashlytics.FirebaseCrashlytics
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import dagger.hilt.android.AndroidEntryPoint
@@ -44,6 +45,8 @@ class GcesMessagingService : FirebaseMessagingService() {
                     Log.w("FCM", "User not logged in, skipping token sync")
                 }
             } catch (e: Exception) {
+                FirebaseCrashlytics.getInstance().log("FCM: Failed to sync token to server")
+                FirebaseCrashlytics.getInstance().recordException(e)
                 Log.e("FCM", "Failed to sync token", e)
             }
         }
@@ -71,6 +74,8 @@ class GcesMessagingService : FirebaseMessagingService() {
                     sessionManager.invalidateAnalytics()
                     Log.d("FCM", "Menu update flag set to true and analytics invalidated")
                 } catch (e: Exception) {
+                    FirebaseCrashlytics.getInstance().log("FCM: Failed to set menu update flag from notification")
+                    FirebaseCrashlytics.getInstance().recordException(e)
                     Log.e("FCM", "Failed to set menu update flag", e)
                 }
             }
@@ -89,14 +94,15 @@ class GcesMessagingService : FirebaseMessagingService() {
 
         if (action == "ACCOUNT_DISABLED" || action == "ACCOUNT_ENABLED") {
             serviceScope.launch {
+                val isEnabled = message.data["isEnabled"]?.toBoolean() ?: true
+                val disabledUntil = message.data["disabledUntil"]
+                val reason = message.data["reason"]
                 try {
-                    val isEnabled = message.data["isEnabled"]?.toBoolean() ?: true
-                    val disabledUntil = message.data["disabledUntil"]
-                    val reason = message.data["reason"]
-
                     sessionManager.updateUserDisableStatus(isEnabled, disabledUntil, reason)
                     Log.d("FCM", "Updated local user status: enabled=$isEnabled")
                 } catch (e: Exception) {
+                    FirebaseCrashlytics.getInstance().log("FCM: Failed to update local user disable status from notification. isEnabled=$isEnabled, until=$disabledUntil")
+                    FirebaseCrashlytics.getInstance().recordException(e)
                     Log.e("FCM", "Failed to update user status from notification", e)
                 }
             }
@@ -104,13 +110,15 @@ class GcesMessagingService : FirebaseMessagingService() {
         
         if (action == "PROMOTION" || action == "PROMOTED") {
             serviceScope.launch {
+                val newYear = message.data["newYear"]?.toIntOrNull()
                 try {
-                    val newYear = message.data["newYear"]?.toIntOrNull()
                     if (newYear != null) {
                         sessionManager.updateUserYear(newYear)
                         Log.d("FCM", "User promoted to year $newYear")
                     }
                 } catch (e: Exception) {
+                    FirebaseCrashlytics.getInstance().log("FCM: Failed to update user year from promotion notification. newYear=$newYear")
+                    FirebaseCrashlytics.getInstance().recordException(e)
                     Log.e("FCM", "Failed to update year from promotion notification", e)
                 }
             }
@@ -118,8 +126,8 @@ class GcesMessagingService : FirebaseMessagingService() {
 
         if (action == "ROLE_UPDATED") {
             serviceScope.launch {
+                val newRoleStr = message.data["newRole"]
                 try {
-                    val newRoleStr = message.data["newRole"]
                     if (newRoleStr != null) {
                         val newRole = com.barath.common.data.AdminLevel.fromString(newRoleStr)
                         if (newRole != null) {
@@ -130,6 +138,8 @@ class GcesMessagingService : FirebaseMessagingService() {
                         }
                     }
                 } catch (e: Exception) {
+                    FirebaseCrashlytics.getInstance().log("FCM: Failed to update user role from notification. newRole=$newRoleStr")
+                    FirebaseCrashlytics.getInstance().recordException(e)
                     Log.e("FCM", "Failed to update role from notification", e)
                 }
             }
@@ -137,13 +147,14 @@ class GcesMessagingService : FirebaseMessagingService() {
 
         if (action == "SYSTEM_STATUS_UPDATE") {
             serviceScope.launch {
+                val isAppLocked = message.data["isAppLocked"]?.toBoolean() ?: false
+                val lockMessage = message.data["lockMessage"] ?: ""
                 try {
-                    val isAppLocked = message.data["isAppLocked"]?.toBoolean() ?: false
-                    val lockMessage = message.data["lockMessage"] ?: ""
-
                     sessionManager.updateAppLockStatus(isAppLocked, lockMessage)
                     Log.d("FCM", "Updated global system status: locked=$isAppLocked")
                 } catch (e: Exception) {
+                    FirebaseCrashlytics.getInstance().log("FCM: Failed to update global app lock status. isAppLocked=$isAppLocked")
+                    FirebaseCrashlytics.getInstance().recordException(e)
                     Log.e("FCM", "Failed to update system status from notification", e)
                 }
             }
@@ -179,6 +190,8 @@ class GcesMessagingService : FirebaseMessagingService() {
                 startActivity(intent)
 
             } catch (e: Exception) {
+                FirebaseCrashlytics.getInstance().log("FCM: Fatal error during force logout implementation")
+                FirebaseCrashlytics.getInstance().recordException(e)
                 Log.e("FCM", "Error during force logout", e)
             }
         }

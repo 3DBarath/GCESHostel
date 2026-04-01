@@ -42,12 +42,11 @@ fun DeveloperMetricsScreen(
     val uiState by viewModel.uiState.collectAsState()
     
     val scope = rememberCoroutineScope()
-    val pagerState = rememberPagerState(pageCount = { 3 })
+    val pagerState = rememberPagerState(pageCount = { 2 })
     
     val tabs = listOf(
         "Telemetry" to Icons.Default.Analytics,
-        "Operations" to Icons.Default.SettingsSuggest,
-        "System" to Icons.Default.Dns
+        "Operations" to Icons.Default.SettingsSuggest
     )
 
     LaunchedEffect(Unit) {
@@ -121,7 +120,6 @@ fun DeveloperMetricsScreen(
                 when (page) {
                     0 -> TelemetryTab(serverHealthMap, isChecking)
                     1 -> OperationsTab(viewModel)
-                    2 -> SystemTab()
                 }
             }
         }
@@ -222,38 +220,6 @@ private fun OperationsTab(viewModel: DeveloperConsoleViewModel) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-    }
-}
-
-@Composable
-private fun SystemTab() {
-    Column(
-        modifier = Modifier.fillMaxSize().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        BuildInfoCard()
-        
-        OutlinedCard(shape = RoundedCornerShape(16.dp)) {
-            Column(Modifier.padding(16.dp).fillMaxWidth()) {
-                Text("App Metadata", fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
-                MetadataRow("OS Version", android.os.Build.VERSION.RELEASE)
-                MetadataRow("API Level", android.os.Build.VERSION.SDK_INT.toString())
-                MetadataRow("Manufacturer", android.os.Build.MANUFACTURER)
-                MetadataRow("Hardware", android.os.Build.HARDWARE)
-            }
-        }
-    }
-}
-
-@Composable
-private fun MetadataRow(label: String, value: String) {
-    Row(
-        Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -396,62 +362,60 @@ private fun MetricNodeItem(url: String, status: ServerHealthStatus) {
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.2f))
     ) {
-        Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        url.substringAfter("https://").substringBefore("/").uppercase(),
-                        fontWeight = FontWeight.Black,
-                        fontSize = 13.sp,
-                        letterSpacing = 0.5.sp
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    if (latency > 0) {
-                        Surface(
-                            color = color.copy(alpha = 0.1f),
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            Text(
-                                version,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = color
-                            )
-                        }
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                // Progress Bar
-                Box(
-                    modifier = Modifier.fillMaxWidth(0.9f).height(6.dp).background(MaterialTheme.colorScheme.outlineVariant, CircleShape)
-                ) {
-                    if (latency > 0) {
-                        val progress = (latency.toFloat() / 1000f).coerceIn(0.1f, 1f)
-                        Box(modifier = Modifier.fillMaxWidth(progress).fillMaxHeight().background(color, CircleShape))
-                    }
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    url.substringAfter("https://").substringBefore("/").uppercase(),
+                    fontWeight = FontWeight.Black,
+                    fontSize = 13.sp,
+                    letterSpacing = 0.5.sp,
+                    color = if (latency > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                )
+                
+                Text(
+                    if (latency > 0) "${latency}ms" else if (status is ServerHealthStatus.Checking) "..." else "DOWN",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Black,
+                    color = color
+                )
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            // Progress Bar
+            Box(
+                modifier = Modifier.fillMaxWidth().height(6.dp).background(MaterialTheme.colorScheme.outlineVariant, CircleShape)
+            ) {
+                if (latency > 0) {
+                    val progress = (latency.toFloat() / 1000f).coerceIn(0.1f, 1f)
+                    Box(modifier = Modifier.fillMaxWidth(progress).fillMaxHeight().background(color, CircleShape))
                 }
             }
 
-            Text(
-                if (latency > 0) "${latency}ms" else if (status is ServerHealthStatus.Checking) "..." else "DOWN",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Black,
-                color = color
-            )
-        }
-    }
-}
-
-@Composable
-private fun BuildInfoCard() {
-    OutlinedCard(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
-            Spacer(Modifier.width(16.dp))
-            Column {
-                Text("Environment Info", fontWeight = FontWeight.Bold)
-                Text("Target SDK: 35 | Build Type: Debug", style = MaterialTheme.typography.bodySmall)
+            if (latency > 0) {
+                Spacer(Modifier.height(12.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+                Spacer(Modifier.height(8.dp))
+                
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        Icons.Default.Code,
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        "Build Version: $version",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+                    )
+                }
             }
         }
     }

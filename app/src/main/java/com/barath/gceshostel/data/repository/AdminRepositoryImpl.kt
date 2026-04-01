@@ -8,6 +8,7 @@ import com.barath.gceshostel.data.cloud.ApiService
 import com.barath.gceshostel.data.local.SessionManager
 import com.barath.gceshostel.data.model.RoleUpdateRequest
 import com.barath.gceshostel.domain.repository.AdminRepository
+import com.google.firebase.crashlytics.FirebaseCrashlytics
 import kotlinx.coroutines.flow.firstOrNull
 import javax.inject.Inject
 
@@ -39,6 +40,8 @@ class AdminRepositoryImpl @Inject constructor(
                 Result.failure(Exception(message))
             }
         } catch (e: Exception) {
+            FirebaseCrashlytics.getInstance().log("Network: Failed to update role for user $targetUserId to $newRole")
+            FirebaseCrashlytics.getInstance().recordException(e)
             Result.failure(e)
         }
 

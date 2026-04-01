@@ -44,6 +44,7 @@ fun ProfileRoute(
     onNavigateToClearancePortal: () -> Unit = {},
     onNavigateToPersonalSite: () -> Unit = {},
     onNavigateToDeveloperConsole: () -> Unit = {},
+    onNavigateToSettings: () -> Unit = {},
     windowSizeClass: WindowSizeClass
 ) {
     val userUiState by viewModel.userUiState.collectAsStateWithLifecycle()
@@ -63,15 +64,13 @@ fun ProfileRoute(
     } else if (userUiState.user != null) {
         ProfileScreen(
             user = userUiState.user!!,
-            currentTheme = currentTheme,
-            onShowToast = onShowToast,
             onLogout = viewModel::onLogout,
-            onThemeOverride = viewModel::setThemeOverride,
-            onGenerateTheme = viewModel::generateRandomTheme,
+            onShowToast = onShowToast,
             onNavigateToManageUsers = onNavigateToManageUsers,
             onNavigateToClearancePortal = onNavigateToClearancePortal,
             onNavigateToPersonalSite = onNavigateToPersonalSite,
             onNavigateToDeveloperConsole = onNavigateToDeveloperConsole,
+            onNavigateToSettings = onNavigateToSettings,
             windowSizeClass = windowSizeClass
         )
     } else {
@@ -85,15 +84,13 @@ fun ProfileRoute(
 @Composable
 fun ProfileScreen(
     user: User,
-    currentTheme: com.barath.gceshostel.ui.theme.ThemeOverride,
     onLogout: () -> Unit,
-    onThemeOverride: (com.barath.gceshostel.ui.theme.ThemeOverride) -> Unit = {},
-    onGenerateTheme: (androidx.compose.ui.graphics.Color, Boolean) -> Unit = { _, _ -> },
     onShowToast: (String) -> Unit,
     onNavigateToManageUsers: (List<String>) -> Unit = {},
     onNavigateToClearancePortal: () -> Unit = {},
     onNavigateToPersonalSite: () -> Unit = {},
     onNavigateToDeveloperConsole: () -> Unit = {},
+    onNavigateToSettings: () -> Unit = {},
     windowSizeClass: WindowSizeClass
 ) {
     val padding = LocalInnerPadding.current
@@ -134,7 +131,7 @@ fun ProfileScreen(
                     verticalArrangement = Arrangement.spacedBy(24.dp)
                 ) {
                     Spacer(Modifier.height(24.dp))
-                    ProfileDetailsSection(user, currentTheme, onThemeOverride, onGenerateTheme, onNavigateToManageUsers, onNavigateToDeveloperConsole)
+                    ProfileDetailsSection(user, onNavigateToManageUsers, onNavigateToDeveloperConsole, onNavigateToSettings)
 
                     ClearancePortalCard(onNavigateToClearancePortal)
 
@@ -187,7 +184,7 @@ fun ProfileScreen(
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
-                ProfileDetailsSection(user, currentTheme, onThemeOverride, onGenerateTheme, onNavigateToManageUsers, onNavigateToDeveloperConsole)
+                ProfileDetailsSection(user, onNavigateToManageUsers, onNavigateToDeveloperConsole, onNavigateToSettings)
 
                 ClearancePortalCard(onNavigateToClearancePortal)
 
@@ -229,178 +226,34 @@ fun ProfileScreen(
 @Composable
 fun ProfileDetailsSection(
     user: User,
-    currentTheme: com.barath.gceshostel.ui.theme.ThemeOverride,
-    onThemeOverride: (com.barath.gceshostel.ui.theme.ThemeOverride) -> Unit,
-    onGenerateTheme: (androidx.compose.ui.graphics.Color, Boolean) -> Unit,
     onNavigateToManageUsers: (List<String>) -> Unit,
-    onNavigateToDeveloperConsole: () -> Unit
+    onNavigateToDeveloperConsole: () -> Unit,
+    onNavigateToSettings: () -> Unit
 ) {
-    val view = LocalView.current
-    // Tracks the Switch centre in root-relative coordinates
-    var switchCenter by remember { mutableStateOf(Offset.Zero) }
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        SectionTitle("App Settings")
+        SectionTitle("System")
 
         Card(
+            onClick = onNavigateToSettings,
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainerLow
             ),
-            shape = AppShapes.large
+            shape = AppShapes.large,
+            modifier = Modifier.fillMaxWidth()
         ) {
-            val isDark = when (currentTheme) {
-                com.barath.gceshostel.ui.theme.ThemeOverride.ForceMaleDark, com.barath.gceshostel.ui.theme.ThemeOverride.ForceFemaleDark -> true
-                com.barath.gceshostel.ui.theme.ThemeOverride.ForceMaleLight, com.barath.gceshostel.ui.theme.ThemeOverride.ForceFemaleLight -> false
-                is com.barath.gceshostel.ui.theme.ThemeOverride.CustomTheme -> currentTheme.isDark
-                com.barath.gceshostel.ui.theme.ThemeOverride.SystemDefault -> androidx.compose.foundation.isSystemInDarkTheme()
-            }
-
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                modifier = Modifier.padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = if (isDark) Icons.Default.DarkMode else Icons.Default.LightMode,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Spacer(Modifier.width(16.dp))
-                    Text(
-                        text = "Dark Mode",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
+                Icon(Icons.Default.Settings, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.width(16.dp))
+                Column {
+                    Text("App Settings", fontWeight = FontWeight.Bold)
+                    Text("Theme, Notifications, and more", style = MaterialTheme.typography.bodySmall)
                 }
-
-                Switch(
-                    checked = isDark,
-                    onCheckedChange = { checked ->
-                        // 1. Capture the current screen BEFORE the theme recomposes
-                        val bitmap = try {
-                            view.drawToBitmap().asImageBitmap()
-                        } catch (e: Exception) {
-                            null
-                        }
-
-                        // 2. Start the circular reveal from the Switch centre
-                        if (bitmap != null) {
-                            // → Light: circle EXPANDS (bright spreads out from switch)
-                            // → Dark:  circle CONTRACTS (old light collapses into switch)
-                            val mode = if (checked) RevealMode.CONTRACT else RevealMode.EXPAND
-                            ThemeTransitionController.startReveal(bitmap, switchCenter, mode)
-                        }
-
-                        // 3. Switch theme — Compose re-renders new theme underneath the overlay
-                        val isFemale = (user as? Student)?.gender == Gender.FEMALE
-                        val overrideParams = when {
-                            checked && isFemale -> com.barath.gceshostel.ui.theme.ThemeOverride.ForceFemaleDark
-                            checked && !isFemale -> com.barath.gceshostel.ui.theme.ThemeOverride.ForceMaleDark
-                            !checked && isFemale -> com.barath.gceshostel.ui.theme.ThemeOverride.ForceFemaleLight
-                            else -> com.barath.gceshostel.ui.theme.ThemeOverride.ForceMaleLight
-                        }
-                        onThemeOverride(overrideParams)
-                    },
-                    modifier = Modifier.onGloballyPositioned { coords ->
-                        // Keep track of the Switch centre in root coordinates
-                        switchCenter = coords.positionInRoot() + Offset(
-                            coords.size.width / 2f,
-                            coords.size.height / 2f
-                        )
-                    }
-                )
-            }
-            if ((user as? Student)?.admin_level == AdminLevel.DEV_ADMIN) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                
-                var expanded by remember { mutableStateOf(false) }
-                var showColorPicker by remember { mutableStateOf(false) }
-                var isPickingDarkTheme by remember { mutableStateOf(false) }
-                
-                Box {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { expanded = true }
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                Icons.Default.Palette,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(24.dp)
-                            )
-                            Spacer(Modifier.width(16.dp))
-                            Text(
-                                text = "Theme Palette",
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                        Icon(
-                            Icons.Default.ArrowDropDown,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    
-                    DropdownMenu(
-                        expanded = expanded,
-                        onDismissRequest = { expanded = false }
-                    ) {
-                        val overrides = listOf(
-                            com.barath.gceshostel.ui.theme.ThemeOverride.SystemDefault to "System Default",
-                            com.barath.gceshostel.ui.theme.ThemeOverride.ForceMaleLight to "Force Male Light",
-                            com.barath.gceshostel.ui.theme.ThemeOverride.ForceMaleDark to "Force Male Dark",
-                            com.barath.gceshostel.ui.theme.ThemeOverride.ForceFemaleLight to "Force Female Light",
-                            com.barath.gceshostel.ui.theme.ThemeOverride.ForceFemaleDark to "Force Female Dark"
-                        )
-                        overrides.forEach { (override, label) ->
-                            DropdownMenuItem(
-                                text = { Text(label) },
-                                onClick = {
-                                    onThemeOverride(override)
-                                    expanded = false
-                                }
-                            )
-                        }
-                        HorizontalDivider()
-                        DropdownMenuItem(
-                            text = { Text("Custom Color (Light)...") },
-                            onClick = {
-                                showColorPicker = true
-                                isPickingDarkTheme = false
-                                expanded = false
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Custom Color (Dark)...") },
-                            onClick = {
-                                showColorPicker = true
-                                isPickingDarkTheme = true
-                                expanded = false
-                            }
-                        )
-                    }
-                }
-                
-                if (showColorPicker) {
-                    ColorPickerDialog(
-                        isDark = isPickingDarkTheme,
-                        onDismiss = { showColorPicker = false },
-                        onColorSelected = { color: androidx.compose.ui.graphics.Color, dark: Boolean ->
-                            onGenerateTheme(color, dark)
-                            showColorPicker = false
-                        }
-                    )
-                }
+                Spacer(Modifier.weight(1f))
+                Icon(Icons.AutoMirrored.Filled.ArrowForwardIos, contentDescription = null, modifier = Modifier.size(16.dp))
             }
         }
     }
