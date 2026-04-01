@@ -1,6 +1,7 @@
 package com.barath.gceshostel.data.cloud
 
 import android.content.Intent
+import android.util.Log
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import com.barath.gceshostel.data.local.SessionManager
 import com.barath.gceshostel.domain.repository.AuthRepository
@@ -28,8 +29,8 @@ class AuthInterceptor @Inject constructor(
 
         val token = runBlocking { sessionManager.getToken() }
 
-        val isPublicPath = originalRequest.url.encodedPath.contains("/api/auth/refresh") || 
-                          originalRequest.url.encodedPath.contains("/api/login")
+        val isPublicPath = originalRequest.url.encodedPath.contains("/api/auth/refresh") ||
+                originalRequest.url.encodedPath.contains("/api/login")
 
         val response = if (token != null && !isPublicPath) {
             val newRequest = originalRequest.newBuilder()
@@ -74,24 +75,27 @@ class AuthInterceptor @Inject constructor(
                     val refreshToken = runBlocking { sessionManager.getRefreshToken() }
 
                     if (refreshToken != null) {
+                        Log.d("AuthInterceptor", "Attempting silent token refresh...")
                         val refreshResult = runBlocking {
                             refreshMutex.withLock {
                                 // Another coroutine may have already refreshed the token
                                 val currentToken = sessionManager.getToken()
-                                if (currentToken != token) return@withLock true
-
-                                try {
-                                    val refreshResponse = authRepository.get().refreshAccessToken(refreshToken)
-                                    refreshResponse.isSuccess
-                                } catch (e: Exception) {
-                                    false // Refresh call itself failed → will logout below
+                                if (currentToken != token) {
+                                    Log.d(
+                                        "AuthInterceptor",
+                                        "Token already refreshed by another request. Retrying with new token."
+                                    )
+                                    return@withLock Result.success(com.barath.common.dto.AuthResponse(success = true))
                                 }
+
+                                authRepository.get().refreshAccessToken(refreshToken)
                             }
                         }
 
-                        if (refreshResult) {
+                        if (refreshResult.isSuccess) {
                             val newToken = runBlocking { sessionManager.getToken() }
                             if (newToken != null) {
+                                Log.i("AuthInterceptor", "Token refresh successful. Retrying original request.")
                                 response.close()
                                 val newRequest = originalRequest.newBuilder()
                                     .header("Authorization", "Bearer $newToken")
@@ -99,10 +103,38 @@ class AuthInterceptor @Inject constructor(
                                     .build()
                                 return chain.proceed(newRequest)
                             }
+                        } else {
+                            val exception = refreshResult.exceptionOrNull()
+                            val code = (exception as? ApiException)?.code ?: 0
+
+                            Log.e(
+                                "AuthInterceptor",
+                                "Token refresh failed with exception: ${exception?.message} (Code: $code)"
+                            )
+
+                            // ONLY logout on explicit Auth errors (401/403)
+                            if (code == 401 || code == 403) {
+                                Log.w(
+                                    "AuthInterceptor",
+                                    "Refresh token invalid or expired (Code $code). Forcing logout."
+                                )
+                                runBlocking { sessionManager.logout() }
+                                broadcastSessionRevoked()
+                                return response
+                            } else {
+                                // For 5xx or Network errors, DO NOT logout. 
+                                // Just return the original 401 or the actual error response.
+                                Log.w(
+                                    "AuthInterceptor",
+                                    "Server/Network error during refresh ($code). Preserving session. Bubbling up error."
+                                )
+                                return response
+                            }
                         }
                     }
 
-                    // Refresh token missing or refresh failed → force logout
+                    // Refresh token missing → force logout
+                    Log.w("AuthInterceptor", "Refresh token missing. Forcing logout.")
                     runBlocking { sessionManager.logout() }
                     broadcastSessionRevoked()
                     return response

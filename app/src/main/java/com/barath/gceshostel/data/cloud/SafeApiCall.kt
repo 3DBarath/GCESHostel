@@ -5,23 +5,20 @@ import retrofit2.HttpException
 import java.io.IOException
 
 
+open class ApiException(val code: Int, override val message: String, cause: Throwable? = null) : Exception(message, cause)
+class NetworkException(override val message: String, cause: Throwable? = null) : java.io.IOException(message, cause)
+
 suspend fun <T> safeApiCall(apiCall: suspend () -> T): Result<T> {
     return try {
         val response = apiCall()
-
-
-
-
-
-
         Result.success(response)
     } catch (e: HttpException) {
-        if (e.code() == 429) {
-
+        val code = e.code()
+        val errorMessage = if (code == 429) {
             val retryAfterHeader = e.response()?.headers()?.get("Retry-After")
                 ?: e.response()?.headers()?.get("X-Rate-Limit-Retry-After-Seconds")
 
-            val message = if (retryAfterHeader != null) {
+            if (retryAfterHeader != null) {
                 try {
                     val seconds = retryAfterHeader.toLong()
                     val timeString = when {
@@ -36,21 +33,16 @@ suspend fun <T> safeApiCall(apiCall: suspend () -> T): Result<T> {
             } else {
                 parseErrorBody(e)
             }
-            Result.failure(Exception(message))
         } else {
-            val errorMessage = parseErrorBody(e)
-            Result.failure(Exception(errorMessage))
+            parseErrorBody(e)
         }
+        Result.failure(ApiException(code, errorMessage, e))
     } catch (e: IOException) {
-
-        Result.failure(Exception("Please check your internet connection."))
+        Result.failure(NetworkException("Please check your internet connection.", e))
     } catch (e: Exception) {
-
         if (e is kotlinx.coroutines.CancellationException) throw e
-
-
         val message = e.message ?: "An unexpected error occurred. Please try again."
-        Result.failure(Exception(message))
+        Result.failure(Exception(message, e))
     }
 }
 

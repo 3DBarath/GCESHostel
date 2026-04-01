@@ -56,6 +56,12 @@ class DynamicBaseUrlInterceptor @Inject constructor(
                 // Success (or client error like 401/403) - return immediately
                 return response
             } catch (e: Exception) {
+                // Cancellation Safety: If the request was explicitly canceled (e.g. Navigating away),
+                // do NOT retry on other nodes. This prevents network thrashing.
+                if (e is IOException && e.message?.contains("canceled", ignoreCase = true) == true) {
+                    throw e
+                }
+
                 if (e is IOException || e is SocketTimeoutException || e is java.net.ConnectException) {
                     Log.e("DynamicBaseUrl", "Node $baseUrlStr failed with ${e.javaClass.simpleName}: ${e.message}. Reporting failure.")
                     serverRegistry.reportFailure(baseUrlStr)

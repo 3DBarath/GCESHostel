@@ -39,7 +39,8 @@ class ServerRegistry @Inject constructor(
     private val manualOverrideUrl = AtomicReference<String?>(null)
     private val userDisabledUrls = AtomicReference<Set<String>>(emptySet())
 
-    private val COOLDOWN_MS = 180_000L // 3 Minutes
+    private val DEFAULT_COOLDOWN_MS = 180_000L // 3 Minutes
+    private val MIN_COOLDOWN_MS = 30_000L // 30 Seconds safety buffer
     private val RESURRECTION_INTERVAL_MS = 30_000L // Check every 30s
 
     init {
@@ -72,8 +73,19 @@ class ServerRegistry @Inject constructor(
                     delay(RESURRECTION_INTERVAL_MS)
                     val now = System.currentTimeMillis()
                     
+                    val totalNodes = allUrls.size
+                    val healthyCount = totalNodes - quarantinedUrls.size
+                    
+                    // Dynamic Cooldown: If we're running low on servers, be more aggressive 
+                    // in checking if they've come back online.
+                    val effectiveCooldown = if (healthyCount <= 1 && totalNodes > 1) {
+                        MIN_COOLDOWN_MS
+                    } else {
+                        DEFAULT_COOLDOWN_MS
+                    }
+
                     quarantinedUrls.forEach { (url, failedAt) ->
-                        if (now - failedAt > COOLDOWN_MS) {
+                        if (now - failedAt > effectiveCooldown) {
                             // Launch a separate coroutine for each scout to avoid head-of-line blocking
                             launch { scoutServer(url) }
                         }

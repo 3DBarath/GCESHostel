@@ -35,6 +35,10 @@ class RetryInterceptor @Inject constructor() : Interceptor {
                 response.close()
 
             } catch (e: IOException) {
+                // If the request was explicitly canceled, do not retry.
+                if (e.message?.contains("canceled", ignoreCase = true) == true) {
+                    throw e
+                }
                 exception = e
             }
 
