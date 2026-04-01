@@ -68,8 +68,8 @@ class MainActivity : ComponentActivity() {
         // Create AdView before setContent — Compose never owns this object
         adView = AdView(this).apply {
             setAdSize(AdSize.BANNER)
-            adUnitId = "ca-app-pub-3940256099942544/6300978111"
-//            adUnitId = "ca-app-pub-2740473542426336/8263741279"
+//            adUnitId = "ca-app-pub-3940256099942544/6300978111" this is test
+            adUnitId = "ca-app-pub-2740473542426336/8263741279"
         }
 
         // Initialize SDK first, then load ad — correct order

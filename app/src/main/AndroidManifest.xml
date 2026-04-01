@@ -41,8 +41,8 @@
                 android:value="gces_hostel_channel"/>
         <meta-data
                 android:name="com.google.android.gms.ads.APPLICATION_ID"
-                android:value="ca-app-pub-3940256099942544~3347511713"/>
-        <!--                android:value="ca-app-pub-2740473542426336~4332235124"/>-->
+                android:value="ca-app-pub-2740473542426336~4332235124"/>
+        <!--                android:value="ca-app-pub-3940256099942544~3347511713"/> this is test-->
 
     </application>
 
