@@ -6,4 +6,6 @@ import org.springframework.stereotype.Repository
 import java.time.LocalDate
 
 @Repository
-interface DailyMessStatsRepository : JpaRepository<DailyMessStatsEntity, LocalDate>
+interface DailyMessStatsRepository : JpaRepository<DailyMessStatsEntity, LocalDate> {
+    fun existsByDate(date: LocalDate): Boolean
+}

@@ -7,6 +7,7 @@ import com.barath.gceshostelserver.repository.DailyMessStatsRepository
 import com.barath.gceshostelserver.repository.StudentDailyStatusRepository
 import jakarta.transaction.Transactional
 import org.slf4j.LoggerFactory
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
@@ -25,6 +26,7 @@ class SmartFoodSchedulerService(
     private val logger = LoggerFactory.getLogger(SmartFoodSchedulerService::class.java)
 
     @Scheduled(cron = "0 0 12 * * *", zone = "Asia/Kolkata")
+    @SchedulerLock(name = "resetDailyStatus", lockAtMostFor = "5m", lockAtLeastFor = "30s")
     @Transactional
     fun resetDailyStatus() {
         try {
@@ -53,6 +55,7 @@ class SmartFoodSchedulerService(
     }
 
     @Scheduled(cron = "0 0 11 * * *", zone = "Asia/Kolkata")
+    @SchedulerLock(name = "takeSnapshot", lockAtMostFor = "5m", lockAtLeastFor = "30s")
     fun takeSnapshot() {
         try {
             takeSnapshotInternal()
@@ -68,6 +71,12 @@ class SmartFoodSchedulerService(
     private fun takeSnapshotInternal() {
         val nextDayDate = LocalDate.now().plusDays(1)
         val targetDay = nextDayDate.dayOfWeek
+
+        if (dailyMessStatsRepository.existsByDate(nextDayDate)) {
+            logger.warn("Snapshot for $nextDayDate already exists — skipping to prevent duplicate insert.")
+            return
+        }
+
         logger.info("Taking Snapshot for $nextDayDate ($targetDay)")
 
 
@@ -159,6 +168,7 @@ class SmartFoodSchedulerService(
     }
 
     @Scheduled(cron = "0 0 8 * * *", zone = "Asia/Kolkata")
+    @SchedulerLock(name = "sendEveningReminder", lockAtMostFor = "3m", lockAtLeastFor = "30s")
     fun sendEveningReminder() {
         val tomorrow = LocalDate.now().plusDays(1)
         val dayOfWeek = tomorrow.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
@@ -184,13 +194,25 @@ class SmartFoodSchedulerService(
     }
 
     @Scheduled(cron = "0 0 9 * * *", zone = "Asia/Kolkata")
+    @SchedulerLock(name = "sendUnverifiedReminder", lockAtMostFor = "3m", lockAtLeastFor = "30s")
     fun sendUnverifiedReminder() {
-        logger.info("Sending Unverified Reminder (19:00)")
-        sendReminderToUnverified()
+        logger.info("Sending Unverified Reminder (09:00)")
+        sendReminderToUnverifiedInternal()
     }
 
     @Scheduled(cron = "0 0 10 * * *", zone = "Asia/Kolkata")
+    @SchedulerLock(name = "sendReminderToUnverified", lockAtMostFor = "3m", lockAtLeastFor = "30s")
     fun sendReminderToUnverified() {
+        logger.info("Sending Unverified Reminder (10:00)")
+        sendReminderToUnverifiedInternal()
+    }
+
+    /**
+     * Shared logic for both reminder entry-points.
+     * Kept private so it is never called through the Spring proxy — only
+     * the two @Scheduled methods above are proxied (and eventually locked).
+     */
+    private fun sendReminderToUnverifiedInternal() {
         val tokens = studentRepository.findUnverifiedPresentTokens()
             .filterNotNull()
             .filter { it.isNotBlank() }

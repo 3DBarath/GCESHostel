@@ -1,6 +1,7 @@
 package com.barath.gceshostelserver.service
 
 import org.slf4j.LoggerFactory
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
@@ -16,6 +17,7 @@ class SystemMaintenanceService(
 
 
     @Scheduled(cron = "0 0 3 * * *", zone = "Asia/Kolkata")
+    @SchedulerLock(name = "performDailyCleanup", lockAtMostFor = "10m", lockAtLeastFor = "30s")
     @Transactional
     fun performDailyCleanup() {
         logger.info("Starting Daily System Cleanup...")
@@ -42,6 +44,7 @@ class SystemMaintenanceService(
 
 
     @Scheduled(cron = "0 0 4 1 * *", zone = "Asia/Kolkata")
+    @SchedulerLock(name = "performMonthlyCleanup", lockAtMostFor = "15m", lockAtLeastFor = "30s")
     @Transactional
     fun performMonthlyCleanup() {
         logger.info("Starting Monthly Archival...")
@@ -68,6 +71,7 @@ class SystemMaintenanceService(
 
 
     @Scheduled(cron = "0 0 3 * * *", zone = "Asia/Kolkata")
+    @SchedulerLock(name = "autoEnableExpiredUsers", lockAtMostFor = "5m", lockAtLeastFor = "30s")
     @Transactional
     fun autoEnableExpiredUsers() {
         logger.info("Starting Auto-Enable Job...")

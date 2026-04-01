@@ -49,6 +49,10 @@ dependencies {
     implementation("com.google.firebase:firebase-admin:9.2.0")
 
     implementation("com.bucket4j:bucket4j-core:8.10.1")
+
+    // ShedLock — distributed scheduler lock via the existing JDBC DataSource
+    implementation("net.javacrumbs.shedlock:shedlock-spring:6.3.0")
+    implementation("net.javacrumbs.shedlock:shedlock-provider-jdbc-template:6.3.0")
     implementation("com.github.ben-manes.caffeine:caffeine:3.1.8")
     implementation("io.hypersistence:hypersistence-utils-hibernate-63:3.7.3")
 
