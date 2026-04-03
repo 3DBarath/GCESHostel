@@ -63,3 +63,4 @@ google-services.json
 /gces-office/
 .aider*
 fastlane/
+gradle.properties.bak
