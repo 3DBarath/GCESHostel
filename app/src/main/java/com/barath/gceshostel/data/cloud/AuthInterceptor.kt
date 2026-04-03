@@ -65,6 +65,7 @@ class AuthInterceptor @Inject constructor(
                 val errorCode = jsonResponse.optString("code", "")
 
                 if (errorCode == "SESSION_REVOKED") {
+                    Log.w("AuthInterceptor", "SESSION_REVOKED: Forced logout triggered by server for user. Message: ${jsonResponse.optString("message")}")
                     runBlocking { sessionManager.logout() }
                     val intent = Intent("SESSION_REVOKED")
                     intent.putExtra(

@@ -62,10 +62,8 @@ class LoginController(
                                 )
                             }
 
-                            val existingSessions = sessionRepository.findByUserIdAndIsActive(userEntity.id, true)
-                            if (existingSessions.isNotEmpty()) {
-                                sessionRepository.invalidateAllUserSessions(userEntity.id)
-                            }
+                            val currentDeviceId = loginRequest.deviceId ?: "unknown"
+                            sessionRepository.invalidateOtherDeviceSessions(userEntity.id, currentDeviceId)
 
                             val newSession = SessionEntity(
                                 userId = userEntity.id,

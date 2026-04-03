@@ -17,6 +17,10 @@ interface SessionRepository : JpaRepository<SessionEntity, String> {
     fun invalidateAllUserSessions(@Param("userId") userId: String)
 
     @Modifying
+    @Query("UPDATE SessionEntity s SET s.isActive = false WHERE s.userId = :userId AND s.deviceId != :deviceId AND s.isActive = true")
+    fun invalidateOtherDeviceSessions(@Param("userId") userId: String, @Param("deviceId") deviceId: String)
+
+    @Modifying
     @Query("UPDATE SessionEntity s SET s.isActive = false WHERE s.sessionId = :sessionId")
     fun invalidateSession(@Param("sessionId") sessionId: String)
 }
