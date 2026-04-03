@@ -65,3 +65,4 @@ gradle.properties
 /server/.env
 /gces-office/
 .aider*
+fastlane/
