@@ -64,3 +64,4 @@ google-services.json
 .aider*
 fastlane/
 gradle.properties.bak
+.kotlin/sessions/
