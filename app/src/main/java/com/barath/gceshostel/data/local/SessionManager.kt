@@ -82,12 +82,12 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
 
     private val ONBOARDING_TOKEN = stringPreferencesKey("onboarding_token")
     suspend fun saveOnboardingToken(token: String) {
-        Log.d("SESSION_DEBUG", "Saving Token: '$token'")
+        if (com.barath.gceshostel.BuildConfig.DEBUG) Log.d("SESSION_DEBUG", "Saving Token: '[REDACTED]'")
         try {
             dataStore.edit { prefs ->
                 prefs[ONBOARDING_TOKEN] = token
             }
-            Log.d("SESSION_DEBUG", "Token Saved Successfully")
+            if (com.barath.gceshostel.BuildConfig.DEBUG) Log.d("SESSION_DEBUG", "Token Saved Successfully")
         } catch (e: Exception) {
             FirebaseCrashlytics.getInstance().log("DataStore: Failed to save onboarding token: '$token'")
             FirebaseCrashlytics.getInstance().recordException(e)
@@ -109,7 +109,7 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
             .map { prefs -> prefs[ONBOARDING_TOKEN] }
             .first()
 
-        Log.d("SESSION_DEBUG", "Retrieved Token: '$token'")
+        if (com.barath.gceshostel.BuildConfig.DEBUG) Log.d("SESSION_DEBUG", "Retrieved Token: '[REDACTED]'")
         return token
     }
 

@@ -124,14 +124,14 @@ class MyStatusViewModel @Inject constructor(
 
     private fun observeUser() {
         viewModelScope.launch {
-            sessionManager.getUser().collect { user ->
-                if (user != null) {
-                    currentUserId = user.id
-
-
+            sessionManager.getUser()
+                .map { it?.id }
+                .distinctUntilChanged()
+                .filterNotNull()
+                .collect { userId ->
+                    currentUserId = userId
                     refreshData()
                 }
-            }
         }
     }
 

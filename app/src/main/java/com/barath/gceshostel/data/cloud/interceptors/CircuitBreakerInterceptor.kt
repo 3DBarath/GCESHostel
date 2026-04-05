@@ -54,8 +54,8 @@ class CircuitBreakerInterceptor @Inject constructor() : Interceptor {
             return if (now - (lastFailureToken ?: 0L) < cooldownMillis) {
                 true
             } else {
-
-
+                failureCounts.remove(host)
+                lastFailureTimes.remove(host)
                 false
             }
         }

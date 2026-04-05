@@ -89,14 +89,23 @@ fun MainApp(
     // Watch for session expiry: when startDestination flips back to Login after being Home,
     // the AuthInterceptor has logged the user out. Navigate imperatively so the NavGraph
     // (which receives startDestination only once) actually reacts.
-    var initialised by remember { mutableStateOf(false) }
+    //
+    // Robustness notes:
+    //   - We track `previousDestination` so we only fire when we genuinely transition
+    //     Home → Login, never on the initial null → Login cold-start data-store read.
+    //   - This guards against the race where DataStore briefly emits `isLogged=false`
+    //     before the persisted value loads, or the AppLifecycleObserver refresh
+    //     writes concurrently during startup.
+    var previousDestination by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(startDestination) {
         val dest = startDestination ?: return@LaunchedEffect
-        if (!initialised) {
-            initialised = true  // first emission — this is the startup route, skip
-            return@LaunchedEffect
-        }
-        if (dest == Screen.Login.route) {
+
+        val prev = previousDestination
+        previousDestination = dest   // always update so we track the current value
+
+        // Only navigate to Login if we were previously on Home (a real logout event),
+        // never on the very first emission (prev == null) which is normal startup.
+        if (prev == Screen.Home.route && dest == Screen.Login.route) {
             navController.navigate(Screen.Login.route) {
                 popUpTo(0) { inclusive = true }   // clear entire back stack
                 launchSingleTop = true

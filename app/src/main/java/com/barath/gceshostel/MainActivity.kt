@@ -78,7 +78,7 @@ class MainActivity : ComponentActivity() {
         }
 
         NotificationHelper.createNotificationChannel(this)
-        notifiationSubscribe()
+        notificationSubscribe()
         checkPermissionStatus()
 
         enableEdgeToEdge()
@@ -209,7 +209,6 @@ class MainActivity : ComponentActivity() {
                 Manifest.permission.POST_NOTIFICATIONS
             ) == PackageManager.PERMISSION_GRANTED
         }
-        viewModel.refreshUserStatus()
     }
 
     override fun onPause() {
@@ -245,9 +244,13 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-fun notifiationSubscribe() {
-    FirebaseMessaging.getInstance().subscribeToTopic("menu_updates")
-    FirebaseMessaging.getInstance().subscribeToTopic("announcements_all")
+fun notificationSubscribe() {
+    com.google.firebase.messaging.FirebaseMessaging.getInstance().subscribeToTopic("menu_updates").addOnFailureListener {
+        com.google.firebase.crashlytics.FirebaseCrashlytics.getInstance().recordException(it)
+    }
+    com.google.firebase.messaging.FirebaseMessaging.getInstance().subscribeToTopic("announcements_all").addOnFailureListener {
+        com.google.firebase.crashlytics.FirebaseCrashlytics.getInstance().recordException(it)
+    }
 }
 
 @Composable

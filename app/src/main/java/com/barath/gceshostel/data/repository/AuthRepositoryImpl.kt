@@ -54,6 +54,9 @@ class AuthRepositoryImpl(
             val response = apiService.completeOnboarding(token = "Bearer $token", request = request)
             if (response.success && response.user != null && response.token != null) {
                 sessionManager.saveToken(response.token!!)
+                // Also save the refresh token so the session can be silently renewed
+                // after onboarding (same as normal login does).
+                if (response.refreshToken != null) sessionManager.saveRefreshToken(response.refreshToken!!)
                 sessionManager.saveUser(response.user!!)
                 Pair(response.user!!, response.token!!)
             } else {
@@ -84,7 +87,6 @@ class AuthRepositoryImpl(
             val response = apiService.refreshToken(request)
 
             if (response.success) {
-
                 if (response.token != null) {
                     sessionManager.saveToken(response.token!!)
                 }
@@ -93,7 +95,14 @@ class AuthRepositoryImpl(
                 }
                 response
             } else {
-                throw Exception(response.message ?: "Token refresh failed")
+                // The server returned HTTP 401, but even if it somehow returned 200 with
+                // success=false (invalid/expired/revoked token), we throw an ApiException
+                // with code 401 so AuthInterceptor correctly classifies it as an auth
+                // failure and triggers logout — not a silent network-error swallow.
+                throw com.barath.gceshostel.data.cloud.ApiException(
+                    code = 401,
+                    message = response.message ?: "Token refresh failed"
+                )
             }
         }
     }

@@ -169,9 +169,13 @@ class AuthInterceptor @Inject constructor(
                 }
 
             } catch (e: Exception) {
-                // Parsing the 401 body failed — force logout to be safe
-                runBlocking { sessionManager.logout() }
-                broadcastSessionRevoked()
+                // Parsing the 401 body failed - the server may have returned a
+                // non-JSON body (e.g. a proxy/CDN error page, maintenance HTML).
+                // Do NOT logout here — we have no confirmed auth signal.
+                // Just return the original 401 and let the UI handle the error.
+                Log.w("AuthInterceptor", "Failed to parse 401 response body. Returning original response without logout. Error: ${e.message}")
+                com.google.firebase.crashlytics.FirebaseCrashlytics.getInstance().log("AuthInterceptor: Failed to parse 401 response body: ${e.message}")
+                com.google.firebase.crashlytics.FirebaseCrashlytics.getInstance().recordException(e)
             }
         }
 

@@ -131,8 +131,6 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
 */
                 PromotionScreen,
                 PassAdminAccess,
-                PromotionScreen,
-                PassAdminAccess,
                 BulkDisable,
                 AddStudent,
                 EditStudent,

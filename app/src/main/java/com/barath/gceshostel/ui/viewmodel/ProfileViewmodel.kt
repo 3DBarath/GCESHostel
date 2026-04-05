@@ -30,6 +30,7 @@ class ProfileViewmodel @Inject constructor(
     private val smartFoodRepository: SmartFoodRepository,
     private val menuRepository: MenuRepository,
     private val adminRepository: AdminRepository,
+    private val authRepository: com.barath.gceshostel.domain.repository.AuthRepository,
     private val themeManager: ThemeManager
 ) : ViewModel() {
     val userUiState: StateFlow<ProfileData> =
@@ -52,6 +53,7 @@ class ProfileViewmodel @Inject constructor(
 
     fun onLogout() {
         viewModelScope.launch {
+            authRepository.logout()
             com.barath.gceshostel.utils.NotificationHelper.unsubscribeFromTopic("announcements_all")
 
 

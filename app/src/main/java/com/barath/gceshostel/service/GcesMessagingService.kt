@@ -180,14 +180,10 @@ class GcesMessagingService : FirebaseMessagingService() {
                     "login"
                 )
 
-                val intent =
-                    android.content.Intent(this@GcesMessagingService, com.barath.gceshostel.MainActivity::class.java)
-                        .apply {
-                            flags =
-                                android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK
-                            putExtra("TARGET_SCREEN", "login")
-                        }
-                startActivity(intent)
+                val intent = android.content.Intent("SESSION_REVOKED").apply {
+                    putExtra("message", reason)
+                }
+                androidx.localbroadcastmanager.content.LocalBroadcastManager.getInstance(applicationContext).sendBroadcast(intent)
 
             } catch (e: Exception) {
                 FirebaseCrashlytics.getInstance().log("FCM: Fatal error during force logout implementation")
