@@ -168,7 +168,7 @@ class SmartFoodSchedulerService(
                         tokens = tokens,
                         title = "Food Count Snapshot",
                         body = "Verified: ${m_bf_ver + f_bf_ver + m_ln_ver + f_ln_ver + m_dn_ver + f_dn_ver} | Auto: ${m_bf_auto + f_bf_auto + m_ln_auto + f_ln_auto + m_dn_auto + f_dn_auto}",
-                        data = mapOf("screen" to "viewcount")
+                        data = mapOf("screen" to "viewStatus")
                     )
                     logger.info("Snapshot notification sent to ${tokens.size} admins")
                 } catch (e: Exception) {
