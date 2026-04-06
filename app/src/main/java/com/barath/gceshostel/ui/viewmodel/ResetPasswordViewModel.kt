@@ -68,9 +68,12 @@ class ResetPasswordViewModel @Inject constructor(
             confirmPasswordError = null
         )
         
-        // Validate token
+        // Validate token (6-digit OTP)
         if (currentForm.token.isBlank()) {
-            newState = newState.copy(tokenError = "Token is required")
+            newState = newState.copy(tokenError = "OTP is required")
+            hasError = true
+        } else if (currentForm.token.length != 6 || !currentForm.token.all { it.isDigit() }) {
+            newState = newState.copy(tokenError = "OTP must be exactly 6 digits")
             hasError = true
         }
         

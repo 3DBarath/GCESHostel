@@ -125,7 +125,7 @@ fun ResetPasswordScreen(
             )
 
             Text(
-                text = "Enter your reset token and new password",
+                text = "Enter the 6-digit OTP from your email and your new password",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
                 modifier = Modifier.padding(top = 8.dp, bottom = 48.dp)
@@ -133,9 +133,14 @@ fun ResetPasswordScreen(
 
             OutlinedTextField(
                 value = formState.token,
-                onValueChange = { onEvent(ResetPasswordEvent.OnTokenChange(it.trim())) },
-                label = { Text("Reset Token") },
-                placeholder = { Text("Enter token from email") },
+                onValueChange = { 
+                    val filtered = it.filter { char -> char.isDigit() }
+                    if (filtered.length <= 6) {
+                        onEvent(ResetPasswordEvent.OnTokenChange(filtered))
+                    }
+                },
+                label = { Text("6-Digit OTP") },
+                placeholder = { Text("000000") },
                 enabled = !isLoading,
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
@@ -148,7 +153,7 @@ fun ResetPasswordScreen(
                 },
                 keyboardOptions = KeyboardOptions(
                     imeAction = ImeAction.Next,
-                    keyboardType = KeyboardType.Text
+                    keyboardType = KeyboardType.Number
                 ),
                 keyboardActions = KeyboardActions(
                     onNext = { focusManager.moveFocus(FocusDirection.Down) }

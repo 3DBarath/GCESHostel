@@ -112,7 +112,7 @@ fun ForgotPasswordScreen(
             )
 
             Text(
-                text = "Enter your email address and we'll send you a link to reset your password",
+                text = "Enter your email address and we'll send you a Secure 6-Digit OTP Code to reset your password",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
                 modifier = Modifier.padding(top = 8.dp, bottom = 48.dp)

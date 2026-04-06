@@ -116,59 +116,36 @@ class AuthService(
             ResourceNotFoundException("User", email)
         }
 
-        val token = UUID.randomUUID().toString()
+        val secureRandom = java.security.SecureRandom()
+        val token = String.format("%06d", secureRandom.nextInt(1000000))
         user.resetPasswordToken = token
-        user.resetPasswordTokenExpiry = LocalDateTime.now().plusMinutes(30)
+        user.resetPasswordTokenExpiry = LocalDateTime.now().plusMinutes(20)
         userRepository.save(user)
 
         stats.emailCount += 1
         appStatsRepository.save(stats)
 
-        val resetLink = "https://gceshostel.com/reset-password?token=$token"
+        val serviceName = if (platform.uppercase() == "APP") "GCES Hostel App" else "GCES Hostel Staff Portal"
 
-        val emailBody = if (platform.uppercase() == "APP") {
-            """
+        val emailBody = """
             <html>
             <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
                 <div style="max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e0e0e0; border-radius: 8px;">
                     <h2 style="color: #2c3e50; text-align: center;">Reset Your Password</h2>
                     <p>Hello,</p>
-                    <p>You requested a password reset for the <strong>GCES Hostel App</strong>.</p>
-                    <p>Copy the token below and paste it into the app to reset your password:</p>
+                    <p>You requested a password reset for the <strong>$serviceName</strong>.</p>
+                    <p>Use the following 6-digit Secure OTP to reset your password:</p>
                     
                     <div style="background-color: #f8f9fa; padding: 15px; border-radius: 6px; text-align: center; margin: 20px 0;">
-                        <span style="font-family: monospace; font-size: 24px; font-weight: bold; letter-spacing: 2px; color: #007bff;">$token</span>
+                        <span style="font-family: monospace; font-size: 32px; font-weight: bold; letter-spacing: 8px; color: #007bff; padding-left: 8px;">$token</span>
                     </div>
                     
-                    <p>This token is valid for <strong>30 minutes</strong>.</p>
+                    <p>This code is valid for <strong>20 minutes</strong>.</p>
                     <p style="font-size: 12px; color: #777; margin-top: 30px; text-align: center;">If you did not request this, please ignore this email.</p>
                 </div>
             </body>
             </html>
-            """.trimIndent()
-        } else {
-            """
-            <html>
-            <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
-                <div style="max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e0e0e0; border-radius: 8px;">
-                    <h2 style="color: #2c3e50; text-align: center;">Reset Your Password</h2>
-                    <p>Hello,</p>
-                    <p>You requested a password reset for the <strong>GCES Hostel Staff Portal</strong>.</p>
-                    <p>Click the button below to reset your password:</p>
-                    
-                    <div style="text-align: center; margin: 30px 0;">
-                        <a href="$resetLink" style="background-color: #007bff; color: white; padding: 12px 24px; text-decoration: none; border-radius: 4px; font-weight: bold;">Reset Password</a>
-                    </div>
-                    
-                    <p>Or verify using this link: <a href="$resetLink">$resetLink</a></p>
-                    
-                    <p>This link is valid for <strong>30 minutes</strong>.</p>
-                    <p style="font-size: 12px; color: #777; margin-top: 30px; text-align: center;">If you did not request this, please ignore this email.</p>
-                </div>
-            </body>
-            </html>
-            """.trimIndent()
-        }
+        """.trimIndent()
 
         emailService.sendEmail(email, "Password Reset Request", emailBody)
     }
