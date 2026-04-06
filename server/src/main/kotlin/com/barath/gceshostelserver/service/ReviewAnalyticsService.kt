@@ -43,8 +43,10 @@ class ReviewAnalyticsService(
 
         val dailyTrend = reviewRepository.getDailyTrend(startDate, endDate)
         val trend = detectTrend(dailyTrend.map { row ->
+            val dateVal = row[0]
+            val localDate = if (dateVal is java.sql.Date) dateVal.toLocalDate() else if (dateVal is LocalDate) dateVal else LocalDate.parse(dateVal.toString())
             DailyRating(
-                date = (row[0] as LocalDate).format(dateFormatter),
+                date = localDate.format(dateFormatter),
                 avgRating = (row[1] as Number).toDouble(),
                 voteCount = (row[2] as Number).toLong()
             )
@@ -206,8 +208,10 @@ class ReviewAnalyticsService(
 
         val dailyTrendRaw = reviewRepository.getDailyTrend(startDate, endDate)
         val dailyTrend = dailyTrendRaw.map { row ->
+            val dateVal = row[0]
+            val localDate = if (dateVal is java.sql.Date) dateVal.toLocalDate() else if (dateVal is LocalDate) dateVal else LocalDate.parse(dateVal.toString())
             DailyRating(
-                date = (row[0] as LocalDate).format(dateFormatter),
+                date = localDate.format(dateFormatter),
                 avgRating = (row[1] as Number).toDouble(),
                 voteCount = (row[2] as Number).toLong()
             )
@@ -323,7 +327,9 @@ class ReviewAnalyticsService(
 
 
         val statsMap = rangeStats.associate { row ->
-            (row[0] as LocalDate) to (row[1] as Number).toLong()
+            val dateVal = row[0]
+            val localDate = if (dateVal is java.sql.Date) dateVal.toLocalDate() else if (dateVal is LocalDate) dateVal else LocalDate.parse(dateVal.toString())
+            localDate to (row[1] as Number).toLong()
         }
 
         val points = mutableListOf<ParticipationPoint>()

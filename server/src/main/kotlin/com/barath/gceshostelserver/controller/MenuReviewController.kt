@@ -55,8 +55,11 @@ class MenuReviewController(
         @RequestBody request: com.barath.common.dto.DateRangeRequest
     ): ResponseEntity<ApiResponse<com.barath.common.dto.AdminAnalyticsDTO>> {
         return try {
-            val startDate = LocalDate.parse(request.startDate)
-            val endDate = LocalDate.parse(request.endDate)
+            val sDate = request.startDate.replace("\"", "").trim().substringBefore("T")
+            val eDate = request.endDate.replace("\"", "").trim().substringBefore("T")
+            
+            val startDate = LocalDate.parse(sDate)
+            val endDate = LocalDate.parse(eDate)
 
 
             if (endDate.isBefore(startDate)) {
@@ -68,8 +71,9 @@ class MenuReviewController(
             val analytics = analyticsService.getAdminAnalytics(startDate, endDate)
             ResponseEntity.ok(ApiResponse(success = true, data = analytics))
         } catch (e: Exception) {
+            e.printStackTrace()
             ResponseEntity.badRequest().body(
-                ApiResponse(success = false, message = "Invalid date format. Use YYYY-MM-DD", data = null)
+                ApiResponse(success = false, message = "Error: ${e.message}", data = null)
             )
         }
     }
