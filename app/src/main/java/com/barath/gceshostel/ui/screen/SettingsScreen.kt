@@ -123,6 +123,26 @@ fun SettingsScreen(
                         }
                     }
 
+                    // Ads Info
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                        ),
+                        shape = AppShapes.large, modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Default.Favorite, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Spacer(Modifier.width(16.dp))
+                            Column {
+                                Text("Why ads are shown?", fontWeight = FontWeight.Bold)
+                                Text("Ads support us to maintain the server.", style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+
                     // Developer Section
                     Card(
                         onClick = onNavigateToPortfolio,
