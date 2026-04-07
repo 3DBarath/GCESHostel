@@ -1,11 +1,13 @@
 package com.barath.gceshostel.service
 
 
+import android.app.Application
 import android.util.Log
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import com.barath.gceshostel.HostelApp
+import com.barath.gceshostel.ads.AppOpenAdManager
 import com.barath.gceshostel.data.cloud.ApiException
 import com.barath.gceshostel.data.cloud.NetworkException
 import com.barath.gceshostel.data.local.SessionManager
@@ -20,8 +22,10 @@ import javax.inject.Singleton
 @Singleton
 class AppLifecycleObserver @Inject constructor(
     private val sessionManager: SessionManager,
-    private val authRepository: AuthRepository
-) : LifecycleEventObserver {
+    private val authRepository: AuthRepository,
+    private val app: Application,
+    private val appOpenAdManager: AppOpenAdManager
+) : DefaultLifecycleObserver {
 
     private val appScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
@@ -29,14 +33,30 @@ class AppLifecycleObserver @Inject constructor(
         ProcessLifecycleOwner.get().lifecycle.addObserver(this)
     }
 
-    override fun onStateChanged(source: LifecycleOwner, event: Lifecycle.Event) {
-        when (event) {
-            Lifecycle.Event.ON_RESUME -> {
-                appScope.launch {
-                    refreshTokenIfNeeded()
+    override fun onCreate(owner: LifecycleOwner) {
+        super.onCreate(owner)
+        // Initialize on background thread to prevent cold start lag
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            com.google.android.gms.ads.MobileAds.initialize(app) {
+                // Must load ad on main thread
+                launch(kotlinx.coroutines.Dispatchers.Main) {
+                    appOpenAdManager.loadAd(app)
                 }
             }
-            else -> {}
+        }
+    }
+
+    override fun onStart(owner: LifecycleOwner) {
+        super.onStart(owner)
+        (app as? HostelApp)?.getCurrentActivity()?.let {
+            appOpenAdManager.showAdIfAvailable(it)
+        }
+    }
+
+    override fun onResume(owner: LifecycleOwner) {
+        super.onResume(owner)
+        appScope.launch {
+            refreshTokenIfNeeded()
         }
     }
 

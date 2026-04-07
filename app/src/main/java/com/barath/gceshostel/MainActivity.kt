@@ -58,6 +58,9 @@ class MainActivity : ComponentActivity() {
 
     private val viewModel: MainViewModel by viewModels()
 
+    @javax.inject.Inject
+    lateinit var appOpenAdManager: com.barath.gceshostel.ads.AppOpenAdManager
+
     // AdView lives at Activity level — completely outside Compose's lifecycle
     private lateinit var adView: AdView
 
@@ -72,9 +75,13 @@ class MainActivity : ComponentActivity() {
             adUnitId = "ca-app-pub-2740473542426336/8263741279"
         }
 
-        // Initialize SDK first, then load ad — correct order
-        MobileAds.initialize(this) {
-            adView.loadAd(AdRequest.Builder().build())
+        // Initialize SDK on a background thread to prevent UI stutter/lag
+        androidx.lifecycle.lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            MobileAds.initialize(this@MainActivity) {
+                launch(kotlinx.coroutines.Dispatchers.Main) {
+                    adView.loadAd(AdRequest.Builder().build())
+                }
+            }
         }
 
         NotificationHelper.createNotificationChannel(this)
@@ -97,92 +104,112 @@ class MainActivity : ComponentActivity() {
             val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
 
             val windowSizeClass = calculateWindowSizeClass(this)
+            
+            val adLoadState by appOpenAdManager.adLoadState.collectAsStateWithLifecycle()
+            var showSplash by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(true) }
+            var hasHandledSplashAd by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+            val activity = this@MainActivity
+
+            androidx.compose.runtime.LaunchedEffect(adLoadState) {
+                if (!hasHandledSplashAd) {
+                    if (adLoadState == com.barath.gceshostel.ads.AdLoadState.LOADED) {
+                        hasHandledSplashAd = true
+                        appOpenAdManager.showAdIfAvailable(activity, object : com.barath.gceshostel.ads.AppOpenAdManager.OnShowAdCompleteListener {
+                            override fun onShowAdComplete() {
+                                showSplash = false
+                            }
+                        })
+                    } else if (adLoadState == com.barath.gceshostel.ads.AdLoadState.FAILED) {
+                        hasHandledSplashAd = true
+                        showSplash = false
+                    }
+                }
+            }
+
+            androidx.compose.runtime.LaunchedEffect(Unit) {
+                kotlinx.coroutines.delay(2000)
+                showSplash = false
+            }
 
             Box(modifier = Modifier.fillMaxSize()) {
-                Column(modifier = Modifier.fillMaxSize()) {
-                    Box(modifier = Modifier.weight(1f)) {
-                        com.barath.gceshostel.ui.update.UpdateWrapper {
-                            val finalIsFemale = when (val t = themeOverride) {
-                                com.barath.gceshostel.ui.theme.ThemeOverride.ForceFemaleLight,
-                                com.barath.gceshostel.ui.theme.ThemeOverride.ForceFemaleDark -> true
+                androidx.compose.animation.Crossfade(targetState = showSplash, modifier = Modifier.fillMaxSize(), label = "SplashCF") { isSplash ->
+                    if (isSplash) {
+                        com.barath.gceshostel.ui.theme.GCESHostelTheme(darkTheme = isSystemInDarkTheme()) {
+                            com.barath.gceshostel.ui.screen.SplashScreen()
+                        }
+                    } else {
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            Box(modifier = Modifier.weight(1f)) {
+                                com.barath.gceshostel.ui.update.UpdateWrapper {
+                                    val finalIsFemale = when (val t = themeOverride) {
+                                        com.barath.gceshostel.ui.theme.ThemeOverride.ForceFemaleLight,
+                                        com.barath.gceshostel.ui.theme.ThemeOverride.ForceFemaleDark -> true
 
-                                com.barath.gceshostel.ui.theme.ThemeOverride.ForceMaleLight,
-                                com.barath.gceshostel.ui.theme.ThemeOverride.ForceMaleDark -> false
+                                        com.barath.gceshostel.ui.theme.ThemeOverride.ForceMaleLight,
+                                        com.barath.gceshostel.ui.theme.ThemeOverride.ForceMaleDark -> false
 
-                                is com.barath.gceshostel.ui.theme.ThemeOverride.CustomTheme -> false
-                                com.barath.gceshostel.ui.theme.ThemeOverride.SystemDefault -> isFemale
-                            }
-
-                            val finalIsDarkTheme = when (val t = themeOverride) {
-                                com.barath.gceshostel.ui.theme.ThemeOverride.ForceFemaleDark,
-                                com.barath.gceshostel.ui.theme.ThemeOverride.ForceMaleDark -> true
-
-                                com.barath.gceshostel.ui.theme.ThemeOverride.ForceFemaleLight,
-                                com.barath.gceshostel.ui.theme.ThemeOverride.ForceMaleLight -> false
-
-                                is com.barath.gceshostel.ui.theme.ThemeOverride.CustomTheme -> t.isDark
-                                com.barath.gceshostel.ui.theme.ThemeOverride.SystemDefault -> isSystemInDarkTheme()
-                            }
-
-                            Box(modifier = Modifier.fillMaxSize()) {
-                                if (themeOverride is com.barath.gceshostel.ui.theme.ThemeOverride.CustomTheme) {
-                                    MaterialTheme(
-                                        colorScheme = (themeOverride as com.barath.gceshostel.ui.theme.ThemeOverride.CustomTheme).colorScheme,
-                                        typography = com.barath.gceshostel.ui.theme.Typography,
-                                        shapes = com.barath.gceshostel.ui.theme.AppShapes
-                                    ) {
-                                        AppContent(
-                                            systemStatus = systemStatus,
-                                            isDevAdmin = isDevAdmin,
-                                            isMaintenanceTime = isMaintenanceTime,
-                                            isUserEnabled = isUserEnabled,
-                                            disableReason = disableReason,
-                                            disabledUntil = disabledUntil,
-                                            hasNotificationPermission = hasNotificationPermission,
-                                            isRefreshing = isRefreshing,
-                                            windowSizeClass = windowSizeClass,
-                                            onLogout = { viewModel.logout() },
-                                            onRefresh = { viewModel.refreshUserStatus() },
-                                            onGrantNotification = {
-                                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                                    requestPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                                }
-                                            },
-                                            onOpenSettings = { openAppSettings() }
-                                        )
+                                        is com.barath.gceshostel.ui.theme.ThemeOverride.CustomTheme -> false
+                                        com.barath.gceshostel.ui.theme.ThemeOverride.SystemDefault -> isFemale
                                     }
-                                } else {
-                                    GCESHostelTheme(isFemale = finalIsFemale, darkTheme = finalIsDarkTheme) {
-                                        AppContent(
-                                            systemStatus = systemStatus,
-                                            isDevAdmin = isDevAdmin,
-                                            isMaintenanceTime = isMaintenanceTime,
-                                            isUserEnabled = isUserEnabled,
-                                            disableReason = disableReason,
-                                            disabledUntil = disabledUntil,
-                                            hasNotificationPermission = hasNotificationPermission,
-                                            isRefreshing = isRefreshing,
-                                            windowSizeClass = windowSizeClass,
-                                            onLogout = { viewModel.logout() },
-                                            onRefresh = { viewModel.refreshUserStatus() },
-                                            onGrantNotification = {
-                                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                                    requestPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                                }
-                                            },
-                                            onOpenSettings = { openAppSettings() }
-                                        )
+
+                                    val finalIsDarkTheme = when (val t = themeOverride) {
+                                        com.barath.gceshostel.ui.theme.ThemeOverride.ForceFemaleDark,
+                                        com.barath.gceshostel.ui.theme.ThemeOverride.ForceMaleDark -> true
+
+                                        com.barath.gceshostel.ui.theme.ThemeOverride.ForceFemaleLight,
+                                        com.barath.gceshostel.ui.theme.ThemeOverride.ForceMaleLight -> false
+
+                                        is com.barath.gceshostel.ui.theme.ThemeOverride.CustomTheme -> t.isDark
+                                        com.barath.gceshostel.ui.theme.ThemeOverride.SystemDefault -> isSystemInDarkTheme()
+                                    }
+
+                                    Box(modifier = Modifier.fillMaxSize()) {
+                                        val mainAppContent = @Composable {
+                                            AppContent(
+                                                systemStatus = systemStatus,
+                                                isDevAdmin = isDevAdmin,
+                                                isMaintenanceTime = isMaintenanceTime,
+                                                isUserEnabled = isUserEnabled,
+                                                disableReason = disableReason,
+                                                disabledUntil = disabledUntil,
+                                                hasNotificationPermission = hasNotificationPermission,
+                                                isRefreshing = isRefreshing,
+                                                windowSizeClass = windowSizeClass,
+                                                onLogout = { viewModel.logout() },
+                                                onRefresh = { viewModel.refreshUserStatus() },
+                                                onGrantNotification = {
+                                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                                        requestPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                                    }
+                                                },
+                                                onOpenSettings = { openAppSettings() }
+                                            )
+                                        }
+
+                                        if (themeOverride is com.barath.gceshostel.ui.theme.ThemeOverride.CustomTheme) {
+                                            MaterialTheme(
+                                                colorScheme = (themeOverride as com.barath.gceshostel.ui.theme.ThemeOverride.CustomTheme).colorScheme,
+                                                typography = com.barath.gceshostel.ui.theme.Typography,
+                                                shapes = com.barath.gceshostel.ui.theme.AppShapes
+                                            ) {
+                                                mainAppContent()
+                                            }
+                                        } else {
+                                            GCESHostelTheme(isFemale = finalIsFemale, darkTheme = finalIsDarkTheme) {
+                                                mainAppContent()
+                                            }
+                                        }
                                     }
                                 }
                             }
+
+                            // Pass the Activity-owned AdView directly — Compose just mounts it
+                            BannerAdView(
+                                adView = adView,
+                                modifier = Modifier.navigationBarsPadding()
+                            )
                         }
                     }
-
-                    // Pass the Activity-owned AdView directly — Compose just mounts it
-                    BannerAdView(
-                        adView = adView,
-                        modifier = Modifier.navigationBarsPadding()
-                    )
                 }
 
                 // Global Reveal Overlay — sits at the very root of the content
