@@ -7,5 +7,6 @@ enum class StaffRole {
     STAFF_ADMIN,    // Full access
     STAFF_MESS,     // Food/menu/attendance only
     STAFF_WARDEN,   // Student management + attendance
+    STAFF_MAINTENANCE, // Complaints management
     STAFF_NORMAL    // No student access
 }

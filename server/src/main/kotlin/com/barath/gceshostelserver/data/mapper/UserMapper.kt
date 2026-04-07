@@ -15,6 +15,7 @@ fun UserEntity.toDomain(): User {
                 this.role?.startsWith("STAFF_ADMIN") == true -> com.barath.common.data.StaffRole.STAFF_ADMIN
                 this.role?.startsWith("STAFF_MESS") == true -> com.barath.common.data.StaffRole.STAFF_MESS
                 this.role?.startsWith("STAFF_WARDEN") == true -> com.barath.common.data.StaffRole.STAFF_WARDEN
+                this.role?.startsWith("STAFF_MAINTENANCE") == true -> com.barath.common.data.StaffRole.STAFF_MAINTENANCE
                 else -> com.barath.common.data.StaffRole.STAFF_WARDEN // Default fallback
             }
             

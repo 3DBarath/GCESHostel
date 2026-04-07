@@ -1,0 +1,54 @@
+package com.barath.gceshostelserver.controller
+
+import com.barath.common.dto.ComplaintActionResponse
+import com.barath.common.dto.ComplaintDTO
+import com.barath.common.dto.ComplaintListResponse
+import com.barath.common.dto.CreateComplaintRequest
+import com.barath.common.dto.UpdateComplaintStatusRequest
+import com.barath.gceshostelserver.security.CurrentUserId
+import com.barath.gceshostelserver.service.ComplaintService
+import org.springframework.http.ResponseEntity
+import org.springframework.web.bind.annotation.*
+
+@RestController
+@RequestMapping("/api/complaints")
+class ComplaintController(
+    private val complaintService: ComplaintService
+) {
+
+    // --- Student Endpoints ---
+
+    @PostMapping("/student/create")
+    fun createComplaint(
+        @CurrentUserId studentId: String,
+        @RequestBody request: CreateComplaintRequest
+    ): ResponseEntity<ComplaintActionResponse> {
+        return ResponseEntity.ok(complaintService.createComplaint(studentId, request))
+    }
+
+    @GetMapping("/student/my-complaints")
+    fun getMyComplaints(
+        @CurrentUserId studentId: String
+    ): ResponseEntity<ComplaintListResponse> {
+        val complaints = complaintService.getStudentComplaints(studentId)
+        return ResponseEntity.ok(ComplaintListResponse(complaints))
+    }
+
+    // --- Staff Endpoints ---
+
+    @GetMapping("/admin/all")
+    fun getAllComplaints(
+        @CurrentUserId staffId: String
+    ): ResponseEntity<ComplaintListResponse> {
+        val complaints = complaintService.getAllComplaints(staffId)
+        return ResponseEntity.ok(ComplaintListResponse(complaints))
+    }
+
+    @PutMapping("/admin/update-status")
+    fun updateComplaintStatus(
+        @CurrentUserId staffId: String,
+        @RequestBody request: UpdateComplaintStatusRequest
+    ): ResponseEntity<ComplaintActionResponse> {
+        return ResponseEntity.ok(complaintService.updateComplaintStatus(staffId, request))
+    }
+}

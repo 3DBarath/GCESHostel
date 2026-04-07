@@ -1,0 +1,21 @@
+package com.barath.gceshostelserver.repository
+
+import com.barath.gceshostelserver.data.entity.ComplaintEntity
+import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Query
+import org.springframework.stereotype.Repository
+
+@Repository
+interface ComplaintRepository : JpaRepository<ComplaintEntity, Long> {
+    
+    fun findByStudentIdOrderByCreatedAtDesc(studentId: String): List<ComplaintEntity>
+    
+    @Query("SELECT c FROM ComplaintEntity c LEFT JOIN FETCH c.student LEFT JOIN FETCH c.assignedStaff ORDER BY c.createdAt DESC")
+    fun findAllWithDetails(): List<ComplaintEntity>
+    
+    @Query("SELECT c FROM ComplaintEntity c LEFT JOIN FETCH c.student LEFT JOIN FETCH c.assignedStaff WHERE c.status = :status ORDER BY c.createdAt DESC")
+    fun findByStatusWithDetails(status: String): List<ComplaintEntity>
+
+    @Query("SELECT c FROM ComplaintEntity c LEFT JOIN FETCH c.student LEFT JOIN FETCH c.assignedStaff WHERE c.id = :id")
+    fun findByIdWithDetails(id: Long): ComplaintEntity?
+}
