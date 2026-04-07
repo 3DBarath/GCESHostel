@@ -29,6 +29,7 @@ class SecurityConfig(
             HEAD > STAFF_ADMIN
             STAFF_ADMIN > HEAD_DEPT
             STAFF_WARDEN > HEAD_DEPT
+            STAFF_MAINTENANCE > HEAD_DEPT
             STAFF_MESS > HEAD_DEPT
             HEAD_DEPT > NORMAL
             NORMAL > NONE

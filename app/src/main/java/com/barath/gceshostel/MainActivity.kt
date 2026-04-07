@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import com.barath.gceshostel.ui.components.BannerAdView
 import com.barath.gceshostel.ui.screen.MainApp
 import com.barath.gceshostel.ui.theme.CircularRevealOverlay
@@ -44,6 +45,7 @@ import com.google.android.gms.ads.AdView
 import com.google.android.gms.ads.MobileAds
 import com.google.firebase.messaging.FirebaseMessaging
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -76,7 +78,7 @@ class MainActivity : ComponentActivity() {
         }
 
         // Initialize SDK on a background thread to prevent UI stutter/lag
-        androidx.lifecycle.lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             MobileAds.initialize(this@MainActivity) {
                 launch(kotlinx.coroutines.Dispatchers.Main) {
                     adView.loadAd(AdRequest.Builder().build())

@@ -260,4 +260,20 @@ interface ApiService {
     suspend fun triggerReminder(
         @Path("index") index: Int
     ): ApiResponse<String>
+
+    @GET("/api/complaints/student/my-complaints")
+    suspend fun getMyComplaints(): ComplaintListResponse
+
+    @POST("/api/complaints/student/create")
+    suspend fun createComplaint(
+        @Body request: CreateComplaintRequest
+    ): ComplaintActionResponse
+
+    @GET("/api/complaints/admin/all")
+    suspend fun getAllComplaints(): ComplaintListResponse
+
+    @PUT("/api/complaints/admin/update-status")
+    suspend fun updateComplaintStatus(
+        @Body request: UpdateComplaintStatusRequest
+    ): ComplaintActionResponse
 }

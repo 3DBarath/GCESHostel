@@ -98,6 +98,7 @@ enum class ComplaintType {
     ELECTRIC,
     MISSING_ITEM,
     FLOOR,
+    GENERAL,
     ALL,
     NONE
 }

@@ -494,12 +494,16 @@ fun getDashBoardItems(user: User): List<DashboardItem> {
 
 
 
-
-
-
-
-
-
+    if (user.permission.complaintCapabilities.receiveLevel.isNotEmpty() || user.permission.complaintCapabilities.sendLevel != ComplaintType.NONE) {
+        items.add(
+            DashboardItem(
+                label = "Complaints",
+                icon = Screen.Complaint.icon,
+                route = listOf(Screen.Complaint.route)
+            )
+        )
+    }
+    
     if (user is Student && (user.admin_level == AdminLevel.HEAD || user.admin_level == AdminLevel.DEV_ADMIN || user.admin_level == AdminLevel.HEAD_DEPT)) {
         items.add(
             DashboardItem(

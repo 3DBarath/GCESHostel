@@ -84,11 +84,11 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
     data object DeveloperMetrics : Screen("developer_metrics", "Performance Metrics", icon = Icons.Default.QueryStats)
     data object Settings : Screen("settings", "Settings", icon = Icons.Default.Settings)
 
-    /*    data object Complaint : Screen("complaint", "Complaint")
+    data object Complaint : Screen("complaint", "Complaints", icon = Icons.Default.ReportProblem)
+    /*
         data object Token : Screen("token", "Token", icon = Icons.Default.DeveloperBoard)
         data object ViewToken : Screen("viewToken", "View Token", icon = Icons.Default.Receipt)
         data object Announcement : Screen("announcement", "Announcement")
-
      */
     data object MultiView : Screen(
 
@@ -126,9 +126,9 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
                 Token,
                 ViewToken,
                 Announcement,
-                Complaint,
                 TimeTable
 */
+                Complaint,
                 PromotionScreen,
                 PassAdminAccess,
                 BulkDisable,
@@ -488,9 +488,6 @@ fun NavGraph(
         }
 
         /* TODO FUTURE RELEASE
-        composable(Screen.Complaint.route) {
-            ComplaintScreen()
-        }
         composable(Screen.Token.route) {
             TokenRoute(onShowToast = onShowToast)
         }
@@ -503,6 +500,10 @@ fun NavGraph(
         }
 
          */
+         
+        composable(Screen.Complaint.route) {
+            ComplaintScreen(onNavigateBack = { navController.popBackStack() })
+        }
         composable(
             route = Screen.MultiView.route,
             arguments = listOf(
