@@ -1,5 +1,6 @@
 package com.barath.gceshostelserver.controller
 
+import com.barath.common.data.ComplaintType
 import com.barath.common.dto.ComplaintActionResponse
 import com.barath.common.dto.ComplaintDTO
 import com.barath.common.dto.ComplaintListResponse
@@ -38,10 +39,12 @@ class ComplaintController(
 
     @GetMapping("/admin/all")
     fun getAllComplaints(
-        @CurrentUserId staffId: String
+        @CurrentUserId staffId: String,
+        @RequestParam(required = false) type: ComplaintType?
     ): ResponseEntity<ComplaintListResponse> {
         val complaints = complaintService.getAllComplaints(staffId)
-        return ResponseEntity.ok(ComplaintListResponse(complaints))
+        val filtered = if (type != null) complaints.filter { it.type == type } else complaints
+        return ResponseEntity.ok(ComplaintListResponse(filtered))
     }
 
     @PutMapping("/admin/update-status")

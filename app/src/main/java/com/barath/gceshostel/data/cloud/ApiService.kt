@@ -270,7 +270,9 @@ interface ApiService {
     ): ComplaintActionResponse
 
     @GET("/api/complaints/admin/all")
-    suspend fun getAllComplaints(): ComplaintListResponse
+    suspend fun getAllComplaints(
+        @Query("type") type: com.barath.common.data.ComplaintType? = null
+    ): ComplaintListResponse
 
     @PUT("/api/complaints/admin/update-status")
     suspend fun updateComplaintStatus(

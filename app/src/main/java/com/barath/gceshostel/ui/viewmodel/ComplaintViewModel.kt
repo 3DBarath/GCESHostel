@@ -50,7 +50,7 @@ class ComplaintViewModel @Inject constructor(
         }
     }
 
-    fun loadComplaints() {
+    fun loadComplaints(filterType: ComplaintType? = null) {
         viewModelScope.launch {
             _uiState.value = ComplaintUiState.Loading
             try {
@@ -61,7 +61,7 @@ class ComplaintViewModel @Inject constructor(
                 }
 
                 val list = if (roleData.isAdminOrMaintenance) {
-                    apiService.getAllComplaints().complaints
+                    apiService.getAllComplaints(filterType).complaints
                 } else {
                     apiService.getMyComplaints().complaints
                 }

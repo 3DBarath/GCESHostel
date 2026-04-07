@@ -24,13 +24,15 @@ data class LoginFormState(
     val rollNo: String = "",
     val password: String = "",
     val rollNoError: String? = null,
-    val passwordError: String? = null
+    val passwordError: String? = null,
+    val isStaffMode: Boolean = false
 )
 
 sealed class LoginEvent {
     data class OnRollnoChange(val rollNo: String) : LoginEvent()
     data class OnPasswordChange(val password: String) : LoginEvent()
     data object OnLogin : LoginEvent()
+    data class ToggleLoginMode(val isStaff: Boolean) : LoginEvent()
 }
 
 sealed class LoginResult {
@@ -64,6 +66,14 @@ class LoginViewModel @Inject constructor(
                     rollNoError = null
                 )
             }
+
+            is LoginEvent.ToggleLoginMode -> _formState.update {
+                it.copy(
+                    isStaffMode = event.isStaff,
+                    rollNoError = null,
+                    passwordError = null
+                )
+            }
         }
     }
 
@@ -74,9 +84,15 @@ class LoginViewModel @Inject constructor(
         var hasError = false
         var newState = currentForm.copy(rollNoError = null, passwordError = null)
 
-        val regValidation = InputValidator.validateRegNo(currentForm.rollNo)
-        if (regValidation is InputValidator.ValidationResult.Invalid) {
-            newState = newState.copy(rollNoError = regValidation.reason)
+        val identifierValidation = if (currentForm.isStaffMode) {
+            if (currentForm.rollNo.isBlank()) InputValidator.ValidationResult.Invalid("User ID cannot be empty")
+            else InputValidator.ValidationResult.Valid
+        } else {
+            InputValidator.validateRegNo(currentForm.rollNo)
+        }
+
+        if (identifierValidation is InputValidator.ValidationResult.Invalid) {
+            newState = newState.copy(rollNoError = identifierValidation.reason)
             hasError = true
         }
 

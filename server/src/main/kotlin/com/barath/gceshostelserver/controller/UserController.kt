@@ -2,6 +2,7 @@ package com.barath.gceshostelserver.controller
 
 import com.barath.common.dto.ApiResponse
 import com.barath.common.dto.FcmTokenRequest
+import com.barath.gceshostelserver.data.mapper.toDomain
 import com.barath.gceshostelserver.repository.UserRepository
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.*
@@ -14,22 +15,17 @@ class UserController(
 ) {
 
     @GetMapping("/me")
-    fun getProfile(@RequestHeader("Authorization") authHeader: String): ResponseEntity<ApiResponse<com.barath.gceshostelserver.data.entity.UserEntity>> {
+    fun getProfile(@RequestHeader("Authorization") authHeader: String): ResponseEntity<ApiResponse<com.barath.common.data.User>> {
         val token = authHeader.replace("Bearer ", "")
         if (!jwtUtils.validateToken(token)) {
             return ResponseEntity.status(401).body(ApiResponse(false, message = "Invalid Token"))
         }
         val userId = jwtUtils.getUserIdFromToken(token)
-        val user = userRepository.findById(userId).orElse(null)
+        val userEntity = userRepository.findById(userId).orElse(null)
             ?: return ResponseEntity.badRequest().body(ApiResponse(false, message = "User not found"))
 
-
-
-
-
-
-
-        return ResponseEntity.ok(ApiResponse(true, message = "Profile Fetched", data = user))
+        val domainUser = userEntity.toDomain()
+        return ResponseEntity.ok(ApiResponse(true, message = "Profile Fetched", data = domainUser))
     }
 
     @PostMapping("/fcm-token")

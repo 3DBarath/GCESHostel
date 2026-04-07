@@ -15,9 +15,11 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
+import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Brush
@@ -178,15 +180,44 @@ fun LoginScreen(
                 color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
                 modifier = Modifier.padding(
                     top = 8.dp,
-                    bottom = (LocalConfiguration.current.screenHeightDp * 0.06f).coerceIn(24f, 48f).dp
+                    bottom = (LocalConfiguration.current.screenHeightDp * 0.04f).coerceIn(16f, 32f).dp
                 )
             )
 
+            // Mode Toggle
+            TabRow(
+                selectedTabIndex = if (formState.isStaffMode) 1 else 0,
+                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+                contentColor = MaterialTheme.colorScheme.primary,
+                indicator = { tabPositions ->
+                    TabRowDefaults.SecondaryIndicator(
+                        Modifier.tabIndicatorOffset(tabPositions[if (formState.isStaffMode) 1 else 0]),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                },
+                divider = {},
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 24.dp)
+                    .clip(RoundedCornerShape(12.dp))
+            ) {
+                Tab(
+                    selected = !formState.isStaffMode,
+                    onClick = { onEvent(LoginEvent.ToggleLoginMode(false)) },
+                    text = { Text("Student", fontWeight = if (!formState.isStaffMode) FontWeight.Bold else FontWeight.Normal) }
+                )
+                Tab(
+                    selected = formState.isStaffMode,
+                    onClick = { onEvent(LoginEvent.ToggleLoginMode(true)) },
+                    text = { Text("Staff", fontWeight = if (formState.isStaffMode) FontWeight.Bold else FontWeight.Normal) }
+                )
+            }
+
             OutlinedTextField(
                 value = formState.rollNo,
-                onValueChange = { onEvent(LoginEvent.OnRollnoChange(it.uppercase().trim())) },
-                label = { Text("Roll Number") },
-                placeholder = { Text("25YY...") },
+                onValueChange = { onEvent(LoginEvent.OnRollnoChange(if (formState.isStaffMode) it.trim() else it.uppercase().trim())) },
+                label = { Text(if (formState.isStaffMode) "Staff User ID" else "Roll Number") },
+                placeholder = { Text(if (formState.isStaffMode) "e.g. ELEC_01" else "25YY...") },
                 enabled = !isLoading,
                 leadingIcon = {
                     Icon(imageVector = Icons.Default.Person, contentDescription = null)

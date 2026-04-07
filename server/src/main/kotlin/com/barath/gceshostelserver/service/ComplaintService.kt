@@ -43,18 +43,35 @@ class ComplaintService(
 
         complaintRepository.save(complaint)
 
-        // Find all staff who can receive this complaint type to notify them
-        // For STAFF_MAINTENANCE and STAFF_ADMIN
-        val admins = userRepository.findStaffByRolePrefixes(listOf("STAFF_ADMIN", "STAFF_MAINTENANCE", "DEV_ADMIN"))
-        val tokens = admins.mapNotNull { it.fcmToken }.filter { it.isNotBlank() }
+        // --- Notification Logic ---
+        val tokens = when (request.type) {
+            ComplaintType.MISSING_ITEM -> {
+                // Notify all students in the same year
+                userRepository.findFcmTokensByCriteria(dept = null, year = student.year, gender = null)
+            }
+            ComplaintType.ELECTRIC -> {
+                // Notify only Electricians
+                userRepository.findStaffByRolePrefixes(listOf("STAFF_ELECTRITION")).mapNotNull { it.fcmToken }
+            }
+            else -> {
+                // Standard maintenance/admin notification
+                userRepository.findStaffByRolePrefixes(listOf("STAFF_ADMIN", "STAFF_MAINTENANCE", "DEV_ADMIN", "HEAD"))
+                    .mapNotNull { it.fcmToken }
+            }
+        }.filter { it.isNotBlank() }.distinct()
         
         if (tokens.isNotEmpty()) {
             try {
+                val title = if (request.type == ComplaintType.MISSING_ITEM) "Missing Item Reported" else "New Complaint Raised"
+                val body = if (request.type == ComplaintType.MISSING_ITEM) 
+                    "A missing item has been reported in your year by ${student.name}."
+                    else "${student.name} raised a new ${request.type.name} complaint."
+
                 fcmService.sendMulticastNotification(
                     tokens = tokens,
-                    title = "New Complaint Raised",
-                    body = "${student.name} raised a new ${request.type.name} complaint.",
-                    data = mapOf("action" to "NEW_COMPLAINT")
+                    title = title,
+                    body = body,
+                    data = mapOf("action" to "NEW_COMPLAINT", "type" to request.type.name)
                 )
             } catch (e: Exception) {
                 // Ignore fcm errors
@@ -79,8 +96,16 @@ class ComplaintService(
              throw PermissionDeniedException("You do not have permission to view complaints pool")
         }
 
-        val complaints = complaintRepository.findAllWithDetails()
-        return complaints.map { it.toDTO() }
+        val allComplaints = complaintRepository.findAllWithDetails()
+        
+        // Filter based on role
+        val filteredComplaints = when {
+            role.startsWith("STAFF_ELECTRITION") -> allComplaints.filter { it.type == ComplaintType.ELECTRIC }
+            role.startsWith("STAFF_MAINTENANCE") || role.startsWith("STAFF_ADMIN") || role.startsWith("DEV_ADMIN") || role.startsWith("HEAD") -> allComplaints
+            else -> emptyList()
+        }
+
+        return filteredComplaints.map { it.toDTO() }
     }
 
     @Transactional
@@ -94,6 +119,11 @@ class ComplaintService(
 
         val complaint = complaintRepository.findByIdWithDetails(request.complaintId) 
             ?: throw ResourceNotFoundException("Complaint", request.complaintId.toString())
+
+        // Ensure electrician can only update electric complaints
+        if (staffRole.startsWith("STAFF_ELECTRITION") && complaint.type != ComplaintType.ELECTRIC) {
+            throw PermissionDeniedException("You can only manage electrical complaints")
+        }
 
         val oldStatus = complaint.status
         val newStatus = request.newStatus
@@ -150,7 +180,7 @@ class ComplaintService(
     }
 
     private fun isStaffAuthorizedForComplaints(role: String): Boolean {
-        return role == "STAFF_MAINTENANCE" || role == "STAFF_ADMIN" || role == "DEV_ADMIN" || role == "HEAD" 
+        return role == "STAFF_MAINTENANCE" || role == "STAFF_ADMIN" || role == "DEV_ADMIN" || role == "HEAD" || role == "STAFF_ELECTRITION"
     }
 
     private fun ComplaintEntity.toDTO(): ComplaintDTO {
