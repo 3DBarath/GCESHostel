@@ -1,20 +1,24 @@
 package com.barath.gceshostel.ui.screen
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -39,13 +43,16 @@ fun ComplaintScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
-    var showCreateDialog by remember { mutableStateOf(false) }
+    var showCreateSheet by remember { mutableStateOf(false) }
     var updateComplaintId by remember { mutableStateOf<Long?>(null) }
+    
+    var selectedFilter by remember { mutableStateOf("ALL") }
+    val filters = listOf("ALL", "PENDING", "IN_PROGRESS", "RESOLVED", "REJECTED")
 
     ExpressiveScaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Complaints") },
+                title = { Text("Complaints", fontWeight = FontWeight.SemiBold) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "Back")
@@ -59,50 +66,91 @@ fun ComplaintScreen(
         },
         floatingActionButton = {
             if (roleData?.canPost == true) {
-                FloatingActionButton(
-                    onClick = { showCreateDialog = true },
-                    containerColor = MaterialTheme.colorScheme.primaryContainer
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = "New Complaint")
-                }
+                ExtendedFloatingActionButton(
+                    onClick = { showCreateSheet = true },
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    icon = { Icon(Icons.Default.Add, contentDescription = "New Complaint") },
+                    text = { Text("New") }
+                )
             }
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
         modifier = Modifier.fillMaxSize()
     ) { padding ->
-        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
-            when (val state = uiState) {
-                is ComplaintUiState.Loading -> {
-                    CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
-                }
-                is ComplaintUiState.Error -> {
-                    Text(
-                        text = state.message,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.align(Alignment.Center)
+        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+            // Filter Chips
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(filters) { filter ->
+                    FilterChip(
+                        selected = selectedFilter == filter,
+                        onClick = { selectedFilter = filter },
+                        label = { Text(filter.replace("_", " ")) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
                     )
                 }
-                is ComplaintUiState.Success -> {
-                    if (state.complaints.isEmpty()) {
-                        Text(
-                            text = "No complaints found.",
-                            modifier = Modifier.align(Alignment.Center)
-                        )
-                    } else {
-                        LazyColumn(
-                            contentPadding = PaddingValues(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(16.dp)
+            }
+
+            Box(modifier = Modifier.fillMaxSize().weight(1f)) {
+                when (val state = uiState) {
+                    is ComplaintUiState.Loading -> {
+                        CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                    }
+                    is ComplaintUiState.Error -> {
+                        Column(
+                            modifier = Modifier.align(Alignment.Center),
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            items(state.complaints) { complaint ->
-                                ComplaintCard(
-                                    complaint = complaint,
-                                    isAdmin = roleData?.isAdminOrMaintenance == true,
-                                    onClick = { 
-                                        if (roleData?.isAdminOrMaintenance == true) {
-                                            updateComplaintId = complaint.id 
-                                        }
-                                    }
+                            Icon(Icons.Outlined.Warning, contentDescription = null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.error)
+                            Spacer(Modifier.height(8.dp))
+                            Text(text = state.message, color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                    is ComplaintUiState.Success -> {
+                        val filteredComplaints = state.complaints.filter { 
+                            selectedFilter == "ALL" || it.status == selectedFilter 
+                        }
+                        
+                        if (filteredComplaints.isEmpty()) {
+                            Column(
+                                modifier = Modifier.align(Alignment.Center),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.CheckCircle, 
+                                    contentDescription = "No complaints",
+                                    modifier = Modifier.size(64.dp),
+                                    tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
                                 )
+                                Spacer(modifier = Modifier.height(16.dp))
+                                Text(
+                                    text = if (selectedFilter == "ALL") "No complaints found!" else "No $selectedFilter complaints.",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        } else {
+                            LazyColumn(
+                                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 80.dp),
+                                verticalArrangement = Arrangement.spacedBy(16.dp)
+                            ) {
+                                items(filteredComplaints) { complaint ->
+                                    ComplaintCard(
+                                        complaint = complaint,
+                                        isAdmin = roleData?.isAdminOrMaintenance == true,
+                                        onClick = { 
+                                            if (roleData?.isAdminOrMaintenance == true) {
+                                                updateComplaintId = complaint.id 
+                                            }
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
@@ -110,31 +158,49 @@ fun ComplaintScreen(
             }
         }
 
-        if (showCreateDialog) {
-            CreateComplaintDialog(
-                onDismiss = { showCreateDialog = false },
-                onSubmit = { type, location, desc ->
-                    viewModel.submitComplaint(type, location, desc) { success, msg ->
-                        scope.launch { snackbarHostState.showSnackbar(msg) }
-                        if (success) showCreateDialog = false
-                    }
-                }
-            )
+        if (showCreateSheet) {
+            val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+            ModalBottomSheet(
+                onDismissRequest = { showCreateSheet = false },
+                sheetState = sheetState,
+                containerColor = MaterialTheme.colorScheme.surface
+            ) {
+                CreateComplaintForm(
+                    onSubmit = { type, location, desc ->
+                        viewModel.submitComplaint(type, location, desc) { success, msg ->
+                            scope.launch { snackbarHostState.showSnackbar(msg) }
+                            if (success) {
+                                showCreateSheet = false
+                            }
+                        }
+                    },
+                    onCancel = { showCreateSheet = false }
+                )
+            }
         }
 
         updateComplaintId?.let { cid ->
             val complaint = (uiState as? ComplaintUiState.Success)?.complaints?.find { it.id == cid }
             if (complaint != null) {
-                UpdateComplaintDialog(
-                    complaint = complaint,
-                    onDismiss = { updateComplaintId = null },
-                    onSubmit = { newStatus, remarks ->
-                        viewModel.updateComplaintStatus(cid, newStatus, remarks) { success, msg ->
-                            scope.launch { snackbarHostState.showSnackbar(msg) }
-                            if (success) updateComplaintId = null
-                        }
-                    }
-                )
+                val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+                ModalBottomSheet(
+                    onDismissRequest = { updateComplaintId = null },
+                    sheetState = sheetState,
+                    containerColor = MaterialTheme.colorScheme.surface
+                ) {
+                    UpdateComplaintForm(
+                        complaint = complaint,
+                        onSubmit = { newStatus, remarks ->
+                            viewModel.updateComplaintStatus(cid, newStatus, remarks) { success, msg ->
+                                scope.launch { snackbarHostState.showSnackbar(msg) }
+                                if (success) {
+                                    updateComplaintId = null
+                                }
+                            }
+                        },
+                        onCancel = { updateComplaintId = null }
+                    )
+                }
             }
         }
     }
@@ -144,81 +210,129 @@ fun ComplaintScreen(
 fun ComplaintCard(complaint: ComplaintDTO, isAdmin: Boolean, onClick: () -> Unit) {
     ExpressiveCard(
         onClick = onClick,
-        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-        elevation = 2.dp
+        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+        elevation = 0.dp
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.fillMaxWidth().padding(4.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            // Header: Type and Status Badge
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = complaint.type.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(
+                        imageVector = Icons.Outlined.Info, 
+                        contentDescription = null, 
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Text(
+                        text = complaint.type.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+                
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = getStatusColor(complaint.status).copy(alpha = 0.1f),
+                    shape = RoundedCornerShape(16.dp),
+                    color = getStatusColor(complaint.status).copy(alpha = 0.15f),
                     contentColor = getStatusColor(complaint.status)
                 ) {
                     Text(
                         text = complaint.status,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold
                     )
                 }
             }
             
-            if (isAdmin) {
-                Text(
-                    text = "${complaint.senderName} (${complaint.senderId})",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-            
-            Text(text = complaint.description, style = MaterialTheme.typography.bodyMedium)
-            
-            if (!complaint.location.isNullOrBlank()) {
-                Text(
-                    text = "Location: ${complaint.location}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(
-                    text = formatDate(complaint.createdAt),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                if (complaint.assignedStaffName != null) {
+            // SubHeader: Date & Location
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Icon(Icons.Outlined.DateRange, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(
-                        text = "Assigned: ${complaint.assignedStaffName}",
+                        text = formatDate(complaint.createdAt),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.tertiary
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                }
+                if (!complaint.location.isNullOrBlank()) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Icon(Icons.Outlined.LocationOn, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            text = complaint.location!!,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
             
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            
+            // Body: Description
+            Text(
+                text = complaint.description, 
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            
+            // Footer: Sender & Assigned info
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                if (isAdmin) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Icon(Icons.Outlined.Person, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+                        Text(
+                            text = "${complaint.senderName} (${complaint.senderId})",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                } else {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+                
+                if (complaint.assignedStaffName != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Icon(Icons.Default.Build, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.tertiary)
+                        Text(
+                            text = complaint.assignedStaffName!!,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.tertiary,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
+            }
+            
+            // Admin Remarks
             if (!complaint.adminRemarks.isNullOrBlank()) {
                 Surface(
-                    color = MaterialTheme.colorScheme.surface,
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
                     shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
                 ) {
-                    Text(
-                        text = "Remarks: ${complaint.adminRemarks}",
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(8.dp)
-                    )
+                    Row(modifier = Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Outlined.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                        Text(
+                            text = "${complaint.adminRemarks}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
                 }
             }
         }
@@ -226,12 +340,12 @@ fun ComplaintCard(complaint: ComplaintDTO, isAdmin: Boolean, onClick: () -> Unit
 }
 
 @Composable
-fun getStatusColor(status: String) = when (status) {
-    "PENDING" -> androidx.compose.ui.graphics.Color(0xFFF59E0B)
-    "IN_PROGRESS" -> androidx.compose.ui.graphics.Color(0xFF6366F1)
-    "RESOLVED" -> androidx.compose.ui.graphics.Color(0xFF10B981)
-    "REJECTED" -> androidx.compose.ui.graphics.Color(0xFFF43F5E)
-    else -> MaterialTheme.colorScheme.onSurface
+fun getStatusColor(status: String): Color = when (status) {
+    "PENDING" -> Color(0xFFF59E0B)
+    "IN_PROGRESS" -> Color(0xFF3B82F6)
+    "RESOLVED" -> Color(0xFF10B981)
+    "REJECTED" -> Color(0xFFEF4444)
+    else -> Color.Gray
 }
 
 private fun formatDate(isoString: String): String {
@@ -247,146 +361,170 @@ private fun formatDate(isoString: String): String {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CreateComplaintDialog(
-    onDismiss: () -> Unit,
-    onSubmit: (ComplaintType, String?, String) -> Unit
+fun CreateComplaintForm(
+    onSubmit: (ComplaintType, String?, String) -> Unit,
+    onCancel: () -> Unit
 ) {
     var selectedType by remember { mutableStateOf(ComplaintType.GENERAL) }
     var location by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     var expanded by remember { mutableStateOf(false) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("New Complaint") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                ExposedDropdownMenuBox(
-                    expanded = expanded,
-                    onExpandedChange = { expanded = !expanded }
-                ) {
-                    OutlinedTextField(
-                        value = selectedType.name,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Category") },
-                        trailingIcon = @Composable { Icon(if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, null) },
-                        modifier = Modifier.menuAnchor().fillMaxWidth()
-                    )
-                    ExposedDropdownMenu(
-                        expanded = expanded,
-                        onDismissRequest = { expanded = false }
-                    ) {
-                        ComplaintType.values().filter { it != ComplaintType.ALL && it != ComplaintType.NONE }.forEach { type ->
-                            DropdownMenuItem(
-                                text = { Text(type.name) },
-                                onClick = {
-                                    selectedType = type
-                                    expanded = false
-                                }
-                            )
-                        }
-                    }
-                }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(24.dp)
+            .padding(bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Text("New Complaint", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
 
-                OutlinedTextField(
-                    value = location,
-                    onValueChange = { location = it },
-                    label = { Text("Location (e.g. Room 101)") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
-                )
-
-                OutlinedTextField(
-                    value = description,
-                    onValueChange = { description = it },
-                    label = { Text("Description") },
-                    modifier = Modifier.fillMaxWidth().height(100.dp),
-                    maxLines = 4
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onSubmit(selectedType, location.takeIf { it.isNotBlank() }, description) },
-                enabled = description.isNotBlank()
+        ExposedDropdownMenuBox(
+            expanded = expanded,
+            onExpandedChange = { expanded = !expanded }
+        ) {
+            OutlinedTextField(
+                value = selectedType.name,
+                onValueChange = {},
+                readOnly = true,
+                label = { Text("Category") },
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+                colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                modifier = Modifier.menuAnchor().fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp)
+            )
+            ExposedDropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false }
             ) {
-                Text("Submit")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                ComplaintType.values().filter { it != ComplaintType.ALL && it != ComplaintType.NONE }.forEach { type ->
+                    DropdownMenuItem(
+                        text = { Text(type.name) },
+                        onClick = {
+                            selectedType = type
+                            expanded = false
+                        }
+                    )
+                }
             }
         }
-    )
+
+        OutlinedTextField(
+            value = location,
+            onValueChange = { location = it },
+            label = { Text("Location (e.g. Room 101, Washroom C)") },
+            leadingIcon = { Icon(Icons.Outlined.LocationOn, contentDescription = null) },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            shape = RoundedCornerShape(12.dp)
+        )
+
+        OutlinedTextField(
+            value = description,
+            onValueChange = { description = it },
+            label = { Text("Description") },
+            placeholder = { Text("Please describe the issue...") },
+            modifier = Modifier.fillMaxWidth().height(120.dp),
+            maxLines = 5,
+            shape = RoundedCornerShape(12.dp)
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TextButton(onClick = onCancel) {
+                Text("Cancel")
+            }
+            Spacer(Modifier.width(8.dp))
+            Button(
+                onClick = { onSubmit(selectedType, location.takeIf { it.isNotBlank() }, description) },
+                enabled = description.isNotBlank(),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text("Submit Complaint")
+            }
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun UpdateComplaintDialog(
+fun UpdateComplaintForm(
     complaint: ComplaintDTO,
-    onDismiss: () -> Unit,
-    onSubmit: (String, String?) -> Unit
+    onSubmit: (String, String?) -> Unit,
+    onCancel: () -> Unit
 ) {
     var selectedStatus by remember { mutableStateOf(complaint.status) }
     var remarks by remember { mutableStateOf(complaint.adminRemarks ?: "") }
     var expanded by remember { mutableStateOf(false) }
     val statuses = listOf("PENDING", "IN_PROGRESS", "RESOLVED", "REJECTED")
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Update Status") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                ExposedDropdownMenuBox(
-                    expanded = expanded,
-                    onExpandedChange = { expanded = !expanded }
-                ) {
-                    OutlinedTextField(
-                        value = selectedStatus,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Status") },
-                        trailingIcon = @Composable { Icon(if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, null) },
-                        modifier = Modifier.menuAnchor().fillMaxWidth()
-                    )
-                    ExposedDropdownMenu(
-                        expanded = expanded,
-                        onDismissRequest = { expanded = false }
-                    ) {
-                        statuses.forEach { status ->
-                            DropdownMenuItem(
-                                text = { Text(status) },
-                                onClick = {
-                                    selectedStatus = status
-                                    expanded = false
-                                }
-                            )
-                        }
-                    }
-                }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(24.dp)
+            .padding(bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Text("Update Status", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
 
-                OutlinedTextField(
-                    value = remarks,
-                    onValueChange = { remarks = it },
-                    label = { Text("Admin Remarks (Optional)") },
-                    modifier = Modifier.fillMaxWidth().height(100.dp),
-                    maxLines = 4
-                )
+        ExposedDropdownMenuBox(
+            expanded = expanded,
+            onExpandedChange = { expanded = !expanded }
+        ) {
+            OutlinedTextField(
+                value = selectedStatus,
+                onValueChange = {},
+                readOnly = true,
+                label = { Text("Status") },
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+                colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                modifier = Modifier.menuAnchor().fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp)
+            )
+            ExposedDropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false }
+            ) {
+                statuses.forEach { status ->
+                    DropdownMenuItem(
+                        text = { Text(status) },
+                        onClick = {
+                            selectedStatus = status
+                            expanded = false
+                        }
+                    )
+                }
             }
-        },
-        confirmButton = {
+        }
+
+        OutlinedTextField(
+            value = remarks,
+            onValueChange = { remarks = it },
+            label = { Text("Admin Remarks (Optional)") },
+            placeholder = { Text("Add any notes for the user...") },
+            modifier = Modifier.fillMaxWidth().height(120.dp),
+            maxLines = 5,
+            shape = RoundedCornerShape(12.dp)
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TextButton(onClick = onCancel) {
+                Text("Cancel")
+            }
+            Spacer(Modifier.width(8.dp))
             Button(
                 onClick = { onSubmit(selectedStatus, remarks.takeIf { it.isNotBlank() }) },
+                shape = RoundedCornerShape(12.dp)
             ) {
                 Text("Update")
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
         }
-    )
+    }
 }
