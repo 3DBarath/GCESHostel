@@ -29,6 +29,7 @@ configurations.all {
 
 dependencies {
     implementation(project(":common"))
+    implementation(libs.kotlinx.coroutines.core)
 
     // Force kotlinx-serialization version to match Kotlin 2.2.0 compiler plugin
     // This prevents Spring Boot's dependency management from overriding with an incompatible version

@@ -77,8 +77,10 @@ class AdminService(
         val students = userRepository.findManagedStudentDTOs(
             dept = targetDept,
             year = targetYear,
-            gender = targetGender
-        ).filter { it.id != headId && it.adminLevel != "DEV_ADMIN" }
+            gender = targetGender,
+            headId = headId,
+            pageable = org.springframework.data.domain.PageRequest.of(0, 500)
+        )
 
         val classInfo = when {
             role == "DEV_ADMIN" || role == "HEAD" || role == "STAFF_ADMIN" || role == "STAFF_WARDEN" -> {

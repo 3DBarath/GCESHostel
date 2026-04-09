@@ -7,6 +7,7 @@ import com.barath.common.data.Student
 import com.barath.common.data.User
 import com.barath.common.dto.WeeklyMenuDto
 import com.google.firebase.crashlytics.FirebaseCrashlytics
+import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import kotlinx.serialization.*
 import kotlinx.serialization.json.*
@@ -28,6 +29,16 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
         classDiscriminator = "type"
     }
 
+    private val cachedToken = java.util.concurrent.atomic.AtomicReference<String?>(null)
+    private val scope = CoroutineScope(Dispatchers.IO)
+
+    init {
+        dataStore.data
+            .map { it[JWT_TOKEN] }
+            .onEach { cachedToken.set(it) }
+            .launchIn(scope)
+    }
+
     suspend fun saveToken(token: String) {
         dataStore.edit {
             it[JWT_TOKEN] = token
@@ -37,6 +48,10 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
     suspend fun getToken(): String? {
         val prefs = dataStore.data.firstOrNull() ?: return null
         return prefs[JWT_TOKEN]
+    }
+
+    fun getTokenSync(): String? {
+        return cachedToken.get()
     }
 
 

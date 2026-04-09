@@ -42,6 +42,12 @@ class CacheConfig {
             .recordStats()
             .build())
             
+        cacheManager.registerCustomCache("sessions", Caffeine.newBuilder()
+            .maximumSize(1000)
+            .expireAfterWrite(60, TimeUnit.SECONDS)
+            .recordStats()
+            .build())
+            
         return cacheManager
     }
 

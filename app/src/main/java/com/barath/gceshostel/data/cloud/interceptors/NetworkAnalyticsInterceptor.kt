@@ -15,15 +15,18 @@ class NetworkAnalyticsInterceptor @Inject constructor() : Interceptor {
             val response = chain.proceed(request)
             val tookMs = (System.nanoTime() - startNs) / 1e6
 
+            val responseBody = response.peekBody(1024 * 1024)
+            val size = responseBody.bytes().size
+
             Log.d(
                 "NET_METRICS",
                 String.format(
-                    "Method: %s | URL: %s | Status: %s | Time: %.1fms | Size: %s",
+                    "Method: %s | URL: %s | Status: %s | Time: %.1fms | Size: %d bytes",
                     request.method,
                     request.url,
                     response.code,
                     tookMs,
-                    response.body?.contentLength() ?: "unknown"
+                    size
                 )
             )
 

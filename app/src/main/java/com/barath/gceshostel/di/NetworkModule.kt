@@ -11,7 +11,6 @@ import com.barath.gceshostel.data.cloud.RateLimitManager
 import com.barath.gceshostel.data.cloud.interceptors.CircuitBreakerInterceptor
 import com.barath.gceshostel.data.cloud.interceptors.DynamicBaseUrlInterceptor
 import com.barath.gceshostel.data.cloud.interceptors.NetworkAnalyticsInterceptor
-import com.barath.gceshostel.data.cloud.interceptors.RetryInterceptor
 import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
 import dagger.Module
 import dagger.Provides
@@ -47,7 +46,6 @@ object NetworkModule {
     fun provideRetrofit(
         authInterceptor: AuthInterceptor,
         rateLimitInterceptor: RateLimitHeaderInterceptor,
-        retryInterceptor: RetryInterceptor,
         circuitBreakerInterceptor: CircuitBreakerInterceptor,
         dynamicBaseUrlInterceptor: DynamicBaseUrlInterceptor,
         networkAnalyticsInterceptor: NetworkAnalyticsInterceptor,
@@ -79,7 +77,6 @@ object NetworkModule {
             .apply { if (cache != null) cache(cache) }
             .connectionPool(connectionPool)
             .addInterceptor(circuitBreakerInterceptor)
-            .addInterceptor(retryInterceptor)
             .addInterceptor(dynamicBaseUrlInterceptor)
             .addInterceptor(authInterceptor)
             .addInterceptor(rateLimitInterceptor)

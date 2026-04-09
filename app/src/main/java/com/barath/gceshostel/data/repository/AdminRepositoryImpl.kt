@@ -14,7 +14,8 @@ import javax.inject.Inject
 
 class AdminRepositoryImpl @Inject constructor(
     private val apiService: ApiService,
-    private val sessionManager: SessionManager
+    private val sessionManager: SessionManager,
+    private val authRepository: dagger.Lazy<com.barath.gceshostel.domain.repository.AuthRepository>
 ) : AdminRepository {
 
     override suspend fun updateUserRole(targetUserId: String, newRole: AdminLevel): Result<Unit> {
@@ -67,7 +68,7 @@ class AdminRepositoryImpl @Inject constructor(
         }
 
 
-        return com.barath.gceshostel.data.cloud.safeApiCall {
+        return com.barath.gceshostel.data.cloud.safeApiCall(sessionManager, authRepository.get()) {
             val response = apiService.getMyStudents(scope, filterDept, filterYear)
             if (response.success && response.data != null) {
 
@@ -81,7 +82,7 @@ class AdminRepositoryImpl @Inject constructor(
     }
 
     override suspend fun addSkeletonUser(regno: String): Result<String> {
-        val result = com.barath.gceshostel.data.cloud.safeApiMessage {
+        val result = com.barath.gceshostel.data.cloud.safeApiMessage(sessionManager, authRepository.get()) {
             val request = com.barath.common.dto.AddSkeletonUserRequest(regno)
             apiService.addSkeletonUser(request)
         }
@@ -100,7 +101,7 @@ class AdminRepositoryImpl @Inject constructor(
         year: Int,
         gender: String
     ): Result<String> {
-        val result = com.barath.gceshostel.data.cloud.safeApiMessage {
+        val result = com.barath.gceshostel.data.cloud.safeApiMessage(sessionManager, authRepository.get()) {
             val request = com.barath.common.dto.AddSingleStudentRequest(regno, name, dept, year, gender)
             apiService.addSingleStudent(request)
         }
@@ -118,7 +119,7 @@ class AdminRepositoryImpl @Inject constructor(
         year: Int,
         gender: String
     ): Result<String> {
-        val result = com.barath.gceshostel.data.cloud.safeApiMessage {
+        val result = com.barath.gceshostel.data.cloud.safeApiMessage(sessionManager, authRepository.get()) {
             val request = com.barath.common.dto.BundleAddRequest("IGNORED", startRegNo, endRegNo, dept, year, gender)
             apiService.addBundleUser(request)
         }

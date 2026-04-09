@@ -10,17 +10,23 @@ import org.springframework.stereotype.Repository
 @Repository
 interface SessionRepository : JpaRepository<SessionEntity, String> {
 
+    @org.springframework.cache.annotation.Cacheable("sessions", key = "#id")
+    override fun findById(id: String): java.util.Optional<SessionEntity>
+
     fun findByUserIdAndIsActive(userId: String, isActive: Boolean): List<SessionEntity>
 
     @Modifying
+    @org.springframework.cache.annotation.CacheEvict("sessions", allEntries = true)
     @Query("UPDATE SessionEntity s SET s.isActive = false WHERE s.userId = :userId AND s.isActive = true")
     fun invalidateAllUserSessions(@Param("userId") userId: String)
 
     @Modifying
+    @org.springframework.cache.annotation.CacheEvict("sessions", allEntries = true)
     @Query("UPDATE SessionEntity s SET s.isActive = false WHERE s.userId = :userId AND s.deviceId != :deviceId AND s.isActive = true")
     fun invalidateOtherDeviceSessions(@Param("userId") userId: String, @Param("deviceId") deviceId: String)
 
     @Modifying
+    @org.springframework.cache.annotation.CacheEvict("sessions", allEntries = true)
     @Query("UPDATE SessionEntity s SET s.isActive = false WHERE s.sessionId = :sessionId")
     fun invalidateSession(@Param("sessionId") sessionId: String)
 }

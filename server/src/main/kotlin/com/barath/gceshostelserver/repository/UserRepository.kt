@@ -38,13 +38,17 @@ interface UserRepository : JpaRepository<UserEntity, String> {
     WHERE (:dept IS NULL OR s.dept = :dept)
     AND (:year IS NULL OR s.year = :year)
     AND (:gender IS NULL OR s.gender = :gender)
+    AND (s.id != :headId)
+    AND (s.role != 'DEV_ADMIN')
     ORDER BY s.id ASC
 """
     )
     fun findManagedStudentDTOs(
         @Param("dept") dept: String?,
         @Param("year") year: Int?,
-        @Param("gender") gender: String?
+        @Param("gender") gender: String?,
+        @Param("headId") headId: String,
+        pageable: org.springframework.data.domain.Pageable
     ): List<com.barath.common.dto.ManagedStudentDTO>
 
     @Query(

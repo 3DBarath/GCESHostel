@@ -13,6 +13,9 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
+import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
 
 @RestController
 @RequestMapping("/api")
@@ -72,14 +75,6 @@ class LoginController(
                                 isActive = true
                             )
                             val savedSession = sessionRepository.save(newSession)
-
-                            if (!loginRequest.fcmToken.isNullOrBlank()) {
-                                userEntity.fcmToken = loginRequest.fcmToken
-                            }
-
-                            userEntity.lastLogin = java.time.LocalDateTime.now()
-                            repository.save(userEntity)
-
                             val token = jwtUtils.generateToken(
                                 userId = userEntity.id,
                                 role = userEntity.role ?: "STUDENT", // Fallback for safety
@@ -99,32 +94,32 @@ class LoginController(
                             savedSession.accessToken = token
                             sessionRepository.save(savedSession)
 
-
-                            localNotifications.add {
+                            // Async updates: fcmToken, lastLogin, and Welcome Notification
+                            val fcmToken = loginRequest.fcmToken
+                            // Use GlobalScope here because we want this update to be application-scoped
+                            // and survive the request lifecycle even if the HTTP response is sent immediately.
+                            GlobalScope.launch(Dispatchers.IO) {
                                 try {
+                                    transactionTemplate.execute {
+                                        repository.findById(userEntity.id).ifPresent { user ->
+                                            if (!fcmToken.isNullOrBlank()) user.fcmToken = fcmToken
+                                            user.lastLogin = java.time.LocalDateTime.now()
+                                            repository.save(user)
+                                        }
+                                    }
                                     fcmService.sendNotification(
                                         targetUserId = userEntity.id,
                                         title = "Welcome",
                                         body = "Welcome back, ${userEntity.name}!"
                                     )
                                 } catch (e: Exception) {
-                                    println("Failed to send welcome notification: ${e.message}")
+                                    println("Async login update failed: ${e.message}")
                                 }
                             }
 
-
-                            postCommitActions = localNotifications
-                            
                             println("DEBUG: About to call toDomain() on ${userEntity::class.simpleName}")
-                            val domainUser = try {
-                                userEntity.toDomain()
-                            } catch (e: Exception) {
-                                println("ERROR in toDomain(): ${e.message}")
-                                e.printStackTrace()
-                                throw e
-                            }
-                            println("DEBUG: Successfully converted to domain user")
-
+                            val domainUser = userEntity.toDomain()
+                            
                             return@execute ResponseEntity.ok(
                                 AuthResponse(
                                     success = true,
@@ -141,7 +136,6 @@ class LoginController(
                     }
                 }
 
-                postCommitActions.forEach { it.run() }
                 return response!!
                 
             } catch (e: org.springframework.orm.ObjectOptimisticLockingFailureException) {

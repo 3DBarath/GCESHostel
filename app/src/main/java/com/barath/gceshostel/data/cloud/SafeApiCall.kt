@@ -4,112 +4,229 @@ import com.barath.common.dto.ApiResponse
 import com.google.firebase.crashlytics.FirebaseCrashlytics
 import retrofit2.HttpException
 import java.io.IOException
+import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.withLock
 
 
 open class ApiException(val code: Int, override val message: String, cause: Throwable? = null) : Exception(message, cause)
 class NetworkException(override val message: String, cause: Throwable? = null) : java.io.IOException(message, cause)
 
-suspend fun <T> safeApiCall(apiCall: suspend () -> T): Result<T> {
-    return try {
-        val response = apiCall()
-        Result.success(response)
-    } catch (e: HttpException) {
-        val code = e.code()
-        val errorMessage = if (code == 429) {
-            val retryAfterHeader = e.response()?.headers()?.get("Retry-After")
-                ?: e.response()?.headers()?.get("X-Rate-Limit-Retry-After-Seconds")
+private val refreshMutex = kotlinx.coroutines.sync.Mutex()
 
-            if (retryAfterHeader != null) {
-                try {
-                    val seconds = retryAfterHeader.toLong()
-                    val timeString = when {
-                        seconds < 60 -> "$seconds sec"
-                        seconds < 3600 -> "${seconds / 60} min"
-                        else -> "${seconds / 3600} hr"
+suspend fun <T> safeApiCall(
+    sessionManager: com.barath.gceshostel.data.local.SessionManager? = null,
+    authRepository: com.barath.gceshostel.domain.repository.AuthRepository? = null,
+    apiCall: suspend () -> T
+): Result<T> {
+    var currentRetry = 0
+    val maxRetries = 3
+    val initialDelay = 500L
+    val factor = 2.0
+    val maxDelay = 3000L
+
+    while (true) {
+        try {
+            val response = apiCall()
+            return Result.success(response)
+        } catch (e: HttpException) {
+            val code = e.code()
+            
+            if (code == 401 && sessionManager != null && authRepository != null) {
+                val refreshResult = performTokenRefresh(sessionManager, authRepository)
+                if (refreshResult.isSuccess) {
+                    continue // Retry after refresh
+                } else {
+                    return Result.failure(ApiException(code, "Session expired. Please login again.", e))
+                }
+            }
+
+            if (code >= 500 || code == 429) {
+                if (currentRetry < maxRetries) {
+                    currentRetry++
+                    val delayTime = (initialDelay * Math.pow(factor, (currentRetry - 1).toDouble())).toLong().coerceAtMost(maxDelay)
+                    kotlinx.coroutines.delay(delayTime)
+                    continue
+                }
+            }
+
+            val errorMessage = if (code == 429) {
+                val retryAfterHeader = e.response()?.headers()?.get("Retry-After")
+                    ?: e.response()?.headers()?.get("X-Rate-Limit-Retry-After-Seconds")
+
+                if (retryAfterHeader != null) {
+                    try {
+                        val seconds = retryAfterHeader.toLong()
+                        val timeString = when {
+                            seconds < 60 -> "$seconds sec"
+                            seconds < 3600 -> "${seconds / 60} min"
+                            else -> "${seconds / 3600} hr"
+                        }
+                        "You cannot try for $timeString."
+                    } catch (ex: Exception) {
+                        "Rate limit exceeded. Please try again later."
                     }
-                    "You cannot try for $timeString."
-                } catch (ex: Exception) {
-                    "Rate limit exceeded. Please try again later."
+                } else {
+                    parseErrorBody(e)
                 }
             } else {
                 parseErrorBody(e)
             }
-        } else {
-            parseErrorBody(e)
-        }
 
-        if (code >= 500) {
-            FirebaseCrashlytics.getInstance().log("Network: Server error ($code) during API call")
-            FirebaseCrashlytics.getInstance().recordException(e)
-        }
-        
-        Result.failure(ApiException(code, errorMessage, e))
-    } catch (e: IOException) {
-        Result.failure(NetworkException("Please check your internet connection.", e))
-    } catch (e: Exception) {
-        if (e is kotlinx.coroutines.CancellationException) throw e
-        
-        FirebaseCrashlytics.getInstance().log("Network: Unexpected exception during API call: ${e.message}")
-        FirebaseCrashlytics.getInstance().recordException(e)
-        
-        val message = e.message ?: "An unexpected error occurred. Please try again."
-        Result.failure(Exception(message, e))
-    }
-}
-
-
-suspend fun <T> safeApiRequest(apiCall: suspend () -> ApiResponse<T>): Result<T> {
-    return try {
-        val response = apiCall()
-        if (response.success) {
-            val data = response.data
-
-            if (data != null) {
-                Result.success(data)
-            } else {
-
-                @Suppress("UNCHECKED_CAST")
-                Result.success(data as T)
+            if (code >= 500) {
+                FirebaseCrashlytics.getInstance().log("Network: Server error ($code) during API call")
+                FirebaseCrashlytics.getInstance().recordException(e)
             }
-        } else {
-            Result.failure(Exception(response.message ?: "Request failed"))
+            
+            return Result.failure(ApiException(code, errorMessage, e))
+        } catch (e: IOException) {
+            if (currentRetry < maxRetries) {
+                currentRetry++
+                val delayTime = (initialDelay * Math.pow(factor, (currentRetry - 1).toDouble())).toLong().coerceAtMost(maxDelay)
+                kotlinx.coroutines.delay(delayTime)
+                continue
+            }
+            return Result.failure(NetworkException("Please check your internet connection.", e))
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            
+            FirebaseCrashlytics.getInstance().log("Network: Unexpected exception during API call: ${e.message}")
+            FirebaseCrashlytics.getInstance().recordException(e)
+            
+            val message = e.message ?: "An unexpected error occurred. Please try again."
+            return Result.failure(Exception(message, e))
         }
-    } catch (e: HttpException) {
-        Result.failure(Exception(parseErrorBody(e)))
-    } catch (e: IOException) {
-        Result.failure(Exception("Please check your internet connection."))
-    } catch (e: Exception) {
-        if (e is kotlinx.coroutines.CancellationException) throw e
-        
-        FirebaseCrashlytics.getInstance().log("Network: Unexpected exception during safeApiRequest: ${e.message}")
-        FirebaseCrashlytics.getInstance().recordException(e)
-        
-        val message = e.message ?: "An unexpected error occurred. Please try again."
-        Result.failure(Exception(message))
+    }
+}
+
+private suspend fun performTokenRefresh(
+    sessionManager: com.barath.gceshostel.data.local.SessionManager,
+    authRepository: com.barath.gceshostel.domain.repository.AuthRepository
+): Result<Unit> {
+    return refreshMutex.withLock {
+        val refreshToken = sessionManager.getRefreshToken() ?: return Result.failure(Exception("No refresh token"))
+        val result = authRepository.refreshAccessToken(refreshToken)
+        if (result.isSuccess) {
+            Result.success(Unit)
+        } else {
+            sessionManager.logout()
+            Result.failure(Exception("Refresh failed"))
+        }
     }
 }
 
 
-suspend fun safeApiMessage(apiCall: suspend () -> ApiResponse<String>): Result<String> {
-    return try {
-        val response = apiCall()
-        if (response.success) {
-            Result.success(response.message ?: "Success")
-        } else {
-            Result.failure(Exception(response.message ?: "Request failed"))
+suspend fun <T> safeApiRequest(
+    sessionManager: com.barath.gceshostel.data.local.SessionManager? = null,
+    authRepository: com.barath.gceshostel.domain.repository.AuthRepository? = null,
+    apiCall: suspend () -> ApiResponse<T>
+): Result<T> {
+    var currentRetry = 0
+    val maxRetries = 3
+    val initialDelay = 500L
+    val factor = 2.0
+    val maxDelay = 3000L
+
+    while (true) {
+        try {
+            val response = apiCall()
+            if (response.success) {
+                val data = response.data
+                if (data != null) {
+                    return Result.success(data)
+                } else {
+                    @Suppress("UNCHECKED_CAST")
+                    return Result.success(data as T)
+                }
+            } else {
+                return Result.failure(Exception(response.message ?: "Request failed"))
+            }
+        } catch (e: HttpException) {
+            val code = e.code()
+            if (code == 401 && sessionManager != null && authRepository != null) {
+                val refreshResult = performTokenRefresh(sessionManager, authRepository)
+                if (refreshResult.isSuccess) continue
+                else return Result.failure(ApiException(code, "Session expired. Please login again.", e))
+            }
+
+            if (code >= 500 || code == 429) {
+                if (currentRetry < maxRetries) {
+                    currentRetry++
+                    val delayTime = (initialDelay * Math.pow(factor, (currentRetry - 1).toDouble())).toLong().coerceAtMost(maxDelay)
+                    kotlinx.coroutines.delay(delayTime)
+                    continue
+                }
+            }
+            return Result.failure(Exception(parseErrorBody(e)))
+        } catch (e: IOException) {
+            if (currentRetry < maxRetries) {
+                currentRetry++
+                val delayTime = (initialDelay * Math.pow(factor, (currentRetry - 1).toDouble())).toLong().coerceAtMost(maxDelay)
+                kotlinx.coroutines.delay(delayTime)
+                continue
+            }
+            return Result.failure(Exception("Please check your internet connection."))
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            FirebaseCrashlytics.getInstance().log("Network: Unexpected exception during safeApiRequest: ${e.message}")
+            FirebaseCrashlytics.getInstance().recordException(e)
+            val message = e.message ?: "An unexpected error occurred. Please try again."
+            return Result.failure(Exception(message))
         }
-    } catch (e: HttpException) {
-        Result.failure(Exception(parseErrorBody(e)))
-    } catch (e: IOException) {
-        Result.failure(Exception("Please check your internet connection."))
-    } catch (e: Exception) {
-        if (e is kotlinx.coroutines.CancellationException) throw e
-        
-        FirebaseCrashlytics.getInstance().log("Network: Unexpected exception during safeApiMessage: ${e.message}")
-        FirebaseCrashlytics.getInstance().recordException(e)
-        
-        val message = e.message ?: "An unexpected error occurred. Please try again."
-        Result.failure(Exception(message))
+    }
+}
+
+
+suspend fun safeApiMessage(
+    sessionManager: com.barath.gceshostel.data.local.SessionManager? = null,
+    authRepository: com.barath.gceshostel.domain.repository.AuthRepository? = null,
+    apiCall: suspend () -> ApiResponse<String>
+): Result<String> {
+    var currentRetry = 0
+    val maxRetries = 3
+    val initialDelay = 500L
+    val factor = 2.0
+    val maxDelay = 3000L
+
+    while (true) {
+        try {
+            val response = apiCall()
+            if (response.success) {
+                return Result.success(response.message ?: "Success")
+            } else {
+                return Result.failure(Exception(response.message ?: "Request failed"))
+            }
+        } catch (e: HttpException) {
+            val code = e.code()
+            if (code == 401 && sessionManager != null && authRepository != null) {
+                val refreshResult = performTokenRefresh(sessionManager, authRepository)
+                if (refreshResult.isSuccess) continue
+                else return Result.failure(ApiException(code, "Session expired. Please login again.", e))
+            }
+
+            if (code >= 500 || code == 429) {
+                if (currentRetry < maxRetries) {
+                    currentRetry++
+                    val delayTime = (initialDelay * Math.pow(factor, (currentRetry - 1).toDouble())).toLong().coerceAtMost(maxDelay)
+                    kotlinx.coroutines.delay(delayTime)
+                    continue
+                }
+            }
+            return Result.failure(Exception(parseErrorBody(e)))
+        } catch (e: IOException) {
+            if (currentRetry < maxRetries) {
+                currentRetry++
+                val delayTime = (initialDelay * Math.pow(factor, (currentRetry - 1).toDouble())).toLong().coerceAtMost(maxDelay)
+                kotlinx.coroutines.delay(delayTime)
+                continue
+            }
+            return Result.failure(Exception("Please check your internet connection."))
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            FirebaseCrashlytics.getInstance().log("Network: Unexpected exception during safeApiMessage: ${e.message}")
+            FirebaseCrashlytics.getInstance().recordException(e)
+            val message = e.message ?: "An unexpected error occurred. Please try again."
+            return Result.failure(Exception(message))
+        }
     }
 }
 

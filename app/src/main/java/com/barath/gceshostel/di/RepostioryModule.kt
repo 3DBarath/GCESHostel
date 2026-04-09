@@ -63,9 +63,10 @@ object RepostioryModule {
     @Provides
     fun provideAdminRepository(
         apiService: ApiService,
-        sessionManager: com.barath.gceshostel.data.local.SessionManager
+        sessionManager: com.barath.gceshostel.data.local.SessionManager,
+        authRepository: dagger.Lazy<AuthRepository>
     ): com.barath.gceshostel.domain.repository.AdminRepository {
-        return com.barath.gceshostel.data.repository.AdminRepositoryImpl(apiService, sessionManager)
+        return com.barath.gceshostel.data.repository.AdminRepositoryImpl(apiService, sessionManager, authRepository)
     }
 
     @Singleton
