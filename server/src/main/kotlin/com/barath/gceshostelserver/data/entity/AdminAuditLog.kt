@@ -4,7 +4,13 @@ import jakarta.persistence.*
 import java.time.LocalDateTime
 
 @Entity
-@Table(name = "admin_audit_log")
+@Table(
+    name = "admin_audit_log",
+    indexes = [
+        Index(name = "idx_audit_target_timestamp", columnList = "target_id, timestamp DESC"),
+        Index(name = "idx_audit_acknowledged", columnList = "acknowledged")
+    ]
+)
 class AdminAuditLog(
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

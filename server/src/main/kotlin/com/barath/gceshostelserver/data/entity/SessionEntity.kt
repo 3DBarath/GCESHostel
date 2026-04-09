@@ -6,7 +6,10 @@ import java.time.LocalDateTime
 @Entity
 @Table(
     name = "user_sessions",
-    indexes = [Index(name = "idx_session_user_id", columnList = "user_id")]
+    indexes = [
+        Index(name = "idx_session_user_active", columnList = "user_id, is_active"),
+        Index(name = "idx_session_device", columnList = "device_id")
+    ]
 )
 class SessionEntity(
     @Id

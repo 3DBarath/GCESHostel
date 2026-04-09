@@ -119,14 +119,31 @@ class SmartFoodController(
     }
 
     @PostMapping("/next-day")
-    @org.springframework.transaction.annotation.Transactional
     fun updateNextDayStatus(
         @RequestBody request: DailyStatusRequest
     ): ResponseEntity<DailyStatusResponse> {
-        val userOpt = userRepository.findByIdForUpdate(request.userId)
+        var attempts = 0
+        while (attempts < 3) {
+            try {
+                return performUpdateNextDayStatus(request)
+            } catch (e: org.springframework.orm.ObjectOptimisticLockingFailureException) {
+                attempts++
+                if (attempts >= 3) {
+                    return ResponseEntity.status(409).build()
+                }
+                // Small sleep to avoid immediate collision
+                Thread.sleep(100)
+            }
+        }
+        return ResponseEntity.status(500).build()
+    }
+
+    @org.springframework.transaction.annotation.Transactional
+    protected fun performUpdateNextDayStatus(request: DailyStatusRequest): ResponseEntity<DailyStatusResponse> {
+        val userOpt = userRepository.findById(request.userId)
         if (userOpt.isEmpty) return ResponseEntity.status(404).build()
 
-        val student = userOpt.get() as? StudentEntity ?: return ResponseEntity.status(403).build()
+        val student = userOpt.get() as? StudentEntity ?: return ResponseEntity.status(403).body(null)
 
 
         val today = LocalDate.now()
@@ -157,7 +174,7 @@ class SmartFoodController(
         tracker!!.lastConfirmedAt = Instant.now()
         dailyConfirmationRepository.save(tracker!!)
 
-        val status = studentDailyStatusRepository.findByStudentIdForUpdate(student.id).orElse(
+        val status = studentDailyStatusRepository.findById(student.id).orElse(
             StudentDailyStatusEntity(student.id, student)
         ).apply {
             next_day_bf = request.next_day_bf

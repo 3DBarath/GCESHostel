@@ -21,7 +21,10 @@ class StudentDailyStatusEntity(
     var next_day_dn: Boolean = false,
 
     @Column(name = "is_verified")
-    var isVerified: Boolean = false
+    var isVerified: Boolean = false,
+
+    @Version
+    var version: Int = 0
 ) : Persistable<String> {
 
     @Transient

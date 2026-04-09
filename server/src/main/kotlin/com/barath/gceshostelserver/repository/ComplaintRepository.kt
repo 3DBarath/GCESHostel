@@ -8,6 +8,7 @@ import org.springframework.stereotype.Repository
 @Repository
 interface ComplaintRepository : JpaRepository<ComplaintEntity, Long> {
     
+    @Query("SELECT c FROM ComplaintEntity c LEFT JOIN FETCH c.assignedStaff WHERE c.student.id = :studentId ORDER BY c.createdAt DESC")
     fun findByStudentIdOrderByCreatedAtDesc(studentId: String): List<ComplaintEntity>
     
     @Query("SELECT c FROM ComplaintEntity c LEFT JOIN FETCH c.student LEFT JOIN FETCH c.assignedStaff ORDER BY c.createdAt DESC")

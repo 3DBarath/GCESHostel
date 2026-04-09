@@ -68,49 +68,49 @@ interface StudentDailyStatusRepository : JpaRepository<StudentDailyStatusEntity,
 
     @Modifying
     @Query(
-        value = "UPDATE student_daily_status s SET next_day_bf = COALESCE((w.meal_preferences->'monday'->>'breakfast')::boolean, false), next_day_ln = COALESCE((w.meal_preferences->'monday'->>'lunch')::boolean, false), next_day_dn = COALESCE((w.meal_preferences->'monday'->>'dinner')::boolean, false) FROM weekly_diet_plans w WHERE s.student_id = w.student_id",
+        value = "UPDATE student_daily_status s SET next_day_bf = COALESCE((w.meal_preferences->'monday'->>'breakfast')::boolean, false), next_day_ln = COALESCE((w.meal_preferences->'monday'->>'lunch')::boolean, false), next_day_dn = COALESCE((w.meal_preferences->'monday'->>'dinner')::boolean, false), version = version + 1 FROM weekly_diet_plans w WHERE s.student_id = w.student_id",
         nativeQuery = true
     )
     fun resetToMonday()
 
     @Modifying
     @Query(
-        value = "UPDATE student_daily_status s SET next_day_bf = COALESCE((w.meal_preferences->'tuesday'->>'breakfast')::boolean, false), next_day_ln = COALESCE((w.meal_preferences->'tuesday'->>'lunch')::boolean, false), next_day_dn = COALESCE((w.meal_preferences->'tuesday'->>'dinner')::boolean, false) FROM weekly_diet_plans w WHERE s.student_id = w.student_id",
+        value = "UPDATE student_daily_status s SET next_day_bf = COALESCE((w.meal_preferences->'tuesday'->>'breakfast')::boolean, false), next_day_ln = COALESCE((w.meal_preferences->'tuesday'->>'lunch')::boolean, false), next_day_dn = COALESCE((w.meal_preferences->'tuesday'->>'dinner')::boolean, false), version = version + 1 FROM weekly_diet_plans w WHERE s.student_id = w.student_id",
         nativeQuery = true
     )
     fun resetToTuesday()
 
     @Modifying
     @Query(
-        value = "UPDATE student_daily_status s SET next_day_bf = COALESCE((w.meal_preferences->'wednesday'->>'breakfast')::boolean, false), next_day_ln = COALESCE((w.meal_preferences->'wednesday'->>'lunch')::boolean, false), next_day_dn = COALESCE((w.meal_preferences->'wednesday'->>'dinner')::boolean, false) FROM weekly_diet_plans w WHERE s.student_id = w.student_id",
+        value = "UPDATE student_daily_status s SET next_day_bf = COALESCE((w.meal_preferences->'wednesday'->>'breakfast')::boolean, false), next_day_ln = COALESCE((w.meal_preferences->'wednesday'->>'lunch')::boolean, false), next_day_dn = COALESCE((w.meal_preferences->'wednesday'->>'dinner')::boolean, false), version = version + 1 FROM weekly_diet_plans w WHERE s.student_id = w.student_id",
         nativeQuery = true
     )
     fun resetToWednesday()
 
     @Modifying
     @Query(
-        value = "UPDATE student_daily_status s SET next_day_bf = COALESCE((w.meal_preferences->'thursday'->>'breakfast')::boolean, false), next_day_ln = COALESCE((w.meal_preferences->'thursday'->>'lunch')::boolean, false), next_day_dn = COALESCE((w.meal_preferences->'thursday'->>'dinner')::boolean, false) FROM weekly_diet_plans w WHERE s.student_id = w.student_id",
+        value = "UPDATE student_daily_status s SET next_day_bf = COALESCE((w.meal_preferences->'thursday'->>'breakfast')::boolean, false), next_day_ln = COALESCE((w.meal_preferences->'thursday'->>'lunch')::boolean, false), next_day_dn = COALESCE((w.meal_preferences->'thursday'->>'dinner')::boolean, false), version = version + 1 FROM weekly_diet_plans w WHERE s.student_id = w.student_id",
         nativeQuery = true
     )
     fun resetToThursday()
 
     @Modifying
     @Query(
-        value = "UPDATE student_daily_status s SET next_day_bf = COALESCE((w.meal_preferences->'friday'->>'breakfast')::boolean, false), next_day_ln = COALESCE((w.meal_preferences->'friday'->>'lunch')::boolean, false), next_day_dn = COALESCE((w.meal_preferences->'friday'->>'dinner')::boolean, false) FROM weekly_diet_plans w WHERE s.student_id = w.student_id",
+        value = "UPDATE student_daily_status s SET next_day_bf = COALESCE((w.meal_preferences->'friday'->>'breakfast')::boolean, false), next_day_ln = COALESCE((w.meal_preferences->'friday'->>'lunch')::boolean, false), next_day_dn = COALESCE((w.meal_preferences->'friday'->>'dinner')::boolean, false), version = version + 1 FROM weekly_diet_plans w WHERE s.student_id = w.student_id",
         nativeQuery = true
     )
     fun resetToFriday()
 
     @Modifying
     @Query(
-        value = "UPDATE student_daily_status s SET next_day_bf = COALESCE((w.meal_preferences->'saturday'->>'breakfast')::boolean, false), next_day_ln = COALESCE((w.meal_preferences->'saturday'->>'lunch')::boolean, false), next_day_dn = COALESCE((w.meal_preferences->'saturday'->>'dinner')::boolean, false) FROM weekly_diet_plans w WHERE s.student_id = w.student_id",
+        value = "UPDATE student_daily_status s SET next_day_bf = COALESCE((w.meal_preferences->'saturday'->>'breakfast')::boolean, false), next_day_ln = COALESCE((w.meal_preferences->'saturday'->>'lunch')::boolean, false), next_day_dn = COALESCE((w.meal_preferences->'saturday'->>'dinner')::boolean, false), version = version + 1 FROM weekly_diet_plans w WHERE s.student_id = w.student_id",
         nativeQuery = true
     )
     fun resetToSaturday()
 
     @Modifying
     @Query(
-        value = "UPDATE student_daily_status s SET next_day_bf = COALESCE((w.meal_preferences->'sunday'->>'breakfast')::boolean, false), next_day_ln = COALESCE((w.meal_preferences->'sunday'->>'lunch')::boolean, false), next_day_dn = COALESCE((w.meal_preferences->'sunday'->>'dinner')::boolean, false) FROM weekly_diet_plans w WHERE s.student_id = w.student_id",
+        value = "UPDATE student_daily_status s SET next_day_bf = COALESCE((w.meal_preferences->'sunday'->>'breakfast')::boolean, false), next_day_ln = COALESCE((w.meal_preferences->'sunday'->>'lunch')::boolean, false), next_day_dn = COALESCE((w.meal_preferences->'sunday'->>'dinner')::boolean, false), version = version + 1 FROM weekly_diet_plans w WHERE s.student_id = w.student_id",
         nativeQuery = true
     )
     fun resetToSunday()

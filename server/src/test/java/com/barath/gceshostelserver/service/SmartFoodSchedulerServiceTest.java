@@ -1,0 +1,271 @@
+package com.barath.gceshostelserver.service;
+
+import com.barath.gceshostelserver.data.entity.DailyMessStatsEntity;
+import com.barath.gceshostelserver.data.entity.NotificationLogEntity;
+import com.barath.gceshostelserver.data.entity.json.DailyMessStatsJson;
+import com.barath.gceshostelserver.repository.DailyMessStatsRepository;
+import com.barath.gceshostelserver.repository.NotificationLogRepository;
+import com.barath.gceshostelserver.repository.StudentDailyStatusRepository;
+import com.barath.gceshostelserver.repository.StudentRepository;
+import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.MockedStatic;
+import org.mockito.Mockito;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.ContextConfiguration;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.aot.DisabledInAotMode;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.junit.jupiter.SpringExtension;
+
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.Collections;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+/**
+ * Comprehensive tests for {@link SmartFoodSchedulerService}.
+ *
+ * Design Decisions:
+ * <ul>
+ *   <li>Scheduling is disabled via {@link TestPropertySource} to prevent task overlaps.</li>
+ *   <li>{@link LocalDate#now()} is mocked using {@link MockedStatic} with {@link Mockito#CALLS_REAL_METHODS}
+ *       to test logic across different days of the week deterministically while allowing utility methods
+ *       like {@code LocalDate.of()} to function normally.</li>
+ *   <li>Snapshot calculations are verified by assertions on the {@link DailyMessStatsEntity} structure.</li>
+ *   <li>FCM notifications are verified for multicasting and correct message content.</li>
+ * </ul>
+ */
+@ContextConfiguration(classes = {SmartFoodSchedulerService.class})
+@TestPropertySource(properties = "spring.task.scheduling.enabled=false")
+@DisabledInAotMode
+@ExtendWith(SpringExtension.class)
+@Tag("service")
+class SmartFoodSchedulerServiceTest {
+
+    @Autowired
+    private SmartFoodSchedulerService schedulerService;
+
+    @MockitoBean private StudentDailyStatusRepository studentDailyStatusRepository;
+    @MockitoBean private DailyMessStatsRepository dailyMessStatsRepository;
+    @MockitoBean private StudentRepository studentRepository;
+    @MockitoBean private FCMService fcmService;
+    @MockitoBean private NotificationLogRepository notificationLogRepository;
+
+    @Nested
+    @DisplayName("resetDailyStatus()")
+    class ResetDailyStatusTests {
+
+        @Test
+        @DisplayName("Resets to Wednesday when today is Monday (today + 2)")
+        void resetsToWednesday_whenTodayIsMonday() {
+            LocalDate monday = LocalDate.of(2026, 4, 6);
+            try (MockedStatic<LocalDate> mockedDate = mockStatic(LocalDate.class, CALLS_REAL_METHODS)) {
+                mockedDate.when(LocalDate::now).thenReturn(monday);
+
+                schedulerService.resetDailyStatus();
+
+                verify(studentDailyStatusRepository).resetToWednesday();
+                verify(studentDailyStatusRepository).resetIsVerified();
+            }
+        }
+
+        @Test
+        @DisplayName("Resets to Monday when today is Saturday (cycles around)")
+        void resetsToMonday_whenTodayIsSaturday() {
+            LocalDate saturday = LocalDate.of(2026, 4, 11);
+            try (MockedStatic<LocalDate> mockedDate = mockStatic(LocalDate.class, CALLS_REAL_METHODS)) {
+                mockedDate.when(LocalDate::now).thenReturn(saturday);
+
+                schedulerService.resetDailyStatus();
+
+                verify(studentDailyStatusRepository).resetToMonday();
+                verify(studentDailyStatusRepository).resetIsVerified();
+            }
+        }
+
+        @Test
+        @DisplayName("Fails and alerts admins on exception")
+        void alertsAdmins_onException() {
+            LocalDate anyDay = LocalDate.of(2026, 4, 10);
+            try (MockedStatic<LocalDate> mockedDate = mockStatic(LocalDate.class, CALLS_REAL_METHODS)) {
+                mockedDate.when(LocalDate::now).thenReturn(anyDay);
+                
+                doThrow(new RuntimeException("DB Connection Failed"))
+                        .when(studentDailyStatusRepository).resetIsVerified();
+                
+                when(studentRepository.findAllAdminTokens()).thenReturn(List.of("admin-token"));
+
+                assertThrows(RuntimeException.class, () -> schedulerService.resetDailyStatus());
+
+                verify(fcmService).sendMulticastNotification(
+                        eq(List.of("admin-token")),
+                        eq("Daily Reset Failed"),
+                        anyString(),
+                        anyMap()
+                );
+            }
+        }
+    }
+
+    @Nested
+    @DisplayName("takeSnapshot()")
+    class TakeSnapshotTests {
+
+        @Test
+        @DisplayName("Skips snapshot if it already exists for tomorrow")
+        void skipsIfAlreadyExists() {
+            LocalDate today = LocalDate.of(2026, 4, 10);
+            LocalDate tomorrow = today.plusDays(1);
+            try (MockedStatic<LocalDate> mockedDate = mockStatic(LocalDate.class, CALLS_REAL_METHODS)) {
+                mockedDate.when(() -> LocalDate.now(any(ZoneId.class))).thenReturn(today);
+                mockedDate.when(LocalDate::now).thenReturn(today);
+                
+                when(dailyMessStatsRepository.existsByDate(tomorrow)).thenReturn(true);
+
+                schedulerService.takeSnapshot();
+
+                verify(dailyMessStatsRepository, never()).save(any());
+            }
+        }
+
+        @Test
+        @DisplayName("Calculates totals correctly (Male/Female Active + Passive)")
+        void calculatesCorrectTotals() {
+            LocalDate today = LocalDate.of(2026, 4, 10); // Friday
+            try (MockedStatic<LocalDate> mockedDate = mockStatic(LocalDate.class, CALLS_REAL_METHODS)) {
+                mockedDate.when(() -> LocalDate.now(any(ZoneId.class))).thenReturn(today);
+                mockedDate.when(LocalDate::now).thenReturn(today);
+                
+                // Active Verified Counts
+                when(studentDailyStatusRepository.countVerifiedNextDayBreakfastByGender())
+                        .thenReturn(List.of(new Object[]{"MALE", 10}, new Object[]{"FEMALE", 15}));
+                when(studentDailyStatusRepository.countVerifiedNextDayLunchByGender())
+                        .thenReturn(List.of(new Object[]{"MALE", 20}, new Object[]{"FEMALE", 25}));
+                when(studentDailyStatusRepository.countVerifiedNextDayDinnerByGender())
+                        .thenReturn(List.of(new Object[]{"MALE", 30}, new Object[]{"FEMALE", 35}));
+
+                // Passive Default Counts (for Saturday tomorrow)
+                when(studentRepository.countUnverifiedDefaultsSaturday())
+                        .thenReturn(List.of(
+                                new Object[]{"MALE", 5, 2, 8, 10},
+                                new Object[]{"FEMALE", 3, 4, 6, 15}
+                        ));
+
+                when(notificationLogRepository.existsByNotificationTypeAndReferenceDate(anyString(), any()))
+                        .thenReturn(false);
+                when(studentRepository.findAllAdminTokens()).thenReturn(Collections.emptyList());
+
+                schedulerService.takeSnapshot();
+
+                ArgumentCaptor<DailyMessStatsEntity> captor = ArgumentCaptor.forClass(DailyMessStatsEntity.class);
+                verify(dailyMessStatsRepository).save(captor.capture());
+
+                DailyMessStatsJson stats = captor.getValue().getStats();
+                assertEquals(15, stats.getMale().getBreakfast().getTotal()); // 10 + 5
+                assertEquals(29, stats.getFemale().getLunch().getTotal());   // 25 + 4
+                assertEquals(25, stats.getUnverified());                     // 10 + 15
+            }
+        }
+
+        @Test
+        @DisplayName("Sends snapshot notification to admins with summary")
+        void sendsNotificationToAdmins() {
+            LocalDate today = LocalDate.of(2026, 4, 10);
+            try (MockedStatic<LocalDate> mockedDate = mockStatic(LocalDate.class, CALLS_REAL_METHODS)) {
+                mockedDate.when(() -> LocalDate.now(any(ZoneId.class))).thenReturn(today);
+
+                when(dailyMessStatsRepository.existsByDate(any())).thenReturn(false);
+                when(studentDailyStatusRepository.countVerifiedNextDayBreakfastByGender()).thenReturn(Collections.emptyList());
+                when(studentDailyStatusRepository.countVerifiedNextDayLunchByGender()).thenReturn(Collections.emptyList());
+                when(studentDailyStatusRepository.countVerifiedNextDayDinnerByGender()).thenReturn(Collections.emptyList());
+                when(studentRepository.countUnverifiedDefaultsSaturday()).thenReturn(Collections.emptyList());
+
+                List<String> adminTokens = List.of("admin1", "admin2");
+                when(studentRepository.findAllAdminTokens()).thenReturn(adminTokens);
+                when(notificationLogRepository.existsByNotificationTypeAndReferenceDate("SNAPSHOT_NOTIFICATION", today))
+                        .thenReturn(false);
+
+                schedulerService.takeSnapshot();
+
+                verify(fcmService).sendMulticastNotification(
+                        eq(adminTokens),
+                        eq("Food Count Snapshot"),
+                        contains("Verified: 0"),
+                        argThat(map -> map.get("screen").equals("viewStatus"))
+                );
+            }
+        }
+    }
+
+    @Nested
+    @DisplayName("Reminders")
+    class ReminderTests {
+
+        @Test
+        @DisplayName("sendEveningReminder skips if already sent today")
+        void eveningReminder_skipsIfAlreadySent() {
+            LocalDate today = LocalDate.of(2026, 4, 10);
+            try (MockedStatic<LocalDate> mockedDate = mockStatic(LocalDate.class, CALLS_REAL_METHODS)) {
+                mockedDate.when(() -> LocalDate.now(any(ZoneId.class))).thenReturn(today);
+                
+                when(notificationLogRepository.existsByNotificationTypeAndReferenceDate("EVENING_REMINDER", today))
+                        .thenReturn(true);
+
+                schedulerService.sendEveningReminder();
+
+                verify(studentRepository, never()).findAllPresentStudentTokens();
+            }
+        }
+
+        @Test
+        @DisplayName("sendEveningReminder sends to present students for tomorrow's day")
+        void eveningReminder_sendsNotification() {
+            LocalDate today = LocalDate.of(2026, 4, 9); // Thursday
+            try (MockedStatic<LocalDate> mockedDate = mockStatic(LocalDate.class, CALLS_REAL_METHODS)) {
+                mockedDate.when(() -> LocalDate.now(any(ZoneId.class))).thenReturn(today);
+                
+                when(notificationLogRepository.existsByNotificationTypeAndReferenceDate("EVENING_REMINDER", today))
+                        .thenReturn(false);
+                when(studentRepository.findAllPresentStudentTokens()).thenReturn(List.of("t1", "t2"));
+
+                schedulerService.sendEveningReminder();
+
+                verify(fcmService).sendMulticastNotification(
+                        eq(List.of("t1", "t2")),
+                        eq("Food Confirmation Reminder"),
+                        contains("Friday"), // Tomorrow of Thursday
+                        anyMap()
+                );
+            }
+        }
+
+        @Test
+        @DisplayName("Unverified reminders (09:00/10:00) send to unverified tokens")
+        void unverifiedReminders_sendToUnverifiedStudents() {
+            LocalDate today = LocalDate.of(2026, 4, 10);
+            try (MockedStatic<LocalDate> mockedDate = mockStatic(LocalDate.class, CALLS_REAL_METHODS)) {
+                mockedDate.when(() -> LocalDate.now(any(ZoneId.class))).thenReturn(today);
+                
+                when(notificationLogRepository.existsByNotificationTypeAndReferenceDate(startsWith("UNVERIFIED"), any()))
+                        .thenReturn(false);
+                when(studentRepository.findUnverifiedPresentTokens()).thenReturn(List.of("u1"));
+
+                schedulerService.sendUnverifiedReminder(); // 09:00
+
+                verify(fcmService).sendMulticastNotification(
+                        eq(List.of("u1")),
+                        eq("Action Required"),
+                        anyString(),
+                        anyMap()
+                );
+            }
+        }
+    }
+}

@@ -17,7 +17,13 @@ import java.time.LocalDateTime
     JsonSubTypes.Type(value = StaffEntity::class, name = "staff")
 )
 @Entity
-@Table(name = "users")
+@Table(
+    name = "users",
+    indexes = [
+        Index(name = "idx_user_role", columnList = "role"),
+        Index(name = "idx_user_email", columnList = "email")
+    ]
+)
 @Inheritance(strategy = InheritanceType.JOINED)
 abstract class UserEntity(
     @Id val id: String,
