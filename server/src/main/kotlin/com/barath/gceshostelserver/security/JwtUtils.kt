@@ -57,7 +57,8 @@ class JwtUtils(
             .subject
     }
 
-    fun getRoleFromToken(token: String): String {
+    fun getRoleFromToken(token: String?): String {
+        if (token == null) return "STUDENT"
         return try {
             val claims = Jwts.parserBuilder()
                 .setSigningKey(secretKey)
@@ -73,7 +74,8 @@ class JwtUtils(
         }
     }
 
-    fun getSessionIdFromToken(token: String): String? {
+    fun getSessionIdFromToken(token: String?): String? {
+        if (token == null) return null
         return try {
             Jwts.parserBuilder()
                 .setSigningKey(secretKey)
@@ -85,7 +87,8 @@ class JwtUtils(
         }
     }
 
-    fun isTempToken(token: String): Boolean {
+    fun isTempToken(token: String?): Boolean {
+        if (token == null) return false
         return try {
             Jwts.parserBuilder()
                 .setSigningKey(secretKey)
@@ -97,7 +100,8 @@ class JwtUtils(
         }
     }
 
-    fun validateToken(token: String): Boolean {
+    fun validateToken(token: String?): Boolean {
+        if (token == null) return false
         try {
             Jwts.parserBuilder()
                 .setSigningKey(secretKey)

@@ -29,11 +29,11 @@ configurations.all {
 
 dependencies {
     implementation(project(":common"))
-    
+
     // Force kotlinx-serialization version to match Kotlin 2.2.0 compiler plugin
     // This prevents Spring Boot's dependency management from overriding with an incompatible version
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
-    
+
     implementation(libs.spring.boot.starter.data.jpa)
     implementation(libs.spring.boot.starter.web)
     implementation("org.springframework.boot:spring-boot-starter-mail")
@@ -55,6 +55,8 @@ dependencies {
     implementation("net.javacrumbs.shedlock:shedlock-provider-jdbc-template:6.3.0")
     implementation("com.github.ben-manes.caffeine:caffeine:3.1.8")
     implementation("io.hypersistence:hypersistence-utils-hibernate-63:3.7.3")
+    testImplementation("com.diffblue.cover:cover-annotations:1.9.0")
+    compileOnly("com.diffblue.cover:cover-annotations:1.9.0")
 
     runtimeOnly("io.jsonwebtoken:jjwt-impl:0.11.5")
     runtimeOnly("io.jsonwebtoken:jjwt-jackson:0.11.5")
@@ -100,4 +102,15 @@ tasks.processResources {
     filesMatching("application.properties") {
         filter(org.apache.tools.ant.filters.ReplaceTokens::class, "tokens" to tokens)
     }
+}
+
+tasks.withType<JavaExec> { // Replace JavaExec with the specific formatter task type if different
+    jvmArgs(
+        "--add-exports=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED",
+        "--add-exports=jdk.compiler/com.sun.tools.javac.code=ALL-UNNAMED",
+        "--add-exports=jdk.compiler/com.sun.tools.javac.file=ALL-UNNAMED",
+        "--add-exports=jdk.compiler/com.sun.tools.javac.parser=ALL-UNNAMED",
+        "--add-exports=jdk.compiler/com.sun.tools.javac.tree=ALL-UNNAMED",
+        "--add-exports=jdk.compiler/com.sun.tools.javac.util=ALL-UNNAMED"
+    )
 }

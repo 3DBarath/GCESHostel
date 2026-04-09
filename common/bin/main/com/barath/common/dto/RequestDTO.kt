@@ -46,7 +46,7 @@ data class BundleAddRequest(
 
 @Serializable
 data class RefreshTokenRequest(
-    val refreshToken: String
+    val refreshToken: String?
 )
 
 @Serializable

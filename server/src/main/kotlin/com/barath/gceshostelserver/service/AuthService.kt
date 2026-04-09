@@ -45,7 +45,8 @@ class AuthService(
 
     @Transactional
     fun refreshToken(request: RefreshTokenRequest): AuthResponse {
-        val refreshTokenEntity = refreshTokenRepository.findByToken(request.refreshToken)
+        val token = request.refreshToken ?: return AuthResponse(success = false, message = "Invalid refresh token")
+        val refreshTokenEntity = refreshTokenRepository.findByToken(token)
             ?: return AuthResponse(success = false, message = "Invalid refresh token")
 
         if (refreshTokenEntity.expiresAt.isBefore(LocalDateTime.now())) {
@@ -66,7 +67,7 @@ class AuthService(
         }
 
         val activeSession = activeSessions.first()
-        refreshTokenRepository.revokeToken(request.refreshToken)
+        refreshTokenRepository.revokeToken(token)
 
         val newAccessToken = jwtUtils.generateToken(userId, role, activeSession.sessionId)
         val newRefreshToken = UUID.randomUUID().toString()

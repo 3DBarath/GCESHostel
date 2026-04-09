@@ -56,5 +56,25 @@ data class Staff(
                 menuPermission = MenuCap(canView = true, canEdit = false),
                 tokenCap = TokenCap(canView = true, canPost = false)
             )
+            StaffRole.STAFF_MAINTENANCE -> UserPermission(
+                announcementCapabilities = AnnouncementCapabilities(canSend = false, sendAccessControl = AnnouncementLevel.NONE),
+                complaintCapabilities = ComplaintCapabilities(sendLevel = ComplaintType.NONE, receiveLevel = listOf(ComplaintType.ALL)),
+                reviewCap = ReviewCap(canPost = false, canView = false),
+                attendanceCap = AttendanceCap(viewLevel = AttendanceLevel.NONE),
+                userCapabilities = UserCapabilities(canView = false, canEdit = false),
+                countPermission = CountCapabilities(canView = false, canEnter = false),
+                menuPermission = MenuCap(canView = false, canEdit = false),
+                tokenCap = TokenCap(canView = false, canPost = false)
+            )
+            StaffRole.STAFF_ELECTRITION -> UserPermission(
+                announcementCapabilities = AnnouncementCapabilities(canSend = false, sendAccessControl = AnnouncementLevel.NONE),
+                complaintCapabilities = ComplaintCapabilities(sendLevel = ComplaintType.NONE, receiveLevel = listOf(ComplaintType.ELECTRIC)),
+                reviewCap = ReviewCap(canPost = false, canView = false),
+                attendanceCap = AttendanceCap(viewLevel = AttendanceLevel.NONE),
+                userCapabilities = UserCapabilities(canView = false, canEdit = false),
+                countPermission = CountCapabilities(canView = false, canEnter = false),
+                menuPermission = MenuCap(canView = false, canEdit = false),
+                tokenCap = TokenCap(canView = false, canPost = false)
+            )
         }
 }
