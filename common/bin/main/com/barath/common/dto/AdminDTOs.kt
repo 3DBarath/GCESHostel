@@ -41,7 +41,9 @@ data class ManagedStudentDTO(
 @Serializable
 data class ManagedStudentsResponse(
     val students: List<ManagedStudentDTO>,
-    val classInfo: String
+    val classInfo: String,
+    val totalCount: Int? = null,
+    val isTruncated: Boolean = false
 )
 
 

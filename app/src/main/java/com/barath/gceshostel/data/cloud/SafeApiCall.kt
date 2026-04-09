@@ -23,6 +23,7 @@ suspend fun <T> safeApiCall(
     val initialDelay = 500L
     val factor = 2.0
     val maxDelay = 3000L
+    var authRetryAttempted = false
 
     while (true) {
         try {
@@ -31,13 +32,19 @@ suspend fun <T> safeApiCall(
         } catch (e: HttpException) {
             val code = e.code()
             
-            if (code == 401 && sessionManager != null && authRepository != null) {
+            if (code == 401 && sessionManager != null && authRepository != null && !authRetryAttempted) {
+                authRetryAttempted = true
                 val refreshResult = performTokenRefresh(sessionManager, authRepository)
                 if (refreshResult.isSuccess) {
                     continue // Retry after refresh
                 } else {
                     return Result.failure(ApiException(code, "Session expired. Please login again.", e))
                 }
+            }
+
+            if (code == 401) {
+                // Return failure if 401 persists after retry or if refresh components are missing
+                return Result.failure(ApiException(code, "Session expired. Please login again.", e))
             }
 
             if (code >= 500 || code == 429) {
@@ -125,6 +132,7 @@ suspend fun <T> safeApiRequest(
     val initialDelay = 500L
     val factor = 2.0
     val maxDelay = 3000L
+    var authRetryAttempted = false
 
     while (true) {
         try {
@@ -134,18 +142,21 @@ suspend fun <T> safeApiRequest(
                 if (data != null) {
                     return Result.success(data)
                 } else {
-                    @Suppress("UNCHECKED_CAST")
-                    return Result.success(data as T)
+                    return Result.failure(Exception(response.message ?: "Request succeeded but returned no data"))
                 }
             } else {
                 return Result.failure(Exception(response.message ?: "Request failed"))
             }
         } catch (e: HttpException) {
             val code = e.code()
-            if (code == 401 && sessionManager != null && authRepository != null) {
+            if (code == 401 && sessionManager != null && authRepository != null && !authRetryAttempted) {
+                authRetryAttempted = true
                 val refreshResult = performTokenRefresh(sessionManager, authRepository)
                 if (refreshResult.isSuccess) continue
                 else return Result.failure(ApiException(code, "Session expired. Please login again.", e))
+            }
+            if (code == 401) {
+                return Result.failure(ApiException(code, "Session expired. Please login again.", e))
             }
 
             if (code >= 500 || code == 429) {
@@ -186,6 +197,7 @@ suspend fun safeApiMessage(
     val initialDelay = 500L
     val factor = 2.0
     val maxDelay = 3000L
+    var authRetryAttempted = false
 
     while (true) {
         try {
@@ -197,10 +209,14 @@ suspend fun safeApiMessage(
             }
         } catch (e: HttpException) {
             val code = e.code()
-            if (code == 401 && sessionManager != null && authRepository != null) {
+            if (code == 401 && sessionManager != null && authRepository != null && !authRetryAttempted) {
+                authRetryAttempted = true
                 val refreshResult = performTokenRefresh(sessionManager, authRepository)
                 if (refreshResult.isSuccess) continue
                 else return Result.failure(ApiException(code, "Session expired. Please login again.", e))
+            }
+            if (code == 401) {
+                return Result.failure(ApiException(code, "Session expired. Please login again.", e))
             }
 
             if (code >= 500 || code == 429) {

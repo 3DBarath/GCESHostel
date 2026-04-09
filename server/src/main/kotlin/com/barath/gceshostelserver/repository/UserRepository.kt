@@ -39,7 +39,7 @@ interface UserRepository : JpaRepository<UserEntity, String> {
     AND (:year IS NULL OR s.year = :year)
     AND (:gender IS NULL OR s.gender = :gender)
     AND (s.id != :headId)
-    AND (s.role != 'DEV_ADMIN')
+    AND (s.role IS NULL OR s.role != 'DEV_ADMIN')
     ORDER BY s.id ASC
 """
     )

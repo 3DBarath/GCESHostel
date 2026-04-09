@@ -95,7 +95,9 @@ class AdminService(
 
         return ManagedStudentsResponse(
             students = students,
-            classInfo = classInfo
+            classInfo = classInfo,
+            totalCount = students.size, // Currently just the count of fetched, can be improved to total count later
+            isTruncated = students.size >= 500
         )
     }
 

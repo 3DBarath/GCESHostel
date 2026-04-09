@@ -13,6 +13,15 @@ interface SessionRepository : JpaRepository<SessionEntity, String> {
     @org.springframework.cache.annotation.Cacheable("sessions", key = "#id")
     override fun findById(id: String): java.util.Optional<SessionEntity>
 
+    @org.springframework.cache.annotation.CachePut("sessions", key = "#result.sessionId", condition = "#result.sessionId != null")
+    override fun <S : SessionEntity> save(entity: S): S
+
+    @org.springframework.cache.annotation.CacheEvict("sessions", key = "#entity.sessionId")
+    override fun delete(entity: SessionEntity)
+
+    @org.springframework.cache.annotation.CacheEvict("sessions", key = "#id")
+    override fun deleteById(id: String)
+
     fun findByUserIdAndIsActive(userId: String, isActive: Boolean): List<SessionEntity>
 
     @Modifying

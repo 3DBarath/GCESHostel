@@ -30,11 +30,28 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
     }
 
     private val cachedToken = java.util.concurrent.atomic.AtomicReference<String?>(null)
-    private val scope = CoroutineScope(Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     init {
+        // Eagerly warm up the cache synchronously to avoid race conditions on cold start
+        try {
+            runBlocking {
+                val initialToken = dataStore.data
+                    .map { it[JWT_TOKEN] }
+                    .firstOrNull()
+                cachedToken.set(initialToken)
+            }
+        } catch (e: Exception) {
+            Log.e("SessionManager", "Failed to warm up token cache", e)
+        }
+
+        // Maintain continuous sync as preferences change
         dataStore.data
             .map { it[JWT_TOKEN] }
+            .catch { e ->
+                FirebaseCrashlytics.getInstance().recordException(e)
+                emit(null)
+            }
             .onEach { cachedToken.set(it) }
             .launchIn(scope)
     }
