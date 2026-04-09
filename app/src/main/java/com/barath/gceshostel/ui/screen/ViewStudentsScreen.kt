@@ -214,7 +214,7 @@ fun ViewStudentsScreen(
                     ) { student ->
                         StudentItem(
                             student = student,
-                            onDelete = { showDeleteDialog = student.id },
+                            onDelete = remember(student.id) { { showDeleteDialog = student.id } },
                             enabled = !uiState.isLoading
                         )
                     }

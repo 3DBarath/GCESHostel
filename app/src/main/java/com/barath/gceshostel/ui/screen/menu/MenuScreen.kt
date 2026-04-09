@@ -36,18 +36,18 @@ fun MenuScreen(
 
 
     val editState = remember(uiState.weeklyMenu, isEditing) {
-        val derived = uiState.weeklyMenu.associate { dto ->
-            dto.mealType to mutableMapOf(
+        val mapped = uiState.weeklyMenu.associate { dto ->
+            dto.mealType to mutableStateMapOf(
                 "mon" to dto.mon, "tue" to dto.tue, "wed" to dto.wed,
                 "thu" to dto.thu, "fri" to dto.fri, "sat" to dto.sat, "sun" to dto.sun
             )
-        }.toMutableMap()
-
-        if (!derived.containsKey("BREAKFAST")) derived["BREAKFAST"] = mutableMapOf()
-        if (!derived.containsKey("LUNCH")) derived["LUNCH"] = mutableMapOf()
-        if (!derived.containsKey("DINNER")) derived["DINNER"] = mutableMapOf()
-
-        derived
+        }
+        mutableStateMapOf<String, MutableMap<String, String>>().apply {
+            putAll(mapped)
+            if (!containsKey("BREAKFAST")) put("BREAKFAST", mutableStateMapOf())
+            if (!containsKey("LUNCH")) put("LUNCH", mutableStateMapOf())
+            if (!containsKey("DINNER")) put("DINNER", mutableStateMapOf())
+        }
     }
 
     ExpressiveScaffold(
@@ -128,8 +128,8 @@ fun MenuDisplayContent(weeklyMenu: List<WeeklyMenuDto>) {
         val selectedKey = DAY_KEYS[selectedDayIndex]
 
 
-        fun getValue(type: String): String {
-            return getMenuValueForDay(weeklyMenu.find { it.mealType == type }, selectedKey)
+        val getValue = remember(weeklyMenu, selectedKey) {
+            { type: String -> getMenuValueForDay(weeklyMenu.find { it.mealType == type }, selectedKey) }
         }
 
         LazyColumn(
@@ -162,8 +162,10 @@ fun MenuEditContent(
 ) {
     var selectedDayIndex by remember { mutableIntStateOf(getTodayDayIndex().coerceIn(0..6)) }
 
-    fun updateItem(type: String, dayKey: String, value: String) {
-        editState[type]?.put(dayKey, value)
+    val updateItem = remember(editState) {
+        { type: String, dayKey: String, value: String -> 
+            editState[type]?.put(dayKey, value)
+        }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -189,7 +191,7 @@ fun MenuEditContent(
 
 
 
-            LazyColumn(
+             LazyColumn(
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {

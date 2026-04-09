@@ -113,8 +113,10 @@ fun ComplaintScreen(
                         }
                     }
                     is ComplaintUiState.Success -> {
-                        val filteredComplaints = state.complaints.filter { 
-                            selectedFilter == "ALL" || it.status == selectedFilter 
+                        val filteredComplaints = remember(state.complaints, selectedFilter) {
+                            state.complaints.filter { 
+                                selectedFilter == "ALL" || it.status == selectedFilter 
+                            }
                         }
                         
                         if (filteredComplaints.isEmpty()) {
@@ -141,7 +143,7 @@ fun ComplaintScreen(
                                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 80.dp),
                                 verticalArrangement = Arrangement.spacedBy(16.dp)
                             ) {
-                                items(filteredComplaints) { complaint ->
+                                items(filteredComplaints, key = { it.id }) { complaint ->
                                     ComplaintCard(
                                         complaint = complaint,
                                         isAdmin = roleData?.isAdminOrMaintenance == true,
@@ -365,12 +367,15 @@ fun getStatusColor(status: String): Color = when (status) {
     else -> Color.Gray
 }
 
+private val formatIn = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.getDefault())
+private val formatOut = SimpleDateFormat("MMM dd, yyyy HH:mm", Locale.getDefault())
+
 private fun formatDate(isoString: String): String {
     return try {
-        val formatIn = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.getDefault())
-        val formatOut = SimpleDateFormat("MMM dd, yyyy HH:mm", Locale.getDefault())
-        val date = formatIn.parse(isoString) ?: return isoString
-        formatOut.format(date)
+        synchronized(formatIn) {
+            val date = formatIn.parse(isoString) ?: return isoString
+            formatOut.format(date)
+        }
     } catch (e: Exception) {
         isoString
     }

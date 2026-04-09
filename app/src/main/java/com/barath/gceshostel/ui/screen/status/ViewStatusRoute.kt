@@ -175,7 +175,7 @@ fun AttendanceTabContent(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             contentPadding = PaddingValues(bottom = 4.dp)
                         ) {
-                            items(options) { option ->
+                            items(options, key = { it }) { option ->
                                 FilterChip(
                                     selected = selectedGender == option,
                                     onClick = { selectedGender = option },
@@ -523,7 +523,7 @@ fun FoodCountContent(stats: DailyMessStatsDto) {
         }
 
         // Individual meal cards
-        items(meals) { meal ->
+        items(meals, key = { it.name }) { meal ->
             MealDetailCard(
                 mealName = meal.name,
                 icon = meal.icon,

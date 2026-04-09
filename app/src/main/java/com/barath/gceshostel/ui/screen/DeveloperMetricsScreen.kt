@@ -156,7 +156,7 @@ private fun TelemetryTab(healthMap: Map<String, ServerHealthStatus>, isChecking:
             }
         }
 
-        items(healthMap.toList()) { (url, status) ->
+        items(healthMap.toList(), key = { it.first }) { (url, status) ->
             MetricNodeItem(url, status)
         }
     }
