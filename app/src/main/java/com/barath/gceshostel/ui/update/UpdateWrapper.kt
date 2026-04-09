@@ -17,13 +17,15 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
 @Composable
 fun UpdateWrapper(
     modifier: Modifier = Modifier,
     viewModel: UpdateViewModel = hiltViewModel(),
     content: @Composable () -> Unit
 ) {
-    val updateRequired by viewModel.updateRequired.collectAsState()
+    val updateRequired by viewModel.updateRequired.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     LifecycleEventEffect(Lifecycle.Event.ON_START) {

@@ -21,7 +21,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.data.ComplaintType
 import com.barath.common.dto.ComplaintDTO
 import com.barath.gceshostel.ui.components.ExpressiveCard
@@ -38,8 +39,8 @@ fun ComplaintScreen(
     onNavigateBack: () -> Unit,
     viewModel: ComplaintViewModel = hiltViewModel()
 ) {
-    val uiState by viewModel.uiState.collectAsState()
-    val roleData by viewModel.userRoleData.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val roleData by viewModel.userRoleData.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 

@@ -24,6 +24,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.gceshostel.BuildConfig
 import com.barath.gceshostel.domain.usecase.developer.ServerHealthStatus
 import com.barath.gceshostel.ui.viewmodel.DeveloperConsoleUiState
@@ -35,7 +36,7 @@ fun VersionControlScreen(
     onNavigateBack: () -> Unit,
     viewModel: DeveloperConsoleViewModel = hiltViewModel()
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var minVersionInput by remember { mutableStateOf("") }
     var inputError by remember { mutableStateOf<String?>(null) }
     val scrollState = rememberScrollState()
@@ -199,10 +200,10 @@ fun ServerEnvironmentScreen(
     onNavigateBack: () -> Unit,
     viewModel: DeveloperConsoleViewModel = hiltViewModel()
 ) {
-    val manualServerUrl by viewModel.manualServerUrl.collectAsState()
-    val disabledServers by viewModel.disabledServers.collectAsState()
-    val serverHealthMap by viewModel.serverHealthMap.collectAsState()
-    val isCheckingHealth by viewModel.isCheckingHealth.collectAsState()
+    val manualServerUrl by viewModel.manualServerUrl.collectAsStateWithLifecycle()
+    val disabledServers by viewModel.disabledServers.collectAsStateWithLifecycle()
+    val serverHealthMap by viewModel.serverHealthMap.collectAsStateWithLifecycle()
+    val isCheckingHealth by viewModel.isCheckingHealth.collectAsStateWithLifecycle()
     val allServers = viewModel.allServers
     val scrollState = rememberScrollState()
 

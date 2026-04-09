@@ -16,6 +16,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import com.barath.gceshostel.di.ApplicationScope
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -24,10 +25,10 @@ class AppLifecycleObserver @Inject constructor(
     private val sessionManager: SessionManager,
     private val authRepository: AuthRepository,
     private val app: Application,
-    private val appOpenAdManager: AppOpenAdManager
+    private val appOpenAdManager: AppOpenAdManager,
+    @ApplicationScope private val appScope: CoroutineScope
 ) : DefaultLifecycleObserver {
 
-    private val appScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
     fun setupLifecycleObserver() {
         ProcessLifecycleOwner.get().lifecycle.addObserver(this)
@@ -36,10 +37,10 @@ class AppLifecycleObserver @Inject constructor(
     override fun onCreate(owner: LifecycleOwner) {
         super.onCreate(owner)
         // Initialize on background thread to prevent cold start lag
-        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+        appScope.launch(Dispatchers.IO) {
             com.google.android.gms.ads.MobileAds.initialize(app) {
                 // Must load ad on main thread
-                launch(kotlinx.coroutines.Dispatchers.Main) {
+                appScope.launch(Dispatchers.Main) {
                     appOpenAdManager.loadAd(app)
                 }
             }

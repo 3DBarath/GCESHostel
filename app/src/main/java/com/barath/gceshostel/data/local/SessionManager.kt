@@ -18,11 +18,20 @@ import javax.inject.Singleton
 @Singleton
 class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) {
 
-    private val IS_LOGGED = booleanPreferencesKey("islogged")
+    private val IS_LOGGED = booleanPreferencesKey("is_logged") // Standardize the naming while we are at it.
     private val USER_DATA = stringPreferencesKey("user_data")
     private val JWT_TOKEN = stringPreferencesKey("jwt_token")
     private val MANUAL_SERVER_URL = stringPreferencesKey("manual_server_url")
     private val DISABLED_SERVERS = stringSetPreferencesKey("disabled_servers")
+
+    // Normalized User Data Keys to avoid full JSON re-serialization
+    private val USER_ID = stringPreferencesKey("user_id")
+    private val USER_ATTENDANCE = booleanPreferencesKey("user_attendance")
+    private val USER_ENABLED = booleanPreferencesKey("user_enabled")
+    private val USER_YEAR = intPreferencesKey("user_year")
+    private val USER_ADMIN_LEVEL = stringPreferencesKey("user_admin_level")
+    private val ONBOARDING_TOKEN = stringPreferencesKey("onboarding_token")
+
     val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
@@ -33,27 +42,49 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     init {
-        // Eagerly warm up the cache synchronously to avoid race conditions on cold start
-        try {
-            runBlocking {
-                val initialToken = dataStore.data
-                    .map { it[JWT_TOKEN] }
-                    .firstOrNull()
-                cachedToken.set(initialToken)
-            }
-        } catch (e: Exception) {
-            Log.e("SessionManager", "Failed to warm up token cache", e)
-        }
-
-        // Maintain continuous sync as preferences change
+        // Asynchronously synchronize values from DataStore. 
+        // Eliminates runBlocking to prevent main thread hitches on startup.
         dataStore.data
             .map { it[JWT_TOKEN] }
+            .distinctUntilChanged()
             .catch { e ->
                 FirebaseCrashlytics.getInstance().recordException(e)
                 emit(null)
             }
             .onEach { cachedToken.set(it) }
             .launchIn(scope)
+
+        // One-time Data Migration: Extracts fields from USER_DATA into normalized keys
+        scope.launch {
+            migrateLegacyUserData()
+        }
+    }
+
+    private suspend fun migrateLegacyUserData() {
+        try {
+            dataStore.edit { prefs ->
+                val jsonString = prefs[USER_DATA] ?: return@edit
+                val user = try { json.decodeFromString<User>(jsonString) } catch (e: Exception) { null } ?: return@edit
+                
+                // If the new keys aren't set yet, extract them from the JSON blob
+                if (prefs[USER_ID] == null) prefs[USER_ID] = user.id
+                
+                if (user is Student) {
+                    if (prefs[USER_ATTENDANCE] == null) prefs[USER_ATTENDANCE] = user.attendance
+                    if (prefs[USER_ENABLED] == null) prefs[USER_ENABLED] = user.isEnabled
+                    if (prefs[USER_YEAR] == null) prefs[USER_YEAR] = user.year
+                    if (prefs[USER_ADMIN_LEVEL] == null) prefs[USER_ADMIN_LEVEL] = user.admin_level.name
+                }
+                
+                // Also fix typo in old key if it exists
+                if (prefs[booleanPreferencesKey("islogged")] != null && prefs[IS_LOGGED] == null) {
+                    prefs[IS_LOGGED] = prefs[booleanPreferencesKey("islogged")] ?: false
+                }
+            }
+        } catch (e: Exception) {
+            FirebaseCrashlytics.getInstance().log("SessionManager: Migration from legacy USER_DATA failed")
+            FirebaseCrashlytics.getInstance().recordException(e)
+        }
     }
 
     suspend fun saveToken(token: String) {
@@ -107,12 +138,6 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
         }
     }
 
-    suspend fun getUserId(): String? {
-
-        return getUser().firstOrNull()?.id
-    }
-
-    private val ONBOARDING_TOKEN = stringPreferencesKey("onboarding_token")
     suspend fun saveOnboardingToken(token: String) {
         if (com.barath.gceshostel.BuildConfig.DEBUG) Log.d("SESSION_DEBUG", "Saving Token: '[REDACTED]'")
         try {
@@ -121,7 +146,7 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
             }
             if (com.barath.gceshostel.BuildConfig.DEBUG) Log.d("SESSION_DEBUG", "Token Saved Successfully")
         } catch (e: Exception) {
-            FirebaseCrashlytics.getInstance().log("DataStore: Failed to save onboarding token: '$token'")
+            FirebaseCrashlytics.getInstance().log("DataStore: Failed to save onboarding token")
             FirebaseCrashlytics.getInstance().recordException(e)
             Log.e("SESSION_DEBUG", "Failed to save token", e)
         }
@@ -131,7 +156,7 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
         val token = dataStore.data
             .catch { exception ->
                 if (exception is IOException) {
-                    FirebaseCrashlytics.getInstance().log("DataStore: Read error while getting onboarding token (Environmental/Expected)")
+                    FirebaseCrashlytics.getInstance().log("DataStore: Read error while getting onboarding token")
                     Log.e("SESSION_DEBUG", "DataStore read error", exception)
                     emit(emptyPreferences())
                 } else {
@@ -150,58 +175,35 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
         dataStore.edit {
             it[USER_DATA] = jsonString
             it[IS_LOGGED] = true
-        }
-    }
-
-    fun isLogged(): Flow<Boolean> = dataStore.data.map {
-        it[IS_LOGGED] ?: false
-    }
-
-    suspend fun updateAttendance(isPresent: Boolean) {
-        dataStore.edit {
-            val jsonString = it[USER_DATA] ?: return@edit
-            try {
-                val updateUser = when (val user = json.decodeFromString<User>(jsonString)) {
-                    is Student -> user.copy(attendance = isPresent)
-                    else -> user
-                }
-                it[USER_DATA] = json.encodeToString<User>(updateUser)
-
-            } catch (e: Exception) {
-                FirebaseCrashlytics.getInstance().log("Persistence: Failed to update attendance state to $isPresent")
-                FirebaseCrashlytics.getInstance().recordException(e)
-                e.printStackTrace()
+            it[USER_ID] = user.id
+            if (user is Student) {
+                it[USER_ATTENDANCE] = user.attendance
+                it[USER_ENABLED] = user.isEnabled
+                it[USER_YEAR] = user.year
+                it[USER_ADMIN_LEVEL] = user.admin_level.name
             }
         }
     }
 
-    suspend fun updateTokenSubscription(tokenId: String, isTaken: Boolean, isAlways: Boolean) {
-        Log.d("Session Manager token id:", tokenId)
-        dataStore.edit { prefs ->
-            val jsonString = prefs[USER_DATA] ?: return@edit
+    fun isLogged(): Flow<Boolean> = dataStore.data.map {
+        it[IS_LOGGED] ?: it[booleanPreferencesKey("islogged")] ?: false
+    }.distinctUntilChanged()
+
+    suspend fun updateAttendance(isPresent: Boolean) {
+        dataStore.edit {
+            it[USER_ATTENDANCE] = isPresent
+            
+            // Still update the JSON for consistency if needed by other systems
+            val jsonString = it[USER_DATA] ?: return@edit
             try {
                 val user = json.decodeFromString<User>(jsonString)
-                if (user is Student) {
-                    val newActive = user.active_tokens.toMutableList()
-                    if (isTaken) {
-                        if (!newActive.contains(tokenId)) newActive.add(tokenId)
-                    } else {
-                        newActive.remove(tokenId)
-                    }
-
-                    val newPermanent = user.permanent_tokens.toMutableList()
-                    if (isAlways) {
-                        if (!newPermanent.contains(tokenId)) newPermanent.add(tokenId)
-                    } else {
-                        newPermanent.remove(tokenId)
-                    }
-
-                    val updatedUser = user.copy(active_tokens = newActive, permanent_tokens = newPermanent)
-                    prefs[USER_DATA] = json.encodeToString<User>(updatedUser)
-
+                val updatedUser = when (user) {
+                    is Student -> user.copy(attendance = isPresent)
+                    else -> user
                 }
+                it[USER_DATA] = json.encodeToString<User>(updatedUser)
             } catch (e: Exception) {
-                FirebaseCrashlytics.getInstance().log("Persistence: Failed to update token subscription for $tokenId (isTaken=$isTaken, isAlways=$isAlways)")
+                FirebaseCrashlytics.getInstance().log("Persistence: Failed to update attendance state to $isPresent")
                 FirebaseCrashlytics.getInstance().recordException(e)
                 e.printStackTrace()
             }
@@ -213,20 +215,22 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
         if (jsonString.isNullOrEmpty()) null
         else {
             try {
-                val user = json.decodeFromString<User>(jsonString)
-                user
+                json.decodeFromString<User>(jsonString)
             } catch (e: Exception) {
-                FirebaseCrashlytics.getInstance().log("Persistence: Decoding user data failed. rawStringLength=${jsonString.length}")
                 FirebaseCrashlytics.getInstance().recordException(e)
-                e.printStackTrace()
                 null
             }
         }
-    }
+    }.distinctUntilChanged()
 
+    suspend fun getUserId(): String? {
+        return dataStore.data.map { it[USER_ID] }.firstOrNull() ?: getUser().firstOrNull()?.id
+    }
 
     suspend fun updateUserDisableStatus(isEnabled: Boolean, disabledUntil: String?, reason: String?) {
         dataStore.edit { prefs ->
+            prefs[USER_ENABLED] = isEnabled
+            
             val jsonString = prefs[USER_DATA] ?: return@edit
             try {
                 val user = json.decodeFromString<User>(jsonString)
@@ -239,15 +243,36 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
                     prefs[USER_DATA] = json.encodeToString<User>(updatedUser)
                 }
             } catch (e: Exception) {
-                FirebaseCrashlytics.getInstance().log("Persistence: Failed to update user disable status (enabled=$isEnabled, until=$disabledUntil)")
                 FirebaseCrashlytics.getInstance().recordException(e)
-                e.printStackTrace()
+            }
+        }
+    }
+
+
+    suspend fun updateTokenSubscription(tokenId: String, isTaken: Boolean, isAlways: Boolean) {
+        dataStore.edit { prefs ->
+            val jsonString = prefs[USER_DATA] ?: return@edit
+            try {
+                val user = json.decodeFromString<User>(jsonString)
+                if (user is Student) {
+                    val newActive = user.active_tokens.toMutableList().apply {
+                        if (isTaken) { if (!contains(tokenId)) add(tokenId) } else remove(tokenId)
+                    }
+                    val newPermanent = user.permanent_tokens.toMutableList().apply {
+                        if (isAlways) { if (!contains(tokenId)) add(tokenId) } else remove(tokenId)
+                    }
+                    val updatedUser = user.copy(active_tokens = newActive, permanent_tokens = newPermanent)
+                    prefs[USER_DATA] = json.encodeToString<User>(updatedUser)
+                }
+            } catch (e: Exception) {
+                FirebaseCrashlytics.getInstance().recordException(e)
             }
         }
     }
 
     suspend fun updateUserYear(newYear: Int) {
         dataStore.edit { prefs ->
+            prefs[USER_YEAR] = newYear
             val jsonString = prefs[USER_DATA] ?: return@edit
             try {
                 val user = json.decodeFromString<User>(jsonString)
@@ -266,6 +291,7 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
 
     suspend fun updateUserRole(newRole: com.barath.common.data.AdminLevel) {
         dataStore.edit { prefs ->
+            prefs[USER_ADMIN_LEVEL] = newRole.name
             val jsonString = prefs[USER_DATA] ?: return@edit
             try {
                 val user = json.decodeFromString<User>(jsonString)
@@ -282,55 +308,29 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
         }
     }
 
-
     fun isUserEnabled(): Flow<Boolean> = dataStore.data.map {
-        val jsonString = it[USER_DATA]
-        if (jsonString != null) {
-            try {
-                val user = json.decodeFromString<User>(jsonString)
-                if (user is Student) user.isEnabled else true
-            } catch (e: Exception) {
-                FirebaseCrashlytics.getInstance().log("Persistence: Failed to decode user data for enabled status check")
-                FirebaseCrashlytics.getInstance().recordException(e)
-                e.printStackTrace()
-                true
-            }
-        } else {
-            true
-        }
-    }
-
+        it[USER_ENABLED] ?: true
+    }.distinctUntilChanged()
 
     fun getDisabledUntil(): Flow<String?> = dataStore.data.map {
-        val jsonString = it[USER_DATA]
-        if (jsonString != null) {
-            try {
-                val user = json.decodeFromString<User>(jsonString)
-                if (user is Student) user.disabledUntil else null
-            } catch (e: Exception) {
-                e.printStackTrace()
-                null
-            }
-        } else {
+        val jsonString = it[USER_DATA] ?: return@map null
+        try {
+            val user = json.decodeFromString<User>(jsonString)
+            if (user is Student) user.disabledUntil else null
+        } catch (e: Exception) {
             null
         }
-    }
-
+    }.distinctUntilChanged()
 
     fun getDisableReason(): Flow<String?> = dataStore.data.map {
-        val jsonString = it[USER_DATA]
-        if (jsonString != null) {
-            try {
-                val user = json.decodeFromString<User>(jsonString)
-                if (user is Student) user.disableReason else null
-            } catch (e: Exception) {
-                e.printStackTrace()
-                null
-            }
-        } else {
+        val jsonString = it[USER_DATA] ?: return@map null
+        try {
+            val user = json.decodeFromString<User>(jsonString)
+            if (user is Student) user.disableReason else null
+        } catch (e: Exception) {
             null
         }
-    }
+    }.distinctUntilChanged()
 
     private val IS_APP_LOCKED = booleanPreferencesKey("is_app_locked")
     private val APP_LOCK_MESSAGE = stringPreferencesKey("app_lock_message")
@@ -345,11 +345,11 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
 
     fun isAppLocked(): Flow<Boolean> = dataStore.data.map {
         it[IS_APP_LOCKED] ?: false
-    }
+    }.distinctUntilChanged()
 
     fun getAppLockMessage(): Flow<String?> = dataStore.data.map {
         it[APP_LOCK_MESSAGE]
-    }
+    }.distinctUntilChanged()
 
 
 
@@ -377,13 +377,11 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
             try {
                 json.decodeFromString<List<WeeklyMenuDto>>(jsonString)
             } catch (e: Exception) {
-                FirebaseCrashlytics.getInstance().log("Persistence: Failed to decode weekly menu data")
                 FirebaseCrashlytics.getInstance().recordException(e)
-                e.printStackTrace()
                 null
             }
         }
-    }
+    }.distinctUntilChanged()
 
     suspend fun setMenuUpdateNeeded(needed: Boolean) {
         dataStore.edit {
@@ -393,7 +391,7 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
 
     fun isMenuUpdateNeeded(): Flow<Boolean> = dataStore.data.map {
         it[MENU_NEEDS_UPDATE] ?: true
-    }
+    }.distinctUntilChanged()
 
 
     private val ANALYTICS_DATA = stringPreferencesKey("analytics_data")
@@ -418,13 +416,11 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
             try {
                 json.decodeFromString<List<com.barath.common.dto.FoodAnalyticsDTO>>(jsonString)
             } catch (e: Exception) {
-                FirebaseCrashlytics.getInstance().log("Persistence: Failed to decode food analytics data")
                 FirebaseCrashlytics.getInstance().recordException(e)
-                e.printStackTrace()
                 null
             }
         }
-    }
+    }.distinctUntilChanged()
 
     suspend fun invalidateAnalytics() {
         dataStore.edit {
@@ -455,13 +451,11 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
             try {
                 json.decodeFromString<com.barath.common.dto.WeeklyDietPlanRequest>(jsonString)
             } catch (e: Exception) {
-                FirebaseCrashlytics.getInstance().log("Persistence: Failed to decode weekly diet plan")
                 FirebaseCrashlytics.getInstance().recordException(e)
-                e.printStackTrace()
                 null
             }
         }
-    }
+    }.distinctUntilChanged()
 
 
     suspend inline fun <reified T> saveCache(key: String, data: T, ttlMinutes: Int = 60) {
@@ -491,12 +485,10 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
                 null
             }
         } catch (e: Exception) {
-            FirebaseCrashlytics.getInstance().log("Persistence: Global Cache read failed for key: $key")
             FirebaseCrashlytics.getInstance().recordException(e)
-            e.printStackTrace()
             null
         }
-    }
+    }.distinctUntilChanged()
 
 
     suspend fun isCacheValid(key: String): Boolean {
@@ -557,7 +549,7 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
 
     fun getManualServerUrl(): Flow<String?> = dataStore.data.map {
         it[MANUAL_SERVER_URL]
-    }
+    }.distinctUntilChanged()
 
     suspend fun updateServerAllowedStatus(url: String, allowed: Boolean) {
         dataStore.edit { prefs ->
@@ -573,5 +565,5 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
 
     fun getDisabledServers(): Flow<Set<String>> = dataStore.data.map {
         it[DISABLED_SERVERS] ?: emptySet()
-    }
+    }.distinctUntilChanged()
 }

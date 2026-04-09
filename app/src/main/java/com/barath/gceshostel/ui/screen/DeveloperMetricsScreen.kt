@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.gceshostel.domain.usecase.developer.ServerHealthStatus
 import com.barath.gceshostel.ui.viewmodel.DeveloperConsoleUiState
 import com.barath.gceshostel.ui.viewmodel.DeveloperConsoleViewModel
@@ -37,9 +38,9 @@ fun DeveloperMetricsScreen(
     onNavigateBack: () -> Unit,
     viewModel: DeveloperConsoleViewModel = hiltViewModel()
 ) {
-    val serverHealthMap by viewModel.serverHealthMap.collectAsState()
-    val isChecking by viewModel.isCheckingHealth.collectAsState()
-    val uiState by viewModel.uiState.collectAsState()
+    val serverHealthMap by viewModel.serverHealthMap.collectAsStateWithLifecycle()
+    val isChecking by viewModel.isCheckingHealth.collectAsStateWithLifecycle()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     
     val scope = rememberCoroutineScope()
     val pagerState = rememberPagerState(pageCount = { 2 })
