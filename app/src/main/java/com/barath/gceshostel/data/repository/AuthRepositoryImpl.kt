@@ -6,6 +6,7 @@ import com.barath.common.dto.OnboardingRequest
 import com.barath.gceshostel.data.cloud.ApiService
 import com.barath.gceshostel.data.local.SessionManager
 import com.barath.gceshostel.domain.repository.AuthRepository
+import kotlinx.coroutines.flow.firstOrNull
 
 class AuthRepositoryImpl(
     private val apiService: ApiService,
@@ -109,13 +110,27 @@ class AuthRepositoryImpl(
 
     override suspend fun getProfile(): Result<User> {
         return com.barath.gceshostel.data.cloud.safeApiCall {
-            val response = apiService.getProfile()
-            if (response.success && response.data != null) {
+            val isStale = sessionManager.isProfileStale()
+            val cachedUser = sessionManager.getUser().firstOrNull()
 
-                sessionManager.saveUser(response.data!!)
-                response.data!!
+            if (!isStale && cachedUser != null) {
+                cachedUser!!
             } else {
-                throw Exception(response.message ?: "Failed to fetch profile")
+                try {
+                    val response = apiService.getProfile()
+                    if (response.success && response.data != null) {
+                        val user = response.data!!
+                        sessionManager.saveUser(user)
+                        sessionManager.saveLastProfileFetchedAt(System.currentTimeMillis())
+                        user
+                    } else {
+                        cachedUser ?: throw Exception(response.message ?: "Failed to fetch profile")
+                    }
+                } catch (e: Exception) {
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    // Fallback to stale cache if network fails, as a best-effort approach.
+                    cachedUser ?: throw e
+                }
             }
         }
     }

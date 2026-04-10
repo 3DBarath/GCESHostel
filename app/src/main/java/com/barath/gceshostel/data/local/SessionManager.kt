@@ -31,6 +31,8 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
     private val USER_YEAR = intPreferencesKey("user_year")
     private val USER_ADMIN_LEVEL = stringPreferencesKey("user_admin_level")
     private val ONBOARDING_TOKEN = stringPreferencesKey("onboarding_token")
+    private val LAST_PROFILE_FETCH_TIME = longPreferencesKey("last_profile_fetch_time")
+    private val WEEKLY_MENU_FETCHED_AT = longPreferencesKey("weekly_menu_fetched_at")
 
     val json = Json {
         ignoreUnknownKeys = true
@@ -168,6 +170,19 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
 
         if (com.barath.gceshostel.BuildConfig.DEBUG) Log.d("SESSION_DEBUG", "Retrieved Token: '[REDACTED]'")
         return token
+    }
+
+    suspend fun saveLastProfileFetchedAt(timestamp: Long) {
+        dataStore.edit { it[LAST_PROFILE_FETCH_TIME] = timestamp }
+    }
+
+    suspend fun getLastProfileFetchedAt(): Long {
+        return dataStore.data.map { it[LAST_PROFILE_FETCH_TIME] }.firstOrNull() ?: 0L
+    }
+
+    suspend fun isProfileStale(ttlMillis: Long = 24 * 60 * 60 * 1000L): Boolean {
+        val lastFetched = getLastProfileFetchedAt()
+        return (System.currentTimeMillis() - lastFetched) > ttlMillis
     }
 
     suspend fun saveUser(user: User) {
@@ -362,6 +377,7 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
             dataStore.edit {
                 it[WEEKLY_MENU_DATA] = jsonString
                 it[MENU_NEEDS_UPDATE] = false
+                it[WEEKLY_MENU_FETCHED_AT] = System.currentTimeMillis()
             }
         } catch (e: Exception) {
             FirebaseCrashlytics.getInstance().log("Persistence: Failed to save weekly menu data")
@@ -392,6 +408,10 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
     fun isMenuUpdateNeeded(): Flow<Boolean> = dataStore.data.map {
         it[MENU_NEEDS_UPDATE] ?: true
     }.distinctUntilChanged()
+
+    suspend fun getWeeklyMenuFetchedAt(): Long {
+        return dataStore.data.map { it[WEEKLY_MENU_FETCHED_AT] }.firstOrNull() ?: 0L
+    }
 
 
     private val ANALYTICS_DATA = stringPreferencesKey("analytics_data")
@@ -566,4 +586,65 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
     fun getDisabledServers(): Flow<Set<String>> = dataStore.data.map {
         it[DISABLED_SERVERS] ?: emptySet()
     }.distinctUntilChanged()
+
+    suspend fun saveConfirmedPlan(date: String, bf: Boolean, ln: Boolean, dn: Boolean) {
+        dataStore.edit {
+            it[booleanPreferencesKey("conf_bf_$date")] = bf
+            it[booleanPreferencesKey("conf_ln_$date")] = ln
+            it[booleanPreferencesKey("conf_dn_$date")] = dn
+        }
+    }
+
+    suspend fun getConfirmedStatus(date: String, mealTime: String): Boolean? {
+        val suffix = when (mealTime.uppercase()) {
+            "BREAKFAST" -> "bf"
+            "LUNCH" -> "ln"
+            "DINNER" -> "dn"
+            else -> return null
+        }
+        val prefs = dataStore.data.firstOrNull() ?: return null
+        return prefs[booleanPreferencesKey("conf_${suffix}_$date")]
+    }
+
+    suspend fun isEligibleToReview(mealTime: String, date: String, dayOfWeek: String): Boolean {
+        // 1. Check overall attendance
+        val prefs = dataStore.data.firstOrNull() ?: return false
+        if (prefs[USER_ATTENDANCE] == false) return false
+
+        // 2. Check if there is a confirmed override for this specific date
+        val confirmed = getConfirmedStatus(date, mealTime)
+        if (confirmed != null) return confirmed
+
+        // 3. Fallback to weekly plan
+        val weeklyPlanJson = prefs[WEEKLY_PLAN_DATA] ?: return false
+        return try {
+            val plan = json.decodeFromString<com.barath.common.dto.WeeklyDietPlanRequest>(weeklyPlanJson)
+            when (dayOfWeek.uppercase()) {
+                "MONDAY" -> when (mealTime.uppercase()) {
+                    "BREAKFAST" -> plan.mon_bf; "LUNCH" -> plan.mon_ln; "DINNER" -> plan.mon_dn; else -> false
+                }
+                "TUESDAY" -> when (mealTime.uppercase()) {
+                    "BREAKFAST" -> plan.tue_bf; "LUNCH" -> plan.tue_ln; "DINNER" -> plan.tue_dn; else -> false
+                }
+                "WEDNESDAY" -> when (mealTime.uppercase()) {
+                    "BREAKFAST" -> plan.wed_bf; "LUNCH" -> plan.wed_ln; "DINNER" -> plan.wed_dn; else -> false
+                }
+                "THURSDAY" -> when (mealTime.uppercase()) {
+                    "BREAKFAST" -> plan.thu_bf; "LUNCH" -> plan.thu_ln; "DINNER" -> plan.thu_dn; else -> false
+                }
+                "FRIDAY" -> when (mealTime.uppercase()) {
+                    "BREAKFAST" -> plan.fri_bf; "LUNCH" -> plan.fri_ln; "DINNER" -> plan.fri_dn; else -> false
+                }
+                "SATURDAY" -> when (mealTime.uppercase()) {
+                    "BREAKFAST" -> plan.sat_bf; "LUNCH" -> plan.sat_ln; "DINNER" -> plan.sat_dn; else -> false
+                }
+                "SUNDAY" -> when (mealTime.uppercase()) {
+                    "BREAKFAST" -> plan.sun_bf; "LUNCH" -> plan.sun_ln; "DINNER" -> plan.sun_dn; else -> false
+                }
+                else -> false
+            }
+        } catch (e: Exception) {
+            false
+        }
+    }
 }

@@ -7,6 +7,7 @@ plugins {
     kotlin("plugin.serialization") version "2.2.0"
     id("com.google.gms.google-services")
     id("com.google.firebase.crashlytics")
+    id("com.google.firebase.firebase-perf")
 }
 
 android {
@@ -109,6 +110,7 @@ dependencies {
     implementation(libs.logging.interceptor)
     implementation(libs.retrofit.serializer)
     implementation(platform("com.google.firebase:firebase-bom:34.8.0"))
+    implementation("com.google.firebase:firebase-perf")
     implementation("com.google.firebase:firebase-analytics")
 
     implementation("com.google.firebase:firebase-crashlytics")
