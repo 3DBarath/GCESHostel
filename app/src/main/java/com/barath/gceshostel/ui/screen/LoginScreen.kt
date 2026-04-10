@@ -27,9 +27,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalAutofillManager
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -126,6 +128,9 @@ fun LoginScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
+            .semantics {
+                testTagsAsResourceId = true
+            }
     ) {
         // Subtle radial gradient: adds depth without redesigning the layout (Option A)
         Box(
@@ -224,7 +229,7 @@ fun LoginScreen(
                 },
                 singleLine = true,
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .testTag("login_username")
                     .semantics {
                         contentType = ContentType.Username
                     },
@@ -272,7 +277,7 @@ fun LoginScreen(
                 },
                 visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .testTag("login_password")
                     .semantics {
                         contentType = ContentType.Password
                     },

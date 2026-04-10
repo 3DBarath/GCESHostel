@@ -113,6 +113,13 @@ class MainActivity : ComponentActivity() {
             val activity = this@MainActivity
 
             androidx.compose.runtime.LaunchedEffect(adLoadState) {
+                val isTestLab = android.provider.Settings.System.getString(activity.contentResolver, "firebase.test.lab") == "true"
+                if (isTestLab) {
+                    hasHandledSplashAd = true
+                    showSplash = false
+                    return@LaunchedEffect
+                }
+
                 if (!hasHandledSplashAd) {
                     if (adLoadState == com.barath.gceshostel.ads.AdLoadState.LOADED) {
                         hasHandledSplashAd = true
@@ -129,7 +136,10 @@ class MainActivity : ComponentActivity() {
             }
 
             androidx.compose.runtime.LaunchedEffect(Unit) {
-                kotlinx.coroutines.delay(2000)
+                val isTestLab = android.provider.Settings.System.getString(activity.contentResolver, "firebase.test.lab") == "true"
+                if (!isTestLab) {
+                    kotlinx.coroutines.delay(2000)
+                }
                 showSplash = false
             }
 
