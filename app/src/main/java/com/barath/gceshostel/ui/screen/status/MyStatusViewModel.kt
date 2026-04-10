@@ -189,7 +189,12 @@ class MyStatusViewModel @Inject constructor(
             statusResult.onSuccess { _dailyStatus.value = it }
                 .onFailure { _error.value = it.message }
 
-            planResult.onSuccess { _weeklyPlan.value = it }
+            planResult.onSuccess { 
+                _weeklyPlan.value = it
+                viewModelScope.launch {
+                    sessionManager.saveWeeklyPlan(it)
+                }
+            }
                 .onFailure { _error.value = it.message }
 
             _planLoading.value = false
@@ -212,6 +217,11 @@ class MyStatusViewModel @Inject constructor(
             result.onSuccess { status ->
                 onShowToast("Update Successfully")
                 _dailyStatus.value = status
+                status.plan_date?.let { date ->
+                    viewModelScope.launch {
+                        sessionManager.saveConfirmedPlan(date, bf, ln, dn)
+                    }
+                }
             }.onFailure { e ->
                 onShowToast("Ran into an error try later")
                 onShowToast(e.message.toString())

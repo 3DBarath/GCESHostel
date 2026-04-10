@@ -107,7 +107,9 @@ fun ReviewScreen(
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(24.dp)
                 ) {
-                    if (!uiState.isTimeValid) {
+                    if (!uiState.isEligible) {
+                        ReviewIneligibleCard(uiState)
+                    } else if (!uiState.isTimeValid) {
                         ReviewLockedCard(uiState)
                     } else {
                         ReviewInputCard(uiState, onRatingChanged, onCommentChanged, onSubmit)
@@ -125,7 +127,9 @@ fun ReviewScreen(
                 verticalArrangement = Arrangement.spacedBy(24.dp)
             ) {
                 CommunityRatingCard(uiState)
-                if (!uiState.isTimeValid) {
+                if (!uiState.isEligible) {
+                    ReviewIneligibleCard(uiState)
+                } else if (!uiState.isTimeValid) {
                     ReviewLockedCard(uiState)
                 } else {
                     ReviewInputCard(uiState, onRatingChanged, onCommentChanged, onSubmit)
@@ -197,6 +201,7 @@ fun CommunityRatingCard(uiState: ReviewUiState) {
     }
 }
 
+
 @Composable
 fun ReviewLockedCard(uiState: ReviewUiState) {
     Card(
@@ -230,6 +235,44 @@ fun ReviewLockedCard(uiState: ReviewUiState) {
                 style = MaterialTheme.typography.bodyLarge,
                 textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.8f)
+            )
+        }
+    }
+}
+
+@Composable
+fun ReviewIneligibleCard(uiState: ReviewUiState) {
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant
+        ),
+        shape = AppShapes.extraLarge,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Lock,
+                contentDescription = "Restricted",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(48.dp)
+            )
+            Text(
+                text = "Review Restricted",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = uiState.eligibilityError ?: "You haven't opted for this meal.",
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }

@@ -12,7 +12,9 @@ import java.time.LocalDate
 @Service
 class MenuReviewService(
     private val repository: MenuReviewRepository,
-    private val menuRepository: com.barath.gceshostelserver.repository.WeeklyMenuRepository
+    private val menuRepository: com.barath.gceshostelserver.repository.WeeklyMenuRepository,
+    private val studentRepository: com.barath.gceshostelserver.repository.StudentRepository,
+    private val dietPlanRepository: com.barath.gceshostelserver.repository.WeeklyDietPlanRepository
 ) {
 
     @Transactional
@@ -22,6 +24,42 @@ class MenuReviewService(
             MealTime.valueOf(request.mealTime)
         } catch (e: Exception) {
             throw IllegalArgumentException("Invalid meal time")
+        }
+
+        // 1. Check Student Eligibility (Attendance/Presence)
+        val student = studentRepository.findById(request.studentId)
+            .orElseThrow { IllegalArgumentException("Student not found") }
+
+        if (!student.attendance) {
+            throw IllegalArgumentException("You are not registered for mess food.")
+        }
+
+        // 2. Check Diet Plan Opt-in (Default Weekly Plan)
+        val dietPlan = dietPlanRepository.findById(request.studentId).orElse(null)
+        if (dietPlan == null) {
+            throw IllegalArgumentException("Your meal plan is not set.")
+        }
+
+        val dayOfWeek = date.dayOfWeek
+        val mealsForDay = when (dayOfWeek) {
+            java.time.DayOfWeek.MONDAY -> dietPlan.mealPreferences.monday
+            java.time.DayOfWeek.TUESDAY -> dietPlan.mealPreferences.tuesday
+            java.time.DayOfWeek.WEDNESDAY -> dietPlan.mealPreferences.wednesday
+            java.time.DayOfWeek.THURSDAY -> dietPlan.mealPreferences.thursday
+            java.time.DayOfWeek.FRIDAY -> dietPlan.mealPreferences.friday
+            java.time.DayOfWeek.SATURDAY -> dietPlan.mealPreferences.saturday
+            java.time.DayOfWeek.SUNDAY -> dietPlan.mealPreferences.sunday
+            else -> throw IllegalArgumentException("Invalid date")
+        }
+
+        val isOptedIn = when (type) {
+            MealTime.BREAKFAST -> mealsForDay.breakfast
+            MealTime.LUNCH -> mealsForDay.lunch
+            MealTime.DINNER -> mealsForDay.dinner
+        }
+
+        if (!isOptedIn) {
+            throw IllegalArgumentException("You didn't opt for this ${type.name.lowercase()} in your plan.")
         }
 
         if (repository.existsByStudentIdAndReviewDateAndMealTime(request.studentId, date, type)) {

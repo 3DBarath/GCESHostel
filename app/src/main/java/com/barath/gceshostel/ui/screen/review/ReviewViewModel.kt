@@ -16,6 +16,8 @@ import java.text.SimpleDateFormat
 import java.util.*
 import javax.inject.Inject
 
+private val IST = TimeZone.getTimeZone("Asia/Kolkata")
+
 data class ReviewUiState(
     val userId: String = "",
     val isLoading: Boolean = false,
@@ -26,7 +28,9 @@ data class ReviewUiState(
     val rating: Int = 0,
     val hasReviewed: Boolean = false,
     val isTimeValid: Boolean = true,
-    val timeError: String? = null
+    val timeError: String? = null,
+    val isEligible: Boolean = true,
+    val eligibilityError: String? = null
 )
 
 @HiltViewModel
@@ -47,11 +51,14 @@ class ReviewViewModel @Inject constructor(
     }
 
     private fun getTodayDate(): String {
-        return SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+        val calendar = Calendar.getInstance(IST)
+        return SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+            timeZone = IST
+        }.format(calendar.time)
     }
 
     private fun checkTimeValidity(mealTime: String): Boolean {
-        val calendar = Calendar.getInstance(TimeZone.getTimeZone("Asia/Kolkata"))
+        val calendar = Calendar.getInstance(IST)
         val hour = calendar.get(Calendar.HOUR_OF_DAY)
         val minute = calendar.get(Calendar.MINUTE)
         val currentMinutes = hour * 60 + minute
@@ -86,6 +93,24 @@ class ReviewViewModel @Inject constructor(
             if (!checkTimeValidity(mealTime)) return@launch
 
             val date = getTodayDate()
+            val dayOfWeek = SimpleDateFormat("EEEE", Locale.US).apply {
+                timeZone = IST
+            }.format(Date())
+            
+            val isEligible = sessionManager.isEligibleToReview(mealTime, date, dayOfWeek)
+            if (!isEligible) {
+                _uiState.update { 
+                    it.copy(
+                        isEligible = false, 
+                        eligibilityError = "You are not registered or haven't opted-in for this meal."
+                    )
+                }
+                return@launch
+            }
+
+            // Clear any previous eligibility error
+            _uiState.update { it.copy(isEligible = true, eligibilityError = null) }
+
             val alreadyReviewed = sessionManager.hasReviewed(mealTime, date)
 
             _uiState.update { it.copy(isLoading = true, error = null, hasReviewed = alreadyReviewed) }
