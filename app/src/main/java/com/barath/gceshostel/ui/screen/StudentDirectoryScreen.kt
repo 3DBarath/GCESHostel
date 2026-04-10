@@ -259,6 +259,15 @@ fun StudentDirectoryScreen(
             }
         )
     }
+
+    if (uiState.showGlobalFilterDialog) {
+        GlobalFilterDialog(
+            onDismiss = { viewModel.closeGlobalFilterDialog() },
+            onConfirm = { dept, year ->
+                viewModel.applyGlobalFilter(dept, year)
+            }
+        )
+    }
 }
 
 @Composable
@@ -297,6 +306,8 @@ fun SummaryMetrics(students: List<ManagedStudentDTO>, isExpanded: Boolean) {
     val disabledStudents = totalStudents - activeStudents
     val presentStudents = students.count { it.attendance }
     val absentStudents = totalStudents - presentStudents
+    val verifiedStudents = students.count { it.isVerified }
+    val unverifiedStudents = totalStudents - verifiedStudents
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(
@@ -408,6 +419,40 @@ fun SummaryMetrics(students: List<ManagedStudentDTO>, isExpanded: Boolean) {
                         )
                     }
                 }
+
+                ElevatedCard(
+                    modifier = Modifier.weight(1f),
+                    colors = CardDefaults.elevatedCardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                ) {
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier
+                                .padding(16.dp)
+                                .align(Alignment.CenterStart)
+                        ) {
+                            Text(
+                                "Verification",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Text("Verified: $verifiedStudents", style = MaterialTheme.typography.bodyMedium)
+                            Text("Pending: $unverifiedStudents", style = MaterialTheme.typography.bodyMedium)
+                        }
+                        Icon(
+                            imageVector = Icons.Default.Verified,
+                            contentDescription = null,
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .size(64.dp)
+                                .offset(x = 8.dp, y = 8.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.1f)
+                        )
+                    }
+                }
             }
         } else {
             // Original Column-based layout for Compact screens
@@ -514,6 +559,42 @@ fun SummaryMetrics(students: List<ManagedStudentDTO>, isExpanded: Boolean) {
                             tint = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.1f)
                         )
                     }
+                }
+            }
+
+            ElevatedCard(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.elevatedCardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            ) {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier
+                            .padding(16.dp)
+                            .align(Alignment.CenterStart)
+                    ) {
+                        Text(
+                            "Verification Status",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                            Text("Verified: $verifiedStudents", style = MaterialTheme.typography.bodyMedium)
+                            Text("Pending: $unverifiedStudents", style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                    Icon(
+                        imageVector = Icons.Default.Verified,
+                        contentDescription = null,
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .size(64.dp)
+                            .offset(x = 8.dp, y = 8.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.1f)
+                    )
                 }
             }
         }
@@ -1289,6 +1370,102 @@ private fun BulkDeleteDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun GlobalFilterDialog(
+    onDismiss: () -> Unit,
+    onConfirm: (String, Int) -> Unit
+) {
+    var dept by remember { mutableStateOf("") }
+    var year by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Select Class") },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Text(
+                    "Please select the department and year to load students.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                val deptValidation = remember(dept) {
+                    if (dept.isBlank()) com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Valid
+                    else com.barath.gceshostel.ui.util.InputValidator.validateDept(dept)
+                }
+                
+                OutlinedTextField(
+                    value = dept,
+                    onValueChange = { dept = it.uppercase() },
+                    label = { Text("Department (e.g., CS, IT)") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    isError = deptValidation is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid,
+                    supportingText = {
+                        if (deptValidation is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid) {
+                            Text(deptValidation.reason)
+                        }
+                    }
+                )
+
+                var yearExpanded by remember { mutableStateOf(false) }
+                val years = listOf(1, 2, 3, 4)
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = { yearExpanded = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(4.dp)
+                    ) {
+                        Text(if (year.isNotEmpty()) "$year Year" else "Select Year")
+                        Spacer(Modifier.weight(1f))
+                        Icon(Icons.Default.ArrowDropDown, null)
+                    }
+                    DropdownMenu(
+                        expanded = yearExpanded,
+                        onDismissRequest = { yearExpanded = false }
+                    ) {
+                        years.forEach { y ->
+                            DropdownMenuItem(
+                                text = { Text("$y Year") },
+                                onClick = { 
+                                    year = y.toString()
+                                    yearExpanded = false 
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            val isValid = dept.isNotBlank() && 
+                         year.isNotBlank() && 
+                         com.barath.gceshostel.ui.util.InputValidator.validateDept(dept) is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Valid
+            
+            Button(
+                onClick = { 
+                    onConfirm(dept, year.toInt())
+                    onDismiss()
+                },
+                enabled = isValid
+            ) {
+                Text("Load Students")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
         }
     )
 }

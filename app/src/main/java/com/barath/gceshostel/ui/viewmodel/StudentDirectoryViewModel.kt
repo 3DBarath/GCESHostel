@@ -53,7 +53,8 @@ data class StudentDirectoryUiState(
     val filterVerified: Boolean? = null,
     val showBulkDeleteDialog: Boolean = false,
     val showBulkDisableClassDialog: Boolean = false,
-    val showBulkDisableSelectDialog: Boolean = false
+    val showBulkDisableSelectDialog: Boolean = false,
+    val showGlobalFilterDialog: Boolean = false
 )
 
 @HiltViewModel
@@ -208,9 +209,37 @@ class StudentDirectoryViewModel @Inject constructor(
 
     fun setScope(scope: ViewScope) {
         if (_uiState.value.viewScope != scope) {
-            _uiState.update { it.copy(viewScope = scope) }
-            loadStudents()
+            if (scope == ViewScope.GLOBAL) {
+                _uiState.update { it.copy(showGlobalFilterDialog = true) }
+            } else {
+                _uiState.update { 
+                    it.copy(
+                        viewScope = scope,
+                        filterDept = null,
+                        filterYear = null
+                    ) 
+                }
+                loadStudents()
+            }
         }
+    }
+
+    fun applyGlobalFilter(dept: String, year: Int) {
+        if (dept.isBlank()) return
+        
+        _uiState.update {
+            it.copy(
+                viewScope = ViewScope.GLOBAL,
+                filterDept = dept.uppercase().trim(),
+                filterYear = year,
+                showGlobalFilterDialog = false
+            )
+        }
+        loadStudents()
+    }
+
+    fun closeGlobalFilterDialog() {
+        _uiState.update { it.copy(showGlobalFilterDialog = false) }
     }
 
     fun toggleScope(isGlobal: Boolean) {

@@ -1,12 +1,6 @@
 package com.barath.gceshostelserver.service;
 
-import com.barath.gceshostelserver.data.entity.DailyMessStatsEntity;
-import com.barath.gceshostelserver.data.entity.NotificationLogEntity;
-import com.barath.gceshostelserver.data.entity.json.DailyMessStatsJson;
-import com.barath.gceshostelserver.repository.DailyMessStatsRepository;
-import com.barath.gceshostelserver.repository.NotificationLogRepository;
-import com.barath.gceshostelserver.repository.StudentDailyStatusRepository;
-import com.barath.gceshostelserver.repository.StudentRepository;
+
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
