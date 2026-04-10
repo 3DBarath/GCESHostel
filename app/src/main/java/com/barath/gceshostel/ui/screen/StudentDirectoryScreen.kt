@@ -124,9 +124,6 @@ fun StudentDirectoryScreen(
                     DashboardContent(
                         students = uiState.students,
                         isHead = isHead,
-                        onViewAllClick = { viewModel.setIsViewingList(true) },
-                        onBulkDisableClick = { viewModel.showBulkDisableClassDialog(true) },
-                        onFilterClick = viewModel::toggleFilterExpanded,
                         windowSizeClass = windowSizeClass
                     )
                 }
@@ -274,9 +271,6 @@ fun StudentDirectoryScreen(
 fun DashboardContent(
     students: List<ManagedStudentDTO>,
     isHead: Boolean,
-    onViewAllClick: () -> Unit,
-    onBulkDisableClick: () -> Unit,
-    onFilterClick: () -> Unit,
     windowSizeClass: WindowSizeClass
 ) {
     val isExpanded = windowSizeClass.widthSizeClass != WindowWidthSizeClass.Compact
@@ -289,13 +283,6 @@ fun DashboardContent(
         verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
         SummaryMetrics(students, isExpanded)
-        QuickActionsGrid(
-            isHead = isHead,
-            onViewAllClick = onViewAllClick,
-            onBulkDisableClick = onBulkDisableClick,
-            onFilterClick = onFilterClick,
-            isExpanded = isExpanded
-        )
     }
 }
 
@@ -597,78 +584,6 @@ fun SummaryMetrics(students: List<ManagedStudentDTO>, isExpanded: Boolean) {
                     )
                 }
             }
-        }
-    }
-}
-
-@Composable
-fun QuickActionsGrid(
-    isHead: Boolean,
-    onViewAllClick: () -> Unit,
-    onBulkDisableClick: () -> Unit,
-    onFilterClick: () -> Unit,
-    isExpanded: Boolean
-) {
-    if (isHead) {
-        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text(
-                text = "Quick Actions",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-
-
-            LazyVerticalGrid(
-                columns = if (isExpanded) GridCells.Adaptive(minSize = 150.dp) else GridCells.Fixed(2),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                modifier = Modifier.height(120.dp),
-                userScrollEnabled = false
-            ) {
-                item {
-                    QuickActionCard(
-                        icon = Icons.Default.Block,
-                        label = "Bulk Disable",
-                        onClick = onBulkDisableClick,
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        contentColor = MaterialTheme.colorScheme.error
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun QuickActionCard(
-    icon: ImageVector,
-    label: String,
-    onClick: () -> Unit,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
-    contentColor: Color = MaterialTheme.colorScheme.onSurface
-) {
-    Card(
-        onClick = onClick,
-        colors = CardDefaults.cardColors(
-            containerColor = containerColor,
-            contentColor = contentColor
-        ),
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(100.dp)
-    ) {
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(32.dp))
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center
-            )
         }
     }
 }
