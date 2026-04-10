@@ -167,15 +167,57 @@ fun ViewStudentsScreen(
                     }
 
 
-                    if (uiState.filterDept != null || uiState.filterYear != null) {
-                        Text(
-                            "Active: ${uiState.filterDept ?: "All"} - Year ${uiState.filterYear ?: "All"}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(top = 4.dp)
-                        )
                     }
                 }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                FilterChip(
+                    selected = uiState.filterVerified == null,
+                    onClick = {
+                        viewModel.updateFilters(
+                            uiState.filterDept,
+                            uiState.filterYear,
+                            null
+                        )
+                    },
+                    label = { Text("All") }
+                )
+                FilterChip(
+                    selected = uiState.filterVerified == true,
+                    onClick = {
+                        viewModel.updateFilters(
+                            uiState.filterDept,
+                            uiState.filterYear,
+                            true
+                        )
+                    },
+                    label = { Text("Confirmed") },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                )
+                FilterChip(
+                    selected = uiState.filterVerified == false,
+                    onClick = {
+                        viewModel.updateFilters(
+                            uiState.filterDept,
+                            uiState.filterYear,
+                            false
+                        )
+                    },
+                    label = { Text("Pending") },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.errorContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.onErrorContainer
+                    )
+                )
             }
 
             Row(
@@ -354,6 +396,37 @@ private fun StudentItem(
                                 )
                             }
                         }
+                    }
+
+                    if (student.attendance) {
+                        Surface(
+                            shape = RoundedCornerShape(4.dp),
+                            color = if (student.isVerified) 
+                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+                            else 
+                                MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f),
+                            border = androidx.compose.foundation.BorderStroke(
+                                1.dp, 
+                                if (student.isVerified) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                            )
+                        ) {
+                            Text(
+                                text = if (student.isVerified) "✓ CONFIRMED" else "⚠ PENDING",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (student.isVerified) 
+                                    MaterialTheme.colorScheme.onPrimaryContainer 
+                                else 
+                                    MaterialTheme.colorScheme.onErrorContainer,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    } else {
+                        Text(
+                            "Off-duty",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                        )
                     }
                 }
             }

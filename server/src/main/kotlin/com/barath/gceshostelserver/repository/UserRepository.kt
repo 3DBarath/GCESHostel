@@ -32,9 +32,11 @@ interface UserRepository : JpaRepository<UserEntity, String> {
     SELECT new com.barath.common.dto.ManagedStudentDTO(
         s.id, s.name, s.isProfileComplete, s.year, s.dept, s.gender, 
         s.role, 
-        s.isEnabled, s.attendance
+        s.isEnabled, s.attendance,
+        COALESCE(ds.isVerified, false)
     )
     FROM StudentEntity s
+    LEFT JOIN s.studentDailyStatus ds
     WHERE (:dept IS NULL OR s.dept = :dept)
     AND (:year IS NULL OR s.year = :year)
     AND (:gender IS NULL OR s.gender = :gender)

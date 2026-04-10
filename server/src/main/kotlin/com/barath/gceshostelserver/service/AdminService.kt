@@ -692,7 +692,8 @@ class AdminService(
                 gender = student.gender,
                 adminLevel = student.admin_level,
                 isEnabled = student.isEnabled,
-                attendance = student.attendance
+                attendance = student.attendance,
+                isVerified = student.studentDailyStatus?.isVerified ?: false
             )
         }
 

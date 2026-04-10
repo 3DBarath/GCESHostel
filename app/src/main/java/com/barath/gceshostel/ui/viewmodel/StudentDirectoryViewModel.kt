@@ -50,6 +50,7 @@ data class StudentDirectoryUiState(
 
     val hasIncompleteProfiles: Boolean = false,
     val filterIncomplete: Boolean? = null,
+    val filterVerified: Boolean? = null,
     val showBulkDeleteDialog: Boolean = false,
     val showBulkDisableClassDialog: Boolean = false,
     val showBulkDisableSelectDialog: Boolean = false
@@ -99,7 +100,8 @@ class StudentDirectoryViewModel @Inject constructor(
                         it.filterYear,
                         it.filterStatus,
                         it.filterAttendance,
-                        it.filterIncomplete
+                        it.filterIncomplete,
+                        it.filterVerified
                     )
                 }.distinctUntilChanged(),
                 _uiState.map { it.sortBy }.distinctUntilChanged(),
@@ -117,6 +119,7 @@ class StudentDirectoryViewModel @Inject constructor(
                     }
                     val matchAttendance = params.attendance == null || student.attendance == params.attendance
                     val matchIncomplete = params.incomplete == null || !params.incomplete || !student.isProfileComplete
+                    val matchVerified = params.verified == null || student.isVerified == params.verified
 
                     val matchQuery = if (params.query.isBlank()) true else {
                         student.name.contains(params.query, ignoreCase = true) ||
@@ -124,7 +127,7 @@ class StudentDirectoryViewModel @Inject constructor(
                                 student.dept.contains(params.query, ignoreCase = true)
                     }
 
-                    matchDept && matchYear && matchStatus && matchAttendance && matchIncomplete && matchQuery
+                    matchDept && matchYear && matchStatus && matchAttendance && matchIncomplete && matchVerified && matchQuery
                 }
 
                 filtered.sortedWith(getStudentComparator(sortBy, sortOrder)) to hasIncomplete
@@ -140,7 +143,8 @@ class StudentDirectoryViewModel @Inject constructor(
         val year: Int?,
         val status: String?,
         val attendance: Boolean?,
-        val incomplete: Boolean?
+        val incomplete: Boolean?,
+        val verified: Boolean?
     )
 
     fun loadStudents(forceRefresh: Boolean = false) {
@@ -483,11 +487,12 @@ class StudentDirectoryViewModel @Inject constructor(
         _uiState.update { it.copy(error = null, successMessage = null) }
     }
 
-    fun updateFilters(dept: String?, year: Int?) {
+    fun updateFilters(dept: String?, year: Int?, verified: Boolean? = null) {
         _uiState.update {
             it.copy(
                 filterDept = dept,
-                filterYear = year
+                filterYear = year,
+                filterVerified = verified
             )
         }
         loadStudents()

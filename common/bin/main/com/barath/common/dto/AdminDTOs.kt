@@ -34,7 +34,8 @@ data class ManagedStudentDTO(
     val adminLevel: String? = "NONE",
     @SerialName("enabled")
     val isEnabled: Boolean = true,
-    val attendance: Boolean
+    val attendance: Boolean,
+    val isVerified: Boolean = false
 )
 
 
