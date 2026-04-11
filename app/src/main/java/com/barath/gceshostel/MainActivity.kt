@@ -59,6 +59,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private val viewModel: MainViewModel by viewModels()
+    
+    private val isTestLab by lazy {
+        android.provider.Settings.System.getString(contentResolver, "firebase.test.lab") == "true"
+    }
 
     @javax.inject.Inject
     lateinit var appOpenAdManager: com.barath.gceshostel.ads.AppOpenAdManager
@@ -80,8 +84,10 @@ class MainActivity : ComponentActivity() {
         // Initialize SDK on a background thread to prevent UI stutter/lag
         lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             MobileAds.initialize(this@MainActivity) {
-                launch(kotlinx.coroutines.Dispatchers.Main) {
-                    adView.loadAd(AdRequest.Builder().build())
+                if (!isTestLab) {
+                    launch(kotlinx.coroutines.Dispatchers.Main) {
+                        adView.loadAd(AdRequest.Builder().build())
+                    }
                 }
             }
         }
@@ -113,7 +119,6 @@ class MainActivity : ComponentActivity() {
             val activity = this@MainActivity
 
             androidx.compose.runtime.LaunchedEffect(adLoadState) {
-                val isTestLab = android.provider.Settings.System.getString(activity.contentResolver, "firebase.test.lab") == "true"
                 if (isTestLab) {
                     hasHandledSplashAd = true
                     showSplash = false
@@ -136,7 +141,6 @@ class MainActivity : ComponentActivity() {
             }
 
             androidx.compose.runtime.LaunchedEffect(Unit) {
-                val isTestLab = android.provider.Settings.System.getString(activity.contentResolver, "firebase.test.lab") == "true"
                 if (!isTestLab) {
                     kotlinx.coroutines.delay(2000)
                 }
@@ -216,10 +220,12 @@ class MainActivity : ComponentActivity() {
                             }
 
                             // Pass the Activity-owned AdView directly — Compose just mounts it
-                            BannerAdView(
-                                adView = adView,
-                                modifier = Modifier.navigationBarsPadding()
-                            )
+                            if (!isTestLab) {
+                                BannerAdView(
+                                    adView = adView,
+                                    modifier = Modifier.navigationBarsPadding()
+                                )
+                            }
                         }
                     }
                 }
