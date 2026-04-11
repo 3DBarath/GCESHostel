@@ -112,6 +112,7 @@ class SmartFoodController(
                 next_day_dn = status.next_day_dn,
                 confirmationCount = tracker?.confirmationCount ?: 0,
                 hasConfirmedToday = tracker != null,
+                isVerified = status.isVerified,
                 plan_label = planLabel,
                 plan_date = planDate.toString()
             )
@@ -156,7 +157,8 @@ class SmartFoodController(
                     next_day_ln = false,
                     next_day_dn = false,
                     confirmationCount = 5,
-                    hasConfirmedToday = true
+                    hasConfirmedToday = true,
+                    isVerified = studentDailyStatusRepository.findById(student.id).map { it.isVerified }.orElse(false)
                 )
             )
         }
@@ -199,6 +201,7 @@ class SmartFoodController(
                 next_day_dn = status.next_day_dn,
                 confirmationCount = tracker!!.confirmationCount,
                 hasConfirmedToday = true,
+                isVerified = status.isVerified,
                 plan_label = planLabel,
                 plan_date = planDate.toString()
             )

@@ -40,6 +40,7 @@ data class MyStatusUiState(
 
     val confirmationCount: Int = 0,
     val hasConfirmedToday: Boolean = false,
+    val isVerified: Boolean = false,
     val canEdit: Boolean = true,
 
 
@@ -108,6 +109,7 @@ class MyStatusViewModel @Inject constructor(
             tomorrowMenu = tomorrowMenu,
             confirmationCount = confirmCount,
             hasConfirmedToday = isConfirmed,
+            isVerified = dailyStatus?.isVerified ?: false,
             canEdit = confirmCount < 5,
             error = error
         )

@@ -118,7 +118,7 @@ fun MyStatusScreen(
                                     ?: "Not Decided Yet"
 
 
-                                val areTogglesEnabled = !uiState.hasConfirmedToday || isEditing
+                                val areTogglesEnabled = !uiState.isVerified || isEditing
 
                                 MealToggle("Breakfast", bfItem, bf, areTogglesEnabled) { bf = it }
                                 MealToggle("Lunch", lnItem, ln, areTogglesEnabled) { ln = it }
@@ -127,7 +127,7 @@ fun MyStatusScreen(
                                 Spacer(Modifier.height(16.dp))
 
 
-                                val hasConfirmed = uiState.hasConfirmedToday
+                                val hasConfirmed = uiState.isVerified
                                 val canEdit = uiState.canEdit
 
                                 if (!hasConfirmed || isEditing) {
