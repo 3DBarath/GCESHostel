@@ -79,6 +79,7 @@ fun ExpressiveButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    loading: Boolean = false,
     shape: Shape = AppShapes.medium,
     containerColor: Color = MaterialTheme.colorScheme.primaryContainer,
     contentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -89,14 +90,14 @@ fun ExpressiveButton(
     val isPressed by interactionSource.collectIsPressedAsState()
 
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.95f else 1f,
+        targetValue = if (isPressed && !loading) 0.95f else 1f,
         animationSpec = MotionTokens.SpringStiff,
         label = "ButtonPress"
     )
 
     Button(
         onClick = onClick,
-        enabled = enabled,
+        enabled = enabled && !loading,
         modifier = modifier
             .graphicsLayer {
                 scaleX = scale
@@ -106,12 +107,20 @@ fun ExpressiveButton(
         colors = ButtonDefaults.buttonColors(
             containerColor = containerColor,
             contentColor = contentColor,
-            disabledContainerColor = containerColor.copy(alpha = 0.5f),
-            disabledContentColor = contentColor.copy(alpha = 0.5f)
+            disabledContainerColor = if (loading) containerColor else containerColor.copy(alpha = 0.5f),
+            disabledContentColor = if (loading) contentColor else contentColor.copy(alpha = 0.5f)
         ),
         interactionSource = interactionSource,
         contentPadding = contentPadding
     ) {
+        if (loading) {
+            PolygonLoader(
+                modifier = Modifier.size(20.dp),
+                color = contentColor,
+                strokeWidth = 2.dp
+            )
+            Spacer(Modifier.width(8.dp))
+        }
         ProvideTextStyle(value = MaterialTheme.typography.labelLarge) {
             content()
         }

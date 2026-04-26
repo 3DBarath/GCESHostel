@@ -22,6 +22,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.data.AdminLevel
 import com.barath.gceshostel.ui.screen.daily_count.WeeklyPlanDialog
+import com.barath.gceshostel.ui.components.LoadingButton
 import com.barath.gceshostel.ui.viewmodel.StudentDetailViewModel
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -164,13 +165,13 @@ fun EditStudentScreen(
                         )
 
                         if (hasAttendanceChanged) {
-                            Button(
+                            LoadingButton(
                                 onClick = {
                                     viewModel.updateStudentAttendance(studentId, localAttendance)
                                 },
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(12.dp),
-                                enabled = !uiState.isLoading
+                                loading = uiState.isLoading
                             ) {
                                 Text("Confirm Attendance")
                             }
@@ -187,8 +188,8 @@ fun EditStudentScreen(
                                 MealChip("Dinner", nextDayDn) { nextDayDn = !nextDayDn }
                             }
 
-                            if (hasMealsChanged) {
-                                Button(
+                             if (hasMealsChanged) {
+                                LoadingButton(
                                     onClick = {
                                         viewModel.updateStudentNextDayMeals(
                                             studentId = studentDetails.id,
@@ -202,7 +203,7 @@ fun EditStudentScreen(
                                     },
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(12.dp),
-                                    enabled = !uiState.isLoading
+                                    loading = uiState.isLoading
                                 ) {
                                     Icon(Icons.Default.Save, null, Modifier.size(18.dp))
                                     Spacer(Modifier.width(8.dp))
@@ -321,7 +322,7 @@ fun EditStudentScreen(
                                         }
 
                                         if (selectedRole != studentDetails.adminLevel) {
-                                            Button(
+                                            LoadingButton(
                                                 onClick = {
                                                     viewModel.updateUserRole(
                                                         studentId,
@@ -330,7 +331,8 @@ fun EditStudentScreen(
                                                     isAdminExpanded = false
                                                 },
                                                 modifier = Modifier.fillMaxWidth(),
-                                                shape = RoundedCornerShape(12.dp)
+                                                shape = RoundedCornerShape(12.dp),
+                                                loading = uiState.isLoading
                                             ) {
                                                 Text("Save Role Change")
                                             }
@@ -365,13 +367,14 @@ fun EditStudentScreen(
                                 studentDetails.disabledUntil?.let { InfoRow("Until", it.take(10)) }
                             }
 
-                            Button(
+                            LoadingButton(
                                 onClick = { showDisableDialog = true },
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = if (studentDetails.isEnabled) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-                                )
+                                ),
+                                loading = uiState.isLoading
                             ) {
                                 Icon(
                                     if (studentDetails.isEnabled) Icons.Default.Block else Icons.Default.CheckCircle,
@@ -395,10 +398,12 @@ fun EditStudentScreen(
     if (showWeeklyDialog && studentDetails != null) {
         WeeklyPlanDialog(
             initialPlan = null,
+            isLoading = uiState.isLoading,
             onDismiss = { showWeeklyDialog = false },
             onSubmit = { plan ->
                 viewModel.updateStudentWeeklyPlan(studentId, plan)
-                showWeeklyDialog = false
+                // Dialog will be closed by effect if we want, or manually here
+                // But it's better to keep it open while loading if we show loading inside it
             }
         )
     }
@@ -530,13 +535,13 @@ fun DisableUserDialog(
             }
         },
         confirmButton = {
-            Button(onClick = {
+            LoadingButton(onClick = {
                 onConfirm(
                     !isEnabled,
                     if (isEnabled) selectedOption else null,
                     if (isEnabled) selectedDateIso else null,
                     reason.ifBlank { null })
-            }) {
+            }, loading = false) { // The dialog itself is usually closed before VM call in this screen
                 Text(if (isEnabled) "Disable" else "Enable")
             }
         },

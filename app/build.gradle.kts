@@ -47,6 +47,7 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
         debug {
+            applicationIdSuffix = ".debug"
             buildConfigField("String", "API_BASE_URL", "\"https://gcesjar-fast.onrender.com/\"")
             buildConfigField(
                 "String",

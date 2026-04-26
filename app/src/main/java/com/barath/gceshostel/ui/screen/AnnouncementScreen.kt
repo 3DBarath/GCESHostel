@@ -25,6 +25,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.data.AnnouncementLevel
 import com.barath.gceshostel.ui.components.SkeletonCard
+import com.barath.gceshostel.ui.components.LoadingButton
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -342,21 +343,14 @@ fun CreateAnnouncementDialog(
                         Text("Cancel")
                     }
                     Spacer(modifier = Modifier.width(8.dp))
-                    Button(
+                    LoadingButton(
                         onClick = {
                             viewModel.sendAnnouncement(onSuccess = onSendSuccess)
                         },
-                        enabled = !uiState.isLoading && uiState.title.isNotBlank() && uiState.message.isNotBlank()
+                        loading = uiState.isLoading,
+                        enabled = uiState.title.isNotBlank() && uiState.message.isNotBlank()
                     ) {
-                        if (uiState.isLoading) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(16.dp),
-                                color = MaterialTheme.colorScheme.onPrimary,
-                                strokeWidth = 2.dp
-                            )
-                        } else {
-                            Text("Send")
-                        }
+                        Text("Send")
                     }
                 }
             }

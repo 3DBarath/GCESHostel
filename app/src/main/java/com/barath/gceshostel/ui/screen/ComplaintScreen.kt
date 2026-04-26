@@ -27,6 +27,7 @@ import com.barath.common.data.ComplaintType
 import com.barath.common.dto.ComplaintDTO
 import com.barath.gceshostel.ui.components.ExpressiveCard
 import com.barath.gceshostel.ui.components.ExpressiveScaffold
+import com.barath.gceshostel.ui.components.LoadingButton
 import com.barath.gceshostel.ui.viewmodel.ComplaintUiState
 import com.barath.gceshostel.ui.viewmodel.ComplaintViewModel
 import kotlinx.coroutines.launch
@@ -41,6 +42,8 @@ fun ComplaintScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val roleData by viewModel.userRoleData.collectAsStateWithLifecycle()
+    val isSubmitting by viewModel.isSubmitting.collectAsStateWithLifecycle()
+    val isUpdating by viewModel.isUpdating.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
@@ -167,6 +170,7 @@ fun ComplaintScreen(
                 containerColor = MaterialTheme.colorScheme.surface
             ) {
                 CreateComplaintForm(
+                    isLoading = isSubmitting,
                     onSubmit = { type, location, desc ->
                         viewModel.submitComplaint(type, location, desc) { success, msg ->
                             scope.launch { snackbarHostState.showSnackbar(msg) }
@@ -191,6 +195,7 @@ fun ComplaintScreen(
                 ) {
                     UpdateComplaintForm(
                         complaint = complaint,
+                        isLoading = isUpdating,
                         onSubmit = { newStatus, remarks ->
                             viewModel.updateComplaintStatus(cid, newStatus, remarks) { success, msg ->
                                 scope.launch { snackbarHostState.showSnackbar(msg) }
@@ -384,6 +389,7 @@ private fun formatDate(isoString: String): String {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CreateComplaintForm(
+    isLoading: Boolean,
     onSubmit: (ComplaintType, String?, String) -> Unit,
     onCancel: () -> Unit
 ) {
@@ -460,9 +466,10 @@ fun CreateComplaintForm(
                 Text("Cancel")
             }
             Spacer(Modifier.width(8.dp))
-            Button(
+            LoadingButton(
                 onClick = { onSubmit(selectedType, location.takeIf { it.isNotBlank() }, description) },
                 enabled = description.isNotBlank(),
+                loading = isLoading,
                 shape = RoundedCornerShape(12.dp)
             ) {
                 Text("Submit Complaint")
@@ -475,6 +482,7 @@ fun CreateComplaintForm(
 @Composable
 fun UpdateComplaintForm(
     complaint: ComplaintDTO,
+    isLoading: Boolean,
     onSubmit: (String, String?) -> Unit,
     onCancel: () -> Unit
 ) {
@@ -541,8 +549,9 @@ fun UpdateComplaintForm(
                 Text("Cancel")
             }
             Spacer(Modifier.width(8.dp))
-            Button(
+            LoadingButton(
                 onClick = { onSubmit(selectedStatus, remarks.takeIf { it.isNotBlank() }) },
+                loading = isLoading,
                 shape = RoundedCornerShape(12.dp)
             ) {
                 Text("Update")

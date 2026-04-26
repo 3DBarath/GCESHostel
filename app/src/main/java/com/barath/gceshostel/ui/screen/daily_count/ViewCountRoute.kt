@@ -16,6 +16,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.dto.DailyMessStatsDto
 import com.barath.gceshostel.ui.components.PolygonLoader
+import com.barath.gceshostel.ui.components.LoadingButton
 import com.barath.gceshostel.ui.screen.LocalOnBack
 import com.barath.gceshostel.ui.screen.NavBackTopBar
 
@@ -47,7 +48,10 @@ fun ViewCountRoute(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("Error loading stats", color = MaterialTheme.colorScheme.error)
                     Text(uiState.error ?: "Unknown error")
-                    Button(onClick = { viewModel.loadStats() }) {
+                    LoadingButton(
+                        onClick = { viewModel.loadStats() },
+                        loading = uiState.loading
+                    ) {
                         Text("Retry")
                     }
                 }

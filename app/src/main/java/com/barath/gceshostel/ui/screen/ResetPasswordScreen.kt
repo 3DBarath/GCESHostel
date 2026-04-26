@@ -32,7 +32,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.gceshostel.ui.common.UiEvent
 import com.barath.gceshostel.ui.common.UiState
-import com.barath.gceshostel.ui.components.PolygonLoader
+import com.barath.gceshostel.ui.components.ExpressiveButton
 import com.barath.gceshostel.ui.viewmodel.ResetPasswordEvent
 import com.barath.gceshostel.ui.viewmodel.ResetPasswordFormState
 import com.barath.gceshostel.ui.viewmodel.ResetPasswordViewModel
@@ -245,27 +245,21 @@ fun ResetPasswordScreen(
 
             Spacer(modifier = Modifier.height(48.dp))
 
-            if (isLoading) {
-                PolygonLoader(
-                    modifier = Modifier.size(50.dp),
-                    color = MaterialTheme.colorScheme.primary
+            ExpressiveButton(
+                onClick = {
+                    focusManager.clearFocus()
+                    onEvent(ResetPasswordEvent.OnSubmit)
+                },
+                loading = isLoading,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp),
+                shape = RoundedCornerShape(12.dp),
+            ) {
+                Text(
+                    text = "RESET PASSWORD",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                 )
-            } else {
-                Button(
-                    onClick = {
-                        focusManager.clearFocus()
-                        onEvent(ResetPasswordEvent.OnSubmit)
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text(
-                        text = "RESET PASSWORD",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                    )
-                }
             }
 
             Spacer(modifier = Modifier.height(32.dp))

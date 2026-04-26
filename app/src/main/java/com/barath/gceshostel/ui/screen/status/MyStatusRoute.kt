@@ -17,6 +17,7 @@ import com.barath.common.dto.WeeklyDietPlanRequest
 import com.barath.gceshostel.ui.screen.LocalOnBack
 import com.barath.gceshostel.ui.screen.NavBackTopBar
 import com.barath.gceshostel.ui.screen.daily_count.WeeklyPlanDialog
+import com.barath.gceshostel.ui.components.LoadingButton
 
 @Composable
 fun MyStatusRoute(
@@ -132,10 +133,11 @@ fun MyStatusScreen(
 
                                 if (!hasConfirmed || isEditing) {
 
-                                    Button(
+                                    LoadingButton(
                                         onClick = {
                                             onUpdateDaily(bf, ln, dn)
                                         },
+                                        loading = uiState.planLoading,
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Text(if (isEditing) "Update Plan" else "Confirm Plan")
@@ -233,10 +235,12 @@ fun MyStatusScreen(
     if (showWeeklyDialog) {
         WeeklyPlanDialog(
             initialPlan = uiState.weeklyPlan,
+            isLoading = uiState.planLoading,
             onDismiss = { showWeeklyDialog = false },
             onSubmit = {
                 onUpdateWeekly(it)
-                showWeeklyDialog = false
+                // We don't close it immediately if we want to show loading on the button
+                // But the dialog itself might need to handle closing after success
             }
         )
     }

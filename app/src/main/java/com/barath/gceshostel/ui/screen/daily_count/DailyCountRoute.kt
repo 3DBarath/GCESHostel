@@ -14,11 +14,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.barath.gceshostel.ui.components.LoadingButton
 import com.barath.common.dto.WeeklyDietPlanRequest
 
 @Composable
 fun WeeklyPlanDialog(
     initialPlan: WeeklyDietPlanRequest?,
+    isLoading: Boolean = false,
     onDismiss: () -> Unit,
     onSubmit: (WeeklyDietPlanRequest) -> Unit
 ) {
@@ -75,23 +77,26 @@ fun WeeklyPlanDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = {
-                onSubmit(
-                    WeeklyDietPlanRequest(
-                        userId = "",
-                        mon_bf = monBf, mon_ln = monLn, mon_dn = monDn,
-                        tue_bf = tueBf, tue_ln = tueLn, tue_dn = tueDn,
-                        wed_bf = wedBf, wed_ln = wedLn, wed_dn = wedDn,
-                        thu_bf = thuBf, thu_ln = thuLn, thu_dn = thuDn,
-                        fri_bf = friBf, fri_ln = friLn, fri_dn = friDn,
-                        sat_bf = satBf, sat_ln = satLn, sat_dn = satDn,
-                        sun_bf = sunBf, sun_ln = sunLn, sun_dn = sunDn
+            LoadingButton(
+                onClick = {
+                    onSubmit(
+                        WeeklyDietPlanRequest(
+                            userId = "",
+                            mon_bf = monBf, mon_ln = monLn, mon_dn = monDn,
+                            tue_bf = tueBf, tue_ln = tueLn, tue_dn = tueDn,
+                            wed_bf = wedBf, wed_ln = wedLn, wed_dn = wedDn,
+                            thu_bf = thuBf, thu_ln = thuLn, thu_dn = thuDn,
+                            fri_bf = friBf, fri_ln = friLn, fri_dn = friDn,
+                            sat_bf = satBf, sat_ln = satLn, sat_dn = satDn,
+                            sun_bf = sunBf, sun_ln = sunLn, sun_dn = sunDn
+                        )
                     )
-                )
-            }) { Text("Save") }
+                },
+                loading = isLoading
+            ) { Text("Save") }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss, enabled = !isLoading) { Text("Cancel") }
         }
     )
 }

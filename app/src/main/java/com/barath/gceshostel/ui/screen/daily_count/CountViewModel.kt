@@ -108,17 +108,17 @@ class CountViewModel @Inject constructor(
     fun updateNextDayStatus(bf: Boolean, ln: Boolean, dn: Boolean, onShowToast: (String) -> Unit) {
         val userId = currentUserId ?: return
         viewModelScope.launch {
-
+            _uiState.update { it.copy(loading = true) }
             val result = repository.updateNextDayStatus(
                 DailyStatusRequest(userId = userId, next_day_bf = bf, next_day_ln = ln, next_day_dn = dn)
             )
             result.onSuccess { status ->
                 onShowToast("Update Successfully")
-                _uiState.update { it.copy(dailyStatus = status) }
+                _uiState.update { it.copy(dailyStatus = status, loading = false) }
             }.onFailure { e ->
                 onShowToast("Ran into an error try later")
                 onShowToast(e.message.toString())
-                _uiState.update { it.copy(error = e.message) }
+                _uiState.update { it.copy(error = e.message, loading = false) }
             }
         }
     }

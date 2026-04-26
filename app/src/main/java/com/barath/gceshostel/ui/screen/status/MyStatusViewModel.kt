@@ -213,6 +213,7 @@ class MyStatusViewModel @Inject constructor(
     fun updateNextDayStatus(bf: Boolean, ln: Boolean, dn: Boolean, onShowToast: (String) -> Unit) {
         val userId = currentUserId ?: return
         viewModelScope.launch {
+            _planLoading.value = true
             val result = smartFoodRepository.updateNextDayStatus(
                 DailyStatusRequest(userId = userId, next_day_bf = bf, next_day_ln = ln, next_day_dn = dn)
             )
@@ -229,6 +230,7 @@ class MyStatusViewModel @Inject constructor(
                 onShowToast(e.message.toString())
                 _error.value = e.message
             }
+            _planLoading.value = false
         }
     }
 

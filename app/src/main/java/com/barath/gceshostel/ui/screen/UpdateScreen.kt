@@ -9,6 +9,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.barath.gceshostel.ui.components.LoadingButton
 
 import androidx.compose.material.icons.rounded.Refresh
 @Composable
@@ -44,25 +45,17 @@ fun UpdateScreen(lockMessage: String?, onRefresh: () -> Unit, isRefreshing: Bool
                 color = MaterialTheme.colorScheme.onBackground
             )
             Spacer(modifier = Modifier.height(32.dp))
-            Button(
+            LoadingButton(
                 onClick = onRefresh,
-                enabled = !isRefreshing,
+                loading = isRefreshing,
                 modifier = Modifier.fillMaxWidth(0.8f)
             ) {
-                if (isRefreshing) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(24.dp),
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        strokeWidth = 2.dp
-                    )
-                } else {
-                    Icon(
-                        imageVector = Icons.Rounded.Refresh,
-                        contentDescription = "Refresh"
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Refresh Status")
-                }
+                Icon(
+                    imageVector = Icons.Rounded.Refresh,
+                    contentDescription = "Refresh"
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Refresh Status")
             }
         }
     }

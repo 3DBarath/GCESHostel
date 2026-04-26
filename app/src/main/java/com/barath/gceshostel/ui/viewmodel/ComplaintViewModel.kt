@@ -28,6 +28,12 @@ class ComplaintViewModel @Inject constructor(
     private val _userRoleData = MutableStateFlow<UserRoleData?>(null)
     val userRoleData = _userRoleData.asStateFlow()
 
+    private val _isSubmitting = MutableStateFlow(false)
+    val isSubmitting = _isSubmitting.asStateFlow()
+
+    private val _isUpdating = MutableStateFlow(false)
+    val isUpdating = _isUpdating.asStateFlow()
+
     init {
         loadComplaints()
     }
@@ -75,6 +81,7 @@ class ComplaintViewModel @Inject constructor(
 
     fun submitComplaint(type: ComplaintType, location: String?, description: String, onComplete: (Boolean, String) -> Unit) {
         viewModelScope.launch {
+            _isSubmitting.value = true
             try {
                 val request = CreateComplaintRequest(type, description, location)
                 val response = apiService.createComplaint(request)
@@ -86,12 +93,15 @@ class ComplaintViewModel @Inject constructor(
                 }
             } catch (e: Exception) {
                 onComplete(false, e.message ?: "Failed to submit complaint")
+            } finally {
+                _isSubmitting.value = false
             }
         }
     }
 
     fun updateComplaintStatus(complaintId: Long, newStatus: String, remarks: String?, onComplete: (Boolean, String) -> Unit) {
         viewModelScope.launch {
+            _isUpdating.value = true
             try {
                 val request = UpdateComplaintStatusRequest(complaintId, newStatus, remarks)
                 val response = apiService.updateComplaintStatus(request)
@@ -103,6 +113,8 @@ class ComplaintViewModel @Inject constructor(
                 }
             } catch (e: Exception) {
                 onComplete(false, e.message ?: "Failed to update complaint")
+            } finally {
+                _isUpdating.value = false
             }
         }
     }

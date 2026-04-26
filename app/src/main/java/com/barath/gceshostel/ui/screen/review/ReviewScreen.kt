@@ -16,6 +16,7 @@ import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.*
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
+import com.barath.gceshostel.ui.components.LoadingButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -499,9 +500,10 @@ fun ReviewInputCard(
 
     Spacer(Modifier.height(8.dp))
     if (!uiState.hasReviewed && uiState.isTimeValid) {
-        Button(
+        LoadingButton(
             onClick = onSubmit,
-            enabled = !uiState.isLoading && uiState.rating > 0 && !uiState.hasReviewed,
+            loading = uiState.isLoading,
+            enabled = uiState.rating > 0 && !uiState.hasReviewed,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(56.dp),
@@ -517,19 +519,11 @@ fun ReviewInputCard(
                     MaterialTheme.colorScheme.onSurfaceVariant
             )
         ) {
-            if (uiState.isLoading) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(24.dp),
-                    color = MaterialTheme.colorScheme.onPrimary,
-                    strokeWidth = 2.dp
-                )
-            } else {
-                Text(
-                    if (uiState.hasReviewed) "Review Submitted" else "Submit Review",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-            }
+            Text(
+                if (uiState.hasReviewed) "Review Submitted" else "Submit Review",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
         }
     }
     Spacer(Modifier.height(16.dp))

@@ -45,7 +45,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.gceshostel.R
 import com.barath.gceshostel.ui.common.UiEvent
 import com.barath.gceshostel.ui.common.UiState
-import com.barath.gceshostel.ui.components.PolygonLoader
+import com.barath.gceshostel.ui.components.ExpressiveButton
 import com.barath.gceshostel.ui.viewmodel.LoginEvent
 import com.barath.gceshostel.ui.viewmodel.LoginFormState
 import com.barath.gceshostel.ui.viewmodel.LoginViewModel
@@ -303,27 +303,21 @@ fun LoginScreen(
                 )
             )
 
-            if (isLoading) {
-                PolygonLoader(
-                    modifier = Modifier.size(50.dp),
-                    color = MaterialTheme.colorScheme.primary
+            ExpressiveButton(
+                onClick = {
+                    focusManager.clearFocus()
+                    onEvent(LoginEvent.OnLogin)
+                },
+                loading = isLoading,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp),
+                shape = RoundedCornerShape(12.dp),
+            ) {
+                Text(
+                    text = "LOGIN",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                 )
-            } else {
-                Button(
-                    onClick = {
-                        focusManager.clearFocus()
-                        onEvent(LoginEvent.OnLogin)
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp),
-                    shape = RoundedCornerShape(12.dp),
-                ) {
-                    Text(
-                        text = "LOGIN",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                    )
-                }
             }
 
             Spacer(modifier = Modifier.height(16.dp))

@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.gceshostel.ui.viewmodel.StudentAdjustmentViewModel
+import com.barath.gceshostel.ui.components.LoadingButton
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -210,7 +211,7 @@ fun AddStudentScreen(
                             )
                         }
 
-                        Button(
+                        LoadingButton(
                             onClick = {
                                 if (regnoInput.isNotBlank()) {
                                     if (isHead) {
@@ -227,8 +228,8 @@ fun AddStudentScreen(
                                     regnoInput = ""
                                 }
                             },
-                            enabled = !uiState.isLoading &&
-                                    com.barath.gceshostel.ui.util.InputValidator.validateRegNo(regnoInput) is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Valid &&
+                            loading = uiState.isLoading,
+                            enabled = com.barath.gceshostel.ui.util.InputValidator.validateRegNo(regnoInput) is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Valid &&
                                     (!isHead || (
                                             com.barath.gceshostel.ui.util.InputValidator.validateDept(deptInput) is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Valid &&
                                                     com.barath.gceshostel.ui.util.InputValidator.validateYear(yearInput) is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Valid
@@ -253,16 +254,6 @@ fun AddStudentScreen(
         }
     }
 
-    if (uiState.isLoading) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.7f)),
-            contentAlignment = Alignment.Center
-        ) {
-            CircularProgressIndicator()
-        }
-    }
 }
 
 @Composable
@@ -403,13 +394,14 @@ private fun AddStudentBulkSection(
             val isYearValid =
                 com.barath.gceshostel.ui.util.InputValidator.validateYear(year) is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Valid
 
-            Button(
+            LoadingButton(
                 onClick = {
                     val safeYear = year.toIntOrNull() ?: 1
                     onBulkAdd(startReg.trim(), endReg.trim(), dept.trim(), safeYear, "MALE")
                 },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = !isLoading && isStartValid && isEndValid && isDeptValid && isYearValid
+                loading = isLoading,
+                enabled = isStartValid && isEndValid && isDeptValid && isYearValid
             ) {
                 Text("Add Bundle")
             }
