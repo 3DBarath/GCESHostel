@@ -40,7 +40,9 @@ data class AuthResponse(
 data class ViewAttendanceResponse(
     val success: Boolean = false,
     val message: String,
-    val attendanceData: List<SQLAttendance>? = null
+    val attendanceData: List<SQLAttendance>? = null,
+    val date: String = "",
+    val dayOfWeek: String = ""
 )
 
 @Serializable

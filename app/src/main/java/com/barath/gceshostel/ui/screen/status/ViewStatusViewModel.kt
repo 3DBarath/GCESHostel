@@ -17,6 +17,8 @@ import javax.inject.Inject
 data class ViewStatusUiState(
 
     val attendanceData: List<SQLAttendance> = emptyList(),
+    val attendanceDate: String = "",
+    val attendanceDayOfWeek: String = "",
     val attendanceLoading: Boolean = false,
     val attendanceError: String? = null,
 
@@ -54,6 +56,8 @@ class ViewStatusViewModel @Inject constructor(
                 _uiState.update {
                     it.copy(
                         attendanceData = response.attendanceData ?: emptyList(),
+                        attendanceDate = response.date ?: "",
+                        attendanceDayOfWeek = response.dayOfWeek ?: "",
                         attendanceLoading = false,
                         attendanceError = null
                     )

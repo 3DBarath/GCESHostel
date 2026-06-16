@@ -44,12 +44,18 @@ open class AttendanceController(protected val userRepository: UserRepository) {
                 presentCount = (it["presentCount"] as Number).toInt()
             )
         }
+        val now = java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Kolkata"))
+        val dateStr = now.toLocalDate().toString()
+        val dayName = now.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH)
+
         if (usersOptional.isEmpty()) return ResponseEntity.ok(ViewAttendanceResponse(message = "No Student Data Available"))
         return ResponseEntity.ok(
             ViewAttendanceResponse(
                 success = true,
                 message = "Data Loaded",
-                attendanceData = usersOptional
+                attendanceData = usersOptional,
+                date = dateStr,
+                dayOfWeek = dayName
             )
         )
     }

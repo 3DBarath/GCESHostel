@@ -69,6 +69,8 @@ fun ViewStatusRoute(
             when (uiState.selectedTab) {
                 0 -> AttendanceTabContent(
                     attendanceData = uiState.attendanceData,
+                    date = uiState.attendanceDate,
+                    dayOfWeek = uiState.attendanceDayOfWeek,
                     isLoading = uiState.attendanceLoading,
                     error = uiState.attendanceError,
                     onRetry = { viewModel.loadAttendanceData(onShowToast) },
@@ -128,6 +130,8 @@ private fun StatusTabRow(selectedTab: Int, onTabChanged: (Int) -> Unit) {
 @Composable
 fun AttendanceTabContent(
     attendanceData: List<SQLAttendance>,
+    date: String = "",
+    dayOfWeek: String = "",
     isLoading: Boolean,
     error: String?,
     onRetry: () -> Unit,
@@ -194,6 +198,8 @@ fun AttendanceTabContent(
                             present = stats.present,
                             total = stats.capacity,
                             label = if (selectedGender == "All") "Total Attendance" else "$selectedGender Attendance",
+                            date = date,
+                            dayOfWeek = dayOfWeek,
                             compact = isCompactHeight
                         )
                     }
@@ -218,7 +224,14 @@ fun AttendanceTabContent(
 }
 
 @Composable
-fun AttendanceHeroCard(present: Int, total: Int, label: String, compact: Boolean = false) {
+fun AttendanceHeroCard(
+    present: Int,
+    total: Int,
+    label: String,
+    date: String = "",
+    dayOfWeek: String = "",
+    compact: Boolean = false
+) {
     val percentage = if (total > 0) present.toFloat() / total else 0f
     val animatedPct by animateFloatAsState(
         targetValue = percentage,
@@ -266,6 +279,15 @@ fun AttendanceHeroCard(present: Int, total: Int, label: String, compact: Boolean
                         style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.5f),
                         modifier = Modifier.padding(bottom = 6.dp)
+                    )
+                }
+                if (date.isNotBlank() && dayOfWeek.isNotBlank()) {
+                    Text(
+                        text = "$dayOfWeek, $date",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(bottom = 4.dp)
                     )
                 }
                 Surface(
@@ -496,7 +518,12 @@ fun FoodCountContent(stats: DailyMessStatsDto) {
 
         // Grand total hero
         item {
-            FoodHeroCard(grandTotal = grandTotal, meals = meals)
+            FoodHeroCard(
+                grandTotal = grandTotal,
+                planLabel = stats.plan_label,
+                planDate = stats.plan_date,
+                meals = meals
+            )
         }
 
         // Unverified alert
@@ -543,7 +570,12 @@ fun FoodCountContent(stats: DailyMessStatsDto) {
 }
 
 @Composable
-fun FoodHeroCard(grandTotal: Long, meals: List<Any>) {
+fun FoodHeroCard(
+    grandTotal: Long,
+    planLabel: String = "",
+    planDate: String = "",
+    meals: List<Any>
+) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
@@ -554,8 +586,15 @@ fun FoodHeroCard(grandTotal: Long, meals: List<Any>) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
+            val labelText = if (planLabel.isNotBlank()) {
+                val day = planLabel.replace("'s Plan", "", ignoreCase = true).uppercase()
+                val dateSuffix = if (planDate.isNotBlank()) " ($planDate)" else ""
+                "TOTAL MEALS FOR $day$dateSuffix"
+            } else {
+                "TOTAL MEALS TODAY"
+            }
             Text(
-                "TOTAL MEALS TODAY",
+                labelText,
                 style = MaterialTheme.typography.labelMedium,
                 letterSpacing = 1.sp,
                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
