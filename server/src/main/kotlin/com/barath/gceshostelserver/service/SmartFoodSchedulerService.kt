@@ -180,46 +180,11 @@ class SmartFoodSchedulerService(
     }
 
     @Scheduled(cron = "0 0 8 * * *", zone = "Asia/Kolkata")
-    @SchedulerLock(name = "sendEveningReminder", lockAtMostFor = "3m", lockAtLeastFor = "30s")
-    @Transactional
-    fun sendEveningReminder() {
-        val today = LocalDate.now(ZoneId.of("Asia/Kolkata"))
-        if (notificationLogRepository.existsByNotificationTypeAndReferenceDate("EVENING_REMINDER", today)) {
-            logger.info("Evening reminder already sent today, skipping")
-            return
-        }
-
-        val tomorrow = today.plusDays(1)
-        val dayOfWeek = tomorrow.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
-        logger.info("Sending Evening Reminder")
-
-        val tokens = studentRepository.findAllPresentStudentTokens()
-            .filterNotNull()
-            .filter { it.isNotBlank() }
-
-        if (tokens.isNotEmpty()) {
-            try {
-                notificationLogRepository.save(NotificationLogEntity(notificationType = "EVENING_REMINDER", referenceDate = today))
-                fcmService.sendMulticastNotification(
-                    tokens = tokens,
-                    title = "Food Confirmation Reminder",
-                    body = "Verify your food status for tomorrow ($dayOfWeek).",
-                    data = mapOf("screen" to "myStatus")
-                )
-                logger.info("Evening reminder sent to ${tokens.size} students")
-            } catch (e: Exception) {
-                logger.error("Failed to send evening reminder: ${e.message}", e)
-                throw e
-            }
-        }
-    }
-
-    @Scheduled(cron = "0 0 9 * * *", zone = "Asia/Kolkata")
     @SchedulerLock(name = "sendUnverifiedReminder", lockAtMostFor = "3m", lockAtLeastFor = "30s")
     @Transactional
     fun sendUnverifiedReminder() {
-        logger.info("Sending Unverified Reminder (09:00)")
-        sendReminderToUnverifiedInternal("UNVERIFIED_REMINDER_0900")
+        logger.info("Sending Unverified Reminder (08:00)")
+        sendReminderToUnverifiedInternal("UNVERIFIED_REMINDER_0800")
     }
 
     @Scheduled(cron = "0 0 10 * * *", zone = "Asia/Kolkata")

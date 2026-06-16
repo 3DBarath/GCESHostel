@@ -19,6 +19,10 @@ import java.time.ZoneId;
 import java.util.Collections;
 import java.util.List;
 
+import com.barath.gceshostelserver.repository.*;
+import com.barath.gceshostelserver.data.entity.*;
+import com.barath.gceshostelserver.data.entity.json.*;
+
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -203,45 +207,7 @@ class SmartFoodSchedulerServiceTest {
     class ReminderTests {
 
         @Test
-        @DisplayName("sendEveningReminder skips if already sent today")
-        void eveningReminder_skipsIfAlreadySent() {
-            LocalDate today = LocalDate.of(2026, 4, 10);
-            try (MockedStatic<LocalDate> mockedDate = mockStatic(LocalDate.class, CALLS_REAL_METHODS)) {
-                mockedDate.when(() -> LocalDate.now(any(ZoneId.class))).thenReturn(today);
-                
-                when(notificationLogRepository.existsByNotificationTypeAndReferenceDate("EVENING_REMINDER", today))
-                        .thenReturn(true);
-
-                schedulerService.sendEveningReminder();
-
-                verify(studentRepository, never()).findAllPresentStudentTokens();
-            }
-        }
-
-        @Test
-        @DisplayName("sendEveningReminder sends to present students for tomorrow's day")
-        void eveningReminder_sendsNotification() {
-            LocalDate today = LocalDate.of(2026, 4, 9); // Thursday
-            try (MockedStatic<LocalDate> mockedDate = mockStatic(LocalDate.class, CALLS_REAL_METHODS)) {
-                mockedDate.when(() -> LocalDate.now(any(ZoneId.class))).thenReturn(today);
-                
-                when(notificationLogRepository.existsByNotificationTypeAndReferenceDate("EVENING_REMINDER", today))
-                        .thenReturn(false);
-                when(studentRepository.findAllPresentStudentTokens()).thenReturn(List.of("t1", "t2"));
-
-                schedulerService.sendEveningReminder();
-
-                verify(fcmService).sendMulticastNotification(
-                        eq(List.of("t1", "t2")),
-                        eq("Food Confirmation Reminder"),
-                        contains("Friday"), // Tomorrow of Thursday
-                        anyMap()
-                );
-            }
-        }
-
-        @Test
-        @DisplayName("Unverified reminders (09:00/10:00) send to unverified tokens")
+        @DisplayName("Unverified reminders (08:00/10:00) send to unverified tokens")
         void unverifiedReminders_sendToUnverifiedStudents() {
             LocalDate today = LocalDate.of(2026, 4, 10);
             try (MockedStatic<LocalDate> mockedDate = mockStatic(LocalDate.class, CALLS_REAL_METHODS)) {
@@ -251,7 +217,7 @@ class SmartFoodSchedulerServiceTest {
                         .thenReturn(false);
                 when(studentRepository.findUnverifiedPresentTokens()).thenReturn(List.of("u1"));
 
-                schedulerService.sendUnverifiedReminder(); // 09:00
+                schedulerService.sendUnverifiedReminder(); // 08:00
 
                 verify(fcmService).sendMulticastNotification(
                         eq(List.of("u1")),

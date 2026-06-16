@@ -12,6 +12,8 @@ data class ComplaintDTO(
     val status: String, // PENDING, IN_PROGRESS, RESOLVED, REJECTED
     val senderId: String,
     val senderName: String, // Handy for UI
+    val senderYear: Int? = null,
+    val senderDept: String? = null,
     val assignedStaffId: String?,
     val assignedStaffName: String?,
     val createdAt: String,

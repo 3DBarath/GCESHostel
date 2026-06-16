@@ -45,7 +45,7 @@ class ComplaintService(
 
         // --- Notification Logic ---
         val tokens = when (request.type) {
-            ComplaintType.MISSING_ITEM -> {
+            ComplaintType.MISSING_ITEM, ComplaintType.FLOOR -> {
                 // Notify all students in the same year
                 userRepository.findFcmTokensByCriteria(dept = null, year = student.year, gender = null)
             }
@@ -192,6 +192,8 @@ class ComplaintService(
             status = this.status,
             senderId = this.student.id,
             senderName = this.student.name,
+            senderYear = this.student.year,
+            senderDept = this.student.dept,
             assignedStaffId = this.assignedStaff?.id,
             assignedStaffName = this.assignedStaff?.name,
             createdAt = this.createdAt.toString(),

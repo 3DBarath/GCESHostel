@@ -28,6 +28,7 @@ import com.barath.common.dto.ComplaintDTO
 import com.barath.gceshostel.ui.components.ExpressiveCard
 import com.barath.gceshostel.ui.components.ExpressiveScaffold
 import com.barath.gceshostel.ui.components.LoadingButton
+import com.barath.gceshostel.ui.components.StudentDetailsDialog
 import com.barath.gceshostel.ui.viewmodel.ComplaintUiState
 import com.barath.gceshostel.ui.viewmodel.ComplaintViewModel
 import kotlinx.coroutines.launch
@@ -49,6 +50,7 @@ fun ComplaintScreen(
 
     var showCreateSheet by remember { mutableStateOf(false) }
     var updateComplaintId by remember { mutableStateOf<Long?>(null) }
+    var viewStudentId by remember { mutableStateOf<String?>(null) }
     
     var selectedFilter by remember { mutableStateOf("ALL") }
     val filters = listOf("ALL", "PENDING", "IN_PROGRESS", "RESOLVED", "REJECTED")
@@ -152,6 +154,9 @@ fun ComplaintScreen(
                                         isAdmin = roleData?.isAdminOrMaintenance == true,
                                         onUpdateClick = { 
                                             updateComplaintId = complaint.id 
+                                        },
+                                        onStudentClick = { rollNo ->
+                                            viewStudentId = rollNo
                                         }
                                     )
                                 }
@@ -209,11 +214,23 @@ fun ComplaintScreen(
                 }
             }
         }
+        
+        viewStudentId?.let { studentId ->
+            StudentDetailsDialog(
+                rollNumber = studentId,
+                onDismiss = { viewStudentId = null }
+            )
+        }
     }
 }
 
 @Composable
-fun ComplaintCard(complaint: ComplaintDTO, isAdmin: Boolean, onUpdateClick: () -> Unit) {
+fun ComplaintCard(
+    complaint: ComplaintDTO,
+    isAdmin: Boolean,
+    onUpdateClick: () -> Unit,
+    onStudentClick: (String) -> Unit
+) {
     var expanded by remember { mutableStateOf(false) }
 
     ExpressiveCard(
@@ -302,16 +319,31 @@ fun ComplaintCard(complaint: ComplaintDTO, isAdmin: Boolean, onUpdateClick: () -
                     // Footer: Sender & Assigned info
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (isAdmin) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Icon(Icons.Outlined.Person, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
-                                Text(
-                                    text = "${complaint.senderName} (${complaint.senderId})",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
+                            Column(
+                                modifier = Modifier.clickable { onStudentClick(complaint.senderId) },
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Icon(Icons.Outlined.Person, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+                                    Text(
+                                        text = "${complaint.senderName} (${complaint.senderId})",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                                if (complaint.senderDept != null && complaint.senderYear != null) {
+                                    Text(
+                                        text = "${complaint.senderDept} - Year ${complaint.senderYear}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(start = 20.dp)
+                                    )
+                                }
                             }
                         } else {
                             Spacer(modifier = Modifier.weight(1f))
@@ -412,7 +444,7 @@ fun CreateComplaintForm(
             onExpandedChange = { expanded = !expanded }
         ) {
             OutlinedTextField(
-                value = selectedType.name,
+                value = if (selectedType == ComplaintType.GENERAL) "GENERAL / COMMON (Mess, Auditorium, Generic)" else selectedType.name,
                 onValueChange = {},
                 readOnly = true,
                 label = { Text("Category") },
@@ -427,7 +459,10 @@ fun CreateComplaintForm(
             ) {
                 ComplaintType.values().filter { it != ComplaintType.ALL && it != ComplaintType.NONE }.forEach { type ->
                     DropdownMenuItem(
-                        text = { Text(type.name) },
+                        text = {
+                            val displayText = if (type == ComplaintType.GENERAL) "GENERAL / COMMON (Mess, Auditorium, Generic)" else type.name
+                            Text(displayText)
+                        },
                         onClick = {
                             selectedType = type
                             expanded = false
@@ -451,7 +486,13 @@ fun CreateComplaintForm(
             value = description,
             onValueChange = { description = it },
             label = { Text("Description") },
-            placeholder = { Text("Please describe the issue...") },
+            placeholder = {
+                val placeholderText = when (selectedType) {
+                    ComplaintType.FLOOR -> "Please describe the floor issue (e.g. Restroom, Wifi, Hall)..."
+                    else -> "Please describe the issue..."
+                }
+                Text(placeholderText)
+            },
             modifier = Modifier.fillMaxWidth().height(120.dp),
             maxLines = 5,
             shape = RoundedCornerShape(12.dp)

@@ -22,7 +22,8 @@ class DebugController(
 
     @GetMapping("/notify/1")
     fun triggerFirstReminder(): ApiResponse<String> {
-        schedulerService.sendEveningReminder()
+        //schedulerService.sendEveningReminder()
+        schedulerService.sendUnverifiedReminder()
         return ApiResponse(success = true, message = "Evening reminder triggered")
     }
 
