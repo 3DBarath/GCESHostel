@@ -68,7 +68,8 @@ class AdminController(
             endRegNo = request.endRegNo,
             dept = request.dept,
             year = request.year,
-            gender = request.gender
+            gender = request.gender,
+            excludeRegNos = request.excludeRegNos
         )
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
     }

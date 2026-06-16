@@ -41,7 +41,8 @@ data class BundleAddRequest(
     val endRegNo: String,
     val dept: String,
     val year: Int,
-    val gender: String
+    val gender: String,
+    val excludeRegNos: List<String> = emptyList()
 )
 
 @Serializable

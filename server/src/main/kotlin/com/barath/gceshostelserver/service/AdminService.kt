@@ -308,7 +308,8 @@ class AdminService(
         endRegNo: String,
         dept: String,
         year: Int,
-        gender: String
+        gender: String,
+        excludeRegNos: List<String> = emptyList()
     ): String {
 
         val head = userRepository.getOrThrow(headId, "User")
@@ -341,8 +342,9 @@ class AdminService(
 
 
         val existing = userRepository.findAllById(allIds).map { it.id }.toSet()
+        val excluded = excludeRegNos.map { it.trim().uppercase() }.toSet()
 
-        val toCreate = allIds.filter { it !in existing }
+        val toCreate = allIds.filter { it !in existing && it !in excluded }
 
 
         val students = toCreate.parallelStream().map { id ->
@@ -371,8 +373,8 @@ class AdminService(
         val head = userRepository.getOrThrow(headId, "User")
         val role = head.role ?: "NONE"
 
-        if (role !in listOf("HEAD", "HEAD_DEPT", "DEV_ADMIN") && role != "STAFF_ADMIN") {
-            throw PermissionDeniedException("Only HEAD admin levels can remove users")
+        if (role != "DEV_ADMIN" && role != "STAFF_ADMIN") {
+            throw PermissionDeniedException("Only admins can remove users")
         }
 
         val student = userRepository.findById(regno).orElseThrow {
@@ -569,8 +571,8 @@ class AdminService(
         val head = userRepository.getOrThrow(headId, "User")
         val role = head.role ?: "NONE"
 
-        if (role != "HEAD" && role != "STAFF_ADMIN" && role != "DEV_ADMIN") {
-            throw PermissionDeniedException("Only HEAD can perform bulk delete operations")
+        if (role != "STAFF_ADMIN" && role != "DEV_ADMIN") {
+            throw PermissionDeniedException("Only admins can perform bulk delete operations")
         }
 
 

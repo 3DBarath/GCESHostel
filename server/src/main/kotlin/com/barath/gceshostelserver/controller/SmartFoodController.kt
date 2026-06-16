@@ -141,6 +141,10 @@ class SmartFoodController(
 
     @org.springframework.transaction.annotation.Transactional
     protected fun performUpdateNextDayStatus(request: DailyStatusRequest): ResponseEntity<DailyStatusResponse> {
+        val now = java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Kolkata"))
+        if (now.hour == 11) {
+            throw com.barath.common.exception.ValidationException("Verification time has ended for tomorrow's counts. Please try again after 12:00 PM.")
+        }
         val userOpt = userRepository.findById(request.userId)
         if (userOpt.isEmpty) return ResponseEntity.status(404).build()
 
@@ -188,7 +192,6 @@ class SmartFoodController(
         studentDailyStatusRepository.save(status)
 
 
-        val now = java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Kolkata"))
         val isAfterNoon = now.hour >= 12
         val planDate = if (isAfterNoon) now.toLocalDate().plusDays(2) else now.toLocalDate().plusDays(1)
         val dayName = planDate.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH)
