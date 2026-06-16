@@ -225,6 +225,7 @@ interface UserRepository : JpaRepository<UserEntity, String> {
         WHERE (:dept IS NULL OR s.dept = :dept)
         AND (:year IS NULL OR s.year = :year)
         AND (:gender IS NULL OR s.gender = :gender)
+        AND (s.year > 0)
     """
     )
     fun findStudentsForBulkUpdate(

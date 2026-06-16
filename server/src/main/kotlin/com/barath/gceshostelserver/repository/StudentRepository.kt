@@ -159,10 +159,10 @@ interface StudentRepository : JpaRepository<StudentEntity, String> {
     fun countUnverifiedDefaultsSunday(): List<Array<Any>>
 
 
-    @Query("SELECT s.year, COUNT(s) FROM StudentEntity s WHERE s.dept = :dept AND s.gender = :gender GROUP BY s.year")
+    @Query("SELECT s.year, COUNT(s) FROM StudentEntity s WHERE s.dept = :dept AND s.gender = :gender AND s.year > 0 GROUP BY s.year")
     fun countByYearDeptGender(dept: String, gender: String): List<Array<Any>>
 
-    @Query("SELECT s.year, COUNT(s) FROM StudentEntity s WHERE s.gender = :gender GROUP BY s.year")
+    @Query("SELECT s.year, COUNT(s) FROM StudentEntity s WHERE s.gender = :gender AND s.year > 0 GROUP BY s.year")
     fun countByYearGender(gender: String): List<Array<Any>>
 
     @Query("SELECT COUNT(s) FROM StudentEntity s WHERE s.year = :year AND s.dept = :dept AND s.gender = :gender")
