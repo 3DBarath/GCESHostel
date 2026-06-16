@@ -89,7 +89,9 @@ interface UserRepository : JpaRepository<UserEntity, String> {
         """
         SELECT s FROM StudentEntity s 
         WHERE (LOWER(s.name) LIKE LOWER(CONCAT('%', :query, '%')) 
-        OR LOWER(s.id) LIKE LOWER(CONCAT('%', :query, '%')))
+        OR LOWER(s.id) LIKE LOWER(CONCAT('%', :query, '%'))
+        OR LOWER(s.rollNumber) LIKE LOWER(CONCAT('%', :query, '%'))
+        OR LOWER(s.registerNumber) LIKE LOWER(CONCAT('%', :query, '%')))
     """
     )
     fun searchUsers(@Param("query") query: String): List<StudentEntity>
@@ -98,7 +100,9 @@ interface UserRepository : JpaRepository<UserEntity, String> {
         """
         SELECT s FROM StudentEntity s
         WHERE (LOWER(s.name) LIKE LOWER(CONCAT('%', :query, '%'))
-           OR LOWER(s.id) LIKE LOWER(CONCAT('%', :query, '%')))
+           OR LOWER(s.id) LIKE LOWER(CONCAT('%', :query, '%'))
+           OR LOWER(s.rollNumber) LIKE LOWER(CONCAT('%', :query, '%'))
+           OR LOWER(s.registerNumber) LIKE LOWER(CONCAT('%', :query, '%')))
         AND (:dept IS NULL OR s.dept = :dept)
         AND (:year IS NULL OR s.year = :year)
         AND (:gender IS NULL OR s.gender = :gender)
