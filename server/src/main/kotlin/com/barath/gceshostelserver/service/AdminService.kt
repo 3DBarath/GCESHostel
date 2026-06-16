@@ -36,7 +36,9 @@ class AdminService(
         headId: String,
         scope: String? = "global",
         filterDept: String? = null,
-        filterYear: Int? = null
+        filterYear: Int? = null,
+        page: Int = 0,
+        size: Int = 100
     ): ManagedStudentsResponse {
         val head = userRepository.getOrThrow(headId, "User")
         val role = head.role ?: "NONE"
@@ -79,8 +81,15 @@ class AdminService(
             year = targetYear,
             gender = targetGender,
             headId = headId,
-            pageable = org.springframework.data.domain.PageRequest.of(0, 500)
+            pageable = org.springframework.data.domain.PageRequest.of(page, size)
         )
+
+        val totalCount = userRepository.countManagedStudents(
+            dept = targetDept,
+            year = targetYear,
+            gender = targetGender,
+            headId = headId
+        ).toInt()
 
         val classInfo = when {
             role == "DEV_ADMIN" || role == "HEAD" || role == "STAFF_ADMIN" || role == "STAFF_WARDEN" -> {
@@ -93,11 +102,13 @@ class AdminService(
             else -> "Staff View"
         }
 
+        val isTruncated = ((page + 1) * size) < totalCount
+
         return ManagedStudentsResponse(
             students = students,
             classInfo = classInfo,
-            totalCount = students.size, // Currently just the count of fetched, can be improved to total count later
-            isTruncated = students.size >= 500
+            totalCount = totalCount,
+            isTruncated = isTruncated
         )
     }
 

@@ -25,9 +25,11 @@ class AdminController(
         @com.barath.gceshostelserver.security.CurrentUserId requesterId: String,
         @RequestParam(required = false) scope: String?,
         @RequestParam(required = false) filterDept: String?,
-        @RequestParam(required = false) filterYear: Int?
+        @RequestParam(required = false) filterYear: Int?,
+        @RequestParam(defaultValue = "0") page: Int,
+        @RequestParam(defaultValue = "100") size: Int
     ): ResponseEntity<ApiResponse<ManagedStudentsResponse>> {
-        val response = adminService.getStudentsForHead(requesterId, scope, filterDept, filterYear)
+        val response = adminService.getStudentsForHead(requesterId, scope, filterDept, filterYear, page, size)
         return ResponseEntity.ok(ApiResponse(success = true, data = response))
     }
 

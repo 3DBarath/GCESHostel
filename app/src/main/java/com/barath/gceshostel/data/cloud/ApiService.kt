@@ -52,7 +52,9 @@ interface ApiService {
     suspend fun getMyStudents(
         @Query("scope") scope: String?,
         @Query("filterDept") filterDept: String?,
-        @Query("filterYear") filterYear: Int?
+        @Query("filterYear") filterYear: Int?,
+        @Query("page") page: Int? = null,
+        @Query("size") size: Int? = null
     ): ApiResponse<ManagedStudentsResponse>
 
     @POST("/api/menu/weekly")

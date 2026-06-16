@@ -12,7 +12,9 @@ interface AdminApi {
     suspend fun getMyStudents(
         @Query("scope") scope: String? = null,
         @Query("filterDept") filterDept: String? = null,
-        @Query("filterYear") filterYear: Int? = null
+        @Query("filterYear") filterYear: Int? = null,
+        @Query("page") page: Int? = null,
+        @Query("size") size: Int? = null
     ): ApiResponse<ManagedStudentsResponse>
 
     @POST("admin/manage/add")

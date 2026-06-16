@@ -42,6 +42,7 @@ interface UserRepository : JpaRepository<UserEntity, String> {
     AND (:gender IS NULL OR s.gender = :gender)
     AND (s.id != :headId)
     AND (s.role IS NULL OR s.role != 'DEV_ADMIN')
+    AND (s.year > 0)
     ORDER BY s.id ASC
 """
     )
@@ -52,6 +53,25 @@ interface UserRepository : JpaRepository<UserEntity, String> {
         @Param("headId") headId: String,
         pageable: org.springframework.data.domain.Pageable
     ): List<com.barath.common.dto.ManagedStudentDTO>
+
+    @Query(
+        """
+    SELECT COUNT(s)
+    FROM StudentEntity s
+    WHERE (:dept IS NULL OR s.dept = :dept)
+    AND (:year IS NULL OR s.year = :year)
+    AND (:gender IS NULL OR s.gender = :gender)
+    AND (s.id != :headId)
+    AND (s.role IS NULL OR s.role != 'DEV_ADMIN')
+    AND (s.year > 0)
+"""
+    )
+    fun countManagedStudents(
+        @Param("dept") dept: String?,
+        @Param("year") year: Int?,
+        @Param("gender") gender: String?,
+        @Param("headId") headId: String
+    ): Long
 
     @Query(
         """
@@ -83,6 +103,7 @@ interface UserRepository : JpaRepository<UserEntity, String> {
         AND (:year IS NULL OR s.year = :year)
         AND (:gender IS NULL OR s.gender = :gender)
         AND (s.role IS NULL OR s.role <> 'DEV_ADMIN')
+        AND (s.year > 0)
     """
     )
     fun searchUsersScoped(

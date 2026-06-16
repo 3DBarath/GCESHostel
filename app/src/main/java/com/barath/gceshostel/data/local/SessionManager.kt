@@ -534,6 +534,19 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
         }
     }
 
+    suspend fun invalidateCachesByPrefix(prefix: String) {
+        dataStore.edit { prefs ->
+            val cacheKeyPrefix = "cache_$prefix"
+            val ttlKeyPrefix = "cache_ttl_$prefix"
+            val keysToRemove = prefs.asMap().keys.filter { 
+                it.name.startsWith(cacheKeyPrefix) || it.name.startsWith(ttlKeyPrefix) 
+            }
+            keysToRemove.forEach { key ->
+                prefs.remove(key)
+            }
+        }
+    }
+
 
     private val LAST_REVIEW_BF = stringPreferencesKey("last_review_bf")
     private val LAST_REVIEW_LN = stringPreferencesKey("last_review_ln")

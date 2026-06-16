@@ -52,10 +52,12 @@ class AdminRepositoryImpl @Inject constructor(
         scope: String?,
         filterDept: String?,
         filterYear: Int?,
+        page: Int?,
+        size: Int?,
         forceRefresh: Boolean
     ): Result<com.barath.common.dto.ManagedStudentsResponse> {
 
-        val cacheKey = buildStudentCacheKey(scope, filterDept, filterYear)
+        val cacheKey = buildStudentCacheKey(scope, filterDept, filterYear, page, size)
 
 
         if (!forceRefresh) {
@@ -69,7 +71,7 @@ class AdminRepositoryImpl @Inject constructor(
 
 
         return com.barath.gceshostel.data.cloud.safeApiCall(sessionManager, authRepository.get()) {
-            val response = apiService.getMyStudents(scope, filterDept, filterYear)
+            val response = apiService.getMyStudents(scope, filterDept, filterYear, page, size)
             if (response.success && response.data != null) {
 
                 sessionManager.saveCache(cacheKey, response.data!!, ttlMinutes = 60)
@@ -426,16 +428,12 @@ class AdminRepositoryImpl @Inject constructor(
         }
     }
 
-    private fun buildStudentCacheKey(scope: String?, dept: String?, year: Int?): String {
-        return "students_${scope}_${dept}_${year}"
+    private fun buildStudentCacheKey(scope: String?, dept: String?, year: Int?, page: Int?, size: Int?): String {
+        return "students_${scope}_${dept}_${year}_${page}_${size}"
     }
 
     private suspend fun invalidateStudentCache() {
-        sessionManager.invalidateCaches(
-            buildStudentCacheKey(null, null, null),
-            buildStudentCacheKey("MY_HOSTEL", null, null),
-            buildStudentCacheKey("MY_CLASS", null, null)
-        )
+        sessionManager.invalidateCachesByPrefix("students_")
     }
 
     override fun clearCache() {

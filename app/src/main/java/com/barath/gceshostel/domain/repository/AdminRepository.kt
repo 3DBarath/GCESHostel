@@ -9,6 +9,8 @@ interface AdminRepository {
         scope: String? = null,
         filterDept: String? = null,
         filterYear: Int? = null,
+        page: Int? = null,
+        size: Int? = null,
         forceRefresh: Boolean = false
     ): Result<ManagedStudentsResponse>
 

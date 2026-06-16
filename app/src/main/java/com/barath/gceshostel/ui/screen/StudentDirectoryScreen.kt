@@ -143,7 +143,7 @@ fun StudentDirectoryScreen(
                         LazyVerticalGrid(
                             columns = GridCells.Adaptive(minSize = 340.dp),
                             contentPadding = PaddingValues(
-                                bottom = 100.dp,
+                                bottom = 120.dp,
                                 top = 16.dp,
                                 start = 16.dp,
                                 end = 16.dp
@@ -172,6 +172,76 @@ fun StudentDirectoryScreen(
                             }
 
                             item { Spacer(Modifier.height(80.dp)) }
+                        }
+                    }
+                }
+
+                AnimatedVisibility(
+                    visible = effectiveIsViewingList && !selectionMode && uiState.students.isNotEmpty() && uiState.searchQuery.isEmpty(),
+                    enter = androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn(),
+                    exit = androidx.compose.animation.slideOutVertically { it } + androidx.compose.animation.fadeOut(),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 16.dp, start = 16.dp, end = 16.dp)
+                ) {
+                    val currentPage = uiState.currentPage
+                    val pageSize = uiState.pageSize
+                    val totalCount = uiState.totalCount
+
+                    val startItem = (currentPage * pageSize) + 1
+                    val endItem = minOf((currentPage + 1) * pageSize, totalCount)
+
+                    Surface(
+                        tonalElevation = 8.dp,
+                        shadowElevation = 8.dp,
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .wrapContentHeight()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Showing $startItem-$endItem of $totalCount",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                TextButton(
+                                    onClick = { viewModel.prevPage() },
+                                    enabled = currentPage > 0
+                                ) {
+                                    Icon(Icons.Default.ChevronLeft, contentDescription = "Prev")
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Prev")
+                                }
+
+                                Text(
+                                    text = "Page ${currentPage + 1}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+
+                                TextButton(
+                                    onClick = { viewModel.nextPage() },
+                                    enabled = (currentPage + 1) * pageSize < totalCount
+                                ) {
+                                    Text("Next")
+                                    Spacer(Modifier.width(4.dp))
+                                    Icon(Icons.Default.ChevronRight, contentDescription = "Next")
+                                }
+                            }
                         }
                     }
                 }

@@ -54,7 +54,12 @@ data class StudentDirectoryUiState(
     val showBulkDeleteDialog: Boolean = false,
     val showBulkDisableClassDialog: Boolean = false,
     val showBulkDisableSelectDialog: Boolean = false,
-    val showGlobalFilterDialog: Boolean = false
+    val showGlobalFilterDialog: Boolean = false,
+
+    val currentPage: Int = 0,
+    val totalCount: Int = 0,
+    val pageSize: Int = 100,
+    val isTruncated: Boolean = false
 )
 
 @HiltViewModel
@@ -167,6 +172,8 @@ class StudentDirectoryViewModel @Inject constructor(
                 scope = scopeStr,
                 filterDept = _uiState.value.filterDept,
                 filterYear = _uiState.value.filterYear,
+                page = _uiState.value.currentPage,
+                size = _uiState.value.pageSize,
                 forceRefresh = forceRefresh
             ).fold(
                 onSuccess = { response ->
@@ -174,6 +181,8 @@ class StudentDirectoryViewModel @Inject constructor(
                     _uiState.update {
                         it.copy(
                             classInfo = response.classInfo,
+                            totalCount = response.totalCount ?: response.students.size,
+                            isTruncated = response.isTruncated,
                             isLoading = false
                         )
                     }
@@ -187,6 +196,24 @@ class StudentDirectoryViewModel @Inject constructor(
                     }
                 }
             )
+        }
+    }
+
+    fun nextPage() {
+        val current = _uiState.value.currentPage
+        val size = _uiState.value.pageSize
+        val total = _uiState.value.totalCount
+        if ((current + 1) * size < total) {
+            _uiState.update { it.copy(currentPage = current + 1) }
+            loadStudents()
+        }
+    }
+
+    fun prevPage() {
+        val current = _uiState.value.currentPage
+        if (current > 0) {
+            _uiState.update { it.copy(currentPage = current - 1) }
+            loadStudents()
         }
     }
 
@@ -225,7 +252,8 @@ class StudentDirectoryViewModel @Inject constructor(
                     it.copy(
                         viewScope = scope,
                         filterDept = null,
-                        filterYear = null
+                        filterYear = null,
+                        currentPage = 0
                     ) 
                 }
                 loadStudents()
@@ -241,7 +269,8 @@ class StudentDirectoryViewModel @Inject constructor(
                 viewScope = ViewScope.GLOBAL,
                 filterDept = dept.uppercase().trim(),
                 filterYear = year,
-                showGlobalFilterDialog = false
+                showGlobalFilterDialog = false,
+                currentPage = 0
             )
         }
         loadStudents()
@@ -286,7 +315,8 @@ class StudentDirectoryViewModel @Inject constructor(
                 filterYear = year,
                 filterStatus = status,
                 filterAttendance = attendance,
-                filterIncomplete = incomplete
+                filterIncomplete = incomplete,
+                currentPage = 0
             )
         }
         // If needed, reload from backend for certain filters if not handled locally
@@ -530,7 +560,8 @@ class StudentDirectoryViewModel @Inject constructor(
             it.copy(
                 filterDept = dept,
                 filterYear = year,
-                filterVerified = verified
+                filterVerified = verified,
+                currentPage = 0
             )
         }
         loadStudents()
