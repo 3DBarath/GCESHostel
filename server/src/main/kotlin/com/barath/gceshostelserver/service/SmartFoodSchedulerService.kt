@@ -187,6 +187,14 @@ class SmartFoodSchedulerService(
         sendReminderToUnverifiedInternal("UNVERIFIED_REMINDER_0800")
     }
 
+    @Scheduled(cron = "0 0 9 * * *", zone = "Asia/Kolkata")
+    @SchedulerLock(name = "sendUnverifiedReminder0900", lockAtMostFor = "3m", lockAtLeastFor = "30s")
+    @Transactional
+    fun sendUnverifiedReminder0900() {
+        logger.info("Sending Unverified Reminder (09:00)")
+        sendReminderToUnverifiedInternal("UNVERIFIED_REMINDER_0900")
+    }
+
     @Scheduled(cron = "0 0 10 * * *", zone = "Asia/Kolkata")
     @SchedulerLock(name = "sendReminderToUnverified", lockAtMostFor = "3m", lockAtLeastFor = "30s")
     @Transactional
@@ -196,9 +204,9 @@ class SmartFoodSchedulerService(
     }
 
     /**
-     * Shared logic for both reminder entry-points.
+     * Shared logic for reminder entry-points.
      * Kept private so it is never called through the Spring proxy — only
-     * the two @Scheduled methods above are proxied (and eventually locked).
+     * the three @Scheduled methods above are proxied (and eventually locked).
      */
     private fun sendReminderToUnverifiedInternal(notificationType: String) {
         val today = LocalDate.now(ZoneId.of("Asia/Kolkata"))

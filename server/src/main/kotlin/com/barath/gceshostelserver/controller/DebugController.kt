@@ -29,7 +29,7 @@ class DebugController(
 
     @GetMapping("/notify/2")
     fun triggerSecondReminder(): ApiResponse<String> {
-        schedulerService.sendUnverifiedReminder()
+        schedulerService.sendUnverifiedReminder0900()
         return ApiResponse(success = true, message = "Unverified reminder triggered")
     }
 

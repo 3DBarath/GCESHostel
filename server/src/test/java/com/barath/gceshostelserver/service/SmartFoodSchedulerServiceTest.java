@@ -207,7 +207,7 @@ class SmartFoodSchedulerServiceTest {
     class ReminderTests {
 
         @Test
-        @DisplayName("Unverified reminders (08:00/10:00) send to unverified tokens")
+        @DisplayName("Unverified reminders (08:00/09:00/10:00) send to unverified tokens")
         void unverifiedReminders_sendToUnverifiedStudents() {
             LocalDate today = LocalDate.of(2026, 4, 10);
             try (MockedStatic<LocalDate> mockedDate = mockStatic(LocalDate.class, CALLS_REAL_METHODS)) {
@@ -218,8 +218,9 @@ class SmartFoodSchedulerServiceTest {
                 when(studentRepository.findUnverifiedPresentTokens()).thenReturn(List.of("u1"));
 
                 schedulerService.sendUnverifiedReminder(); // 08:00
+                schedulerService.sendUnverifiedReminder0900(); // 09:00
 
-                verify(fcmService).sendMulticastNotification(
+                verify(fcmService, times(2)).sendMulticastNotification(
                         eq(List.of("u1")),
                         eq("Action Required"),
                         anyString(),
