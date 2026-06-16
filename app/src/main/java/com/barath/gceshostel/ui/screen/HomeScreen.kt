@@ -504,7 +504,8 @@ fun getDashBoardItems(user: User): List<DashboardItem> {
         )
     }
     
-    if (user is Student && (user.admin_level == AdminLevel.HEAD || user.admin_level == AdminLevel.DEV_ADMIN || user.admin_level == AdminLevel.HEAD_DEPT)) {
+    if ((user is Student && (user.admin_level == AdminLevel.HEAD || user.admin_level == AdminLevel.DEV_ADMIN || user.admin_level == AdminLevel.HEAD_DEPT)) ||
+        (user is Staff && user.permission.userCapabilities.canEdit)) {
         items.add(
             DashboardItem(
                 label = "Student List",

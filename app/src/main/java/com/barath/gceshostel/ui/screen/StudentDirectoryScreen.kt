@@ -207,6 +207,7 @@ fun StudentDirectoryScreen(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.BottomCenter
         ) {
+            val showDeleteOption = uiState.userRole == "DEV_ADMIN" || uiState.userRole == "STAFF"
             SelectionBottomBar(
                 count = selectedCount,
                 allActive = allActive,
@@ -214,7 +215,8 @@ fun StudentDirectoryScreen(
                 onDisable = { viewModel.showBulkDisableSelectDialog(true) },
                 onEnable = { viewModel.showBulkDisableSelectDialog(true) },
                 onDelete = { viewModel.showBulkDeleteDialog(true) },
-                onClear = { viewModel.clearSelection() }
+                onClear = { viewModel.clearSelection() },
+                showDeleteOption = showDeleteOption
             )
         }
     }
@@ -765,7 +767,8 @@ fun SelectionBottomBar(
     onDisable: () -> Unit,
     onEnable: () -> Unit,
     onDelete: () -> Unit,
-    onClear: () -> Unit
+    onClear: () -> Unit,
+    showDeleteOption: Boolean = true
 ) {
     Surface(
         tonalElevation = 8.dp,
@@ -810,11 +813,13 @@ fun SelectionBottomBar(
                     }
                 }
 
-                Button(
-                    onClick = onDelete,
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                ) {
-                    Text("Delete")
+                if (showDeleteOption) {
+                    Button(
+                        onClick = onDelete,
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                    ) {
+                        Text("Delete")
+                    }
                 }
             }
         }

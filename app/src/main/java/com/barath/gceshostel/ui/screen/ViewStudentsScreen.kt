@@ -82,11 +82,14 @@ fun ViewStudentsScreen(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(
-                onClick = onNavigateToAdd,
-                containerColor = MaterialTheme.colorScheme.primaryContainer
-            ) {
-                Icon(Icons.Default.Add, "Add Student")
+            val showAddOption = uiState.userRole == "DEV_ADMIN" || uiState.userRole == "STAFF"
+            if (showAddOption) {
+                FloatingActionButton(
+                    onClick = onNavigateToAdd,
+                    containerColor = MaterialTheme.colorScheme.primaryContainer
+                ) {
+                    Icon(Icons.Default.Add, "Add Student")
+                }
             }
         }
     ) { padding ->
@@ -254,10 +257,12 @@ fun ViewStudentsScreen(
                         items = uiState.students,
                         key = { it.id }
                     ) { student ->
+                        val showDeleteOption = uiState.userRole == "DEV_ADMIN" || uiState.userRole == "STAFF"
                         StudentItem(
                             student = student,
                             onDelete = remember(student.id) { { showDeleteDialog = student.id } },
-                            enabled = !uiState.isLoading
+                            enabled = !uiState.isLoading,
+                            showDeleteOption = showDeleteOption
                         )
                     }
                 }
@@ -309,7 +314,8 @@ fun ViewStudentsScreen(
 private fun StudentItem(
     student: ManagedStudentDTO,
     onDelete: () -> Unit,
-    enabled: Boolean
+    enabled: Boolean,
+    showDeleteOption: Boolean = true
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -432,15 +438,17 @@ private fun StudentItem(
             }
 
 
-            IconButton(
-                onClick = onDelete,
-                enabled = enabled
-            ) {
-                Icon(
-                    Icons.Default.Delete,
-                    contentDescription = "Delete",
-                    tint = MaterialTheme.colorScheme.error
-                )
+            if (showDeleteOption) {
+                IconButton(
+                    onClick = onDelete,
+                    enabled = enabled
+                ) {
+                    Icon(
+                        Icons.Default.Delete,
+                        contentDescription = "Delete",
+                        tint = MaterialTheme.colorScheme.error
+                    )
+                }
             }
         }
     }

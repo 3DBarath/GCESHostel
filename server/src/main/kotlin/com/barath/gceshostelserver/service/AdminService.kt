@@ -106,8 +106,8 @@ class AdminService(
         val admin = userRepository.getOrThrow(adminId, "User")
         val role = admin.role ?: "NONE"
         
-        if (role != "STAFF_ADMIN" && role != "HEAD" && role != "DEV_ADMIN") {
-            throw PermissionDeniedException("Only STAFF_ADMIN or HEAD can view staff members")
+        if (role != "STAFF_ADMIN" && role != "DEV_ADMIN") {
+            throw PermissionDeniedException("Only STAFF_ADMIN can view staff members")
         }
         
         val staffs = userRepository.findManagedStaffDTOs().filter { it.id != adminId }
@@ -119,8 +119,8 @@ class AdminService(
         val admin = userRepository.getOrThrow(adminId, "User")
         val role = admin.role ?: "NONE"
         
-        if (role != "STAFF_ADMIN" && role != "HEAD" && role != "DEV_ADMIN") {
-            throw PermissionDeniedException("Only STAFF_ADMIN or HEAD can add staff members")
+        if (role != "STAFF_ADMIN" && role != "DEV_ADMIN") {
+            throw PermissionDeniedException("Only STAFF_ADMIN can add staff members")
         }
         
         if (request.id.isBlank() || request.name.isBlank() || request.role.isBlank()) {
@@ -150,8 +150,8 @@ class AdminService(
         val admin = userRepository.getOrThrow(adminId, "User")
         val adminRole = admin.role ?: "NONE"
         
-        if (adminRole != "STAFF_ADMIN" && adminRole != "HEAD" && adminRole != "DEV_ADMIN") {
-            throw PermissionDeniedException("Only STAFF_ADMIN or HEAD can update staff members")
+        if (adminRole != "STAFF_ADMIN" && adminRole != "DEV_ADMIN") {
+            throw PermissionDeniedException("Only STAFF_ADMIN can update staff members")
         }
         
         val targetUser = userRepository.getOrThrow(request.targetId, "Staff")
@@ -177,8 +177,8 @@ class AdminService(
         val admin = userRepository.getOrThrow(adminId, "User")
         val adminRole = admin.role ?: "NONE"
         
-        if (adminRole != "STAFF_ADMIN" && adminRole != "HEAD" && adminRole != "DEV_ADMIN") {
-            throw PermissionDeniedException("Only STAFF_ADMIN or HEAD can remove staff members")
+        if (adminRole != "STAFF_ADMIN" && adminRole != "DEV_ADMIN") {
+            throw PermissionDeniedException("Only STAFF_ADMIN can remove staff members")
         }
         
         val targetUser = userRepository.getOrThrow(targetId, "Staff")

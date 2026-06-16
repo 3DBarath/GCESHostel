@@ -146,7 +146,8 @@ fun StudentsTab(
         }
 
 
-        if (uiState.isSelectionMode && uiState.selectedStudents.isNotEmpty() && isHead) {
+        val showDeleteOption = uiState.userRole == "DEV_ADMIN" || uiState.userRole == "STAFF"
+        if (uiState.isSelectionMode && uiState.selectedStudents.isNotEmpty() && isHead && showDeleteOption) {
             Card(
                 modifier = Modifier
                     .fillMaxWidth()

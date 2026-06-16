@@ -75,14 +75,23 @@ class StudentDirectoryViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             sessionManager.getUser()
-                .map { (it as? com.barath.common.data.Student)?.admin_level }
                 .distinctUntilChanged()
                 .filterNotNull()
-                .collect { adminLevel ->
-                    val isAdmin = adminLevel == AdminLevel.HEAD || adminLevel == AdminLevel.DEV_ADMIN || adminLevel == AdminLevel.HEAD_DEPT
+                .collect { user ->
+                    val role = when (user) {
+                        is com.barath.common.data.Student -> user.admin_level.name
+                        is com.barath.common.data.Staff -> "STAFF"
+                    }
+                    val isAdmin = when (user) {
+                        is com.barath.common.data.Student -> {
+                            val lvl = user.admin_level
+                            lvl == AdminLevel.HEAD || lvl == AdminLevel.DEV_ADMIN || lvl == AdminLevel.HEAD_DEPT
+                        }
+                        is com.barath.common.data.Staff -> true
+                    }
                     _uiState.update {
                         it.copy(
-                            userRole = adminLevel.name,
+                            userRole = role,
                             isAdminMode = isAdmin
                         )
                     }

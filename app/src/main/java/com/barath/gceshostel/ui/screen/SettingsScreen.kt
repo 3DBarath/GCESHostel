@@ -75,8 +75,12 @@ fun SettingsScreen(
             }
 
             // Management Section (For Admins)
-            val u = user as? com.barath.common.data.Student
-            if (u != null && (u.admin_level == com.barath.common.data.AdminLevel.HEAD || u.admin_level == com.barath.common.data.AdminLevel.DEV_ADMIN)) {
+            val localUser = user
+            val isStudentAdmin = localUser is com.barath.common.data.Student &&
+                (localUser.admin_level == com.barath.common.data.AdminLevel.HEAD || localUser.admin_level == com.barath.common.data.AdminLevel.DEV_ADMIN)
+            val isStaffAdmin = localUser is com.barath.common.data.Staff && localUser.permission.userCapabilities.canEdit
+
+            if (isStudentAdmin || isStaffAdmin) {
                 SettingsSection(title = "Management") {
                     Card(
                         colors = CardDefaults.cardColors(
@@ -85,19 +89,38 @@ fun SettingsScreen(
                         shape = AppShapes.large, modifier = Modifier.fillMaxWidth()
                     ) {
                         val routes = mutableListOf<String>()
-                        routes.add(Screen.AddStudent.route)
-                        if (u.gender == com.barath.common.data.Gender.MALE) {
-                            routes.add(Screen.BulkDisable.route)
-                            routes.add(Screen.PromotionScreen.route)
-                        }
-                        routes.add(Screen.PassAdminAccess.route)
+                        val canAddRemove = (localUser is com.barath.common.data.Student && localUser.admin_level == com.barath.common.data.AdminLevel.DEV_ADMIN) ||
+                                           (localUser is com.barath.common.data.Staff && localUser.permission.userCapabilities.canEdit)
 
-                        SettingsClickItem(
-                            icon = Icons.Default.People,
-                            label = "Manage Students",
-                            description = "Add, disable, or promote students",
-                            onClick = { onNavigateToManageUsers(routes) }
-                        )
+                        if (canAddRemove) {
+                            routes.add(Screen.AddStudent.route)
+                        }
+
+                        val gender = when (localUser) {
+                            is com.barath.common.data.Student -> localUser.gender
+                            is com.barath.common.data.Staff -> localUser.gender ?: com.barath.common.data.Gender.MALE
+                            else -> null
+                        }
+
+                        if (gender == com.barath.common.data.Gender.MALE) {
+                            routes.add(Screen.BulkDisable.route)
+                            if (canAddRemove) {
+                                routes.add(Screen.PromotionScreen.route)
+                            }
+                        }
+
+                        if (localUser is com.barath.common.data.Student) {
+                            routes.add(Screen.PassAdminAccess.route)
+                        }
+
+                        if (routes.isNotEmpty()) {
+                            SettingsClickItem(
+                                icon = Icons.Default.People,
+                                label = "Manage Students",
+                                description = "Add, disable, or promote students",
+                                onClick = { onNavigateToManageUsers(routes) }
+                            )
+                        }
                     }
                 }
             }
