@@ -31,7 +31,6 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
-import com.barath.gceshostel.ui.components.BannerAdView
 import com.barath.gceshostel.ui.screen.MainApp
 import com.barath.gceshostel.ui.theme.CircularRevealOverlay
 import com.barath.gceshostel.ui.theme.GCESHostelTheme
@@ -39,10 +38,6 @@ import com.barath.gceshostel.ui.theme.ThemeTransitionController
 import com.barath.gceshostel.ui.util.DisabledUserOverlay
 import com.barath.gceshostel.ui.viewmodel.MainViewModel
 import com.barath.gceshostel.utils.NotificationHelper
-import com.google.android.gms.ads.AdRequest
-import com.google.android.gms.ads.AdSize
-import com.google.android.gms.ads.AdView
-import com.google.android.gms.ads.MobileAds
 import com.google.firebase.messaging.FirebaseMessaging
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
@@ -64,33 +59,13 @@ class MainActivity : ComponentActivity() {
         android.provider.Settings.System.getString(contentResolver, "firebase.test.lab") == "true"
     }
 
-    @javax.inject.Inject
-    lateinit var appOpenAdManager: com.barath.gceshostel.ads.AppOpenAdManager
 
-    // AdView lives at Activity level — completely outside Compose's lifecycle
-    private lateinit var adView: AdView
 
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Create AdView before setContent — Compose never owns this object
-        adView = AdView(this).apply {
-            setAdSize(AdSize.BANNER)
-//            adUnitId = "ca-app-pub-3940256099942544/6300978111" this is test
-            adUnitId = "ca-app-pub-2740473542426336/8263741279"
-        }
 
-        // Initialize SDK on a background thread to prevent UI stutter/lag
-        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            MobileAds.initialize(this@MainActivity) {
-                if (!isTestLab) {
-                    launch(kotlinx.coroutines.Dispatchers.Main) {
-                        adView.loadAd(AdRequest.Builder().build())
-                    }
-                }
-            }
-        }
 
         NotificationHelper.createNotificationChannel(this)
         notificationSubscribe()
@@ -113,32 +88,7 @@ class MainActivity : ComponentActivity() {
 
             val windowSizeClass = calculateWindowSizeClass(this)
             
-            val adLoadState by appOpenAdManager.adLoadState.collectAsStateWithLifecycle()
             var showSplash by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(true) }
-            var hasHandledSplashAd by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-            val activity = this@MainActivity
-
-            androidx.compose.runtime.LaunchedEffect(adLoadState) {
-                if (isTestLab) {
-                    hasHandledSplashAd = true
-                    showSplash = false
-                    return@LaunchedEffect
-                }
-
-                if (!hasHandledSplashAd) {
-                    if (adLoadState == com.barath.gceshostel.ads.AdLoadState.LOADED) {
-                        hasHandledSplashAd = true
-                        appOpenAdManager.showAdIfAvailable(activity, object : com.barath.gceshostel.ads.AppOpenAdManager.OnShowAdCompleteListener {
-                            override fun onShowAdComplete() {
-                                showSplash = false
-                            }
-                        })
-                    } else if (adLoadState == com.barath.gceshostel.ads.AdLoadState.FAILED) {
-                        hasHandledSplashAd = true
-                        showSplash = false
-                    }
-                }
-            }
 
             androidx.compose.runtime.LaunchedEffect(Unit) {
                 if (!isTestLab) {
@@ -219,13 +169,7 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
 
-                            // Pass the Activity-owned AdView directly — Compose just mounts it
-                            if (!isTestLab) {
-                                BannerAdView(
-                                    adView = adView,
-                                    modifier = Modifier.navigationBarsPadding()
-                                )
-                            }
+
                         }
                     }
                 }
@@ -247,7 +191,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        adView.resume()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             hasNotificationPermission = ContextCompat.checkSelfPermission(
                 this,
@@ -257,12 +200,10 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onPause() {
-        adView.pause()
         super.onPause()
     }
 
     override fun onDestroy() {
-        adView.destroy()
         super.onDestroy()
     }
 

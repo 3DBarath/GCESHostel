@@ -7,7 +7,6 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.barath.gceshostel.HostelApp
-import com.barath.gceshostel.ads.AppOpenAdManager
 import com.barath.gceshostel.data.cloud.ApiException
 import com.barath.gceshostel.data.cloud.NetworkException
 import com.barath.gceshostel.data.local.SessionManager
@@ -25,7 +24,6 @@ class AppLifecycleObserver @Inject constructor(
     private val sessionManager: SessionManager,
     private val authRepository: AuthRepository,
     private val app: Application,
-    private val appOpenAdManager: AppOpenAdManager,
     @ApplicationScope private val appScope: CoroutineScope
 ) : DefaultLifecycleObserver {
 
@@ -36,22 +34,10 @@ class AppLifecycleObserver @Inject constructor(
 
     override fun onCreate(owner: LifecycleOwner) {
         super.onCreate(owner)
-        // Initialize on background thread to prevent cold start lag
-        appScope.launch(Dispatchers.IO) {
-            com.google.android.gms.ads.MobileAds.initialize(app) {
-                // Must load ad on main thread
-                appScope.launch(Dispatchers.Main) {
-                    appOpenAdManager.loadAd(app)
-                }
-            }
-        }
     }
 
     override fun onStart(owner: LifecycleOwner) {
         super.onStart(owner)
-        (app as? HostelApp)?.getCurrentActivity()?.let {
-            appOpenAdManager.showAdIfAvailable(it)
-        }
     }
 
     override fun onResume(owner: LifecycleOwner) {

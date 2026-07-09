@@ -117,8 +117,6 @@ dependencies {
     implementation("com.google.firebase:firebase-crashlytics")
     implementation("com.google.firebase:firebase-messaging")
 
-    implementation("com.google.android.gms:play-services-ads:25.1.0")
-
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 
     implementation(libs.coil.compose)
