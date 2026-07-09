@@ -138,4 +138,50 @@ class TokenController(
 
         return ResponseEntity.ok(MessageResponse("Update Fail"))
     }
+
+    @GetMapping("/tokens/stats")
+    fun getTokenStats(@RequestParam(required = false) date: String?): ResponseEntity<ApiResponse<TokenStatsResponse>> {
+        val now = java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Kolkata"))
+        val targetDate = if (date != null) LocalDate.parse(date) else {
+            val isAfterNoon = now.hour >= 12
+            if (isAfterNoon) now.toLocalDate().plusDays(2) else now.toLocalDate().plusDays(1)
+        }
+        val dayOfWeek = targetDate.dayOfWeek.name
+
+        val rows = userRepository.findActiveTokenDetailsByDay(dayOfWeek)
+        val groupedByToken = rows.groupBy { it[3] as String }
+        val statsItems = groupedByToken.map { (tokenName, studentRows) ->
+            val total = studentRows.size.toLong()
+            val male = studentRows.count { (it[0] as String).equals("MALE", ignoreCase = true) }.toLong()
+            val female = total - male
+            val yearBreakdown = studentRows.groupBy { it[1] as Int }
+                .mapValues { it.value.size.toLong() }
+            val classBreakdown = studentRows.groupBy { "${it[1] as Int} ${it[2] as String}" }
+                .mapValues { it.value.size.toLong() }
+
+            TokenStatsItem(
+                tokenName = tokenName,
+                totalCount = total,
+                maleCount = male,
+                femaleCount = female,
+                yearBreakdown = yearBreakdown,
+                classBreakdown = classBreakdown
+            )
+        }
+
+        val dayName = targetDate.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH)
+        val planLabel = "$dayName's Plan"
+
+        return ResponseEntity.ok(
+            ApiResponse(
+                success = true,
+                data = TokenStatsResponse(
+                    date = targetDate.toString(),
+                    dayName = planLabel,
+                    stats = statsItems
+                ),
+                message = "Token statistics fetched successfully"
+            )
+        )
+    }
 }

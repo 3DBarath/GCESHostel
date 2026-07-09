@@ -142,7 +142,7 @@ interface UserRepository : JpaRepository<UserEntity, String> {
         JOIN menu_tokens mt ON sat.token_id = mt.id
         WHERE s.year = :year 
           AND s.dept = :dept 
-          AND s.gender = :gender
+          AND (:gender = '' OR :gender IS NULL OR s.gender = :gender)
           AND mt.token_name = :tokenName
     """,
         nativeQuery = true
@@ -163,7 +163,7 @@ interface UserRepository : JpaRepository<UserEntity, String> {
         JOIN menu_tokens mt ON sat.token_id = mt.id
         WHERE s.year = :year 
           AND s.dept = :dept 
-          AND s.gender = :gender
+          AND (:gender = '' OR :gender IS NULL OR s.gender = :gender)
           AND mt.token_name = :tokenName
     """,
         nativeQuery = true
@@ -174,6 +174,16 @@ interface UserRepository : JpaRepository<UserEntity, String> {
         @Param("gender") gender: String,
         @Param("tokenName") tokenName: String
     ): List<String>
+
+    @Query(
+        """
+        SELECT s.gender, s.year, s.dept, mt.tokenName
+        FROM StudentEntity s
+        JOIN s.activeTokens mt
+        WHERE mt.day = :day
+    """
+    )
+    fun findActiveTokenDetailsByDay(@Param("day") day: String): List<Array<Any>>
 
     @Query(
         """

@@ -119,6 +119,11 @@ interface ApiService {
     @GET("/api/tokens/weekly")
     suspend fun getWeeklyTokens(): ApiResponse<AvailableTokensResponse>
 
+    @GET("/api/tokens/stats")
+    suspend fun getTokenStats(
+        @Query("date") date: String?
+    ): ApiResponse<TokenStatsResponse>
+
     @POST("/api/announcement")
     suspend fun createAnnouncement(@Body request: AnnouncementRequest): ApiResponse<String>
 

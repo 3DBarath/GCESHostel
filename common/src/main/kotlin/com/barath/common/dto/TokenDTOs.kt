@@ -15,3 +15,20 @@ data class AvailableTokensResponse(
     val date: String,
     val tokens: List<TokenItemDTO>
 )
+
+@Serializable
+data class TokenStatsItem(
+    val tokenName: String,
+    val totalCount: Long,
+    val maleCount: Long,
+    val femaleCount: Long,
+    val yearBreakdown: Map<Int, Long>,
+    val classBreakdown: Map<String, Long>
+)
+
+@Serializable
+data class TokenStatsResponse(
+    val date: String,
+    val dayName: String,
+    val stats: List<TokenStatsItem>
+)

@@ -28,6 +28,8 @@ import com.barath.gceshostel.ui.screen.review.ReviewRoute
 import com.barath.gceshostel.ui.screen.status.MyStatusRoute
 import com.barath.gceshostel.ui.screen.status.MyStatusViewModel
 import com.barath.gceshostel.ui.screen.status.ViewStatusRoute
+import com.barath.gceshostel.ui.screen.token.TokenRoute
+import com.barath.gceshostel.ui.screen.token.ViewTokenRoute
 import com.barath.gceshostel.ui.viewmodel.*
 import java.security.InvalidParameterException
 
@@ -85,9 +87,9 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
     data object Settings : Screen("settings", "Settings", icon = Icons.Default.Settings)
 
     data object Complaint : Screen("complaint", "Complaints", icon = Icons.Default.ReportProblem)
+    data object Token : Screen("token", "Token", icon = Icons.Default.DeveloperBoard)
+    data object ViewToken : Screen("viewToken", "View Token", icon = Icons.Default.Receipt)
     /*
-        data object Token : Screen("token", "Token", icon = Icons.Default.DeveloperBoard)
-        data object ViewToken : Screen("viewToken", "View Token", icon = Icons.Default.Receipt)
         data object Announcement : Screen("announcement", "Announcement")
      */
     data object MultiView : Screen(
@@ -122,9 +124,9 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
                 MultiView,
                 Onboarding,
                 StudentList,
-                /* TODO FUTURE RELEASE
                 Token,
                 ViewToken,
+                /* TODO FUTURE RELEASE
                 Announcement,
                 TimeTable
 */
@@ -487,7 +489,6 @@ fun NavGraph(
             )
         }
 
-        /* TODO FUTURE RELEASE
         composable(Screen.Token.route) {
             TokenRoute(onShowToast = onShowToast)
         }
@@ -495,10 +496,10 @@ fun NavGraph(
             ViewTokenRoute(onShowToast = onShowToast)
         }
 
+        /* TODO FUTURE RELEASE
         composable(Screen.Announcement.route) {
             AnnouncementScreen(onShowToast = onShowToast)
         }
-
          */
          
         composable(Screen.Complaint.route) {

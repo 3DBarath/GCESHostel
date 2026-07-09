@@ -480,19 +480,25 @@ fun getDashBoardItems(user: User): List<DashboardItem> {
         )
     }
 
+    if (user.permission.tokenCap.canPost) {
+        items.add(
+            DashboardItem(
+                label = "Token",
+                icon = Screen.Token.icon,
+                route = listOf(Screen.Token.route)
+            )
+        )
+    }
 
-
-
-
-
-
-
-
-
-
-
-
-
+    if (user.permission.tokenCap.canView) {
+        items.add(
+            DashboardItem(
+                label = "View Token",
+                icon = Screen.ViewToken.icon,
+                route = listOf(Screen.ViewToken.route)
+            )
+        )
+    }
 
     if (user.permission.complaintCapabilities.receiveLevel.isNotEmpty() || user.permission.complaintCapabilities.sendLevel != ComplaintType.NONE) {
         items.add(

@@ -28,8 +28,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.barath.common.data.Student
+import com.barath.common.data.Staff
+import com.barath.common.data.AdminLevel
 import com.barath.common.dto.DailyMessStatsDto
 import com.barath.common.dto.SQLAttendance
+import com.barath.common.dto.TokenStatsResponse
+import com.barath.common.dto.TokenStatsItem
 import com.barath.gceshostel.ui.components.ExpressiveCard
 import com.barath.gceshostel.ui.screen.LocalOnBack
 import com.barath.gceshostel.ui.screen.NavBackTopBar
@@ -45,7 +50,18 @@ fun ViewStatusRoute(
     viewModel: ViewStatusViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val user by viewModel.user.collectAsStateWithLifecycle()
     val isCompactHeight = windowSizeClass?.heightSizeClass == WindowHeightSizeClass.Compact
+
+    val tabs = remember(user) {
+        val list = mutableListOf("Attendance", "Food Count")
+        if (user?.permission?.tokenCap?.canView == true) {
+            list.add("Token Count")
+        }
+        list
+    }
+
+    val safeTab = if (uiState.selectedTab >= tabs.size) 0 else uiState.selectedTab
 
     Scaffold(
         topBar = NavBackTopBar("View Status", LocalOnBack.current) {
@@ -62,12 +78,13 @@ fun ViewStatusRoute(
         ) {
             // Custom pill tab row
             StatusTabRow(
-                selectedTab = uiState.selectedTab,
+                tabs = tabs,
+                selectedTab = safeTab,
                 onTabChanged = { viewModel.onTabChanged(it) }
             )
 
-            when (uiState.selectedTab) {
-                0 -> AttendanceTabContent(
+            when (tabs.getOrNull(safeTab)) {
+                "Attendance" -> AttendanceTabContent(
                     attendanceData = uiState.attendanceData,
                     date = uiState.attendanceDate,
                     dayOfWeek = uiState.attendanceDayOfWeek,
@@ -76,11 +93,21 @@ fun ViewStatusRoute(
                     onRetry = { viewModel.loadAttendanceData(onShowToast) },
                     isCompactHeight = isCompactHeight
                 )
-                1 -> FoodCountTabContent(
+                "Food Count" -> FoodCountTabContent(
                     stats = uiState.countStats,
                     isLoading = uiState.countLoading,
                     error = uiState.countError,
                     onRetry = { viewModel.loadCountStats() }
+                )
+                "Token Count" -> TokenCountTabContent(
+                    stats = uiState.tokenStats,
+                    isLoading = uiState.tokenLoading,
+                    error = uiState.tokenError,
+                    subscribers = uiState.subscribers,
+                    subscribersLoading = uiState.subscribersLoading,
+                    user = user,
+                    onLoadSubscribers = { tokenName, yr, dept -> viewModel.loadSubscribers(tokenName, yr, dept) },
+                    onRetry = { viewModel.loadTokenStats() }
                 )
             }
         }
@@ -88,7 +115,7 @@ fun ViewStatusRoute(
 }
 
 @Composable
-private fun StatusTabRow(selectedTab: Int, onTabChanged: (Int) -> Unit) {
+private fun StatusTabRow(tabs: List<String>, selectedTab: Int, onTabChanged: (Int) -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -96,7 +123,7 @@ private fun StatusTabRow(selectedTab: Int, onTabChanged: (Int) -> Unit) {
             .clip(RoundedCornerShape(50))
             .background(MaterialTheme.colorScheme.surfaceContainer),
     ) {
-        listOf("Attendance", "Food Count").forEachIndexed { index, title ->
+        tabs.forEachIndexed { index, title ->
             val isSelected = selectedTab == index
             Box(
                 modifier = Modifier
@@ -770,5 +797,395 @@ private fun EmptyState(message: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Icon(Icons.Filled.Inbox, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(48.dp))
         Text(message, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+// ─────────────────────────────────────────────────────────────
+// TOKEN COUNT TAB
+// ─────────────────────────────────────────────────────────────
+
+@Composable
+fun TokenCountTabContent(
+    stats: TokenStatsResponse?,
+    isLoading: Boolean,
+    error: String?,
+    subscribers: Map<String, List<String>>,
+    subscribersLoading: Set<String>,
+    user: com.barath.common.data.User?,
+    onLoadSubscribers: (String, Int, String) -> Unit,
+    onRetry: () -> Unit
+) {
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        when {
+            isLoading -> CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+            error != null -> ErrorState(onRetry)
+            stats != null -> TokenCountContent(
+                stats = stats,
+                subscribers = subscribers,
+                subscribersLoading = subscribersLoading,
+                user = user,
+                onLoadSubscribers = onLoadSubscribers
+            )
+            else -> EmptyState("No token stats available")
+        }
+    }
+}
+
+@Composable
+fun TokenCountContent(
+    stats: TokenStatsResponse,
+    subscribers: Map<String, List<String>>,
+    subscribersLoading: Set<String>,
+    user: com.barath.common.data.User?,
+    onLoadSubscribers: (String, Int, String) -> Unit
+) {
+    val grandTotal = stats.stats.sumOf { it.totalCount }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        // Plan label + date
+        item {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    Icons.Filled.Restaurant,
+                    null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    stats.dayName,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
+
+        // Hero summary
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                shape = AppShapes.extraLarge
+            ) {
+                Column(
+                    modifier = Modifier.padding(24.dp).fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    val dateLabel = if (stats.date.isNotBlank()) " (${stats.date})" else ""
+                    Text(
+                        "TOTAL ACTIVE TOKENS$dateLabel".uppercase(),
+                        style = MaterialTheme.typography.labelMedium,
+                        letterSpacing = 1.sp,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
+                    )
+                    Text(
+                        grandTotal.toString(),
+                        style = MaterialTheme.typography.displayLarge,
+                        fontWeight = FontWeight.Black,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        "subscribed for tomorrow's menu items",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.6f)
+                    )
+                }
+            }
+        }
+
+        // Token list cards
+        items(stats.stats, key = { it.tokenName }) { tokenStat ->
+            TokenDetailCard(
+                stat = tokenStat,
+                subscribers = subscribers,
+                subscribersLoading = subscribersLoading,
+                user = user,
+                onLoadSubscribers = onLoadSubscribers
+            )
+        }
+    }
+}
+
+@Composable
+fun TokenDetailCard(
+    stat: TokenStatsItem,
+    subscribers: Map<String, List<String>>,
+    subscribersLoading: Set<String>,
+    user: com.barath.common.data.User?,
+    onLoadSubscribers: (String, Int, String) -> Unit
+) {
+    ExpressiveCard(
+        onClick = {},
+        modifier = Modifier.fillMaxWidth(),
+        containerColor = MaterialTheme.colorScheme.surfaceContainer
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            // Header
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Filled.ConfirmationNumber, null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    stat.tokenName,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                Surface(color = MaterialTheme.colorScheme.primary, shape = RoundedCornerShape(10.dp)) {
+                    Text(
+                        stat.totalCount.toString(),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Black,
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp)
+                    )
+                }
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+
+            // Male / Female breakdown
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Surface(
+                    modifier = Modifier.weight(1f),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Icon(Icons.Filled.Male, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
+                            Text("Male", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        }
+                        Text(stat.maleCount.toString(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+                Surface(
+                    modifier = Modifier.weight(1f),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Icon(Icons.Filled.Female, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
+                            Text("Female", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        }
+                        Text(stat.femaleCount.toString(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+
+            // Year Breakdown
+            Text(
+                "YEAR BREAKDOWN",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf(1, 2, 3, 4).forEach { year ->
+                    val count = stat.yearBreakdown[year] ?: 0L
+                    val yearLabel = when (year) { 1 -> "1st"; 2 -> "2nd"; 3 -> "3rd"; 4 -> "4th"; else -> "${year}th" }
+                    Card(
+                        modifier = Modifier.weight(1f),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(yearLabel, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+                            Text(count.toString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                }
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+
+            // Class Breakdown & Names Viewing
+            Text(
+                "CLASS BREAKDOWN",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                stat.classBreakdown.entries.sortedBy { it.key }.forEach { (classKey, count) ->
+                    val parts = classKey.split(" ")
+                    val year = parts.getOrNull(0)?.toIntOrNull() ?: 0
+                    val dept = parts.getOrNull(1) ?: ""
+
+                    // Authorization:
+                    // 1. Staff and DevAdmin can expand any class to view names.
+                    // 2. Head and HeadDept can only expand their own class to view names.
+                    val isStaff = user is Staff
+                    val isDevAdmin = user is Student && user.admin_level == AdminLevel.DEV_ADMIN
+                    val isOwnClass = user is Student && user.year == year && user.dept == dept
+                    val isRep = user is Student && (user.admin_level == AdminLevel.HEAD || user.admin_level == AdminLevel.HEAD_DEPT)
+                    val isAuthorized = isStaff || isDevAdmin || (isRep && isOwnClass)
+
+                    ClassBreakdownRow(
+                        tokenName = stat.tokenName,
+                        classKey = classKey,
+                        year = year,
+                        dept = dept,
+                        count = count,
+                        isAuthorized = isAuthorized,
+                        subscribers = subscribers,
+                        subscribersLoading = subscribersLoading,
+                        onLoadSubscribers = onLoadSubscribers
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ClassBreakdownRow(
+    tokenName: String,
+    classKey: String,
+    year: Int,
+    dept: String,
+    count: Long,
+    isAuthorized: Boolean,
+    subscribers: Map<String, List<String>>,
+    subscribersLoading: Set<String>,
+    onLoadSubscribers: (String, Int, String) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val cacheKey = "${tokenName}_${year}_${dept}"
+    val names = subscribers[cacheKey] ?: emptyList()
+    val isLoading = subscribersLoading.contains(cacheKey)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .clickable(enabled = isAuthorized) {
+                expanded = !expanded
+                if (expanded && names.isEmpty()) {
+                    onLoadSubscribers(tokenName, year, dept)
+                }
+            }
+            .padding(12.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val classLabel = classLabel(year, dept)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (isAuthorized) {
+                    Icon(
+                        imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                        contentDescription = "Expand",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Text(
+                    text = classLabel,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (!isAuthorized) {
+                    Icon(
+                        Icons.Filled.Lock,
+                        contentDescription = "Restricted",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                        modifier = Modifier.size(12.dp)
+                    )
+                }
+                Surface(
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    shape = RoundedCornerShape(6.dp)
+                ) {
+                    Text(
+                        count.toString(),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                    )
+                }
+            }
+        }
+
+        if (expanded && isAuthorized) {
+            Spacer(modifier = Modifier.height(8.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+            Spacer(modifier = Modifier.height(8.dp))
+
+            when {
+                isLoading -> {
+                    Box(modifier = Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                    }
+                }
+                names.isEmpty() -> {
+                    Text(
+                        "No subscribers found in this class.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                    )
+                }
+                else -> {
+                    names.forEachIndexed { idx, name ->
+                        Text(
+                            text = "${idx + 1}. $name",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Normal,
+                            modifier = Modifier.padding(vertical = 2.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun classLabel(year: Int, dept: String): String {
+    return when (year) {
+        1 -> "1st Yr $dept"
+        2 -> "2nd Yr $dept"
+        3 -> "3rd Yr $dept"
+        4 -> "4th Yr $dept"
+        else -> "Yr $year $dept"
     }
 }

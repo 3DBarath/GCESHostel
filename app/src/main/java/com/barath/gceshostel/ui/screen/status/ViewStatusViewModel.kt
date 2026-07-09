@@ -4,29 +4,37 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.barath.common.dto.DailyMessStatsDto
 import com.barath.common.dto.SQLAttendance
+import com.barath.common.dto.TokenStatsResponse
+import com.barath.gceshostel.data.local.SessionManager
+import com.barath.gceshostel.data.repository.TokenRepository
 import com.barath.gceshostel.domain.repository.SmartFoodRepository
 import com.barath.gceshostel.domain.usecase.GetAttendanceUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-
 data class ViewStatusUiState(
-
     val attendanceData: List<SQLAttendance> = emptyList(),
     val attendanceDate: String = "",
     val attendanceDayOfWeek: String = "",
     val attendanceLoading: Boolean = false,
     val attendanceError: String? = null,
 
-
     val countStats: DailyMessStatsDto? = null,
     val countLoading: Boolean = false,
     val countError: String? = null,
 
+    val tokenStats: TokenStatsResponse? = null,
+    val tokenLoading: Boolean = false,
+    val tokenError: String? = null,
+
+    val subscribers: Map<String, List<String>> = emptyMap(),
+    val subscribersLoading: Set<String> = emptySet(),
 
     val selectedTab: Int = 0
 )
@@ -34,18 +42,25 @@ data class ViewStatusUiState(
 @HiltViewModel
 class ViewStatusViewModel @Inject constructor(
     private val getAttendanceUseCase: GetAttendanceUseCase,
-    private val smartFoodRepository: SmartFoodRepository
+    private val smartFoodRepository: SmartFoodRepository,
+    private val sessionManager: SessionManager,
+    private val tokenRepository: TokenRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ViewStatusUiState())
     val uiState = _uiState.asStateFlow()
 
-    init {
+    val user = sessionManager.getUser().stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5000),
+        null
+    )
 
+    init {
         loadAttendanceData()
         loadCountStats()
+        loadTokenStats()
     }
-
 
     fun loadAttendanceData(onToast: (String) -> Unit = {}) {
         viewModelScope.launch {
@@ -74,7 +89,6 @@ class ViewStatusViewModel @Inject constructor(
         }
     }
 
-
     fun loadCountStats() {
         viewModelScope.launch {
             _uiState.update { it.copy(countLoading = true) }
@@ -99,6 +113,53 @@ class ViewStatusViewModel @Inject constructor(
         }
     }
 
+    fun loadTokenStats() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(tokenLoading = true) }
+
+            val result = tokenRepository.getTokenStats(date = null)
+            result.onSuccess { stats ->
+                _uiState.update {
+                    it.copy(
+                        tokenStats = stats,
+                        tokenLoading = false,
+                        tokenError = null
+                    )
+                }
+            }.onFailure { e ->
+                _uiState.update {
+                    it.copy(
+                        tokenLoading = false,
+                        tokenError = e.message
+                    )
+                }
+            }
+        }
+    }
+
+    fun loadSubscribers(tokenName: String, year: Int, dept: String) {
+        val key = "${tokenName}_${year}_${dept}"
+        if (_uiState.value.subscribers.containsKey(key)) return // already loaded
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(subscribersLoading = it.subscribersLoading + key) }
+            val result = tokenRepository.getTokenSubscribersByClass(year, dept, tokenName)
+            result.onSuccess { names ->
+                _uiState.update {
+                    it.copy(
+                        subscribers = it.subscribers + (key to names),
+                        subscribersLoading = it.subscribersLoading - key
+                    )
+                }
+            }.onFailure { e ->
+                _uiState.update {
+                    it.copy(
+                        subscribersLoading = it.subscribersLoading - key
+                    )
+                }
+            }
+        }
+    }
 
     fun onTabChanged(tabIndex: Int) {
         _uiState.update { it.copy(selectedTab = tabIndex) }
@@ -108,6 +169,7 @@ class ViewStatusViewModel @Inject constructor(
         when (_uiState.value.selectedTab) {
             0 -> loadAttendanceData(onToast)
             1 -> loadCountStats()
+            2 -> loadTokenStats()
         }
     }
 }
