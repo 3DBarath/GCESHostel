@@ -193,3 +193,14 @@ data class AdminLogEntryDTO(
     val canClear: Boolean = true
 )
 
+@Serializable
+data class RegisterNumberMapping(
+    val rollNo: String,
+    val registerNo: String
+)
+
+@Serializable
+data class BulkRegisterNumberUpdateRequest(
+    val mappings: List<RegisterNumberMapping>
+)
+

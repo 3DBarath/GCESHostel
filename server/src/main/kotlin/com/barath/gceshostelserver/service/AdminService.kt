@@ -762,6 +762,47 @@ class AdminService(
     }
 
     @Transactional
+    fun bulkUpdateRegisterNumbers(headId: String, mappings: List<RegisterNumberMapping>): String {
+        val head = userRepository.getOrThrow(headId, "User")
+        val role = head.role ?: "NONE"
+        if (role != "STAFF_ADMIN" && role != "DEV_ADMIN") {
+            throw PermissionDeniedException("Only admins can perform bulk updates")
+        }
+
+        var updatedCount = 0
+        var skippedCount = 0
+        val errors = mutableListOf<String>()
+
+        for (mapping in mappings) {
+            val roll = mapping.rollNo.trim().uppercase()
+            val reg = mapping.registerNo.trim()
+            if (roll.isBlank() || reg.isBlank()) continue
+
+            val student = userRepository.findByIdentifier(roll) as? StudentEntity
+            if (student == null) {
+                errors.add("Student with RollNo $roll not found")
+                skippedCount++
+                continue
+            }
+
+            // Check if register number is already in use by someone else
+            val existing = userRepository.findByRegisterNumber(reg)
+            if (existing != null && existing.id != student.id) {
+                errors.add("Register number $reg already in use (for RollNo ${existing.id})")
+                skippedCount++
+                continue
+            }
+
+            student.registerNumber = reg
+            userRepository.save(student)
+            updatedCount++
+        }
+
+        val errorMsg = if (errors.isNotEmpty()) " Errors: ${errors.joinToString("; ")}" else ""
+        return "Successfully updated $updatedCount students. Skipped $skippedCount.$errorMsg"
+    }
+
+    @Transactional
     fun updateUserRole(headId: String, targetId: String, newRole: String): String {
         val head = userRepository.getOrThrow(headId, "User")
         val role = head.role ?: "NONE"

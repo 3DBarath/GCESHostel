@@ -154,6 +154,15 @@ class AdminController(
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
     }
 
+    @PutMapping("/manage/students/bulk-register-numbers")
+    fun bulkUpdateRegisterNumbers(
+        @com.barath.gceshostelserver.security.CurrentUserId requesterId: String,
+        @RequestBody request: com.barath.common.dto.BulkRegisterNumberUpdateRequest
+    ): ResponseEntity<ApiResponse<String>> {
+        val message = adminService.bulkUpdateRegisterNumbers(requesterId, request.mappings)
+        return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
+    }
+
     @PutMapping("/manage/student/role")
     fun updateUserRole(
         @com.barath.gceshostelserver.security.CurrentUserId requesterId: String,
