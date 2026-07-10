@@ -28,6 +28,18 @@ object InputValidator {
         }
     }
 
+    fun validateLoginIdentifier(identifier: String): ValidationResult {
+        if (identifier.isBlank()) return ValidationResult.Invalid("Roll or Reg number cannot be empty")
+        val content = identifier.trim()
+        val isRollNo = REGNO_PATTERN.matches(content)
+        val isRegisterNo = content.matches(Regex("^[0-9]{12}$"))
+        return if (isRollNo || isRegisterNo) {
+            ValidationResult.Valid
+        } else {
+            ValidationResult.Invalid("Please enter a valid Roll Number or 12-digit Register Number")
+        }
+    }
+
     fun validateDept(dept: String): ValidationResult {
         if (dept.isBlank()) return ValidationResult.Invalid("Department cannot be empty")
         return if (DEPT_PATTERN.matches(dept.trim())) {

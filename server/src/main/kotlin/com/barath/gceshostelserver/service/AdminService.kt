@@ -705,7 +705,8 @@ class AdminService(
                 adminLevel = student.admin_level,
                 isEnabled = student.isEnabled,
                 attendance = student.attendance,
-                isVerified = student.studentDailyStatus?.isVerified ?: false
+                isVerified = student.studentDailyStatus?.isVerified ?: false,
+                registerNumber = student.registerNumber
             )
         }
 

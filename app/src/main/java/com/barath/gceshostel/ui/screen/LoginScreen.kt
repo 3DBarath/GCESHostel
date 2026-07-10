@@ -221,8 +221,8 @@ fun LoginScreen(
             OutlinedTextField(
                 value = formState.rollNo,
                 onValueChange = { onEvent(LoginEvent.OnRollnoChange(if (formState.isStaffMode) it.trim() else it.uppercase().trim())) },
-                label = { Text(if (formState.isStaffMode) "Staff User ID" else "Roll Number") },
-                placeholder = { Text(if (formState.isStaffMode) "e.g. ELEC_01" else "25YY...") },
+                label = { Text(if (formState.isStaffMode) "Staff User ID" else "Roll / Reg Number") },
+                placeholder = { Text(if (formState.isStaffMode) "e.g. ELEC_01" else "e.g. 23CS501 or 12-digit Reg No") },
                 enabled = !isLoading,
                 leadingIcon = {
                     Icon(imageVector = Icons.Default.Person, contentDescription = null)

@@ -88,7 +88,7 @@ class LoginViewModel @Inject constructor(
             if (currentForm.rollNo.isBlank()) InputValidator.ValidationResult.Invalid("User ID cannot be empty")
             else InputValidator.ValidationResult.Valid
         } else {
-            InputValidator.validateRegNo(currentForm.rollNo)
+            InputValidator.validateLoginIdentifier(currentForm.rollNo)
         }
 
         if (identifierValidation is InputValidator.ValidationResult.Invalid) {

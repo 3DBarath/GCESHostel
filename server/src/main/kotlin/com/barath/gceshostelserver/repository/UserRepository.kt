@@ -44,7 +44,8 @@ interface UserRepository : JpaRepository<UserEntity, String> {
         s.id, s.name, s.isProfileComplete, s.year, s.dept, s.gender, 
         s.role, 
         s.isEnabled, s.attendance,
-        COALESCE(ds.isVerified, false)
+        COALESCE(ds.isVerified, false),
+        s.registerNumber
     )
     FROM StudentEntity s
     LEFT JOIN s.studentDailyStatus ds
