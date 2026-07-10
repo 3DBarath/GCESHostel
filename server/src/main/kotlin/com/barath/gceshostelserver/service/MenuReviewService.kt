@@ -55,6 +55,7 @@ class MenuReviewService(
         val isOptedIn = when (type) {
             MealTime.BREAKFAST -> mealsForDay.breakfast
             MealTime.LUNCH -> mealsForDay.lunch
+            MealTime.SNACKS -> true
             MealTime.DINNER -> mealsForDay.dinner
         }
 
@@ -77,6 +78,7 @@ class MenuReviewService(
             val allowedTime = when (type) {
                 MealTime.BREAKFAST -> java.time.LocalTime.of(7, 30)
                 MealTime.LUNCH -> java.time.LocalTime.of(12, 30)
+                MealTime.SNACKS -> java.time.LocalTime.of(16, 30)
                 MealTime.DINNER -> java.time.LocalTime.of(19, 30)
             }
             if (currentTime.isBefore(allowedTime)) {

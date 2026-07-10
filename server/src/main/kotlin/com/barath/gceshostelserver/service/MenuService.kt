@@ -21,17 +21,13 @@ class MenuService(
     @Transactional(readOnly = true)
     fun getWeeklyMenu(): List<WeeklyMenuDto> {
         val entities = weeklyMenuRepository.findAll()
-
-        if (entities.isEmpty()) {
-            return MealTime.entries.map {
-                WeeklyMenuDto(it.name, "", "", "", "", "", "", "")
-            }
-        }
+        val entityMap = entities.associateBy { it.mealTime }
 
         val allTokensGrouped = menuTokenRepository.findAll().groupBy { it.mealTime }
 
-        return entities.map { entity ->
-            val tokens = allTokensGrouped[entity.mealTime].orEmpty().map { token ->
+        return MealTime.entries.map { mealTime ->
+            val entity = entityMap[mealTime] ?: WeeklyMenuEntity(mealTime)
+            val tokens = allTokensGrouped[mealTime].orEmpty().map { token ->
                 com.barath.common.dto.TokenItemDTO(
                     id = token.id,
                     name = token.tokenName,
@@ -41,7 +37,7 @@ class MenuService(
             }
 
             WeeklyMenuDto(
-                mealType = entity.mealTime.name,
+                mealType = mealTime.name,
                 mon = entity.monday,
                 tue = entity.tuesday,
                 wed = entity.wednesday,
@@ -130,15 +126,10 @@ class MenuService(
     fun getMenuForDate(date: LocalDate): List<MenuResponse> {
         val dayOfWeek = date.dayOfWeek.name
         val allMenus = weeklyMenuRepository.findAll()
+        val menuMap = allMenus.associateBy { it.mealTime }
 
-
-        val entities = if (allMenus.isEmpty()) {
-            MealTime.entries.map { WeeklyMenuEntity(it) }
-        } else {
-            allMenus
-        }
-
-        return entities.map { entity ->
+        return MealTime.entries.map { mealTime ->
+            val entity = menuMap[mealTime] ?: WeeklyMenuEntity(mealTime)
             val itemsString = when (dayOfWeek) {
                 "MONDAY" -> entity.monday
                 "TUESDAY" -> entity.tuesday
@@ -150,12 +141,10 @@ class MenuService(
                 else -> ""
             }
 
-
-
             MenuResponse(
-                id = "${entity.mealTime}_$date",
+                id = "${mealTime}_$date",
                 date = date.toString(),
-                mealTime = entity.mealTime,
+                mealTime = mealTime,
                 items = if (itemsString.isBlank()) emptyList() else listOf(itemsString),
                 specialItems = emptyList()
             )

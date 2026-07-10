@@ -34,6 +34,7 @@ data class MenuResponse(
 enum class MealTime {
     BREAKFAST,
     LUNCH,
+    SNACKS,
     DINNER
 }
 

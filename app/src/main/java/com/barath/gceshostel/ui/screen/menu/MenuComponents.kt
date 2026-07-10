@@ -10,6 +10,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Coffee
+import androidx.compose.material.icons.filled.Cookie
 import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material3.*
@@ -62,13 +63,11 @@ fun DaySelector(
     selectedDayIndex: Int,
     onDaySelected: (Int) -> Unit
 ) {
-    val scrollState = rememberScrollState()
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .horizontalScroll(scrollState)
             .padding(horizontal = 16.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         DAYS_OF_WEEK.forEachIndexed { index, title ->
             val isSelected = selectedDayIndex == index
@@ -94,14 +93,14 @@ fun DaySelector(
             Card(
                 onClick = { onDaySelected(index) },
                 modifier = Modifier
-                    .width(56.dp)
-                    .height(68.dp),
-                shape = RoundedCornerShape(16.dp),
+                    .weight(1f)
+                    .height(64.dp),
+                shape = RoundedCornerShape(12.dp),
                 colors = CardDefaults.cardColors(
                     containerColor = backgroundColor,
                     contentColor = contentColor
                 ),
-                border = if (borderColor != Color.Transparent) BorderStroke(1.5.dp, borderColor) else null
+                border = if (borderColor != Color.Transparent) BorderStroke(1.dp, borderColor) else null
             ) {
                 Column(
                     modifier = Modifier.fillMaxSize(),
@@ -114,18 +113,18 @@ fun DaySelector(
                         fontWeight = FontWeight.Bold,
                         color = contentColor
                     )
-                    Spacer(modifier = Modifier.height(2.dp))
+                    Spacer(modifier = Modifier.height(1.dp))
                     Text(
-                        text = title,
+                        text = title.lowercase().replaceFirstChar { it.titlecase() },
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = contentColor.copy(alpha = 0.7f)
                     )
                     if (isToday) {
-                        Spacer(modifier = Modifier.height(3.dp))
+                        Spacer(modifier = Modifier.height(2.dp))
                         Box(
                             modifier = Modifier
-                                .size(6.dp)
+                                .size(4.dp)
                                 .background(
                                     color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
                                     shape = CircleShape
@@ -142,7 +141,8 @@ private val mealColors: @Composable (String) -> Color = { title ->
     when (title.lowercase(Locale.ROOT)) {
         "breakfast" -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.12f)
         "lunch" -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.12f)
-        else -> MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.12f)
+        "snacks" -> MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.12f)
+        else -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.12f)
     }
 }
 
@@ -193,10 +193,15 @@ fun GenericMenuCard(
             MaterialTheme.colorScheme.secondary, 
             MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.35f)
         )
-        else -> Triple(
-            Icons.Default.NightsStay, 
+        "snacks" -> Triple(
+            Icons.Default.Cookie, 
             MaterialTheme.colorScheme.tertiary, 
             MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.35f)
+        )
+        else -> Triple(
+            Icons.Default.NightsStay, 
+            MaterialTheme.colorScheme.primary, 
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
         )
     }
 

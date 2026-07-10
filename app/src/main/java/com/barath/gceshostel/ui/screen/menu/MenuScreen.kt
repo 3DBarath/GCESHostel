@@ -47,6 +47,7 @@ fun MenuScreen(
             putAll(mapped)
             if (!containsKey("BREAKFAST")) put("BREAKFAST", mutableStateMapOf())
             if (!containsKey("LUNCH")) put("LUNCH", mutableStateMapOf())
+            if (!containsKey("SNACKS")) put("SNACKS", mutableStateMapOf())
             if (!containsKey("DINNER")) put("DINNER", mutableStateMapOf())
         }
     }
@@ -159,8 +160,16 @@ fun MenuDisplayContent(weeklyMenu: List<WeeklyMenuDto>) {
                     GenericMenuCard("Lunch", getValue("LUNCH"))
                 }
             }
+            val snacksValue = getValue("SNACKS")
+            if (snacksValue.isNotBlank() && snacksValue != "Not Set" && snacksValue != "Not set yet") {
+                item {
+                    StaggeredItem(index = 2) {
+                        GenericMenuCard("Snacks", snacksValue)
+                    }
+                }
+            }
             item {
-                StaggeredItem(index = 2) {
+                StaggeredItem(index = 3) {
                     GenericMenuCard("Dinner", getValue("DINNER"))
                 }
             }
@@ -242,8 +251,19 @@ fun MenuEditContent(
                     }
                 }
                 item {
-                    val type = "DINNER"
+                    val type = "SNACKS"
                     StaggeredItem(index = 2) {
+                        StatefulEditableCard(
+                            title = "Snacks",
+                            value = editState[type]?.get(selectedKey) ?: "",
+                            onValueChange = { updateItem(type, selectedKey, it) },
+                            key = selectedKey
+                        )
+                    }
+                }
+                item {
+                    val type = "DINNER"
+                    StaggeredItem(index = 3) {
                         StatefulEditableCard(
                             title = "Dinner",
                             value = editState[type]?.get(selectedKey) ?: "",
