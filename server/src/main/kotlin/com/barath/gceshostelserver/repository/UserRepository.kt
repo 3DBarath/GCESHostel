@@ -137,8 +137,9 @@ interface UserRepository : JpaRepository<UserEntity, String> {
             COUNT(*) AS totalDeptWise,
             COUNT(*) FILTER (WHERE attendance = TRUE) AS presentCount
         FROM students
+        WHERE year > 0
         GROUP BY year, dept, gender
-        ORDER BY year, dept,gender
+        ORDER BY year, dept, gender
     """,
         nativeQuery = true
     )
