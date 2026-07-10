@@ -10,13 +10,16 @@ import org.springframework.http.CacheControl
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.*
+import org.springframework.beans.factory.annotation.Value
 import java.util.concurrent.TimeUnit
 
 @RestController
 @RequestMapping("/api/auth")
 class AuthController(
-    private val authService: AuthService
+    private val authService: AuthService,
+    @Value("\${app.verification-api-key}") private val verificationApiKey: String
 ) {
+
 
     @GetMapping("/system/status")
     fun getSystemStatus() = ResponseEntity.ok()
@@ -47,4 +50,17 @@ class AuthController(
         authService.resetPassword(request.token, request.newPassword)
         return ResponseEntity.ok(AuthResponse(success = true, message = "Password reset successfully"))
     }
+
+    @PostMapping("/verify-details")
+    fun verifyDetails(
+        @RequestHeader(value = "X-Api-Key", required = false) apiKey: String?,
+        @RequestBody request: com.barath.common.dto.VerifyStudentRequest
+    ): ResponseEntity<Boolean> {
+        if (apiKey == null || apiKey != verificationApiKey) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(false)
+        }
+        val result = authService.verifyStudentDetails(request)
+        return ResponseEntity.ok(result)
+    }
 }
+

@@ -14,7 +14,18 @@ interface UserRepository : JpaRepository<UserEntity, String> {
     @Query("SELECT u FROM UserEntity u WHERE u.rollNumber = :identifier OR u.registerNumber = :identifier")
     fun findByIdentifier(@Param("identifier") identifier: String): UserEntity?
 
+    @Query("""
+        SELECT u FROM UserEntity u 
+        WHERE (u.rollNumber = :rollNo AND :rollNo IS NOT NULL AND :rollNo <> '') 
+           OR (u.registerNumber = :registerNo AND :registerNo IS NOT NULL AND :registerNo <> '')
+    """)
+    fun findByRollNoOrRegisterNo(
+        @Param("rollNo") rollNo: String?,
+        @Param("registerNo") registerNo: String?
+    ): UserEntity?
+
     fun findByRegisterNumber(registerNumber: String): UserEntity?
+
 
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT u FROM UserEntity u WHERE u.id = :id")

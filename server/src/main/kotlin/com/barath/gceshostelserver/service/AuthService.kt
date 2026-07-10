@@ -13,6 +13,9 @@ import com.barath.gceshostelserver.repository.SessionRepository
 import com.barath.gceshostelserver.repository.SystemSettingsRepository
 import com.barath.gceshostelserver.repository.UserRepository
 import com.barath.gceshostelserver.security.JwtUtils
+import com.barath.common.dto.VerifyStudentRequest
+import com.barath.gceshostelserver.data.entity.StudentEntity
+import com.barath.gceshostelserver.data.entity.StaffEntity
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDate
@@ -166,4 +169,25 @@ class AuthService(
         user.resetPasswordTokenExpiry = null
         userRepository.save(user)
     }
+
+    @Transactional(readOnly = true)
+    fun verifyStudentDetails(request: VerifyStudentRequest): Boolean {
+        val user = userRepository.findByRollNoOrRegisterNo(
+            rollNo = request.rollNo,
+            registerNo = request.registerNo
+        ) ?: return false
+
+        return when (user) {
+            is StudentEntity -> {
+                user.dept.equals(request.dept, ignoreCase = true) &&
+                        user.gender.equals(request.gender, ignoreCase = true)
+            }
+            is StaffEntity -> {
+                user.department?.equals(request.dept, ignoreCase = true) == true &&
+                        user.gender?.equals(request.gender, ignoreCase = true) == true
+            }
+            else -> false
+        }
+    }
 }
+

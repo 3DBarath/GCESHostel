@@ -61,3 +61,11 @@ data class ResetPasswordRequest(
     val token: String,
     val newPassword: String
 )
+
+@Serializable
+data class VerifyStudentRequest(
+    val registerNo: String? = null,
+    val rollNo: String? = null,
+    val dept: String,
+    val gender: String
+)
