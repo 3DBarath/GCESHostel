@@ -437,7 +437,6 @@ class AdminRepositoryImpl @Inject constructor(
     }
 
     override fun clearCache() {
-
-
+        sessionManager.invalidateStudentCacheNonBlocking()
     }
 }

@@ -1,13 +1,18 @@
 package com.barath.gceshostel.ui.screen.menu
 
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.barath.common.dto.WeeklyMenuDto
 import com.barath.gceshostel.ui.components.ExpressiveCard
@@ -90,6 +95,33 @@ private val mealColors: @Composable (String) -> Color = { title ->
     MaterialTheme.colorScheme.surfaceContainer
 }
 
+@Composable
+fun parseMenuText(text: String): AnnotatedString {
+    val isDark = isSystemInDarkTheme()
+    val goldColor = if (isDark) Color(0xFFFFD700) else Color(0xFFC59000)
+    val regex = """\$([^$]+)\$""".toRegex()
+    return buildAnnotatedString {
+        var lastIndex = 0
+        regex.findAll(text).forEach { matchResult ->
+            val start = matchResult.range.first
+            val end = matchResult.range.last
+            
+            if (start > lastIndex) {
+                append(text.substring(lastIndex, start))
+            }
+            
+            val tokenContent = matchResult.groupValues[1]
+            withStyle(style = SpanStyle(color = goldColor, fontWeight = FontWeight.Bold)) {
+                append(tokenContent)
+            }
+            lastIndex = end + 1
+        }
+        if (lastIndex < text.length) {
+            append(text.substring(lastIndex))
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun GenericMenuCard(
@@ -139,7 +171,7 @@ fun GenericMenuCard(
                     .filter { it.isNotBlank() }
                 val displayText = if (items.isEmpty()) content else items.joinToString(", ")
                 Text(
-                    text = displayText,
+                    text = parseMenuText(displayText),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurface
                 )

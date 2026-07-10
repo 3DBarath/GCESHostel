@@ -132,11 +132,39 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
     }
 
     suspend fun logout() {
-        dataStore.edit {
-            it[IS_LOGGED] = false
-            it.remove(JWT_TOKEN)
-            it.remove(REFRESH_TOKEN)
-            it.remove(USER_DATA)
+        dataStore.edit { prefs ->
+            prefs[IS_LOGGED] = false
+            prefs.remove(JWT_TOKEN)
+            prefs.remove(REFRESH_TOKEN)
+            prefs.remove(USER_DATA)
+            prefs.remove(USER_ID)
+            prefs.remove(USER_ATTENDANCE)
+            prefs.remove(USER_ENABLED)
+            prefs.remove(USER_YEAR)
+            prefs.remove(USER_ADMIN_LEVEL)
+            prefs.remove(ONBOARDING_TOKEN)
+            prefs.remove(LAST_PROFILE_FETCH_TIME)
+            
+            // Menu caches
+            prefs.remove(WEEKLY_MENU_DATA)
+            prefs.remove(WEEKLY_MENU_FETCHED_AT)
+            prefs[MENU_NEEDS_UPDATE] = true
+            
+            // Other caches & user states
+            prefs.remove(ANALYTICS_DATA)
+            prefs.remove(WEEKLY_PLAN_DATA)
+            prefs.remove(LAST_REVIEW_BF)
+            prefs.remove(LAST_REVIEW_LN)
+            prefs.remove(LAST_REVIEW_DN)
+            
+            // Dynamic cache & confirmation override keys
+            val keysToRemove = prefs.asMap().keys.filter { key ->
+                key.name.startsWith("cache_") || 
+                key.name.startsWith("conf_")
+            }
+            keysToRemove.forEach { key ->
+                prefs.remove(key)
+            }
         }
     }
 
@@ -658,6 +686,26 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
             }
         } catch (e: Exception) {
             false
+        }
+    }
+
+    fun clearMenuCacheNonBlocking() {
+        scope.launch {
+            clearMenuCache()
+        }
+    }
+
+    suspend fun clearMenuCache() {
+        dataStore.edit {
+            it.remove(WEEKLY_MENU_DATA)
+            it.remove(WEEKLY_MENU_FETCHED_AT)
+            it[MENU_NEEDS_UPDATE] = true
+        }
+    }
+
+    fun invalidateStudentCacheNonBlocking() {
+        scope.launch {
+            invalidateCachesByPrefix("students_")
         }
     }
 }

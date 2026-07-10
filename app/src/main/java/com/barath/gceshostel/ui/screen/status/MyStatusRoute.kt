@@ -17,6 +17,7 @@ import com.barath.common.dto.WeeklyDietPlanRequest
 import com.barath.gceshostel.ui.screen.LocalOnBack
 import com.barath.gceshostel.ui.screen.NavBackTopBar
 import com.barath.gceshostel.ui.screen.daily_count.WeeklyPlanDialog
+import com.barath.gceshostel.ui.screen.menu.parseMenuText
 import com.barath.gceshostel.ui.components.LoadingButton
 
 @Composable
@@ -265,7 +266,7 @@ fun MealToggle(
         Column(modifier = Modifier.weight(1f)) {
             Text(label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text(
-                text = foodName,
+                text = parseMenuText(foodName),
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (foodName == "Not Decided Yet")
                     MaterialTheme.colorScheme.onSurfaceVariant
