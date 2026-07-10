@@ -84,7 +84,8 @@ class SecurityConfig(
                     "/api/auth/forgot-password",
                     "/api/auth/reset-password",
                     "/api/auth/verify-details",
-                    "/api/update-config"
+                    "/api/update-config",
+                    "/api/inventory/**"
 
                 ).permitAll()
 
