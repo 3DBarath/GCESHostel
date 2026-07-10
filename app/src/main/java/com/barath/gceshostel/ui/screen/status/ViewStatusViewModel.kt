@@ -6,9 +6,10 @@ import com.barath.common.dto.DailyMessStatsDto
 import com.barath.common.dto.SQLAttendance
 import com.barath.common.dto.TokenStatsResponse
 import com.barath.gceshostel.data.local.SessionManager
-import com.barath.gceshostel.data.repository.TokenRepository
 import com.barath.gceshostel.domain.repository.SmartFoodRepository
 import com.barath.gceshostel.domain.usecase.GetAttendanceUseCase
+import com.barath.gceshostel.domain.usecase.GetTokenStatsUseCase
+import com.barath.gceshostel.domain.usecase.GetTokenUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -44,7 +45,8 @@ class ViewStatusViewModel @Inject constructor(
     private val getAttendanceUseCase: GetAttendanceUseCase,
     private val smartFoodRepository: SmartFoodRepository,
     private val sessionManager: SessionManager,
-    private val tokenRepository: TokenRepository
+    private val getTokenStatsUseCase: GetTokenStatsUseCase,
+    private val getTokenUseCase: GetTokenUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ViewStatusUiState())
@@ -117,7 +119,7 @@ class ViewStatusViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(tokenLoading = true) }
 
-            val result = tokenRepository.getTokenStats(date = null)
+            val result = getTokenStatsUseCase(date = null)
             result.onSuccess { stats ->
                 _uiState.update {
                     it.copy(
@@ -143,8 +145,9 @@ class ViewStatusViewModel @Inject constructor(
 
         viewModelScope.launch {
             _uiState.update { it.copy(subscribersLoading = it.subscribersLoading + key) }
-            val result = tokenRepository.getTokenSubscribersByClass(year, dept, tokenName)
-            result.onSuccess { names ->
+            val result = getTokenUseCase(year = year, dept = dept, gender = "", tokenName = tokenName)
+            result.onSuccess { response ->
+                val names = response.data?.map { it.name } ?: emptyList()
                 _uiState.update {
                     it.copy(
                         subscribers = it.subscribers + (key to names),
