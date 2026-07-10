@@ -25,7 +25,9 @@ data class TokenItem(val key: String, val label: String, val day: String = "")
 class TokenViewModel @Inject constructor(
     private val getUserUseCase: GetUserUseCase,
     private val updateTokenUseCase: UpdateTokenUseCase,
-    private val getAvailableTokensUseCase: com.barath.gceshostel.domain.usecase.GetAvailableTokensUseCase
+    private val getAvailableTokensUseCase: com.barath.gceshostel.domain.usecase.GetAvailableTokensUseCase,
+    private val menuRepository: com.barath.gceshostel.domain.repository.MenuRepository,
+    private val authRepository: com.barath.gceshostel.domain.repository.AuthRepository
 ) : ViewModel() {
 
     private val _loadingTokens = MutableStateFlow<Set<String>>(emptySet())
@@ -52,6 +54,12 @@ class TokenViewModel @Inject constructor(
     }
 
     private fun fetchAvailableTokens() {
+        viewModelScope.launch {
+            menuRepository.getWeeklyMenu()
+        }
+        viewModelScope.launch {
+            authRepository.getProfile()
+        }
         viewModelScope.launch {
             getAvailableTokensUseCase().collect { items ->
                 _availableTokens.value = items
