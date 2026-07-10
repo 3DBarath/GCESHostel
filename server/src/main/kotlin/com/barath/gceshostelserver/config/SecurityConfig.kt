@@ -104,7 +104,9 @@ class SecurityConfig(
 
                 auth.requestMatchers(
                     "/api/get_attendance",
-                    "/api/smart/stats/tomorrow"
+                    "/api/smart/stats/tomorrow",
+                    "/api/smart/stats/history",
+                    "/api/smart/stats/available-dates"
                 ).access(normalAuthManager)
 
                 auth.requestMatchers(

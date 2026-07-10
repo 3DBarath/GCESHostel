@@ -24,7 +24,8 @@ class SmartFoodController(
     private val weeklyDietPlanRepository: WeeklyDietPlanRepository,
     private val studentDailyStatusRepository: StudentDailyStatusRepository,
     private val userRepository: UserRepository,
-    private val dailyConfirmationRepository: DailyConfirmationRepository
+    private val dailyConfirmationRepository: DailyConfirmationRepository,
+    private val dailyMessStatsRepository: com.barath.gceshostelserver.repository.DailyMessStatsRepository
 ) {
 
     @PostMapping("/weekly")
@@ -289,5 +290,67 @@ class SmartFoodController(
                 plan_date = planDate.toString()
             )
         )
+    }
+
+    @GetMapping("/stats/history")
+    fun getStatsHistory(
+        @RequestParam date: String
+    ): ResponseEntity<com.barath.common.dto.DailyMessStatsDto> {
+        val localDate = try {
+            LocalDate.parse(date)
+        } catch (e: Exception) {
+            return ResponseEntity.badRequest().build()
+        }
+
+        val entity = dailyMessStatsRepository.findById(localDate)
+            .orElse(null) ?: return ResponseEntity.notFound().build()
+
+        val s = entity.stats
+        val m = s.male
+        val f = s.female
+
+        val dto = com.barath.common.dto.DailyMessStatsDto(
+            total_bf = (m.breakfast.total + f.breakfast.total).toLong(),
+            total_ln = (m.lunch.total + f.lunch.total).toLong(),
+            total_dn = (m.dinner.total + f.dinner.total).toLong(),
+
+            male_bf = m.breakfast.total.toLong(),
+            female_bf = f.breakfast.total.toLong(),
+            male_ln = m.lunch.total.toLong(),
+            female_ln = f.lunch.total.toLong(),
+            male_dn = m.dinner.total.toLong(),
+            female_dn = f.dinner.total.toLong(),
+
+            male_bf_verified = m.breakfast.verified.toLong(),
+            male_bf_auto = m.breakfast.auto.toLong(),
+            female_bf_verified = f.breakfast.verified.toLong(),
+            female_bf_auto = f.breakfast.auto.toLong(),
+
+            male_ln_verified = m.lunch.verified.toLong(),
+            male_ln_auto = m.lunch.auto.toLong(),
+            female_ln_verified = f.lunch.verified.toLong(),
+            female_ln_auto = f.lunch.auto.toLong(),
+
+            male_dn_verified = m.dinner.verified.toLong(),
+            male_dn_auto = m.dinner.auto.toLong(),
+            female_dn_verified = f.dinner.verified.toLong(),
+            female_dn_auto = f.dinner.auto.toLong(),
+
+            total_unverified = s.unverified.toLong(),
+
+            plan_label = localDate.dayOfWeek.getDisplayName(
+                java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH
+            ) + "'s Snapshot",
+            plan_date = localDate.toString()
+        )
+
+        return ResponseEntity.ok(dto)
+    }
+
+    @GetMapping("/stats/available-dates")
+    fun getAvailableDates(): ResponseEntity<List<String>> {
+        val dates = dailyMessStatsRepository.findAllDatesOrderedDesc()
+            .map { it.toString() }
+        return ResponseEntity.ok(dates)
     }
 }
