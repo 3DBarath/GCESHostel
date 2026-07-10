@@ -38,6 +38,9 @@ import com.barath.common.dto.TokenStatsItem
 import com.barath.gceshostel.ui.components.ExpressiveCard
 import com.barath.gceshostel.ui.screen.LocalOnBack
 import com.barath.gceshostel.ui.screen.NavBackTopBar
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.Date
 import com.barath.gceshostel.ui.theme.AppShapes
 import androidx.compose.material3.windowsizeclass.WindowHeightSizeClass
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
@@ -106,6 +109,8 @@ fun ViewStatusRoute(
                     subscribers = uiState.subscribers,
                     subscribersLoading = uiState.subscribersLoading,
                     user = user,
+                    selectedDate = uiState.tokenDate,
+                    onDateSelected = { viewModel.loadTokenStats(it) },
                     onLoadSubscribers = { tokenName, yr, dept -> viewModel.loadSubscribers(tokenName, yr, dept) },
                     onRetry = { viewModel.loadTokenStats() }
                 )
@@ -804,6 +809,7 @@ private fun EmptyState(message: String) {
 // TOKEN COUNT TAB
 // ─────────────────────────────────────────────────────────────
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TokenCountTabContent(
     stats: TokenStatsResponse?,
@@ -812,9 +818,47 @@ fun TokenCountTabContent(
     subscribers: Map<String, List<String>>,
     subscribersLoading: Set<String>,
     user: com.barath.common.data.User?,
+    selectedDate: String?,
+    onDateSelected: (String?) -> Unit,
     onLoadSubscribers: (String, Int, String) -> Unit,
     onRetry: () -> Unit
 ) {
+    var showDatePicker by remember { mutableStateOf(false) }
+
+    if (showDatePicker) {
+        val datePickerState = rememberDatePickerState(
+            initialSelectedDateMillis = selectedDate?.let {
+                try {
+                    SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(it)?.time
+                } catch (e: Exception) {
+                    null
+                }
+            } ?: (System.currentTimeMillis() + 86400000) // Default to tomorrow
+        )
+
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    datePickerState.selectedDateMillis?.let { millis ->
+                        val formattedDate = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(millis))
+                        onDateSelected(formattedDate)
+                    }
+                    showDatePicker = false
+                }) {
+                    Text("OK")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) {
+                    Text("Cancel")
+                }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
+
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         when {
             isLoading -> CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
@@ -824,6 +868,9 @@ fun TokenCountTabContent(
                 subscribers = subscribers,
                 subscribersLoading = subscribersLoading,
                 user = user,
+                selectedDate = selectedDate,
+                onDateClick = { showDatePicker = true },
+                onClearDate = { onDateSelected(null) },
                 onLoadSubscribers = onLoadSubscribers
             )
             else -> EmptyState("No token stats available")
@@ -837,6 +884,9 @@ fun TokenCountContent(
     subscribers: Map<String, List<String>>,
     subscribersLoading: Set<String>,
     user: com.barath.common.data.User?,
+    selectedDate: String?,
+    onDateClick: () -> Unit,
+    onClearDate: () -> Unit,
     onLoadSubscribers: (String, Int, String) -> Unit
 ) {
     val grandTotal = stats.stats.sumOf { it.totalCount }
@@ -846,24 +896,55 @@ fun TokenCountContent(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Plan label + date
+        // Plan label + date + calendar selection button
         item {
             Row(
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Icon(
-                    Icons.Filled.Restaurant,
-                    null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp)
-                )
-                Text(
-                    stats.dayName,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        Icons.Filled.Restaurant,
+                        null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = if (selectedDate != null) "${stats.dayName} (${stats.date})" else stats.dayName,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    if (selectedDate != null) {
+                        IconButton(onClick = onClearDate, modifier = Modifier.size(36.dp)) {
+                            Icon(
+                                imageVector = Icons.Filled.Close,
+                                contentDescription = "Clear Custom Date",
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                    IconButton(onClick = onDateClick, modifier = Modifier.size(36.dp)) {
+                        Icon(
+                            imageVector = Icons.Filled.DateRange,
+                            contentDescription = "Select Date",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
             }
         }
 
@@ -893,7 +974,7 @@ fun TokenCountContent(
                         color = MaterialTheme.colorScheme.primary
                     )
                     Text(
-                        "subscribed for tomorrow's menu items",
+                        text = if (selectedDate != null) "subscribed for $dateLabel's menu items" else "subscribed for tomorrow's menu items",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.6f)
                     )

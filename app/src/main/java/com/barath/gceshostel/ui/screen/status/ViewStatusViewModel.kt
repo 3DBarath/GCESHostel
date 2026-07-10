@@ -33,6 +33,7 @@ data class ViewStatusUiState(
     val tokenStats: TokenStatsResponse? = null,
     val tokenLoading: Boolean = false,
     val tokenError: String? = null,
+    val tokenDate: String? = null,
 
     val subscribers: Map<String, List<String>> = emptyMap(),
     val subscribersLoading: Set<String> = emptySet(),
@@ -115,11 +116,17 @@ class ViewStatusViewModel @Inject constructor(
         }
     }
 
-    fun loadTokenStats() {
+    fun loadTokenStats(date: String? = _uiState.value.tokenDate) {
         viewModelScope.launch {
-            _uiState.update { it.copy(tokenLoading = true) }
+            _uiState.update { 
+                it.copy(
+                    tokenLoading = true,
+                    tokenDate = date,
+                    subscribers = emptyMap()
+                )
+            }
 
-            val result = getTokenStatsUseCase(date = null)
+            val result = getTokenStatsUseCase(date = date)
             result.onSuccess { stats ->
                 _uiState.update {
                     it.copy(
