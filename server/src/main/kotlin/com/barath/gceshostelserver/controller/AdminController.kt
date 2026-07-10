@@ -51,7 +51,6 @@ class AdminController(
         val message = adminService.addSingleStudent(
             headId = requesterId,
             regno = request.regno,
-            name = request.name,
             dept = request.dept,
             year = request.year,
             gender = request.gender

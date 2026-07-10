@@ -22,12 +22,11 @@ class ManageStudentUseCase @Inject constructor(
 
     suspend fun addSingleStudent(
         regno: String,
-        name: String,
         dept: String,
         year: Int,
         gender: String
     ): Result<String> {
-        return adminRepository.addSingleStudent(regno, name, dept, year, gender)
+        return adminRepository.addSingleStudent(regno, dept, year, gender)
     }
 
     suspend fun removeStudent(regno: String): Result<String> {

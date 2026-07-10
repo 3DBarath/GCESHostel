@@ -264,7 +264,6 @@ class AdminService(
     fun addSingleStudent(
         headId: String,
         regno: String,
-        name: String,
         dept: String,
         year: Int,
         gender: String
@@ -296,13 +295,13 @@ class AdminService(
 
         val student = StudentEntity(
             id = regno,
-            name = name.ifBlank { "Student $regno" },
+            name = "Student $regno",
             password = passwordEncoder.encode(regno),
             dept = dept,
             year = year,
             gender = gender,
             admin_level = "NONE",
-            isProfileComplete = name.isNotBlank(),
+            isProfileComplete = false,
             studentType = StudentEntity.detectStudentType(regno)
         )
 

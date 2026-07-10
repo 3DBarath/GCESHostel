@@ -151,7 +151,7 @@ class StudentAdjustmentViewModel @Inject constructor(
 
         _uiState.update { it.copy(isLoading = true) }
         viewModelScope.launch {
-            manageStudentUseCase.addSingleStudent(regno, "", dept, year, gender).fold(
+            manageStudentUseCase.addSingleStudent(regno, dept, year, gender).fold(
                 onSuccess = { message ->
                     _uiState.update { it.copy(isLoading = false, successMessage = message) }
                 },

@@ -98,13 +98,12 @@ class AdminRepositoryImpl @Inject constructor(
 
     override suspend fun addSingleStudent(
         regno: String,
-        name: String,
         dept: String,
         year: Int,
         gender: String
     ): Result<String> {
         val result = com.barath.gceshostel.data.cloud.safeApiMessage(sessionManager, authRepository.get()) {
-            val request = com.barath.common.dto.AddSingleStudentRequest(regno, name, dept, year, gender)
+            val request = com.barath.common.dto.AddSingleStudentRequest(regno, dept, year, gender)
             apiService.addSingleStudent(request)
         }
         if (result.isSuccess) {

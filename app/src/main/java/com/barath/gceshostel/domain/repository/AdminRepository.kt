@@ -25,7 +25,6 @@ interface AdminRepository {
 
     suspend fun addSingleStudent(
         regno: String,
-        name: String,
         dept: String,
         year: Int,
         gender: String

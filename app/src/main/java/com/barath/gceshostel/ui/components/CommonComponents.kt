@@ -99,7 +99,7 @@ fun AdminBadge(level: AdminLevel) {
             )
             Spacer(Modifier.width(8.dp))
             Text(
-                text = "${level.name} ADMIN",
+                text = if (level.name != "NONE") "${level.name} ADMIN" else level.name,
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onTertiaryContainer,
                 fontWeight = FontWeight.Bold
