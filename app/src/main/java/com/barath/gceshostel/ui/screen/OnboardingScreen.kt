@@ -102,12 +102,25 @@ fun OnboardingContent(
                         onValueChange = {
                             onFormEvent { state -> state.copy(name = it.uppercase(), errorMessage = null) }
                         },
-                        label = { Text("Full Name") },
+                        label = { Text("Name") },
                         modifier = Modifier
                             .fillMaxWidth()
                             .semantics {
                                 contentType = ContentType.PersonFullName
                             },
+                        singleLine = true,
+                        leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                        keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) })
+                    )
+
+                    OutlinedTextField(
+                        value = formState.initial,
+                        onValueChange = {
+                            onFormEvent { state -> state.copy(initial = it.uppercase(), errorMessage = null) }
+                        },
+                        label = { Text("Initial") },
+                        modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                         leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
@@ -304,7 +317,8 @@ private fun OnboardingPreview() {
     GCESHostelTheme {
         OnboardingContent(
             formState = OnboardingFormState(
-                name = "BARATH KUMAR",
+                name = "BARATH",
+                initial = "B",
                 email = "barath@example.com",
                 gender = "MALE",
                 password = "",

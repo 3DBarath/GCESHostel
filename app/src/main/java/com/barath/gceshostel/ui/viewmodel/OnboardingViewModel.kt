@@ -22,6 +22,7 @@ sealed class OnboardingResult {
 
 data class OnboardingFormState(
     val name: String = "",
+    val initial: String = "",
     val gender: String? = null,
     val email: String = "",
     val password: String = "",
@@ -79,8 +80,12 @@ class OnboardingViewModel @Inject constructor(
                     return@launch
                 }
 
+                val cleanedName = state.name.replace(".", "")
+                val cleanedInitial = state.initial.replace(".", "")
+                val finalName = "$cleanedName $cleanedInitial".replace(Regex("\\s+"), " ").trim().uppercase()
+
                 val request = OnboardingRequest(
-                    name = state.name,
+                    name = finalName,
                     gender = state.gender,
                     email = state.email,
                     newPassword = state.password,
