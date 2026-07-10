@@ -7,6 +7,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -124,6 +125,17 @@ fun MenuDisplayContent(weeklyMenu: List<WeeklyMenuDto>) {
             onDaySelected = { selectedDayIndex = it }
         )
 
+        val dayName = DAYS_OF_WEEK[selectedDayIndex].lowercase().replaceFirstChar { it.titlecase() }
+        val isToday = selectedDayIndex == getTodayDayIndex()
+        val headerText = if (isToday) "$dayName's Menu (Today)" else "$dayName's Menu"
+
+        Text(
+            text = headerText,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+        )
 
         val selectedKey = DAY_KEYS[selectedDayIndex]
 
@@ -177,6 +189,18 @@ fun MenuEditContent(
             DaySelector(
                 selectedDayIndex = selectedDayIndex,
                 onDaySelected = { selectedDayIndex = it }
+            )
+
+            val dayName = DAYS_OF_WEEK[selectedDayIndex].lowercase().replaceFirstChar { it.titlecase() }
+            val isToday = selectedDayIndex == getTodayDayIndex()
+            val headerText = if (isToday) "Editing $dayName's Menu (Today)" else "Editing $dayName's Menu"
+
+            Text(
+                text = headerText,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
             )
 
             val selectedKey = DAY_KEYS[selectedDayIndex]
