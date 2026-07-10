@@ -112,7 +112,7 @@ fun HomeScreen(
             columns = GridCells.Adaptive(minSize = 150.dp),
             contentPadding = PaddingValues(
                 top = innerPadding.calculateTopPadding(),
-                bottom = innerPadding.calculateBottomPadding() + 80.dp, // Extra padding to clear bottom navigation and show end of list
+                bottom = LocalInnerPadding.current.calculateBottomPadding() + 16.dp, // Extra padding to clear bottom navigation and show end of list
                 start = 16.dp,
                 end = 16.dp
             ),

@@ -1,5 +1,6 @@
 package com.barath.gceshostel.ui.screen.review
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.pager.HorizontalPager
@@ -271,27 +273,77 @@ fun WeeklyPlanView(uiState: AnalyticsUiState) {
     val scope = rememberCoroutineScope()
 
     Column(Modifier.fillMaxSize()) {
-        ScrollableTabRow(
-            selectedTabIndex = dayPagerState.currentPage,
-            edgePadding = 0.dp,
-            containerColor = MaterialTheme.colorScheme.surface,
-            contentColor = MaterialTheme.colorScheme.primary,
-            indicator = { tabPositions ->
-                if (dayPagerState.currentPage < tabPositions.size) {
-                    TabRowDefaults.SecondaryIndicator(
-                        Modifier.tabIndicatorOffset(tabPositions[dayPagerState.currentPage]),
-                        height = 3.dp,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-            }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surface)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             days.forEachIndexed { index, title ->
-                Tab(
-                    selected = dayPagerState.currentPage == index,
+                val isSelected = dayPagerState.currentPage == index
+                val isToday = currentDayIndex == index
+
+                val backgroundColor = when {
+                    isSelected -> MaterialTheme.colorScheme.primary
+                    isToday -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+                    else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.40f)
+                }
+
+                val contentColor = when {
+                    isSelected -> MaterialTheme.colorScheme.onPrimary
+                    isToday -> MaterialTheme.colorScheme.primary
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                }
+
+                val borderColor = when {
+                    isToday && !isSelected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+                    else -> Color.Transparent
+                }
+
+                Card(
                     onClick = { scope.launch { dayPagerState.animateScrollToPage(index) } },
-                    text = { Text(title.take(3)) }
-                )
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(64.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = backgroundColor,
+                        contentColor = contentColor
+                    ),
+                    border = if (borderColor != Color.Transparent) BorderStroke(1.dp, borderColor) else null
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Text(
+                            text = title.first().toString(),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = contentColor
+                        )
+                        Spacer(modifier = Modifier.height(1.dp))
+                        Text(
+                            text = title.lowercase().take(3).replaceFirstChar { it.titlecase() },
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = contentColor.copy(alpha = 0.7f)
+                        )
+                        if (isToday) {
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(4.dp)
+                                    .background(
+                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
+                                        shape = CircleShape
+                                    )
+                                )
+                        }
+                    }
+                }
             }
         }
 
