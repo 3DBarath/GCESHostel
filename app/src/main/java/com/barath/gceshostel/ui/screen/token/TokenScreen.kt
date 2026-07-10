@@ -30,7 +30,7 @@ import com.barath.common.data.Student
 import com.barath.gceshostel.ui.screen.LocalInnerPadding
 import com.barath.gceshostel.ui.screen.LocalOnBack
 import com.barath.gceshostel.ui.screen.NavBackTopBar
-import com.barath.gceshostel.ui.util.CircularProgressIndicatorX
+
 
 @Composable
 fun TokenRoute(onShowToast: (String) -> Unit) {
@@ -143,10 +143,7 @@ fun FoodTile(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 if (isLoading) {
-                    CircularProgressIndicatorX(
-                        contentColor = contentColor,
-                        size = 48.dp
-                    )
+                    CircularProgressIndicator()
                 } else {
                     Icon(
                         imageVector = icon,

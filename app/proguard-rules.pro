@@ -25,3 +25,8 @@
 #-dontwarn okio.**
 #-dontwarn retrofit2.**
 #-dontwarn kotlinx.coroutines.**
+
+# Keep Jetpack Compose Autofill and Semantics classes to prevent R8 from stripping/obfuscating them in release builds
+-keep class androidx.compose.ui.autofill.** { *; }
+-keep class androidx.compose.ui.semantics.** { *; }
+
