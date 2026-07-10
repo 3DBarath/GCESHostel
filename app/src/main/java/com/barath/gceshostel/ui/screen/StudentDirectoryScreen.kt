@@ -217,28 +217,24 @@ fun StudentDirectoryScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                TextButton(
+                                IconButton(
                                     onClick = { viewModel.prevPage() },
                                     enabled = currentPage > 0
                                 ) {
                                     Icon(Icons.Default.ChevronLeft, contentDescription = "Prev")
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("Prev")
                                 }
 
                                 Text(
-                                    text = "Page ${currentPage + 1}",
+                                    text = "Pg ${currentPage + 1}",
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
 
-                                TextButton(
+                                IconButton(
                                     onClick = { viewModel.nextPage() },
                                     enabled = (currentPage + 1) * pageSize < totalCount
                                 ) {
-                                    Text("Next")
-                                    Spacer(Modifier.width(4.dp))
                                     Icon(Icons.Default.ChevronRight, contentDescription = "Next")
                                 }
                             }
@@ -331,6 +327,8 @@ fun StudentDirectoryScreen(
 
     if (uiState.showGlobalFilterDialog) {
         GlobalFilterDialog(
+            initialDept = uiState.filterDept ?: "",
+            initialYear = uiState.filterYear,
             onDismiss = { viewModel.closeGlobalFilterDialog() },
             onConfirm = { dept, year ->
                 viewModel.applyGlobalFilter(dept, year)
@@ -1367,11 +1365,13 @@ private fun BulkDeleteDialog(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GlobalFilterDialog(
+    initialDept: String = "",
+    initialYear: Int? = null,
     onDismiss: () -> Unit,
     onConfirm: (String, Int) -> Unit
 ) {
-    var dept by remember { mutableStateOf("") }
-    var year by remember { mutableStateOf("") }
+    var dept by remember(initialDept) { mutableStateOf(initialDept) }
+    var year by remember(initialYear) { mutableStateOf(initialYear?.toString() ?: "") }
 
     AlertDialog(
         onDismissRequest = onDismiss,

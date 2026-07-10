@@ -245,10 +245,10 @@ class StudentDirectoryViewModel @Inject constructor(
     }
 
     fun setScope(scope: ViewScope) {
-        if (_uiState.value.viewScope != scope) {
-            if (scope == ViewScope.GLOBAL) {
-                _uiState.update { it.copy(showGlobalFilterDialog = true) }
-            } else {
+        if (scope == ViewScope.GLOBAL) {
+            _uiState.update { it.copy(showGlobalFilterDialog = true) }
+        } else {
+            if (_uiState.value.viewScope != scope) {
                 _uiState.update { 
                     it.copy(
                         viewScope = scope,

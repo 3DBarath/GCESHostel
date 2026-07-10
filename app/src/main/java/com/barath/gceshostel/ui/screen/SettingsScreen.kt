@@ -146,6 +146,7 @@ fun SettingsScreen(
                         }
                     }
 
+                    /*
                     // Ads Info
                     Card(
                         colors = CardDefaults.cardColors(
@@ -165,6 +166,7 @@ fun SettingsScreen(
                             }
                         }
                     }
+                    */
 
                     // Developer Section
                     Card(
