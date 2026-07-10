@@ -5,14 +5,17 @@ import com.barath.common.exception.PermissionDeniedException
 import com.barath.common.exception.ResourceNotFoundException
 import com.barath.gceshostelserver.data.entity.InventoryCategoryEntity
 import com.barath.gceshostelserver.data.entity.InventoryItemEntity
+import com.barath.gceshostelserver.data.entity.InventoryStockEntity
 import com.barath.gceshostelserver.repository.InventoryCategoryRepository
 import com.barath.gceshostelserver.repository.InventoryItemRepository
 import com.barath.gceshostelserver.repository.UserRepository
+import com.barath.gceshostelserver.repository.InventoryStockRepository
 import com.barath.gceshostelserver.security.CurrentUserId
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.http.ResponseEntity
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.bind.annotation.*
+import java.time.LocalDateTime
 
 data class CategoryDto(
     val ta: String,
@@ -50,13 +53,22 @@ data class SaveCatalogRequest(
     val items: List<SaveItemDto> = emptyList()
 )
 
+data class SaveStockRequest(
+    val itemId: String?,
+    val name: String,
+    val quantity: Double,
+    val unit: String,
+    val price: Double
+)
+
 @RestController
 @RequestMapping("/api/inventory")
 class InventoryCatalogController(
     private val inventoryCategoryRepository: InventoryCategoryRepository,
     private val inventoryItemRepository: InventoryItemRepository,
     private val userRepository: UserRepository,
-    private val objectMapper: ObjectMapper
+    private val objectMapper: ObjectMapper,
+    private val inventoryStockRepository: InventoryStockRepository
 ) {
 
     // Helper method to validate that caller is either a Mess Staff or higher Administrator
@@ -302,6 +314,35 @@ class InventoryCatalogController(
     // ── DB Initialization Helper ───────────────────────────────────────────
 
     private fun seedDefaultCatalog() {
+        try {
+            val resourceStream = this::class.java.classLoader.getResourceAsStream("default-catalog.json")
+            if (resourceStream != null) {
+                val catalogData = objectMapper.readValue(resourceStream, SaveCatalogRequest::class.java)
+                
+                val defaultCategories = catalogData.categories.map { (key, cat) ->
+                    InventoryCategoryEntity(key, cat.ta, cat.en)
+                }
+                inventoryCategoryRepository.saveAll(defaultCategories)
+
+                val defaultItems = catalogData.items.map { item ->
+                    InventoryItemEntity(
+                        id = item.id,
+                        categoryKey = item.categoryKey,
+                        nameTa = item.ta,
+                        nameEn = item.en,
+                        defaultUnit = item.defaultUnit ?: "kg"
+                    )
+                }
+                inventoryItemRepository.saveAll(defaultItems)
+                return
+            }
+        } catch (e: Exception) {
+            // Fall back to hardcoded list if resource fails
+        }
+        seedHardcodedCatalogFallback()
+    }
+
+    private fun seedHardcodedCatalogFallback() {
         val defaultCategories = listOf(
             InventoryCategoryEntity("catVeg", "காய்கறிகள்", "Vegetables"),
             InventoryCategoryEntity("catSpice", "மசாலா பொருட்கள்", "Spices"),
@@ -309,7 +350,6 @@ class InventoryCatalogController(
             InventoryCategoryEntity("catPulse", "பருப்பு வகைகள்", "Pulses")
         )
         inventoryCategoryRepository.saveAll(defaultCategories)
-
         val defaultItems = listOf(
             InventoryItemEntity("item1", "catVeg", "கத்தரிக்காய்", "Brinjal", "kg"),
             InventoryItemEntity("item2", "catVeg", "பெரிய வெங்காயம்", "Onion", "kg"),
@@ -341,4 +381,103 @@ class InventoryCatalogController(
         )
         inventoryItemRepository.saveAll(defaultItems)
     }
+
+    // ── Inventory Stock CRUD Endpoints ───────────────────────────────────────────
+
+    @GetMapping("/stock")
+    fun getAllStock(
+        @CurrentUserId requesterId: String
+    ): ResponseEntity<ApiResponse<List<InventoryStockEntity>>> {
+        validateMessStaffAccess(requesterId)
+        val stock = inventoryStockRepository.findAll()
+        return ResponseEntity.ok(ApiResponse(success = true, data = stock))
+    }
+
+    @PostMapping("/stock")
+    @Transactional
+    fun createOrUpsertStock(
+        @CurrentUserId requesterId: String,
+        @RequestBody request: SaveStockRequest
+    ): ResponseEntity<ApiResponse<InventoryStockEntity>> {
+        validateMessStaffAccess(requesterId)
+
+        if (request.itemId != null && !inventoryItemRepository.existsById(request.itemId)) {
+            return ResponseEntity.badRequest().body(
+                ApiResponse(success = false, message = "Item ID '${request.itemId}' does not exist in catalog")
+            )
+        }
+
+        // Try to find existing stock item by itemId and unit, or customName and unit
+        val existingStock = if (request.itemId != null) {
+            inventoryStockRepository.findByItemIdAndUnit(request.itemId, request.unit)
+        } else {
+            inventoryStockRepository.findByCustomNameIgnoreCaseAndUnit(request.name, request.unit)
+        }
+
+        val stockToSave = if (existingStock.isPresent) {
+            val stock = existingStock.get()
+            stock.quantity += request.quantity
+            stock.price = request.price
+            stock.calculateTotalValue()
+            stock.updatedAt = LocalDateTime.now()
+            stock
+        } else {
+            InventoryStockEntity(
+                itemId = request.itemId,
+                customName = if (request.itemId == null) request.name else null,
+                quantity = request.quantity,
+                unit = request.unit,
+                price = request.price,
+                totalValue = request.quantity * request.price,
+                updatedAt = LocalDateTime.now()
+            )
+        }
+
+        val saved = inventoryStockRepository.save(stockToSave)
+        return ResponseEntity.ok(ApiResponse(success = true, message = "Stock item updated successfully", data = saved))
+    }
+
+    @PutMapping("/stock/{id}")
+    @Transactional
+    fun updateStock(
+        @CurrentUserId requesterId: String,
+        @PathVariable id: Long,
+        @RequestBody request: SaveStockRequest
+    ): ResponseEntity<ApiResponse<InventoryStockEntity>> {
+        validateMessStaffAccess(requesterId)
+        val stock = inventoryStockRepository.findById(id)
+            .orElseThrow { ResourceNotFoundException("Inventory Stock", id.toString()) }
+
+        if (request.itemId != null && !inventoryItemRepository.existsById(request.itemId)) {
+            return ResponseEntity.badRequest().body(
+                ApiResponse(success = false, message = "Item ID '${request.itemId}' does not exist in catalog")
+            )
+        }
+
+        stock.itemId = request.itemId
+        stock.customName = if (request.itemId == null) request.name else null
+        stock.quantity = request.quantity
+        stock.unit = request.unit
+        stock.price = request.price
+        stock.calculateTotalValue()
+        stock.updatedAt = LocalDateTime.now()
+
+        val updated = inventoryStockRepository.save(stock)
+        return ResponseEntity.ok(ApiResponse(success = true, message = "Stock item updated successfully", data = updated))
+    }
+
+    @DeleteMapping("/stock/{id}")
+    @Transactional
+    fun deleteStock(
+        @CurrentUserId requesterId: String,
+        @PathVariable id: Long
+    ): ResponseEntity<ApiResponse<Long>> {
+        validateMessStaffAccess(requesterId)
+        if (!inventoryStockRepository.existsById(id)) {
+            throw ResourceNotFoundException("Inventory Stock", id.toString())
+        }
+        inventoryStockRepository.deleteById(id)
+        return ResponseEntity.ok(ApiResponse(success = true, message = "Stock item deleted successfully", data = id))
+    }
 }
+
