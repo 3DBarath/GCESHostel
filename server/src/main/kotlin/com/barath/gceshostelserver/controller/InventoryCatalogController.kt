@@ -1,73 +1,344 @@
 package com.barath.gceshostelserver.controller
 
-import com.barath.gceshostelserver.data.entity.InventoryCatalogEntity
-import com.barath.gceshostelserver.repository.InventoryCatalogRepository
+import com.barath.common.dto.ApiResponse
+import com.barath.common.exception.PermissionDeniedException
+import com.barath.common.exception.ResourceNotFoundException
+import com.barath.gceshostelserver.data.entity.InventoryCategoryEntity
+import com.barath.gceshostelserver.data.entity.InventoryItemEntity
+import com.barath.gceshostelserver.repository.InventoryCategoryRepository
+import com.barath.gceshostelserver.repository.InventoryItemRepository
+import com.barath.gceshostelserver.repository.UserRepository
+import com.barath.gceshostelserver.security.CurrentUserId
+import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.http.ResponseEntity
+import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.bind.annotation.*
+
+data class CategoryDto(
+    val ta: String,
+    val en: String
+)
+
+data class ItemDto(
+    val id: String,
+    val categoryKey: String,
+    val ta: String,
+    val en: String,
+    val defaultUnit: String
+)
+
+data class CatalogResponse(
+    val categories: Map<String, CategoryDto>,
+    val items: List<ItemDto>
+)
+
+data class SaveCategoryDto(
+    val ta: String,
+    val en: String
+)
+
+data class SaveItemDto(
+    val id: String,
+    val categoryKey: String,
+    val ta: String,
+    val en: String,
+    val defaultUnit: String? = null
+)
+
+data class SaveCatalogRequest(
+    val categories: Map<String, SaveCategoryDto> = emptyMap(),
+    val items: List<SaveItemDto> = emptyList()
+)
 
 @RestController
 @RequestMapping("/api/inventory")
 class InventoryCatalogController(
-    private val inventoryCatalogRepository: InventoryCatalogRepository
+    private val inventoryCategoryRepository: InventoryCategoryRepository,
+    private val inventoryItemRepository: InventoryItemRepository,
+    private val userRepository: UserRepository,
+    private val objectMapper: ObjectMapper
 ) {
 
+    // Helper method to validate that caller is either a Mess Staff or higher Administrator
+    private fun validateMessStaffAccess(requesterId: String) {
+        val user = userRepository.findById(requesterId)
+            .orElseThrow { ResourceNotFoundException("User", requesterId) }
+        val allowedRoles = setOf("STAFF_MESS", "STAFF_ADMIN", "HEAD", "DEV_ADMIN")
+        if (user.role !in allowedRoles) {
+            throw PermissionDeniedException("Access denied: Only mess staff or administrators can perform this operation")
+        }
+    }
+
+    // ── Original Batch APIs (Preserved for compatibility) ─────────────────────
+
     @GetMapping("/catalog")
-    fun getCatalog(): ResponseEntity<String> {
-        val catalog = inventoryCatalogRepository.findById("GLOBAL")
-            .orElseGet {
-                val defaultJson = """
-                {
-                  "categories": {
-                    "catVeg": { "ta": "காய்கறிகள்", "en": "Vegetables" },
-                    "catSpice": { "ta": "மசாலா பொருட்கள்", "en": "Spices" },
-                    "catGrain": { "ta": "தானியங்கள் & மாவு", "en": "Grains & Flours" },
-                    "catPulse": { "ta": "பருப்பு வகைகள்", "en": "Pulses" }
-                  },
-                  "items": [
-                    { "id": "item1", "categoryKey": "catVeg", "ta": "கத்தரிக்காய்", "en": "Brinjal" },
-                    { "id": "item2", "categoryKey": "catVeg", "ta": "பெரிய வெங்காயம்", "en": "Onion" },
-                    { "id": "item3", "categoryKey": "catVeg", "ta": "தக்காளி", "en": "Tomato" },
-                    { "id": "item4", "categoryKey": "catVeg", "ta": "உருளைக் கிழங்கு", "en": "Potato" },
-                    { "id": "item5", "categoryKey": "catVeg", "ta": "சின்ன வெங்காயம்", "en": "Shallots" },
-                    { "id": "item6", "categoryKey": "catVeg", "ta": "மிளகாய்", "en": "Chili" },
-                    { "id": "item7", "categoryKey": "catVeg", "ta": "இஞ்சி", "en": "Ginger" },
-                    { "id": "item8", "categoryKey": "catVeg", "ta": "பூண்டு", "en": "Garlic" },
-                    { "id": "item9", "categoryKey": "catSpice", "ta": "மஞ்சள் தூள்", "en": "Turmeric Powder" },
-                    { "id": "item10", "categoryKey": "catSpice", "ta": "வரமிளகாய்", "en": "Red Chili" },
-                    { "id": "item11", "categoryKey": "catSpice", "ta": "சீரகம்", "en": "Cumin" },
-                    { "id": "item12", "categoryKey": "catSpice", "ta": "கடுகு", "en": "Mustard" },
-                    { "id": "item13", "categoryKey": "catSpice", "ta": "மிளகு", "en": "Pepper" },
-                    { "id": "item14", "categoryKey": "catSpice", "ta": "மிளகாய் தூள்", "en": "Chili Powder" },
-                    { "id": "item15", "categoryKey": "catSpice", "ta": "மல்லித் தூள்", "en": "Coriander Powder" },
-                    { "id": "item16", "categoryKey": "catGrain", "ta": "புழுங்கல் அரிசி", "en": "Boiled Rice" },
-                    { "id": "item17", "categoryKey": "catGrain", "ta": "பச்சரிசி", "en": "Raw Rice" },
-                    { "id": "item18", "categoryKey": "catGrain", "ta": "இட்லி அரிசி", "en": "Idli Rice" },
-                    { "id": "item19", "categoryKey": "catGrain", "ta": "கோதுமை மாவு", "en": "Wheat Flour" },
-                    { "id": "item20", "categoryKey": "catGrain", "ta": "மைதா மாவு", "en": "Maida" },
-                    { "id": "item21", "categoryKey": "catGrain", "ta": "ரவை", "en": "Rava" },
-                    { "id": "item22", "categoryKey": "catGrain", "ta": "சேமியா", "en": "Vermicelli" },
-                    { "id": "item23", "categoryKey": "catPulse", "ta": "து. பருப்பு", "en": "Toor Dal" },
-                    { "id": "item24", "categoryKey": "catPulse", "ta": "பாசிப்பருப்பு", "en": "Moong Dal" },
-                    { "id": "item25", "categoryKey": "catPulse", "ta": "உளுந்து", "en": "Urad Dal" },
-                    { "id": "item26", "categoryKey": "catPulse", "ta": "பொட்டுகடலை", "en": "Roasted Gram" },
-                    { "id": "item27", "categoryKey": "catPulse", "ta": "முந்திரி பருப்பு", "en": "Cashew Nut" }
-                  ]
-                }
-                """.trimIndent()
-                val defaultEntity = InventoryCatalogEntity("GLOBAL", defaultJson)
-                inventoryCatalogRepository.save(defaultEntity)
-            }
+    fun getCatalog(): ResponseEntity<CatalogResponse> {
+        var categories = inventoryCategoryRepository.findAll()
+        var items = inventoryItemRepository.findAll()
+
+        if (categories.isEmpty()) {
+            seedDefaultCatalog()
+            categories = inventoryCategoryRepository.findAll()
+            items = inventoryItemRepository.findAll()
+        }
+
+        val categoriesMap = categories.associate {
+            it.categoryKey to CategoryDto(it.nameTa, it.nameEn)
+        }
+
+        val itemsList = items.map {
+            ItemDto(it.id, it.categoryKey, it.nameTa, it.nameEn, it.defaultUnit)
+        }
+
         return ResponseEntity.ok()
             .header("Content-Type", "application/json")
-            .body(catalog.catalogJson)
+            .body(CatalogResponse(categoriesMap, itemsList))
     }
 
     @PostMapping("/catalog")
-    fun saveCatalog(@RequestBody catalogJson: String): ResponseEntity<Map<String, Any>> {
-        val entity = inventoryCatalogRepository.findById("GLOBAL")
-            .orElse(InventoryCatalogEntity("GLOBAL"))
-        entity.catalogJson = catalogJson
-        inventoryCatalogRepository.save(entity)
+    @Transactional
+    fun saveCatalog(
+        @CurrentUserId requesterId: String,
+        @RequestBody catalogJson: String
+    ): ResponseEntity<Map<String, Any>> {
+        validateMessStaffAccess(requesterId)
+
+        val request = try {
+            objectMapper.readValue(catalogJson, SaveCatalogRequest::class.java)
+        } catch (e: Exception) {
+            return ResponseEntity.badRequest().body(mapOf("success" to false, "message" to "Invalid JSON format: ${e.message}"))
+        }
+
+        // 1. Save/update categories
+        val newCategories = request.categories.map { (key, cat) ->
+            InventoryCategoryEntity(key, cat.ta, cat.en)
+        }
+        inventoryCategoryRepository.saveAll(newCategories)
+
+        // 2. Identify items to save and delete
+        val newItems = request.items.map { item ->
+            InventoryItemEntity(
+                id = item.id,
+                categoryKey = item.categoryKey,
+                nameTa = item.ta,
+                nameEn = item.en,
+                defaultUnit = item.defaultUnit ?: "kg"
+            )
+        }
+
+        val requestItemIds = newItems.map { it.id }.toSet()
+        val existingItems = inventoryItemRepository.findAll()
+        val itemsToDelete = existingItems.filter { it.id !in requestItemIds }
+
+        // 3. Delete old items first to prevent constraint violations
+        inventoryItemRepository.deleteAll(itemsToDelete)
+
+        // 4. Save/update items
+        inventoryItemRepository.saveAll(newItems)
+
+        // 5. Identify and delete old categories
+        val requestCategoryKeys = newCategories.map { it.categoryKey }.toSet()
+        val existingCategories = inventoryCategoryRepository.findAll()
+        val categoriesToDelete = existingCategories.filter { it.categoryKey !in requestCategoryKeys }
+        inventoryCategoryRepository.deleteAll(categoriesToDelete)
+
         return ResponseEntity.ok(mapOf("success" to true, "message" to "Catalog updated successfully"))
+    }
+
+    // ── Row-Level Category CRUD Endpoints ────────────────────────────────────────
+
+    @GetMapping("/categories")
+    fun getAllCategories(
+        @CurrentUserId requesterId: String
+    ): ResponseEntity<ApiResponse<List<InventoryCategoryEntity>>> {
+        validateMessStaffAccess(requesterId)
+        val categories = inventoryCategoryRepository.findAll()
+        return ResponseEntity.ok(ApiResponse(success = true, data = categories))
+    }
+
+    @GetMapping("/categories/{key}")
+    fun getCategoryByKey(
+        @CurrentUserId requesterId: String,
+        @PathVariable key: String
+    ): ResponseEntity<ApiResponse<InventoryCategoryEntity>> {
+        validateMessStaffAccess(requesterId)
+        val category = inventoryCategoryRepository.findById(key)
+            .orElseThrow { ResourceNotFoundException("Inventory Category", key) }
+        return ResponseEntity.ok(ApiResponse(success = true, data = category))
+    }
+
+    @PostMapping("/categories")
+    @Transactional
+    fun createCategory(
+        @CurrentUserId requesterId: String,
+        @RequestBody category: InventoryCategoryEntity
+    ): ResponseEntity<ApiResponse<InventoryCategoryEntity>> {
+        validateMessStaffAccess(requesterId)
+        if (inventoryCategoryRepository.existsById(category.categoryKey)) {
+            return ResponseEntity.badRequest().body(
+                ApiResponse(success = false, message = "Category key '${category.categoryKey}' already exists")
+            )
+        }
+        val saved = inventoryCategoryRepository.save(category)
+        return ResponseEntity.ok(ApiResponse(success = true, message = "Category created successfully", data = saved))
+    }
+
+    @PutMapping("/categories/{key}")
+    @Transactional
+    fun updateCategory(
+        @CurrentUserId requesterId: String,
+        @PathVariable key: String,
+        @RequestBody request: SaveCategoryDto
+    ): ResponseEntity<ApiResponse<InventoryCategoryEntity>> {
+        validateMessStaffAccess(requesterId)
+        val category = inventoryCategoryRepository.findById(key)
+            .orElseThrow { ResourceNotFoundException("Inventory Category", key) }
+        
+        category.nameTa = request.ta
+        category.nameEn = request.en
+        val updated = inventoryCategoryRepository.save(category)
+        return ResponseEntity.ok(ApiResponse(success = true, message = "Category updated successfully", data = updated))
+    }
+
+    @DeleteMapping("/categories/{key}")
+    @Transactional
+    fun deleteCategory(
+        @CurrentUserId requesterId: String,
+        @PathVariable key: String
+    ): ResponseEntity<ApiResponse<String>> {
+        validateMessStaffAccess(requesterId)
+        if (!inventoryCategoryRepository.existsById(key)) {
+            throw ResourceNotFoundException("Inventory Category", key)
+        }
+        inventoryCategoryRepository.deleteById(key)
+        return ResponseEntity.ok(ApiResponse(success = true, message = "Category '$key' deleted successfully", data = key))
+    }
+
+    // ── Row-Level Item CRUD Endpoints ────────────────────────────────────────────
+
+    @GetMapping("/items")
+    fun getAllItems(
+        @CurrentUserId requesterId: String
+    ): ResponseEntity<ApiResponse<List<InventoryItemEntity>>> {
+        validateMessStaffAccess(requesterId)
+        val items = inventoryItemRepository.findAll()
+        return ResponseEntity.ok(ApiResponse(success = true, data = items))
+    }
+
+    @GetMapping("/items/{id}")
+    fun getItemById(
+        @CurrentUserId requesterId: String,
+        @PathVariable id: String
+    ): ResponseEntity<ApiResponse<InventoryItemEntity>> {
+        validateMessStaffAccess(requesterId)
+        val item = inventoryItemRepository.findById(id)
+            .orElseThrow { ResourceNotFoundException("Inventory Item", id) }
+        return ResponseEntity.ok(ApiResponse(success = true, data = item))
+    }
+
+    @PostMapping("/items")
+    @Transactional
+    fun createItem(
+        @CurrentUserId requesterId: String,
+        @RequestBody item: InventoryItemEntity
+    ): ResponseEntity<ApiResponse<InventoryItemEntity>> {
+        validateMessStaffAccess(requesterId)
+        if (inventoryItemRepository.existsById(item.id)) {
+            return ResponseEntity.badRequest().body(
+                ApiResponse(success = false, message = "Item ID '${item.id}' already exists")
+            )
+        }
+        if (!inventoryCategoryRepository.existsById(item.categoryKey)) {
+            return ResponseEntity.badRequest().body(
+                ApiResponse(success = false, message = "Target Category key '${item.categoryKey}' does not exist")
+            )
+        }
+        val saved = inventoryItemRepository.save(item)
+        return ResponseEntity.ok(ApiResponse(success = true, message = "Item created successfully", data = saved))
+    }
+
+    @PutMapping("/items/{id}")
+    @Transactional
+    fun updateItem(
+        @CurrentUserId requesterId: String,
+        @PathVariable id: String,
+        @RequestBody request: SaveItemDto
+    ): ResponseEntity<ApiResponse<InventoryItemEntity>> {
+        validateMessStaffAccess(requesterId)
+        val item = inventoryItemRepository.findById(id)
+            .orElseThrow { ResourceNotFoundException("Inventory Item", id) }
+
+        if (!inventoryCategoryRepository.existsById(request.categoryKey)) {
+            return ResponseEntity.badRequest().body(
+                ApiResponse(success = false, message = "Target Category key '${request.categoryKey}' does not exist")
+            )
+        }
+
+        item.categoryKey = request.categoryKey
+        item.nameTa = request.ta
+        item.nameEn = request.en
+        if (request.defaultUnit != null) {
+            item.defaultUnit = request.defaultUnit
+        }
+
+        val updated = inventoryItemRepository.save(item)
+        return ResponseEntity.ok(ApiResponse(success = true, message = "Item updated successfully", data = updated))
+    }
+
+    @DeleteMapping("/items/{id}")
+    @Transactional
+    fun deleteItem(
+        @CurrentUserId requesterId: String,
+        @PathVariable id: String
+    ): ResponseEntity<ApiResponse<String>> {
+        validateMessStaffAccess(requesterId)
+        if (!inventoryItemRepository.existsById(id)) {
+            throw ResourceNotFoundException("Inventory Item", id)
+        }
+        inventoryItemRepository.deleteById(id)
+        return ResponseEntity.ok(ApiResponse(success = true, message = "Item '$id' deleted successfully", data = id))
+    }
+
+    // ── DB Initialization Helper ───────────────────────────────────────────
+
+    private fun seedDefaultCatalog() {
+        val defaultCategories = listOf(
+            InventoryCategoryEntity("catVeg", "காய்கறிகள்", "Vegetables"),
+            InventoryCategoryEntity("catSpice", "மசாலா பொருட்கள்", "Spices"),
+            InventoryCategoryEntity("catGrain", "தானியங்கள் & மாவு", "Grains & Flours"),
+            InventoryCategoryEntity("catPulse", "பருப்பு வகைகள்", "Pulses")
+        )
+        inventoryCategoryRepository.saveAll(defaultCategories)
+
+        val defaultItems = listOf(
+            InventoryItemEntity("item1", "catVeg", "கத்தரிக்காய்", "Brinjal", "kg"),
+            InventoryItemEntity("item2", "catVeg", "பெரிய வெங்காயம்", "Onion", "kg"),
+            InventoryItemEntity("item3", "catVeg", "தக்காளி", "Tomato", "kg"),
+            InventoryItemEntity("item4", "catVeg", "உருளைக் கிழங்கு", "Potato", "kg"),
+            InventoryItemEntity("item5", "catVeg", "சின்ன வெங்காயம்", "Shallots", "kg"),
+            InventoryItemEntity("item6", "catVeg", "மிளகாய்", "Chili", "kg"),
+            InventoryItemEntity("item7", "catVeg", "இஞ்சி", "Ginger", "kg"),
+            InventoryItemEntity("item8", "catVeg", "பூண்டு", "Garlic", "kg"),
+            InventoryItemEntity("item9", "catSpice", "மஞ்சள் தூள்", "Turmeric Powder", "kg"),
+            InventoryItemEntity("item10", "catSpice", "வரமிளகாய்", "Red Chili", "kg"),
+            InventoryItemEntity("item11", "catSpice", "சீரகம்", "Cumin", "kg"),
+            InventoryItemEntity("item12", "catSpice", "கடுகு", "Mustard", "kg"),
+            InventoryItemEntity("item13", "catSpice", "மிளகு", "Pepper", "kg"),
+            InventoryItemEntity("item14", "catSpice", "மிளகாய் தூள்", "Chili Powder", "kg"),
+            InventoryItemEntity("item15", "catSpice", "மல்லித் தூள்", "Coriander Powder", "kg"),
+            InventoryItemEntity("item16", "catGrain", "புழுங்கல் அரிசி", "Boiled Rice", "kg"),
+            InventoryItemEntity("item17", "catGrain", "பச்சரிசி", "Raw Rice", "kg"),
+            InventoryItemEntity("item18", "catGrain", "இட்லி அரிசி", "Idli Rice", "kg"),
+            InventoryItemEntity("item19", "catGrain", "கோதுமை மாவு", "Wheat Flour", "kg"),
+            InventoryItemEntity("item20", "catGrain", "மைதா மாவு", "Maida", "kg"),
+            InventoryItemEntity("item21", "catGrain", "ரவை", "Rava", "kg"),
+            InventoryItemEntity("item22", "catGrain", "சேமியா", "Vermicelli", "kg"),
+            InventoryItemEntity("item23", "catPulse", "து. பருப்பு", "Toor Dal", "kg"),
+            InventoryItemEntity("item24", "catPulse", "பாசிப்பருப்பு", "Moong Dal", "kg"),
+            InventoryItemEntity("item25", "catPulse", "உளுந்து", "Urad Dal", "kg"),
+            InventoryItemEntity("item26", "catPulse", "பொட்டுகடலை", "Roasted Gram", "kg"),
+            InventoryItemEntity("item27", "catPulse", "முந்திரி பருப்பு", "Cashew Nut", "kg")
+        )
+        inventoryItemRepository.saveAll(defaultItems)
     }
 }
