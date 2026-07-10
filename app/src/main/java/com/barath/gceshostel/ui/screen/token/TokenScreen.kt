@@ -143,7 +143,7 @@ fun FoodTile(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 if (isLoading) {
-                    CircularProgressIndicator()
+                    CircularProgressIndicator(color = contentColor)
                 } else {
                     Icon(
                         imageVector = icon,
