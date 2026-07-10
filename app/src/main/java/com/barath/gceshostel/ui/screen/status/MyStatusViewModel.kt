@@ -159,6 +159,7 @@ class MyStatusViewModel @Inject constructor(
 
 
     fun onToggleAttendance(isPresent: Boolean) {
+        if (_attendanceLoading.value) return
         _attendanceLoading.value = true
         viewModelScope.launch {
             val response = updateAttendanceUseCase(
@@ -211,9 +212,10 @@ class MyStatusViewModel @Inject constructor(
     }
 
     fun updateNextDayStatus(bf: Boolean, ln: Boolean, dn: Boolean, onShowToast: (String) -> Unit) {
+        if (_planLoading.value) return
         val userId = currentUserId ?: return
+        _planLoading.value = true
         viewModelScope.launch {
-            _planLoading.value = true
             val result = smartFoodRepository.updateNextDayStatus(
                 DailyStatusRequest(userId = userId, next_day_bf = bf, next_day_ln = ln, next_day_dn = dn)
             )
@@ -235,11 +237,12 @@ class MyStatusViewModel @Inject constructor(
     }
 
     fun updateWeeklyPlan(plan: WeeklyDietPlanRequest, onShowToast: (String) -> Unit) {
+        if (_planLoading.value) return
         val userId = currentUserId ?: return
         val securePlan = plan.copy(userId = userId)
+        _planLoading.value = true
 
         viewModelScope.launch {
-            _planLoading.value = true
             val result = smartFoodRepository.updateWeeklyPlan(securePlan)
 
             result.onSuccess {

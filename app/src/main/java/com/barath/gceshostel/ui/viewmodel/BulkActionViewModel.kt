@@ -34,8 +34,9 @@ class BulkActionViewModel @Inject constructor(
         customDate: String?,
         reason: String?
     ) {
+        if (_uiState.value.isLoading) return
+        _uiState.update { it.copy(isLoading = true, error = null) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
             bulkActionUseCase.disableClass(dept, year, enabled, disableOption, customDate, reason).fold(
                 onSuccess = { response ->
                     _uiState.update { 
@@ -64,8 +65,9 @@ class BulkActionViewModel @Inject constructor(
         customDate: String?,
         reason: String?
     ) {
+        if (_uiState.value.isLoading) return
+        _uiState.update { it.copy(isLoading = true, error = null) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
             bulkActionUseCase.disableYear(year, enabled, disableOption, customDate, reason).fold(
                 onSuccess = { response ->
                     _uiState.update { 
@@ -88,8 +90,9 @@ class BulkActionViewModel @Inject constructor(
     }
     
     fun updateSystemLock(isAppLocked: Boolean, lockMessage: String?) {
+        if (_uiState.value.isLoading) return
+        _uiState.update { it.copy(isLoading = true, error = null) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
             bulkActionUseCase.updateSystemLock(isAppLocked, lockMessage).fold(
                 onSuccess = { response ->
                     _uiState.update {

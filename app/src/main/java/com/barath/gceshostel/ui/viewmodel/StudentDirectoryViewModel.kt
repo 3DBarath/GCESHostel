@@ -163,9 +163,9 @@ class StudentDirectoryViewModel @Inject constructor(
     )
 
     fun loadStudents(forceRefresh: Boolean = false) {
+        if (_uiState.value.isLoading) return
+        _uiState.update { it.copy(isLoading = true, error = null) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
-
             val scopeStr = if (_uiState.value.viewScope == ViewScope.GLOBAL) "global" else "class"
 
             getStudentsUseCase(
@@ -229,8 +229,9 @@ class StudentDirectoryViewModel @Inject constructor(
             loadStudents()
             return
         }
+        if (_uiState.value.isLoading) return
+        _uiState.update { it.copy(isLoading = true, error = null) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
             searchStudentsUseCase(query).fold(
                 onSuccess = { response ->
                     _rawStudents.value = response.students
@@ -374,7 +375,9 @@ class StudentDirectoryViewModel @Inject constructor(
     fun deleteSelected() {
         val selected = _uiState.value.selectedStudents.toList()
         if (selected.isEmpty()) return
+        if (_uiState.value.isLoading) return
 
+        _uiState.update { it.copy(isLoading = true, error = null) }
         viewModelScope.launch {
             val currentUserId = sessionManager.getUserId()
             val safeSelected = if (currentUserId != null) {
@@ -387,9 +390,10 @@ class StudentDirectoryViewModel @Inject constructor(
                 _uiState.update { it.copy(error = "Caution: You cannot delete your own account. Other selections processed.") }
             }
 
-            if (safeSelected.isEmpty()) return@launch
-
-            _uiState.update { it.copy(isLoading = true, error = null) }
+            if (safeSelected.isEmpty()) {
+                _uiState.update { it.copy(isLoading = false) }
+                return@launch
+            }
 
             bulkActionUseCase.bulkDeleteStudents(regnos = safeSelected).fold(
                 onSuccess = {
@@ -430,9 +434,10 @@ class StudentDirectoryViewModel @Inject constructor(
     ) {
         val selected = _uiState.value.selectedStudents.toList()
         if (selected.isEmpty()) return
+        if (_uiState.value.isLoading) return
 
+        _uiState.update { it.copy(isLoading = true, error = null) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
             var successCount = 0
             var failureCount = 0
             val errors = mutableListOf<String>()
@@ -491,8 +496,9 @@ class StudentDirectoryViewModel @Inject constructor(
         customDate: String?,
         reason: String?
     ) {
+        if (_uiState.value.isLoading) return
+        _uiState.update { it.copy(isLoading = true, error = null) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
             bulkActionUseCase.disableClass(dept, year, enabled, disableOption, customDate, reason).fold(
                 onSuccess = { response ->
                     _uiState.update {
@@ -518,8 +524,9 @@ class StudentDirectoryViewModel @Inject constructor(
     }
 
     fun removeStudent(regno: String) {
+        if (_uiState.value.isLoading) return
+        _uiState.update { it.copy(isLoading = true, error = null) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
             manageStudentUseCase.removeStudent(regno).fold(
                 onSuccess = { message ->
                     _uiState.update { it.copy(isLoading = false, successMessage = message) }
@@ -533,8 +540,9 @@ class StudentDirectoryViewModel @Inject constructor(
     }
 
     fun bulkDeleteByFilter(year: Int? = null, dept: String? = null) {
+        if (_uiState.value.isLoading) return
+        _uiState.update { it.copy(isLoading = true) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
             bulkActionUseCase.bulkDeleteStudents(year, dept, null).fold(
                 onSuccess = {
                     _uiState.update { state ->

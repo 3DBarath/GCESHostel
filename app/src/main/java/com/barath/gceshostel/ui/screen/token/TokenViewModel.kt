@@ -65,11 +65,11 @@ class TokenViewModel @Inject constructor(
         onResult: (String) -> Unit
     ) {
         val user = uiState.value.user as? Student ?: return
+        if (uiState.value.loadingTokens.contains(tokenKey)) return
         val isAlways = user.permanent_tokens.contains(tokenKey)
 
+        _loadingTokens.update { it + tokenKey }
         viewModelScope.launch {
-            _loadingTokens.update { it + tokenKey }
-
             val result = updateTokenUseCase(
                 id = user.id,
                 tokenName = tokenKey,
@@ -91,11 +91,11 @@ class TokenViewModel @Inject constructor(
         onResult: (String) -> Unit
     ) {
         val user = uiState.value.user as? Student ?: return
+        if (uiState.value.loadingAlwaysTokens.contains(tokenKey)) return
         val isTaken = user.active_tokens.contains(tokenKey)
 
+        _loadingAlwaysTokens.update { it + tokenKey }
         viewModelScope.launch {
-            _loadingAlwaysTokens.update { it + tokenKey }
-
             val result = updateTokenUseCase(
                 id = user.id,
                 tokenName = tokenKey,

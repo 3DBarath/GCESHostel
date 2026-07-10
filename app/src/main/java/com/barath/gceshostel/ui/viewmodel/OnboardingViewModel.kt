@@ -67,8 +67,10 @@ class OnboardingViewModel @Inject constructor(
         }
         _formState.update { it.copy(errorMessage = null) }
 
+        if (_formState.value.isLoading) return
+        _formState.update { it.copy(isLoading = true) }
+
         viewModelScope.launch {
-            _formState.update { it.copy(isLoading = true) }
             try {
                 val token = sessionManager.getOnboardingToken()
                 if (token == null) {

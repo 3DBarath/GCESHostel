@@ -105,8 +105,8 @@ class LoginViewModel @Inject constructor(
         _formState.value = newState
         if (hasError) return
 
+        setState(UiState.Loading)
         viewModelScope.launch {
-            setState(UiState.Loading)
             val fcmToken = try {
                 FirebaseMessaging.getInstance().token.await()
             } catch (e: Exception) {

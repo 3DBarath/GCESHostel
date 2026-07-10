@@ -148,8 +148,8 @@ class ReviewViewModel @Inject constructor(
             return
         }
 
+        _uiState.update { it.copy(isLoading = true, error = null, submitSuccess = false) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null, submitSuccess = false) }
             val date = getTodayDate()
             val request = ReviewRequest(
                 studentId = _uiState.value.userId,

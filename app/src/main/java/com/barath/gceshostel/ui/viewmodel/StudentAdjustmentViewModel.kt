@@ -53,6 +53,7 @@ class StudentAdjustmentViewModel @Inject constructor(
     val uiState: StateFlow<StudentAdjustmentUiState> = _uiState.asStateFlow()
 
     fun addSkeletonUser(regno: String) {
+        if (_uiState.value.isLoading) return
         _uiState.update { it.copy(regNoError = null, error = null) }
         val validation = InputValidator.validateRegNo(regno)
         if (validation is InputValidator.ValidationResult.Invalid) {
@@ -60,8 +61,8 @@ class StudentAdjustmentViewModel @Inject constructor(
             return
         }
 
+        _uiState.update { it.copy(isLoading = true) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
             manageStudentUseCase.addSkeletonUser(regno).fold(
                 onSuccess = { message ->
                     _uiState.update { it.copy(isLoading = false, successMessage = message) }
@@ -74,6 +75,7 @@ class StudentAdjustmentViewModel @Inject constructor(
     }
 
     fun addBundleStudent(startReg: String, endReg: String, dept: String, year: Int, gender: String) {
+        if (_uiState.value.isLoading) return
         _uiState.update {
             it.copy(
                 startRegError = null,
@@ -105,8 +107,8 @@ class StudentAdjustmentViewModel @Inject constructor(
             return
         }
 
+        _uiState.update { it.copy(isLoading = true) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
             manageStudentUseCase.addBundleUser(startReg, endReg, dept, year, gender).fold(
                 onSuccess = { message ->
                     _uiState.update { it.copy(isLoading = false, successMessage = message) }
@@ -119,6 +121,7 @@ class StudentAdjustmentViewModel @Inject constructor(
     }
 
     fun addSingleStudentWithDetails(regno: String, dept: String, year: Int, gender: String) {
+        if (_uiState.value.isLoading) return
         _uiState.update {
             it.copy(
                 regNoError = null,
@@ -146,8 +149,8 @@ class StudentAdjustmentViewModel @Inject constructor(
             return
         }
 
+        _uiState.update { it.copy(isLoading = true) }
         viewModelScope.launch {
-             _uiState.update { it.copy(isLoading = true) }
             manageStudentUseCase.addSingleStudent(regno, "", dept, year, gender).fold(
                 onSuccess = { message ->
                     _uiState.update { it.copy(isLoading = false, successMessage = message) }
@@ -160,8 +163,9 @@ class StudentAdjustmentViewModel @Inject constructor(
     }
     
     fun removeStudent(regno: String) {
-         viewModelScope.launch {
-             _uiState.update { it.copy(isLoading = true, error = null) }
+        if (_uiState.value.isLoading) return
+        _uiState.update { it.copy(isLoading = true, error = null) }
+        viewModelScope.launch {
             manageStudentUseCase.removeStudent(regno).fold(
                 onSuccess = { message ->
                     _uiState.update { it.copy(isLoading = false, successMessage = message) }

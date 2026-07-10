@@ -49,20 +49,16 @@ class RoleManagementViewModel @Inject constructor(
     fun confirmChange() {
         val currentState = _dialogState.value
         if (currentState is RoleDialogState.ConfirmRoleChange) {
+            if (_uiState.value is RoleUiState.Loading) return
             val user = currentState.targetUser
             val newRole = currentState.newRole
 
+            _uiState.value = RoleUiState.Loading
             viewModelScope.launch {
-                _uiState.value = RoleUiState.Loading
-
-
-
                 adminRepository.updateUserRole(user.id, newRole).fold(
                     onSuccess = {
                         _uiState.value = RoleUiState.Success("Role updated for ${user.name}")
                         _dialogState.value = RoleDialogState.None
-
-
                     },
                     onFailure = { e ->
                         _uiState.value = RoleUiState.Error(e.message ?: "Failed to update role")

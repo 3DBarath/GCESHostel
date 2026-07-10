@@ -69,8 +69,9 @@ class AnnouncementViewModel @Inject constructor(
     }
 
     fun sendAnnouncement(onSuccess: () -> Unit) {
+        if (_uiState.value.isLoading) return
+        _uiState.value = _uiState.value.copy(isLoading = true, error = null)
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true, error = null)
             val user = getUserUseCase().firstOrNull() ?: return@launch
 
             val request = AnnouncementRequest(
@@ -98,8 +99,9 @@ class AnnouncementViewModel @Inject constructor(
     }
 
     fun loadAnnouncements() {
+        if (_uiState.value.isLoading) return
+        _uiState.value = _uiState.value.copy(isLoading = true)
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true)
             repository.fetchAnnouncements()
                 .onSuccess { list ->
                     _uiState.value = _uiState.value.copy(

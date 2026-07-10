@@ -253,7 +253,14 @@ fun BulkDisableScreen(
                             enabled = !uiState.isLoading,
                             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                         ) {
-                            Text("Apply Global Lock Settings")
+                            if (uiState.isLoading) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(24.dp),
+                                    color = MaterialTheme.colorScheme.onError
+                                )
+                            } else {
+                                Text("Apply Global Lock Settings")
+                            }
                         }
                     }
                 }

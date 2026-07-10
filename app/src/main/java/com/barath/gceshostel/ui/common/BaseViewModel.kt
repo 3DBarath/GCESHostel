@@ -26,8 +26,9 @@ abstract class BaseViewModel<T> : ViewModel() {
 
 
     protected fun launchWithState(block: suspend () -> T) {
+        if (_uiState.value is UiState.Loading) return
+        _uiState.value = UiState.Loading
         viewModelScope.launch {
-            _uiState.value = UiState.Loading
             try {
                 val result = block()
                 _uiState.value = UiState.Success(result)

@@ -56,8 +56,8 @@ class ForgotPasswordViewModel @Inject constructor(
             return
         }
 
+        setState(UiState.Loading)
         viewModelScope.launch {
-            setState(UiState.Loading)
             authRepository.forgotPassword(currentForm.email).fold(
                 onSuccess = { message ->
                     showToast(message)

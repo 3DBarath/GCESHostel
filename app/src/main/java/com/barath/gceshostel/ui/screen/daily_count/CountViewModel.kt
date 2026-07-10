@@ -106,9 +106,10 @@ class CountViewModel @Inject constructor(
     }
 
     fun updateNextDayStatus(bf: Boolean, ln: Boolean, dn: Boolean, onShowToast: (String) -> Unit) {
+        if (_uiState.value.loading) return
         val userId = currentUserId ?: return
+        _uiState.update { it.copy(loading = true) }
         viewModelScope.launch {
-            _uiState.update { it.copy(loading = true) }
             val result = repository.updateNextDayStatus(
                 DailyStatusRequest(userId = userId, next_day_bf = bf, next_day_ln = ln, next_day_dn = dn)
             )
@@ -124,11 +125,12 @@ class CountViewModel @Inject constructor(
     }
 
     fun updateWeeklyPlan(plan: WeeklyDietPlanRequest, onShowToast: (String) -> Unit) {
+        if (_uiState.value.loading) return
         val userId = currentUserId ?: return
         val securePlan = plan.copy(userId = userId)
+        _uiState.update { it.copy(loading = true) }
 
         viewModelScope.launch {
-            _uiState.update { it.copy(loading = true) }
             val result = repository.updateWeeklyPlan(securePlan)
 
             result.onSuccess {

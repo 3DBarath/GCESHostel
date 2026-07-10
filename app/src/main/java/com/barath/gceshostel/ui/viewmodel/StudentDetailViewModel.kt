@@ -69,8 +69,9 @@ class StudentDetailViewModel @Inject constructor(
     }
 
     fun updateStudent(targetId: String, newYear: Int, newDept: String, newGender: String) {
+        if (_uiState.value.isLoading) return
+        _uiState.update { it.copy(isLoading = true, error = null) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
             updateStudentUseCase.updateStudent(targetId, newYear, newDept, newGender).fold(
                 onSuccess = { message ->
                     _uiState.update { it.copy(isLoading = false, successMessage = message) }
@@ -89,8 +90,9 @@ class StudentDetailViewModel @Inject constructor(
     }
 
     fun updateUserRole(userId: String, newRole: AdminLevel) {
+        if (_uiState.value.isLoading) return
+        _uiState.update { it.copy(isLoading = true, error = null) }
         viewModelScope.launch {
-             _uiState.update { it.copy(isLoading = true, error = null) }
             updateStudentUseCase.updateUserRole(userId, newRole).fold(
                 onSuccess = {
                      _uiState.update { it.copy(isLoading = false, successMessage = "User role updated successfully.") }
@@ -106,8 +108,9 @@ class StudentDetailViewModel @Inject constructor(
     }
 
     fun updateStudentAttendance(studentId: String, attendance: Boolean) {
+        if (_uiState.value.isLoading) return
+        _uiState.update { it.copy(isLoading = true, error = null) }
         viewModelScope.launch {
-             _uiState.update { it.copy(isLoading = true, error = null) }
             updateStudentUseCase.updateStudentAttendance(studentId, attendance).fold(
                 onSuccess = { message ->
                     _uiState.update { it.copy(isLoading = false, successMessage = message) }
@@ -123,8 +126,9 @@ class StudentDetailViewModel @Inject constructor(
     }
 
     fun updateStudentWeeklyPlan(studentId: String, weeklyPlan: WeeklyDietPlanRequest) {
+        if (_uiState.value.isLoading) return
+        _uiState.update { it.copy(isLoading = true, error = null) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
             updateStudentUseCase.updateStudentWeeklyPlan(studentId, weeklyPlan).fold(
                 onSuccess = { message ->
                     _uiState.update { it.copy(isLoading = false, successMessage = message) }
@@ -140,8 +144,9 @@ class StudentDetailViewModel @Inject constructor(
     }
 
     fun updateStudentNextDayMeals(studentId: String, nextDayMeals: DailyStatusRequest) {
+        if (_uiState.value.isLoading) return
+        _uiState.update { it.copy(isLoading = true, error = null) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
             updateStudentUseCase.updateStudentNextDayMeals(studentId, nextDayMeals).fold(
                 onSuccess = { message ->
                     _uiState.update { it.copy(isLoading = false, successMessage = message) }
@@ -163,8 +168,9 @@ class StudentDetailViewModel @Inject constructor(
         customDate: String?,
         reason: String?
     ) {
+        if (_uiState.value.isLoading) return
+        _uiState.update { it.copy(isLoading = true, error = null) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
             updateStudentUseCase.toggleUserStatus(userId, enabled, disableOption, customDate, reason).fold(
                 onSuccess = { response: com.barath.common.dto.ToggleUserStatusResponse ->
                     _uiState.update { it.copy(isLoading = false, successMessage = response.message) }

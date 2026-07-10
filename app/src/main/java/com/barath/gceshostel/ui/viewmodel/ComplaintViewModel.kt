@@ -80,8 +80,9 @@ class ComplaintViewModel @Inject constructor(
     }
 
     fun submitComplaint(type: ComplaintType, location: String?, description: String, onComplete: (Boolean, String) -> Unit) {
+        if (_isSubmitting.value) return
+        _isSubmitting.value = true
         viewModelScope.launch {
-            _isSubmitting.value = true
             try {
                 val request = CreateComplaintRequest(type, description, location)
                 val response = apiService.createComplaint(request)
@@ -100,8 +101,9 @@ class ComplaintViewModel @Inject constructor(
     }
 
     fun updateComplaintStatus(complaintId: Long, newStatus: String, remarks: String?, onComplete: (Boolean, String) -> Unit) {
+        if (_isUpdating.value) return
+        _isUpdating.value = true
         viewModelScope.launch {
-            _isUpdating.value = true
             try {
                 val request = UpdateComplaintStatusRequest(complaintId, newStatus, remarks)
                 val response = apiService.updateComplaintStatus(request)

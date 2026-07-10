@@ -93,8 +93,8 @@ class ResetPasswordViewModel @Inject constructor(
         _formState.value = newState
         if (hasError) return
 
+        setState(UiState.Loading)
         viewModelScope.launch {
-            setState(UiState.Loading)
             authRepository.resetPassword(currentForm.token, currentForm.newPassword).fold(
                 onSuccess = { message ->
                     showToast(message)
