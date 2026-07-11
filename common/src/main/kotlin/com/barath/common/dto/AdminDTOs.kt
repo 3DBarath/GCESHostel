@@ -128,7 +128,9 @@ data class StudentDetailsDTO(
     val adminLevel: String,
     val isEnabled: Boolean = true,
     val disabledUntil: String? = null,
-    val disableReason: String? = null
+    val disableReason: String? = null,
+    val planLabel: String? = null,
+    val planDate: String? = null
 )
 
 

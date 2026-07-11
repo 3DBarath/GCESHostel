@@ -1132,6 +1132,12 @@ class AdminService(
             }
         } ?: 0
 
+        val now = java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Kolkata"))
+        val isAfterNoon = now.hour >= 12
+        val planDate = if (isAfterNoon) now.toLocalDate().plusDays(2) else now.toLocalDate().plusDays(1)
+        val dayName = planDate.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH)
+        val planLabel = "$dayName's Plan"
+
         return StudentDetailsDTO(
             id = student.id,
             name = student.name,
@@ -1148,7 +1154,9 @@ class AdminService(
             adminLevel = student.admin_level,
             isEnabled = student.isEnabled,
             disabledUntil = student.disabledUntil?.toString(),
-            disableReason = student.disableReason
+            disableReason = student.disableReason,
+            planLabel = planLabel,
+            planDate = planDate.toString()
         )
     }
 

@@ -181,7 +181,7 @@ fun EditStudentScreen(
 
 
                         if (localAttendance) {
-                            Text("Tomorrow's Plan", style = MaterialTheme.typography.labelLarge)
+                            Text(studentDetails.planLabel ?: "Tomorrow's Plan", style = MaterialTheme.typography.labelLarge)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 MealChip("Breakfast", nextDayBf) { nextDayBf = !nextDayBf }
                                 MealChip("Lunch", nextDayLn) { nextDayLn = !nextDayLn }
@@ -207,7 +207,7 @@ fun EditStudentScreen(
                                 ) {
                                     Icon(Icons.Default.Save, null, Modifier.size(18.dp))
                                     Spacer(Modifier.width(8.dp))
-                                    Text("Update Tomorrow's Plan")
+                                    Text("Update ${studentDetails.planLabel ?: "Tomorrow's Plan"}")
                                 }
                             }
                         } else {
