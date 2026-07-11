@@ -5,6 +5,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -53,9 +54,10 @@ fun MyStatusScreen(
     onUpdateWeekly: (WeeklyDietPlanRequest, () -> Unit) -> Unit
 ) {
     var showWeeklyDialog by remember { mutableStateOf(false) }
-
-
     var isEditing by remember(uiState.dailyStatus) { mutableStateOf(false) }
+
+    val canPostAttendance = uiState.user?.permission?.attendanceCap?.canPost == true
+    val canEnterMealCount = uiState.user?.permission?.countPermission?.canEnter == true
 
     Scaffold(
         topBar = NavBackTopBar("Attendance", LocalOnBack.current)
@@ -69,186 +71,216 @@ fun MyStatusScreen(
         ) {
             item { Spacer(Modifier.height(8.dp)) }
 
-
-            item {
-                AttendanceStatusCard(
-                    isPresent = uiState.attendanceState,
-                    isLoading = uiState.attendanceLoading,
-                    onToggleAttendance = onToggleAttendance
-                )
+            if (uiState.user != null && !canPostAttendance && !canEnterMealCount) {
+                item {
+                    Box(
+                        modifier = Modifier
+                            .fillParentMaxSize()
+                            .padding(bottom = 64.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Lock,
+                                contentDescription = "Access Denied",
+                                modifier = Modifier.size(64.dp),
+                                tint = MaterialTheme.colorScheme.error
+                            )
+                            Text(
+                                text = "Access Denied",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                            Text(
+                                text = "You do not have permission to view this page.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
             }
 
-
-            if (uiState.attendanceState) {
-
+            if (canPostAttendance) {
                 item {
-                    Card(
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(Modifier.padding(16.dp)) {
-                            Text(
-                                text = uiState.dailyStatus?.plan_label ?: "Tomorrow's Plan",
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                "This is auto-filled from your weekly routine. Change it only if you want to skip/add tomorrow.",
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                            Spacer(Modifier.height(16.dp))
+                    AttendanceStatusCard(
+                        isPresent = uiState.attendanceState,
+                        isLoading = uiState.attendanceLoading,
+                        onToggleAttendance = onToggleAttendance
+                    )
+                }
+            }
 
-                            if (uiState.planLoading && uiState.dailyStatus == null) {
-                                CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
-                            } else {
-                                val status = uiState.dailyStatus
-
-
-                                var bf by remember(status) { mutableStateOf(status?.next_day_bf ?: false) }
-                                var ln by remember(status) { mutableStateOf(status?.next_day_ln ?: false) }
-                                var dn by remember(status) { mutableStateOf(status?.next_day_dn ?: false) }
-
-                                val menus = uiState.tomorrowMenu
-                                val bfItem = menus.find { it.mealTime.name == "BREAKFAST" }?.items?.firstOrNull()
-                                    ?: "Not Decided Yet"
-                                val lnItem = menus.find { it.mealTime.name == "LUNCH" }?.items?.firstOrNull()
-                                    ?: "Not Decided Yet"
-                                val dnItem = menus.find { it.mealTime.name == "DINNER" }?.items?.firstOrNull()
-                                    ?: "Not Decided Yet"
-
-
-                                val areTogglesEnabled = !uiState.isVerified || isEditing
-
-                                MealToggle("Breakfast", bfItem, bf, areTogglesEnabled) { bf = it }
-                                MealToggle("Lunch", lnItem, ln, areTogglesEnabled) { ln = it }
-                                MealToggle("Dinner", dnItem, dn, areTogglesEnabled) { dn = it }
-
+            if (canEnterMealCount) {
+                if (uiState.attendanceState || !canPostAttendance) {
+                    item {
+                        Card(
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.primaryContainer
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(Modifier.padding(16.dp)) {
+                                Text(
+                                    text = uiState.dailyStatus?.plan_label ?: "Tomorrow's Plan",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    "This is auto-filled from your weekly routine. Change it only if you want to skip/add tomorrow.",
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
                                 Spacer(Modifier.height(16.dp))
 
-
-                                val hasConfirmed = uiState.isVerified
-                                val canEdit = uiState.canEdit
-
-                                if (!hasConfirmed || isEditing) {
-                                    val isChanged = bf != (status?.next_day_bf ?: false) ||
-                                            ln != (status?.next_day_ln ?: false) ||
-                                            dn != (status?.next_day_dn ?: false)
-                                    val isEnabled = !hasConfirmed || isChanged
-
-                                    LoadingButton(
-                                        onClick = {
-                                            onUpdateDaily(bf, ln, dn)
-                                        },
-                                        loading = uiState.planLoading,
-                                        enabled = isEnabled,
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Text(if (isEditing) "Update Plan" else "Confirm Plan")
-                                    }
+                                if (uiState.planLoading && uiState.dailyStatus == null) {
+                                    CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
                                 } else {
+                                    val status = uiState.dailyStatus
 
-                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
+                                    var bf by remember(status) { mutableStateOf(status?.next_day_bf ?: false) }
+                                    var ln by remember(status) { mutableStateOf(status?.next_day_ln ?: false) }
+                                    var dn by remember(status) { mutableStateOf(status?.next_day_dn ?: false) }
+
+                                    val menus = uiState.tomorrowMenu
+                                    val bfItem = menus.find { it.mealTime.name == "BREAKFAST" }?.items?.firstOrNull()
+                                        ?: "Not Decided Yet"
+                                    val lnItem = menus.find { it.mealTime.name == "LUNCH" }?.items?.firstOrNull()
+                                        ?: "Not Decided Yet"
+                                    val dnItem = menus.find { it.mealTime.name == "DINNER" }?.items?.firstOrNull()
+                                        ?: "Not Decided Yet"
+
+                                    val areTogglesEnabled = !uiState.isVerified || isEditing
+
+                                    MealToggle("Breakfast", bfItem, bf, areTogglesEnabled) { bf = it }
+                                    MealToggle("Lunch", lnItem, ln, areTogglesEnabled) { ln = it }
+                                    MealToggle("Dinner", dnItem, dn, areTogglesEnabled) { dn = it }
+
+                                    Spacer(Modifier.height(16.dp))
+
+                                    val hasConfirmed = uiState.isVerified
+                                    val canEdit = uiState.canEdit
+
+                                    if (!hasConfirmed || isEditing) {
+                                        val isChanged = bf != (status?.next_day_bf ?: false) ||
+                                                ln != (status?.next_day_ln ?: false) ||
+                                                dn != (status?.next_day_dn ?: false)
+                                        val isEnabled = !hasConfirmed || isChanged
+
+                                        LoadingButton(
+                                            onClick = {
+                                                onUpdateDaily(bf, ln, dn)
+                                            },
+                                            loading = uiState.planLoading,
+                                            enabled = isEnabled,
+                                            modifier = Modifier.fillMaxWidth()
                                         ) {
-                                            Button(
-                                                onClick = {},
-                                                modifier = Modifier.weight(1f),
-                                                enabled = false,
-                                                colors = ButtonDefaults.buttonColors(
-                                                    disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                                    disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
+                                            Text(if (isEditing) "Update Plan" else "Confirm Plan")
+                                        }
+                                    } else {
+                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
                                             ) {
-                                                Icon(
-                                                    Icons.Default.CheckCircle,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(18.dp)
-                                                )
-                                                Spacer(Modifier.width(8.dp))
-                                                Text("Verified")
-                                            }
-
-                                            if (canEdit) {
-                                                OutlinedButton(
-                                                    onClick = { isEditing = true },
-                                                    modifier = Modifier.weight(1f)
+                                                Button(
+                                                    onClick = {},
+                                                    modifier = Modifier.weight(1f),
+                                                    enabled = false,
+                                                    colors = ButtonDefaults.buttonColors(
+                                                        disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                                        disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
                                                 ) {
                                                     Icon(
-                                                        Icons.Default.Edit,
+                                                        Icons.Default.CheckCircle,
                                                         contentDescription = null,
                                                         modifier = Modifier.size(18.dp)
                                                     )
                                                     Spacer(Modifier.width(8.dp))
-                                                    Text("Edit")
+                                                    Text("Verified")
+                                                }
+
+                                                if (canEdit) {
+                                                    OutlinedButton(
+                                                        onClick = { isEditing = true },
+                                                        modifier = Modifier.weight(1f)
+                                                    ) {
+                                                        Icon(
+                                                            Icons.Default.Edit,
+                                                            contentDescription = null,
+                                                            modifier = Modifier.size(18.dp)
+                                                        )
+                                                        Spacer(Modifier.width(8.dp))
+                                                        Text("Edit")
+                                                    }
                                                 }
                                             }
-                                        }
 
-
-                                        Text(
-                                            text = "Daily updates used: ${uiState.confirmationCount}/5",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = if (!canEdit) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.align(Alignment.CenterHorizontally)
-                                        )
-
-                                        if (!canEdit) {
                                             Text(
-                                                text = "Daily limit reached. Try again tomorrow.",
+                                                text = "Daily updates used: ${uiState.confirmationCount}/5",
                                                 style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.error,
+                                                color = if (!canEdit) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                                                 modifier = Modifier.align(Alignment.CenterHorizontally)
                                             )
+
+                                            if (!canEdit) {
+                                                Text(
+                                                    text = "Daily limit reached. Try again tomorrow.",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.error,
+                                                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                                                )
+                                            }
                                         }
                                     }
                                 }
                             }
                         }
                     }
-                }
-            } else {
-
-                item {
-                    Text(
-                        text = "Enable attendance to plan your meals for tomorrow.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 4.dp)
-                    )
+                } else {
+                    item {
+                        Text(
+                            text = "Enable attendance to plan your meals for tomorrow.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 4.dp)
+                        )
+                    }
                 }
             }
 
-
-            item {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    OutlinedButton(
-                        onClick = { showWeeklyDialog = true },
+            if (canEnterMealCount) {
+                item {
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        enabled = uiState.weeklyUpdateCount < 5
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Spacer(Modifier.width(8.dp))
-                        Text("Edit Weekly Routine")
-                    }
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = "Weekly updates used: ${uiState.weeklyUpdateCount}/5",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (uiState.weeklyUpdateCount >= 5) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    if (uiState.weeklyUpdateCount >= 5) {
-                        Spacer(Modifier.height(2.dp))
+                        OutlinedButton(
+                            onClick = { showWeeklyDialog = true },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = uiState.weeklyUpdateCount < 5
+                        ) {
+                            Spacer(Modifier.width(8.dp))
+                            Text("Edit Weekly Routine")
+                        }
+                        Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "Weekly limit reached. Try again tomorrow.",
+                            text = "Weekly updates used: ${uiState.weeklyUpdateCount}/5",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.error
+                            color = if (uiState.weeklyUpdateCount >= 5) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        if (uiState.weeklyUpdateCount >= 5) {
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = "Weekly limit reached. Try again tomorrow.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
                     }
                 }
             }
@@ -256,7 +288,6 @@ fun MyStatusScreen(
             item { Spacer(Modifier.height(16.dp)) }
         }
     }
-
 
     if (showWeeklyDialog) {
         WeeklyPlanDialog(

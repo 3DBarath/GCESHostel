@@ -24,6 +24,7 @@ import com.barath.common.data.AdminLevel
 import com.barath.gceshostel.ui.screen.daily_count.WeeklyPlanDialog
 import com.barath.gceshostel.ui.components.LoadingButton
 import com.barath.gceshostel.ui.viewmodel.StudentDetailViewModel
+import com.barath.gceshostel.ui.screen.token.FoodTile
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -243,6 +244,65 @@ fun EditStudentScreen(
                             Icon(Icons.Default.EditCalendar, null, Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
                             Text("Adjust Full Weekly Plan")
+                        }
+                    }
+                }
+
+                Card(colors = cardColors, shape = cardShape) {
+                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        SectionHeader("Token Subscriptions", Icons.Default.Fastfood)
+
+                        if (uiState.availableTokens.isEmpty()) {
+                            Text(
+                                "No tokens available in the system.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        } else {
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                uiState.availableTokens.forEach { token ->
+                                    val isTaken = studentDetails.active_tokens.contains(token.key)
+                                    val isAlways = studentDetails.permanent_tokens.contains(token.key)
+                                    val isMainLoading = uiState.loadingTokens.contains(token.key)
+                                    val isBadgeLoading = uiState.loadingAlwaysTokens.contains(token.key)
+
+                                    Box(modifier = Modifier.width(150.dp)) {
+                                        FoodTile(
+                                            label = token.label,
+                                            day = token.day,
+                                            isTaken = isTaken,
+                                            isAlways = isAlways,
+                                            isLoading = isMainLoading,
+                                            isBadgeLoading = isBadgeLoading,
+                                            isHalted = token.isHalted,
+                                            primaryColor = MaterialTheme.colorScheme.tertiary,
+                                            icon = Icons.Default.Fastfood,
+                                            onToggleTaken = { take ->
+                                                viewModel.toggleStudentToken(
+                                                    studentId = studentDetails.id,
+                                                    tokenKey = token.key,
+                                                    isTaken = take,
+                                                    isAlways = isAlways,
+                                                    isAlwaysToggle = false
+                                                )
+                                            },
+                                            onToggleAlways = { always ->
+                                                viewModel.toggleStudentToken(
+                                                    studentId = studentDetails.id,
+                                                    tokenKey = token.key,
+                                                    isTaken = isTaken,
+                                                    isAlways = always,
+                                                    isAlwaysToggle = true
+                                                )
+                                            }
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }

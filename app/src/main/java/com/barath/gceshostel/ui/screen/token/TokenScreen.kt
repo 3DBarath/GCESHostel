@@ -45,8 +45,9 @@ fun TokenRoute(onShowToast: (String) -> Unit) {
 
     val user = uiState.user
     if (user != null) {
+        val canBook = user.permission.tokenCap.canPost
         val canEdit = user.permission.menuPermission.canEdit
-        if (user is Student || canEdit) {
+        if (canBook || canEdit) {
             TokenScreen(
                 uiState = uiState,
                 onDailyToggle = { key, isTaken ->
@@ -71,7 +72,7 @@ fun TokenScreen(
     onHaltToggle: (String, Boolean) -> Unit
 ) {
     val user = uiState.user ?: return
-    val isStudent = user is Student
+    val canBook = user.permission.tokenCap.canPost
     val canEdit = user.permission.menuPermission.canEdit
 
     // Tab state: 0 = Booking, 1 = Halt control
@@ -81,7 +82,7 @@ fun TokenScreen(
         topBar = {
             Column {
                 NavBackTopBar("Tokens", onNavBack = LocalOnBack.current)()
-                if (isStudent && canEdit) {
+                if (canBook && canEdit) {
                     TabRow(selectedTabIndex = selectedTab) {
                         Tab(
                             selected = selectedTab == 0,
@@ -98,10 +99,10 @@ fun TokenScreen(
             }
         }
     ) { paddingValues ->
-        val showHaltControl = if (isStudent && canEdit) {
+        val showHaltControl = if (canBook && canEdit) {
             selectedTab == 1
         } else {
-            !isStudent && canEdit
+            !canBook && canEdit
         }
 
         Box(
@@ -124,7 +125,7 @@ fun TokenScreen(
                         )
                     }
                 }
-            } else if (isStudent) {
+            } else if (canBook) {
                 val student = user as Student
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(2),

@@ -21,14 +21,20 @@ data class StudentDetailUiState(
     val isLoading: Boolean = false,
     val error: String? = null,
     val successMessage: String? = null,
-    val userRole: String = "NONE"
+    val userRole: String = "NONE",
+    val availableTokens: List<com.barath.gceshostel.ui.screen.token.TokenItem> = emptyList(),
+    val loadingTokens: Set<String> = emptySet(),
+    val loadingAlwaysTokens: Set<String> = emptySet()
 )
 
 @HiltViewModel
 class StudentDetailViewModel @Inject constructor(
     private val getStudentDetailsUseCase: GetStudentDetailsUseCase,
     private val updateStudentUseCase: UpdateStudentUseCase,
-    private val sessionManager: com.barath.gceshostel.data.local.SessionManager
+    private val sessionManager: com.barath.gceshostel.data.local.SessionManager,
+    private val getAvailableTokensUseCase: com.barath.gceshostel.domain.usecase.GetAvailableTokensUseCase,
+    private val updateTokenUseCase: com.barath.gceshostel.domain.usecase.UpdateTokenUseCase,
+    private val menuRepository: com.barath.gceshostel.domain.repository.MenuRepository
 ) : ViewModel() {
 
     init {
@@ -37,6 +43,14 @@ class StudentDetailViewModel @Inject constructor(
                 if (user is com.barath.common.data.Student) {
                     _uiState.update { it.copy(userRole = user.admin_level.name) }
                 }
+            }
+        }
+        viewModelScope.launch {
+            menuRepository.getWeeklyMenu()
+        }
+        viewModelScope.launch {
+            getAvailableTokensUseCase().collect { tokens ->
+                _uiState.update { it.copy(availableTokens = tokens) }
             }
         }
     }
@@ -183,6 +197,46 @@ class StudentDetailViewModel @Inject constructor(
         }
     }
     
+    fun toggleStudentToken(
+        studentId: String,
+        tokenKey: String,
+        isTaken: Boolean,
+        isAlways: Boolean,
+        isAlwaysToggle: Boolean
+    ) {
+        val tokenId = tokenKey.toLongOrNull() ?: return
+        
+        if (isAlwaysToggle) {
+            _uiState.update { it.copy(loadingAlwaysTokens = it.loadingAlwaysTokens + tokenKey) }
+        } else {
+            _uiState.update { it.copy(loadingTokens = it.loadingTokens + tokenKey) }
+        }
+        
+        viewModelScope.launch {
+            updateTokenUseCase(
+                id = studentId,
+                tokenName = tokenKey,
+                tokenId = tokenId,
+                isToken = isTaken,
+                isAlwaysToken = isAlways
+            ).fold(
+                onSuccess = { msg ->
+                    _uiState.update { it.copy(successMessage = msg) }
+                    loadStudentDetails(studentId)
+                },
+                onFailure = { e ->
+                    _uiState.update { it.copy(error = e.message ?: "Failed to update token") }
+                }
+            )
+            
+            if (isAlwaysToggle) {
+                _uiState.update { it.copy(loadingAlwaysTokens = it.loadingAlwaysTokens - tokenKey) }
+            } else {
+                _uiState.update { it.copy(loadingTokens = it.loadingTokens - tokenKey) }
+            }
+        }
+    }
+
     fun clearMessages() {
         _uiState.update { it.copy(error = null, successMessage = null) }
     }

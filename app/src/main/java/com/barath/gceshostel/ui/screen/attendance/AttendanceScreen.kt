@@ -49,18 +49,22 @@ fun AttendanceRoute(
             }
         }
     }
-    when (val state = uiState.user) {
-        is Student -> {
+    val user = uiState.user
+    if (user != null) {
+        if (user.permission.attendanceCap.canPost) {
             AttendanceScreen(
                 uiState = uiState,
-                isPresent = state.attendance,
+                isPresent = (user as? Student)?.attendance ?: true,
                 windowSizeClass = windowSizeClass,
                 onToggleAttendance = { newState ->
-                    (viewModel::onToggleAttendance)(newState)
+                    viewModel.onToggleAttendance(newState)
                 }
             )
+        } else {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("Access Denied", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.error)
+            }
         }
-        else -> {}
     }
 }
 

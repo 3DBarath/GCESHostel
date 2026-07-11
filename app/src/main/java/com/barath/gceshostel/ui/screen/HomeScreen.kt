@@ -450,7 +450,7 @@ fun Review(value: Float) {
 fun getDashBoardItems(user: User): List<DashboardItem> {
     val items = mutableListOf<DashboardItem>()
 
-    if (user.permission.attendanceCap.canPost || user.permission.countPermission.canEnter) {
+    if (user.permission.attendanceCap.canPost) {
         items.add(
             DashboardItem(
                 label = "Attendance",
@@ -502,8 +502,7 @@ fun getDashBoardItems(user: User): List<DashboardItem> {
 //        )
 //    }
     
-    if ((user is Student && (user.admin_level == AdminLevel.HEAD || user.admin_level == AdminLevel.DEV_ADMIN || user.admin_level == AdminLevel.HEAD_DEPT)) ||
-        (user is Staff && user.permission.userCapabilities.canEdit)) {
+    if (user.permission.userCapabilities.canEdit) {
         items.add(
             DashboardItem(
                 label = "Student List",

@@ -649,49 +649,58 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
     }
 
     suspend fun isEligibleToReview(mealTime: String, date: String, dayOfWeek: String): Boolean {
-        // Bypass eligibility checks for staff
-        val user = getUser().firstOrNull()
-        if (user is Staff) return true
+        val user = getUser().firstOrNull() ?: return false
+        if (!user.permission.reviewCap.canPost) return false
 
-        // 1. Check overall attendance
-        val prefs = dataStore.data.firstOrNull() ?: return false
-        if (prefs[USER_ATTENDANCE] == false) return false
-
-        // 2. Check if there is a confirmed override for this specific date
-        val confirmed = getConfirmedStatus(date, mealTime)
-        if (confirmed != null) return confirmed
-
-        // 3. Fallback to weekly plan
-        val weeklyPlanJson = prefs[WEEKLY_PLAN_DATA] ?: return false
-        return try {
-            val plan = json.decodeFromString<com.barath.common.dto.WeeklyDietPlanRequest>(weeklyPlanJson)
-            when (dayOfWeek.uppercase()) {
-                "MONDAY" -> when (mealTime.uppercase()) {
-                    "BREAKFAST" -> plan.mon_bf; "LUNCH" -> plan.mon_ln; "DINNER" -> plan.mon_dn; else -> false
-                }
-                "TUESDAY" -> when (mealTime.uppercase()) {
-                    "BREAKFAST" -> plan.tue_bf; "LUNCH" -> plan.tue_ln; "DINNER" -> plan.tue_dn; else -> false
-                }
-                "WEDNESDAY" -> when (mealTime.uppercase()) {
-                    "BREAKFAST" -> plan.wed_bf; "LUNCH" -> plan.wed_ln; "DINNER" -> plan.wed_dn; else -> false
-                }
-                "THURSDAY" -> when (mealTime.uppercase()) {
-                    "BREAKFAST" -> plan.thu_bf; "LUNCH" -> plan.thu_ln; "DINNER" -> plan.thu_dn; else -> false
-                }
-                "FRIDAY" -> when (mealTime.uppercase()) {
-                    "BREAKFAST" -> plan.fri_bf; "LUNCH" -> plan.fri_ln; "DINNER" -> plan.fri_dn; else -> false
-                }
-                "SATURDAY" -> when (mealTime.uppercase()) {
-                    "BREAKFAST" -> plan.sat_bf; "LUNCH" -> plan.sat_ln; "DINNER" -> plan.sat_dn; else -> false
-                }
-                "SUNDAY" -> when (mealTime.uppercase()) {
-                    "BREAKFAST" -> plan.sun_bf; "LUNCH" -> plan.sun_ln; "DINNER" -> plan.sun_dn; else -> false
-                }
-                else -> false
-            }
-        } catch (e: Exception) {
-            false
+        // 1. Check overall attendance only if user has attendance capability
+        val hasAttendanceCap = user.permission.attendanceCap.canPost
+        if (hasAttendanceCap) {
+            val prefs = dataStore.data.firstOrNull() ?: return false
+            if (prefs[USER_ATTENDANCE] == false) return false
         }
+
+        // 2. Check token/meal plan status only if user has token booking capability
+        val hasTokenBookingCap = user.permission.tokenCap.canPost
+        if (hasTokenBookingCap) {
+            // Check if there is a confirmed override for this specific date
+            val confirmed = getConfirmedStatus(date, mealTime)
+            if (confirmed != null) return confirmed
+
+            // Fallback to weekly plan
+            val prefs = dataStore.data.firstOrNull() ?: return false
+            val weeklyPlanJson = prefs[WEEKLY_PLAN_DATA] ?: return false
+            return try {
+                val plan = json.decodeFromString<com.barath.common.dto.WeeklyDietPlanRequest>(weeklyPlanJson)
+                when (dayOfWeek.uppercase()) {
+                    "MONDAY" -> when (mealTime.uppercase()) {
+                        "BREAKFAST" -> plan.mon_bf; "LUNCH" -> plan.mon_ln; "DINNER" -> plan.mon_dn; else -> false
+                    }
+                    "TUESDAY" -> when (mealTime.uppercase()) {
+                        "BREAKFAST" -> plan.tue_bf; "LUNCH" -> plan.tue_ln; "DINNER" -> plan.tue_dn; else -> false
+                    }
+                    "WEDNESDAY" -> when (mealTime.uppercase()) {
+                        "BREAKFAST" -> plan.wed_bf; "LUNCH" -> plan.wed_ln; "DINNER" -> plan.wed_dn; else -> false
+                    }
+                    "THURSDAY" -> when (mealTime.uppercase()) {
+                        "BREAKFAST" -> plan.thu_bf; "LUNCH" -> plan.thu_ln; "DINNER" -> plan.thu_dn; else -> false
+                    }
+                    "FRIDAY" -> when (mealTime.uppercase()) {
+                        "BREAKFAST" -> plan.fri_bf; "LUNCH" -> plan.fri_ln; "DINNER" -> plan.fri_dn; else -> false
+                    }
+                    "SATURDAY" -> when (mealTime.uppercase()) {
+                        "BREAKFAST" -> plan.sat_bf; "LUNCH" -> plan.sat_ln; "DINNER" -> plan.sat_dn; else -> false
+                    }
+                    "SUNDAY" -> when (mealTime.uppercase()) {
+                        "BREAKFAST" -> plan.sun_bf; "LUNCH" -> plan.sun_ln; "DINNER" -> plan.sun_dn; else -> false
+                    }
+                    else -> false
+                }
+            } catch (e: Exception) {
+                false
+            }
+        }
+
+        return true
     }
 
     fun clearMenuCacheNonBlocking() {

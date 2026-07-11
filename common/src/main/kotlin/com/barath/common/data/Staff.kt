@@ -22,9 +22,9 @@ data class Staff(
                 reviewCap = ReviewCap(canPost = true, canView = true),
                 attendanceCap = AttendanceCap(viewLevel = AttendanceLevel.FULL),
                 userCapabilities = UserCapabilities(canView = true, canEdit = true),
-                countPermission = CountCapabilities(canView = true, canEnter = true),
+                countPermission = CountCapabilities(canView = true, canEnter = false),
                 menuPermission = MenuCap(canView = true, canEdit = true),
-                tokenCap = TokenCap(canView = true, canPost = true)
+                tokenCap = TokenCap(canView = true, canPost = false)
             )
             StaffRole.STAFF_MESS -> UserPermission(
                 announcementCapabilities = AnnouncementCapabilities(canSend = true, sendAccessControl = AnnouncementLevel.FULL),
@@ -32,9 +32,9 @@ data class Staff(
                 reviewCap = ReviewCap(canPost = true, canView = true),
                 attendanceCap = AttendanceCap(viewLevel = AttendanceLevel.FULL),
                 userCapabilities = UserCapabilities(canView = true, canEdit = false),
-                countPermission = CountCapabilities(canView = true, canEnter = true),
+                countPermission = CountCapabilities(canView = true, canEnter = false),
                 menuPermission = MenuCap(canView = true, canEdit = true),
-                tokenCap = TokenCap(canView = true, canPost = true)
+                tokenCap = TokenCap(canView = true, canPost = false)
             )
             StaffRole.STAFF_WARDEN -> UserPermission(
                 announcementCapabilities = AnnouncementCapabilities(canSend = true, sendAccessControl = AnnouncementLevel.FULL),

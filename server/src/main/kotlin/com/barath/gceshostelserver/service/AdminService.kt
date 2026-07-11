@@ -1175,7 +1175,9 @@ class AdminService(
             disableReason = student.disableReason,
             planLabel = planLabel,
             planDate = planDate.toString(),
-            weeklyPlan = weeklyPlanRequest
+            weeklyPlan = weeklyPlanRequest,
+            active_tokens = student.activeTokens.map { it.id.toString() },
+            permanent_tokens = student.permanentTokens.toList()
         )
     }
 

@@ -677,12 +677,45 @@ fun AuditLogsSheetContent(
     }
 }
 
+private data class LogDetails(
+    val title: String,
+    val icon: ImageVector
+)
+
 @Composable
 fun AuditLogItem(
     log: com.barath.common.dto.AdminLogEntryDTO,
     onClearLog: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val actorWithRole = log.message.substringAfterLast(" by ", "")
+    val actorName = actorWithRole.substringBefore(" (", actorWithRole).trim()
+    val actorRole = actorWithRole.substringAfter(" (", "").removeSuffix(")").trim()
+
+    val actionDesc = log.message.substringBeforeLast(" by ", log.message)
+
+    val details = remember(actionDesc) {
+        val isAttendance = actionDesc.contains("Attendance", ignoreCase = true)
+        val isWeekly = actionDesc.contains("Weekly", ignoreCase = true)
+        val isTomorrow = actionDesc.contains("Tomorrow", ignoreCase = true)
+
+        val titleText = when {
+            isAttendance -> "Attendance Status"
+            isWeekly -> "Weekly Diet Plan"
+            isTomorrow -> "Tomorrow's Meals"
+            else -> "Profile Modification"
+        }
+
+        val iconImage = when {
+            isAttendance -> Icons.Default.CheckCircle
+            isWeekly -> Icons.Default.CalendarToday
+            isTomorrow -> Icons.Default.RestaurantMenu
+            else -> Icons.Default.Info
+        }
+
+        LogDetails(titleText, iconImage)
+    }
+
     Card(
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer
@@ -704,14 +737,8 @@ fun AuditLogItem(
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                val icon = when {
-                    log.message.contains("Attendance", ignoreCase = true) -> Icons.Default.CheckCircle
-                    log.message.contains("Weekly", ignoreCase = true) -> Icons.Default.CalendarToday
-                    log.message.contains("Tomorrow", ignoreCase = true) -> Icons.Default.RestaurantMenu
-                    else -> Icons.Default.Info
-                }
                 Icon(
-                    imageVector = icon,
+                    imageVector = details.icon,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(20.dp)
@@ -723,10 +750,22 @@ fun AuditLogItem(
             // Text info
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = log.message,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
+                    text = details.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = buildString {
+                        append("Edited by ")
+                        append(actorName.ifEmpty { "System" })
+                        if (actorRole.isNotEmpty()) {
+                            append(" ($actorRole)")
+                        }
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
                 )
                 Spacer(Modifier.height(4.dp))
                 val displayTime = remember(log.timestamp) {
@@ -741,7 +780,7 @@ fun AuditLogItem(
                 Text(
                     text = displayTime,
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                 )
             }
 
@@ -751,12 +790,13 @@ fun AuditLogItem(
                     onClick = { onClearLog(log.id) },
                     colors = IconButtonDefaults.iconButtonColors(
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    ),
+                    modifier = Modifier.size(32.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = "Acknowledge Log",
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(16.dp)
                     )
                 }
             }
