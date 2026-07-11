@@ -15,8 +15,10 @@ import java.time.LocalDate
 class MenuService(
     private val weeklyMenuRepository: WeeklyMenuRepository,
     private val menuTokenRepository: com.barath.gceshostelserver.repository.MenuTokenRepository,
-    private val fcmService: FCMService
+    private val fcmService: FCMService,
+    private val jdbcTemplate: org.springframework.jdbc.core.JdbcTemplate
 ) {
+    private val logger = org.slf4j.LoggerFactory.getLogger(MenuService::class.java)
 
     @Transactional(readOnly = true)
     fun getWeeklyMenu(): List<WeeklyMenuDto> {
@@ -95,9 +97,11 @@ class MenuService(
     }
 
     private fun syncTokensForDay(text: String, day: String, mealTime: MealTime) {
-
         val regex = Regex("\\$(\\w+)\\$")
         val foundTokens = regex.findAll(text).map { it.groupValues[1] }.toList()
+
+        // Archive active tokens before updating/deleting them, if the day is today
+        archiveActiveTokensIfToday(day)
 
         if (foundTokens.isEmpty()) {
 
@@ -148,6 +152,29 @@ class MenuService(
                 items = if (itemsString.isBlank()) emptyList() else listOf(itemsString),
                 specialItems = emptyList()
             )
+        }
+    }
+
+    private fun archiveActiveTokensIfToday(day: String) {
+        val today = LocalDate.now(java.time.ZoneId.of("Asia/Kolkata"))
+        val dayOfWeek = today.dayOfWeek.name
+        
+        if (day.equals(dayOfWeek, ignoreCase = true)) {
+            logger.info("Admin is editing today's ($day) menu. Archiving active tokens before change.")
+            val archiveSql = """
+                INSERT INTO student_token_history (student_id, date, meal_time, token_id, token_name)
+                SELECT sat.student_id, ?, mt.meal_time, mt.id, mt.token_name
+                FROM student_active_tokens sat
+                JOIN menu_tokens mt ON sat.token_id = mt.id
+                WHERE mt.day = ?
+                  AND NOT EXISTS (
+                      SELECT 1 FROM student_token_history h
+                      WHERE h.student_id = sat.student_id
+                        AND h.date = ?
+                        AND h.token_id = mt.id
+                  )
+            """.trimIndent()
+            jdbcTemplate.update(archiveSql, today, day, today)
         }
     }
 }
