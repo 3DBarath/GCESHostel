@@ -117,8 +117,8 @@ class CountViewModel @Inject constructor(
                 onShowToast("Update Successfully")
                 _uiState.update { it.copy(dailyStatus = status, loading = false) }
             }.onFailure { e ->
-                onShowToast("Ran into an error try later")
-                onShowToast(e.message.toString())
+                val errorMsg = e.message?.takeIf { it.isNotBlank() } ?: "Ran into an error try later"
+                onShowToast(errorMsg)
                 _uiState.update { it.copy(error = e.message, loading = false) }
             }
         }
@@ -137,8 +137,8 @@ class CountViewModel @Inject constructor(
                 _uiState.update { it.copy(loading = false, weeklyPlan = securePlan) }
                 onShowToast("Updated")
             }.onFailure { e ->
-                onShowToast("Error while updating")
-                onShowToast(e.message.toString())
+                val errorMsg = e.message?.takeIf { it.isNotBlank() } ?: "Error while updating"
+                onShowToast(errorMsg)
                 _uiState.update { it.copy(loading = false, error = e.message) }
             }
         }
