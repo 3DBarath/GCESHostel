@@ -6,6 +6,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.School
@@ -13,6 +14,7 @@ import androidx.compose.material3.*
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.*
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -105,10 +107,8 @@ fun ProfileScreen(
     val isExpanded = windowSizeClass.widthSizeClass != WindowWidthSizeClass.Compact
     var showBottomSheet by remember { mutableStateOf(false) }
 
-    LaunchedEffect(showBottomSheet) {
-        if (showBottomSheet) {
-            onFetchLogs()
-        }
+    LaunchedEffect(Unit) {
+        onFetchLogs()
     }
 
     if (showBottomSheet) {
@@ -163,6 +163,7 @@ fun ProfileScreen(
                     Spacer(Modifier.height(24.dp))
                     ProfileDetailsSection(
                         user = user,
+                        auditLogs = auditLogs,
                         onNavigateToDeveloperConsole = onNavigateToDeveloperConsole,
                         onNavigateToSettings = onNavigateToSettings,
                         onShowAuditLogs = { showBottomSheet = true }
@@ -210,6 +211,7 @@ fun ProfileScreen(
 
                 ProfileDetailsSection(
                     user = user,
+                    auditLogs = auditLogs,
                     onNavigateToDeveloperConsole = onNavigateToDeveloperConsole,
                     onNavigateToSettings = onNavigateToSettings,
                     onShowAuditLogs = { showBottomSheet = true }
@@ -244,6 +246,7 @@ fun ProfileScreen(
 @Composable
 fun ProfileDetailsSection(
     user: User,
+    auditLogs: List<com.barath.common.dto.AdminLogEntryDTO>,
     onNavigateToDeveloperConsole: () -> Unit,
     onNavigateToSettings: () -> Unit,
     onShowAuditLogs: () -> Unit
@@ -274,7 +277,7 @@ fun ProfileDetailsSection(
             }
         }
 
-        if (user is Student) {
+        if (user is Student && auditLogs.isNotEmpty()) {
             Card(
                 onClick = onShowAuditLogs,
                 colors = CardDefaults.cardColors(
@@ -677,9 +680,45 @@ fun AuditLogsSheetContent(
     }
 }
 
+private fun formatWeeklyPlan(planStr: String): String {
+    if (planStr.equals("None", ignoreCase = true) || planStr.equals("null", ignoreCase = true) || planStr.isBlank()) {
+        return "No Plan"
+    }
+    return try {
+        val parts = planStr.split(",").map { it.trim() }
+        val bf = parts.firstOrNull { it.startsWith("BF:") }?.substringAfter(":") ?: "0"
+        val ln = parts.firstOrNull { it.startsWith("LN:") }?.substringAfter(":") ?: "0"
+        val dn = parts.firstOrNull { it.startsWith("DN:") }?.substringAfter(":") ?: "0"
+        "Breakfast: $bf, Lunch: $ln, Dinner: $dn"
+    } catch (e: Exception) {
+        planStr
+    }
+}
+
+private fun formatDailyPlan(planStr: String): String {
+    if (planStr.equals("None", ignoreCase = true) || planStr.equals("null", ignoreCase = true) || planStr.isBlank()) {
+        return "No Plan"
+    }
+    return try {
+        val parts = planStr.split(",").map { it.trim() }
+        val bf = parts.firstOrNull { it.startsWith("BF:") }?.substringAfter(":")?.toBoolean() ?: false
+        val ln = parts.firstOrNull { it.startsWith("LN:") }?.substringAfter(":")?.toBoolean() ?: false
+        val dn = parts.firstOrNull { it.startsWith("DN:") }?.substringAfter(":")?.toBoolean() ?: false
+        val meals = mutableListOf<String>()
+        if (bf) meals.add("Breakfast")
+        if (ln) meals.add("Lunch")
+        if (dn) meals.add("Dinner")
+        if (meals.isEmpty()) "No Meals" else meals.joinToString(", ")
+    } catch (e: Exception) {
+        planStr
+    }
+}
+
 private data class LogDetails(
     val title: String,
-    val icon: ImageVector
+    val icon: ImageVector,
+    val before: String?,
+    val after: String?
 )
 
 @Composable
@@ -713,93 +752,192 @@ fun AuditLogItem(
             else -> Icons.Default.Info
         }
 
-        LogDetails(titleText, iconImage)
+        val hasFromTo = actionDesc.contains("from '") && actionDesc.contains("to '")
+        val rawFrom = if (hasFromTo) actionDesc.substringAfter("from '", "").substringBefore("'", "") else ""
+        val rawTo = if (hasFromTo) actionDesc.substringAfter("to '", "").substringBefore("'", "") else ""
+
+        val formattedFrom = if (hasFromTo) {
+            when {
+                isAttendance -> if (rawFrom == "true") "Enabled" else "Disabled"
+                isWeekly -> formatWeeklyPlan(rawFrom)
+                isTomorrow -> formatDailyPlan(rawFrom)
+                else -> rawFrom.ifEmpty { "N/A" }
+            }
+        } else null
+
+        val formattedTo = if (hasFromTo) {
+            when {
+                isAttendance -> if (rawTo == "true") "Enabled" else "Disabled"
+                isWeekly -> formatWeeklyPlan(rawTo)
+                isTomorrow -> formatDailyPlan(rawTo)
+                else -> rawTo.ifEmpty { "N/A" }
+            }
+        } else actionDesc
+
+        LogDetails(titleText, iconImage, formattedFrom, formattedTo)
     }
+
+    var isExpanded by remember { mutableStateOf(false) }
+    val isExpandable = details.before != null
 
     Card(
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer
         ),
         shape = AppShapes.medium,
-        modifier = modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Log Action Type Icon
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .background(
-                        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        shape = CircleShape
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = details.icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-
-            Spacer(Modifier.width(16.dp))
-
-            // Text info
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = details.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = buildString {
-                        append("Edited by ")
-                        append(actorName.ifEmpty { "System" })
-                        if (actorRole.isNotEmpty()) {
-                            append(" ($actorRole)")
-                        }
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
-                )
-                Spacer(Modifier.height(4.dp))
-                val displayTime = remember(log.timestamp) {
-                    try {
-                        val parsed = java.time.LocalDateTime.parse(log.timestamp)
-                        val formatter = java.time.format.DateTimeFormatter.ofPattern("MMM dd, yyyy - hh:mm a")
-                        parsed.format(formatter)
-                    } catch (e: Exception) {
-                        log.timestamp
-                    }
+        modifier = modifier
+            .fillMaxWidth()
+            .then(
+                if (isExpandable) {
+                    Modifier.clickable { isExpanded = !isExpanded }
+                } else {
+                    Modifier
                 }
-                Text(
-                    text = displayTime,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                )
-            }
-
-            if (log.canClear) {
-                Spacer(Modifier.width(8.dp))
-                IconButton(
-                    onClick = { onClearLog(log.id) },
-                    colors = IconButtonDefaults.iconButtonColors(
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                    ),
-                    modifier = Modifier.size(32.dp)
+            )
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Log Action Type Icon
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .background(
+                            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            shape = CircleShape
+                        ),
+                    contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = "Acknowledge Log",
-                        modifier = Modifier.size(16.dp)
+                        imageVector = details.icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
+
+                Spacer(Modifier.width(16.dp))
+
+                // Text info
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = details.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = buildString {
+                            append("Edited by ")
+                            append(actorName.ifEmpty { "System" })
+                            if (actorRole.isNotEmpty()) {
+                                append(" ($actorRole)")
+                            }
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+                    )
+                }
+
+                if (isExpandable) {
+                    Icon(
+                        imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                        contentDescription = if (isExpanded) "Collapse" else "Expand",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                }
+
+                if (log.canClear) {
+                    IconButton(
+                        onClick = { onClearLog(log.id) },
+                        colors = IconButtonDefaults.iconButtonColors(
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        ),
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Acknowledge Log",
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
             }
+
+            AnimatedVisibility(
+                visible = isExpanded && isExpandable
+            ) {
+                Column {
+                    Spacer(Modifier.height(12.dp))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+                    Spacer(Modifier.height(12.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "BEFORE",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = details.before ?: "",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                            modifier = Modifier.size(16.dp)
+                        )
+
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "AFTER",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = details.after ?: "",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+            val displayTime = remember(log.timestamp) {
+                try {
+                    val parsed = java.time.LocalDateTime.parse(log.timestamp)
+                    val formatter = java.time.format.DateTimeFormatter.ofPattern("MMM dd, yyyy - hh:mm a")
+                    parsed.format(formatter)
+                } catch (e: Exception) {
+                    log.timestamp
+                }
+            }
+            Text(
+                text = displayTime,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                modifier = Modifier.align(Alignment.End)
+            )
         }
     }
 }
