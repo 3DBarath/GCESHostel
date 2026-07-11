@@ -256,9 +256,9 @@ fun StudentDirectoryScreen(
             hasIncompleteProfiles = uiState.hasIncompleteProfiles,
             filterIncomplete = uiState.filterIncomplete,
             onClose = viewModel::toggleFilterExpanded,
-            onApply = { sortBy, sortOrder, dept, year, status, attendance, incomplete ->
+            onApply = { sortBy, sortOrder, dept, year, role, status, attendance, incomplete ->
                 viewModel.setSort(sortBy)
-                viewModel.applyFilterSort(sortBy, sortOrder, dept, year, status, attendance, incomplete)
+                viewModel.applyFilterSort(sortBy, sortOrder, dept, year, role, status, attendance, incomplete)
                 viewModel.toggleFilterExpanded()
             }
         )
@@ -1111,7 +1111,7 @@ fun FilterSortSection(
     isHead: Boolean,
     hasIncompleteProfiles: Boolean,
     filterIncomplete: Boolean?,
-    onApply: (com.barath.gceshostel.ui.viewmodel.SortBy, com.barath.gceshostel.ui.viewmodel.SortOrder, String?, Int?, String?, Boolean?, Boolean?) -> Unit,
+    onApply: (com.barath.gceshostel.ui.viewmodel.SortBy, com.barath.gceshostel.ui.viewmodel.SortOrder, String?, Int?, String?, String?, Boolean?, Boolean?) -> Unit,
     onClose: () -> Unit
 ) {
 
@@ -1119,6 +1119,7 @@ fun FilterSortSection(
     var sortOrder by remember(uiState.sortOrder) { mutableStateOf(uiState.sortOrder) }
     var filterDept by remember(uiState.filterDept) { mutableStateOf(uiState.filterDept) }
     var filterYear by remember(uiState.filterYear) { mutableStateOf(uiState.filterYear) }
+    var filterRole by remember(uiState.filterRole) { mutableStateOf(uiState.filterRole) }
     var filterStatus by remember(uiState.filterStatus) { mutableStateOf(uiState.filterStatus) }
     var filterAttendance by remember(uiState.filterAttendance) { mutableStateOf(uiState.filterAttendance) }
     var filterIncomplete by remember(filterIncomplete) { mutableStateOf(filterIncomplete) }
@@ -1246,6 +1247,39 @@ fun FilterSortSection(
                             }
                         }
                     }
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        var roleExpanded by remember { mutableStateOf(false) }
+                        val roles = listOf("HEAD", "HEAD_DEPT", "NORMAL", "NONE")
+                        Box(modifier = Modifier.weight(1f)) {
+                            OutlinedButton(
+                                onClick = { roleExpanded = true },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(if (filterRole != null) filterRole!! else "Role")
+                                Spacer(Modifier.weight(1f))
+                                Icon(Icons.Default.ArrowDropDown, null)
+                            }
+                            DropdownMenu(
+                                expanded = roleExpanded,
+                                onDismissRequest = { roleExpanded = false }) {
+                                DropdownMenuItem(
+                                    text = { Text("All Roles") },
+                                    onClick = { filterRole = null; roleExpanded = false }
+                                )
+                                roles.forEach { roleVal ->
+                                    DropdownMenuItem(
+                                        text = { Text(roleVal) },
+                                        onClick = { filterRole = roleVal; roleExpanded = false }
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
                 }
 
 
@@ -1293,6 +1327,7 @@ fun FilterSortSection(
 
                         filterDept = null
                         filterYear = null
+                        filterRole = null
                         filterStatus = null
                         filterAttendance = null
                         filterIncomplete = null
@@ -1311,6 +1346,7 @@ fun FilterSortSection(
                             sortOrder,
                             filterDept,
                             filterYear,
+                            filterRole,
                             filterStatus,
                             filterAttendance,
                             filterIncomplete

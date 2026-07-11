@@ -37,6 +37,7 @@ class AdminService(
         scope: String? = "global",
         filterDept: String? = null,
         filterYear: Int? = null,
+        filterRole: String? = null,
         page: Int = 0,
         size: Int = 100
     ): ManagedStudentsResponse {
@@ -80,6 +81,7 @@ class AdminService(
             dept = targetDept,
             year = targetYear,
             gender = targetGender,
+            role = filterRole,
             headId = headId,
             pageable = org.springframework.data.domain.PageRequest.of(page, size)
         )
@@ -88,6 +90,7 @@ class AdminService(
             dept = targetDept,
             year = targetYear,
             gender = targetGender,
+            role = filterRole,
             headId = headId
         ).toInt()
 
@@ -95,10 +98,11 @@ class AdminService(
             role == "DEV_ADMIN" || role == "HEAD" || role == "STAFF_ADMIN" || role == "STAFF_WARDEN" -> {
                 val d = targetDept ?: "All Depts"
                 val y = targetYear?.let { "Year $it" } ?: "All Years"
-                if (role == "DEV_ADMIN") "DEV View: $d - $y" else "Global View: $d - $y"
+                val r = filterRole?.let { "Role $it" } ?: "All Roles"
+                if (role == "DEV_ADMIN") "DEV View: $d - $y - $r" else "Global View: $d - $y - $r"
             }
 
-            head is StudentEntity -> "${head.dept} - Year ${head.year} - ${head.gender}"
+            head is StudentEntity -> "${head.dept} - Year ${head.year} - ${head.gender}${filterRole?.let { " - $it" } ?: ""}"
             else -> "Staff View"
         }
 

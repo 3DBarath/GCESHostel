@@ -52,6 +52,7 @@ interface UserRepository : JpaRepository<UserEntity, String> {
     WHERE (:dept IS NULL OR s.dept = :dept)
     AND (:year IS NULL OR s.year = :year)
     AND (:gender IS NULL OR s.gender = :gender)
+    AND (:role IS NULL OR COALESCE(s.role, 'NONE') = :role)
     AND (s.id != :headId)
     AND (s.role IS NULL OR s.role != 'DEV_ADMIN')
     AND (s.year > 0)
@@ -62,6 +63,7 @@ interface UserRepository : JpaRepository<UserEntity, String> {
         @Param("dept") dept: String?,
         @Param("year") year: Int?,
         @Param("gender") gender: String?,
+        @Param("role") role: String?,
         @Param("headId") headId: String,
         pageable: org.springframework.data.domain.Pageable
     ): List<com.barath.common.dto.ManagedStudentDTO>
@@ -73,6 +75,7 @@ interface UserRepository : JpaRepository<UserEntity, String> {
     WHERE (:dept IS NULL OR s.dept = :dept)
     AND (:year IS NULL OR s.year = :year)
     AND (:gender IS NULL OR s.gender = :gender)
+    AND (:role IS NULL OR COALESCE(s.role, 'NONE') = :role)
     AND (s.id != :headId)
     AND (s.role IS NULL OR s.role != 'DEV_ADMIN')
     AND (s.year > 0)
@@ -82,6 +85,7 @@ interface UserRepository : JpaRepository<UserEntity, String> {
         @Param("dept") dept: String?,
         @Param("year") year: Int?,
         @Param("gender") gender: String?,
+        @Param("role") role: String?,
         @Param("headId") headId: String
     ): Long
 

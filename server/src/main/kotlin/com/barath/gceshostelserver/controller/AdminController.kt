@@ -26,10 +26,11 @@ class AdminController(
         @RequestParam(required = false) scope: String?,
         @RequestParam(required = false) filterDept: String?,
         @RequestParam(required = false) filterYear: Int?,
+        @RequestParam(required = false) filterRole: String?,
         @RequestParam(defaultValue = "0") page: Int,
         @RequestParam(defaultValue = "100") size: Int
     ): ResponseEntity<ApiResponse<ManagedStudentsResponse>> {
-        val response = adminService.getStudentsForHead(requesterId, scope, filterDept, filterYear, page, size)
+        val response = adminService.getStudentsForHead(requesterId, scope, filterDept, filterYear, filterRole, page, size)
         return ResponseEntity.ok(ApiResponse(success = true, data = response))
     }
 

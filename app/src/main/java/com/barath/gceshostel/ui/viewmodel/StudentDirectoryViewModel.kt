@@ -31,6 +31,7 @@ data class StudentDirectoryUiState(
     val viewScope: ViewScope = ViewScope.MY_CLASS,
     val filterDept: String? = null,
     val filterYear: Int? = null,
+    val filterRole: String? = null,
     val filterStatus: String? = null,
     val filterAttendance: Boolean? = null,
     val searchQuery: String = "",
@@ -113,6 +114,7 @@ class StudentDirectoryViewModel @Inject constructor(
                         it.searchQuery,
                         it.filterDept,
                         it.filterYear,
+                        it.filterRole,
                         it.filterStatus,
                         it.filterAttendance,
                         it.filterIncomplete,
@@ -127,6 +129,7 @@ class StudentDirectoryViewModel @Inject constructor(
                 val filtered = students.filter { student ->
                     val matchDept = params.dept == null || student.dept.equals(params.dept, ignoreCase = true)
                     val matchYear = params.year == null || student.year == params.year
+                    val matchRole = params.role == null || student.adminLevel.equals(params.role, ignoreCase = true)
                     val matchStatus = when (params.status) {
                         "ACTIVE" -> student.isEnabled
                         "DISABLED" -> !student.isEnabled
@@ -142,7 +145,7 @@ class StudentDirectoryViewModel @Inject constructor(
                                 student.dept.contains(params.query, ignoreCase = true)
                     }
 
-                    matchDept && matchYear && matchStatus && matchAttendance && matchIncomplete && matchVerified && matchQuery
+                    matchDept && matchYear && matchRole && matchStatus && matchAttendance && matchIncomplete && matchVerified && matchQuery
                 }
 
                 filtered.sortedWith(getStudentComparator(sortBy, sortOrder)) to hasIncomplete
@@ -156,6 +159,7 @@ class StudentDirectoryViewModel @Inject constructor(
         val query: String,
         val dept: String?,
         val year: Int?,
+        val role: String?,
         val status: String?,
         val attendance: Boolean?,
         val incomplete: Boolean?,
@@ -172,6 +176,7 @@ class StudentDirectoryViewModel @Inject constructor(
                 scope = scopeStr,
                 filterDept = _uiState.value.filterDept,
                 filterYear = _uiState.value.filterYear,
+                filterRole = _uiState.value.filterRole,
                 page = _uiState.value.currentPage,
                 size = _uiState.value.pageSize,
                 forceRefresh = forceRefresh
@@ -254,6 +259,7 @@ class StudentDirectoryViewModel @Inject constructor(
                         viewScope = scope,
                         filterDept = null,
                         filterYear = null,
+                        filterRole = null,
                         currentPage = 0
                     ) 
                 }
@@ -304,6 +310,7 @@ class StudentDirectoryViewModel @Inject constructor(
         sortOrder: SortOrder,
         dept: String?,
         year: Int?,
+        role: String?,
         status: String?,
         attendance: Boolean?,
         incomplete: Boolean?
@@ -314,6 +321,7 @@ class StudentDirectoryViewModel @Inject constructor(
                 sortOrder = sortOrder,
                 filterDept = dept,
                 filterYear = year,
+                filterRole = role,
                 filterStatus = status,
                 filterAttendance = attendance,
                 filterIncomplete = incomplete,
@@ -568,6 +576,7 @@ class StudentDirectoryViewModel @Inject constructor(
             it.copy(
                 filterDept = dept,
                 filterYear = year,
+                filterRole = null,
                 filterVerified = verified,
                 currentPage = 0
             )

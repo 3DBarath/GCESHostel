@@ -11,10 +11,11 @@ class GetStudentsUseCase @Inject constructor(
         scope: String? = null,
         filterDept: String? = null,
         filterYear: Int? = null,
+        filterRole: String? = null,
         page: Int? = null,
         size: Int? = null,
         forceRefresh: Boolean = false
     ): Result<ManagedStudentsResponse> {
-        return adminRepository.getMyStudents(scope, filterDept, filterYear, page, size, forceRefresh)
+        return adminRepository.getMyStudents(scope, filterDept, filterYear, filterRole, page, size, forceRefresh)
     }
 }

@@ -53,6 +53,7 @@ interface ApiService {
         @Query("scope") scope: String?,
         @Query("filterDept") filterDept: String?,
         @Query("filterYear") filterYear: Int?,
+        @Query("filterRole") filterRole: String?,
         @Query("page") page: Int? = null,
         @Query("size") size: Int? = null
     ): ApiResponse<ManagedStudentsResponse>
