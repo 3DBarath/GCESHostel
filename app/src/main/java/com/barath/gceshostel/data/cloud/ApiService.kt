@@ -114,6 +114,12 @@ interface ApiService {
     @POST("/api/user/fcm-token")
     suspend fun updateFcmToken(@Body request: FcmTokenRequest): ApiResponse<String>
 
+    @GET("/api/user/my-audit-logs")
+    suspend fun getMyAuditLogs(): ApiResponse<List<AdminLogEntryDTO>>
+
+    @DELETE("/api/user/my-audit-logs/{logId}")
+    suspend fun clearMyAuditLog(@Path("logId") logId: Long): ApiResponse<String>
+
     @GET("/api/tokens/available")
     suspend fun getAvailableTokens(@Query("date") date: String): ApiResponse<AvailableTokensResponse>
 

@@ -51,6 +51,8 @@ fun ProfileRoute(
 ) {
     val userUiState by viewModel.userUiState.collectAsStateWithLifecycle()
     val currentTheme by viewModel.themeOverride.collectAsStateWithLifecycle()
+    val auditLogs by viewModel.auditLogs.collectAsStateWithLifecycle()
+    val logsLoading by viewModel.logsLoading.collectAsStateWithLifecycle()
 
     if (userUiState.loading) {
         Column(
@@ -66,6 +68,10 @@ fun ProfileRoute(
     } else if (userUiState.user != null) {
         ProfileScreen(
             user = userUiState.user!!,
+            auditLogs = auditLogs,
+            logsLoading = logsLoading,
+            onFetchLogs = viewModel::fetchAuditLogs,
+            onClearLog = viewModel::clearAuditLog,
             onLogout = viewModel::onLogout,
             onShowToast = onShowToast,
             onNavigateToClearancePortal = onNavigateToClearancePortal,
@@ -84,6 +90,10 @@ fun ProfileRoute(
 @Composable
 fun ProfileScreen(
     user: User,
+    auditLogs: List<com.barath.common.dto.AdminLogEntryDTO>,
+    logsLoading: Boolean,
+    onFetchLogs: () -> Unit,
+    onClearLog: (Long) -> Unit,
     onLogout: () -> Unit,
     onShowToast: (String) -> Unit,
     onNavigateToClearancePortal: () -> Unit = {},
@@ -93,6 +103,28 @@ fun ProfileScreen(
 ) {
     val padding = LocalInnerPadding.current
     val isExpanded = windowSizeClass.widthSizeClass != WindowWidthSizeClass.Compact
+    var showBottomSheet by remember { mutableStateOf(false) }
+
+    LaunchedEffect(showBottomSheet) {
+        if (showBottomSheet) {
+            onFetchLogs()
+        }
+    }
+
+    if (showBottomSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showBottomSheet = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            dragHandle = { BottomSheetDefaults.DragHandle() }
+        ) {
+            AuditLogsSheetContent(
+                logs = auditLogs,
+                loading = logsLoading,
+                onClearLog = onClearLog
+            )
+        }
+    }
 
     Scaffold(
         topBar = { },
@@ -129,7 +161,12 @@ fun ProfileScreen(
                     verticalArrangement = Arrangement.spacedBy(24.dp)
                 ) {
                     Spacer(Modifier.height(24.dp))
-                    ProfileDetailsSection(user, onNavigateToDeveloperConsole, onNavigateToSettings)
+                    ProfileDetailsSection(
+                        user = user,
+                        onNavigateToDeveloperConsole = onNavigateToDeveloperConsole,
+                        onNavigateToSettings = onNavigateToSettings,
+                        onShowAuditLogs = { showBottomSheet = true }
+                    )
 
                     ClearancePortalCard(onNavigateToClearancePortal)
 
@@ -171,7 +208,12 @@ fun ProfileScreen(
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
-                ProfileDetailsSection(user, onNavigateToDeveloperConsole, onNavigateToSettings)
+                ProfileDetailsSection(
+                    user = user,
+                    onNavigateToDeveloperConsole = onNavigateToDeveloperConsole,
+                    onNavigateToSettings = onNavigateToSettings,
+                    onShowAuditLogs = { showBottomSheet = true }
+                )
 
                 ClearancePortalCard(onNavigateToClearancePortal)
 
@@ -203,7 +245,8 @@ fun ProfileScreen(
 fun ProfileDetailsSection(
     user: User,
     onNavigateToDeveloperConsole: () -> Unit,
-    onNavigateToSettings: () -> Unit
+    onNavigateToSettings: () -> Unit,
+    onShowAuditLogs: () -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         SectionTitle("System")
@@ -228,6 +271,31 @@ fun ProfileDetailsSection(
                 }
                 Spacer(Modifier.weight(1f))
                 Icon(Icons.AutoMirrored.Filled.ArrowForwardIos, contentDescription = null, modifier = Modifier.size(16.dp))
+            }
+        }
+
+        if (user is Student) {
+            Card(
+                onClick = onShowAuditLogs,
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                ),
+                shape = AppShapes.large,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.History, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(16.dp))
+                    Column {
+                        Text("Profile Edit History", fontWeight = FontWeight.Bold)
+                        Text("View who edited your meal plan or details", style = MaterialTheme.typography.bodySmall)
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Icon(Icons.AutoMirrored.Filled.ArrowForwardIos, contentDescription = null, modifier = Modifier.size(16.dp))
+                }
             }
         }
     }
@@ -481,6 +549,216 @@ private fun SectionTitlePreview() {
                 SectionTitle("Personal Information")
                 SectionTitle("Admin Console")
                 SectionTitle("University Services")
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AuditLogsSheetContent(
+    logs: List<com.barath.common.dto.AdminLogEntryDTO>,
+    loading: Boolean,
+    onClearLog: (Long) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp)
+            .padding(bottom = 32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        // Header Icon
+        Box(
+            modifier = Modifier
+                .padding(top = 16.dp)
+                .size(64.dp)
+                .background(
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    shape = CircleShape
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Default.History,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.size(32.dp)
+            )
+        }
+
+        // Title & Description
+        Text(
+            text = "Profile Edit History",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onBackground
+        )
+
+        Text(
+            text = "Logs of all modifications made to your profile or diet plans by hostel admins and department representatives.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 8.dp)
+        )
+
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+        // Content
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 120.dp, max = 400.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            if (loading) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(vertical = 24.dp)
+                ) {
+                    CircularProgressIndicator(
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(36.dp)
+                    )
+                    Text(
+                        text = "Fetching activity logs...",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else if (logs.isEmpty()) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(vertical = 24.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Shield,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                        modifier = Modifier.size(48.dp)
+                    )
+                    Text(
+                        text = "No Modification Logs",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "Any edits made to your meal preferences or attendance by an administrator will appear here.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                }
+            } else {
+                androidx.compose.foundation.lazy.LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    items(
+                        count = logs.size,
+                        key = { index -> logs[index].id }
+                    ) { index ->
+                        val log = logs[index]
+                        AuditLogItem(
+                            log = log,
+                            onClearLog = onClearLog
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun AuditLogItem(
+    log: com.barath.common.dto.AdminLogEntryDTO,
+    onClearLog: (Long) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer
+        ),
+        shape = AppShapes.medium,
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Log Action Type Icon
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .background(
+                        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        shape = CircleShape
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                val icon = when {
+                    log.message.contains("Attendance", ignoreCase = true) -> Icons.Default.CheckCircle
+                    log.message.contains("Weekly", ignoreCase = true) -> Icons.Default.CalendarToday
+                    log.message.contains("Tomorrow", ignoreCase = true) -> Icons.Default.RestaurantMenu
+                    else -> Icons.Default.Info
+                }
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
+            Spacer(Modifier.width(16.dp))
+
+            // Text info
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = log.message,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(Modifier.height(4.dp))
+                val displayTime = remember(log.timestamp) {
+                    try {
+                        val parsed = java.time.LocalDateTime.parse(log.timestamp)
+                        val formatter = java.time.format.DateTimeFormatter.ofPattern("MMM dd, yyyy - hh:mm a")
+                        parsed.format(formatter)
+                    } catch (e: Exception) {
+                        log.timestamp
+                    }
+                }
+                Text(
+                    text = displayTime,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                )
+            }
+
+            if (log.canClear) {
+                Spacer(Modifier.width(8.dp))
+                IconButton(
+                    onClick = { onClearLog(log.id) },
+                    colors = IconButtonDefaults.iconButtonColors(
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Acknowledge Log",
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
         }
     }

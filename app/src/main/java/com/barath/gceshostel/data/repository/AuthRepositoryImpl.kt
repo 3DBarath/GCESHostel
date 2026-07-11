@@ -177,4 +177,26 @@ class AuthRepositoryImpl(
             }
         }
     }
+
+    override suspend fun getMyAuditLogs(): Result<List<com.barath.common.dto.AdminLogEntryDTO>> {
+        return com.barath.gceshostel.data.cloud.safeApiCall {
+            val response = apiService.getMyAuditLogs()
+            if (response.success && response.data != null) {
+                response.data!!
+            } else {
+                throw Exception(response.message ?: "Failed to fetch audit logs")
+            }
+        }
+    }
+
+    override suspend fun clearMyAuditLog(logId: Long): Result<String> {
+        return com.barath.gceshostel.data.cloud.safeApiCall {
+            val response = apiService.clearMyAuditLog(logId)
+            if (response.success) {
+                response.data ?: response.message ?: "Log entry cleared"
+            } else {
+                throw Exception(response.message ?: "Failed to clear log entry")
+            }
+        }
+    }
 }

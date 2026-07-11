@@ -1334,13 +1334,27 @@ class AdminService(
     fun getAdminLogs(studentId: String): List<AdminLogEntryDTO> {
         val logs = auditLogRepository.findByTargetIdAndAcknowledgedFalseOrderByTimestampDesc(studentId)
         return logs.map { log ->
+            val actor = userRepository.findById(log.actorId).orElse(null)
+            val actorName = actor?.name ?: log.actorId
+            val actorRole = actor?.role ?: "Admin"
+            val actionDesc = when (log.actionType) {
+                "ATTENDANCE_EDIT" -> "Attendance status modified from '${log.previousValue}' to '${log.newValue}'"
+                "WEEKLY_PLAN_EDIT" -> "Weekly meal plan modified from '${log.previousValue}' to '${log.newValue}'"
+                "NEXT_DAY_MEALS_EDIT" -> "Tomorrow's meal plan modified from '${log.previousValue}' to '${log.newValue}'"
+                else -> "${log.actionType} modified from '${log.previousValue}' to '${log.newValue}'"
+            }
             AdminLogEntryDTO(
                 id = log.id,
-                message = "Admin logged in to your profile",
+                message = "$actionDesc by $actorName ($actorRole)",
                 timestamp = log.timestamp.toString(),
                 canClear = true
             )
         }
+    }
+
+    @Transactional(readOnly = true)
+    fun getStudentAuditLogs(studentId: String): List<AdminLogEntryDTO> {
+        return getAdminLogs(studentId)
     }
 
 

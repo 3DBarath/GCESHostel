@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -42,6 +44,35 @@ class ProfileViewmodel @Inject constructor(
             )
 
     val themeOverride: StateFlow<ThemeOverride> = themeManager.themeOverride
+
+    private val _auditLogs = MutableStateFlow<List<com.barath.common.dto.AdminLogEntryDTO>>(emptyList())
+    val auditLogs: StateFlow<List<com.barath.common.dto.AdminLogEntryDTO>> = _auditLogs.asStateFlow()
+
+    private val _logsLoading = MutableStateFlow(false)
+    val logsLoading: StateFlow<Boolean> = _logsLoading.asStateFlow()
+
+    fun fetchAuditLogs() {
+        viewModelScope.launch {
+            _logsLoading.value = true
+            authRepository.getMyAuditLogs()
+                .onSuccess { logs ->
+                    _auditLogs.value = logs
+                }
+                .onFailure {
+                    _auditLogs.value = emptyList()
+                }
+            _logsLoading.value = false
+        }
+    }
+
+    fun clearAuditLog(logId: Long) {
+        viewModelScope.launch {
+            authRepository.clearMyAuditLog(logId)
+                .onSuccess {
+                    _auditLogs.value = _auditLogs.value.filter { it.id != logId }
+                }
+        }
+    }
 
     fun setThemeOverride(override: ThemeOverride) {
         themeManager.setOverride(override)
