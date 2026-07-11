@@ -80,7 +80,7 @@ fun TokenScreen(
     Scaffold(
         topBar = {
             Column {
-                NavBackTopBar("Tokens", onNavBack = LocalOnBack.current)
+                NavBackTopBar("Tokens", onNavBack = LocalOnBack.current)()
                 if (isStudent && canEdit) {
                     TabRow(selectedTabIndex = selectedTab) {
                         Tab(
@@ -116,8 +116,10 @@ fun TokenScreen(
                     modifier = Modifier.fillMaxSize().padding(vertical = 16.dp)
                 ) {
                     items(uiState.availableTokens) { token ->
+                        val isLoading = uiState.loadingHaltTokens.contains(token.key)
                         HaltControlRow(
                             token = token,
+                            isLoading = isLoading,
                             onHaltToggle = { onHaltToggle(token.key, it) }
                         )
                     }
@@ -160,6 +162,7 @@ fun TokenScreen(
 @Composable
 fun HaltControlRow(
     token: TokenItem,
+    isLoading: Boolean,
     onHaltToggle: (Boolean) -> Unit
 ) {
     val isActive = !token.isHalted
@@ -191,18 +194,28 @@ fun HaltControlRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 Text(
                     text = if (token.isHalted) "HALTED" else "ACTIVE",
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
-                    color = if (token.isHalted) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(end = 8.dp)
+                    color = if (token.isHalted) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
                 )
-                Switch(
-                    checked = isActive,
-                    onCheckedChange = { isChecked -> onHaltToggle(!isChecked) }
-                )
+                if (isLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(24.dp),
+                        strokeWidth = 2.dp,
+                        color = if (token.isHalted) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                    )
+                } else {
+                    Switch(
+                        checked = isActive,
+                        onCheckedChange = { isChecked -> onHaltToggle(!isChecked) }
+                    )
+                }
             }
         }
     }

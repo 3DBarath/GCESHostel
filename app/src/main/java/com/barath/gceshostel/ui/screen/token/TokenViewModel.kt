@@ -16,6 +16,7 @@ data class TokenUiState(
     val user: User? = null,
     val loadingTokens: Set<String> = emptySet(),
     val loadingAlwaysTokens: Set<String> = emptySet(),
+    val loadingHaltTokens: Set<String> = emptySet(),
     val availableTokens: List<TokenItem> = emptyList()
 )
 
@@ -33,6 +34,7 @@ class TokenViewModel @Inject constructor(
 
     private val _loadingTokens = MutableStateFlow<Set<String>>(emptySet())
     private val _loadingAlwaysTokens = MutableStateFlow<Set<String>>(emptySet())
+    private val _loadingHaltTokens = MutableStateFlow<Set<String>>(emptySet())
 
     private val _availableTokens = MutableStateFlow<List<TokenItem>>(emptyList())
 
@@ -40,12 +42,14 @@ class TokenViewModel @Inject constructor(
         getUserUseCase(),
         _loadingTokens,
         _loadingAlwaysTokens,
+        _loadingHaltTokens,
         _availableTokens
-    ) { user, loadingIds, loadingAlwaysId, available ->
+    ) { user, loadingIds, loadingAlwaysId, loadingHaltIds, available ->
         TokenUiState(
             user = user,
             loadingTokens = loadingIds,
             loadingAlwaysTokens = loadingAlwaysId,
+            loadingHaltTokens = loadingHaltIds,
             availableTokens = available
         )
     }.stateIn(viewModelScope, started = SharingStarted.WhileSubscribed(5000), TokenUiState())
@@ -56,6 +60,7 @@ class TokenViewModel @Inject constructor(
 
     private fun fetchAvailableTokens() {
         viewModelScope.launch {
+            menuRepository.clearCache()
             menuRepository.getWeeklyMenu()
         }
         viewModelScope.launch {
@@ -132,6 +137,7 @@ class TokenViewModel @Inject constructor(
         onResult: (String) -> Unit
     ) {
         val tokenId = tokenKey.toLongOrNull() ?: return
+        _loadingHaltTokens.update { it + tokenKey }
         viewModelScope.launch {
             val result = tokenRepository.toggleHaltToken(tokenId, halted)
             result.onSuccess {
@@ -142,6 +148,7 @@ class TokenViewModel @Inject constructor(
             }.onFailure {
                 onResult(it.message ?: "Failed to update token status")
             }
+            _loadingHaltTokens.update { it - tokenKey }
         }
     }
 }

@@ -34,7 +34,8 @@ class MenuService(
                     id = token.id,
                     name = token.tokenName,
                     mealType = token.mealTime.name,
-                    day = token.day
+                    day = token.day,
+                    isHalted = token.isHalted
                 )
             }
 
