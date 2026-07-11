@@ -1138,6 +1138,20 @@ class AdminService(
         val dayName = planDate.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH)
         val planLabel = "$dayName's Plan"
 
+        val weeklyPlanRequest = weeklyPlan?.let { p ->
+            val pref = p.mealPreferences
+            WeeklyDietPlanRequest(
+                userId = student.id,
+                mon_bf = pref.monday.breakfast, mon_ln = pref.monday.lunch, mon_dn = pref.monday.dinner,
+                tue_bf = pref.tuesday.breakfast, tue_ln = pref.tuesday.lunch, tue_dn = pref.tuesday.dinner,
+                wed_bf = pref.wednesday.breakfast, wed_ln = pref.wednesday.lunch, wed_dn = pref.wednesday.dinner,
+                thu_bf = pref.thursday.breakfast, thu_ln = pref.thursday.lunch, thu_dn = pref.thursday.dinner,
+                fri_bf = pref.friday.breakfast, fri_ln = pref.friday.lunch, fri_dn = pref.friday.dinner,
+                sat_bf = pref.saturday.breakfast, sat_ln = pref.saturday.lunch, sat_dn = pref.saturday.dinner,
+                sun_bf = pref.sunday.breakfast, sun_ln = pref.sunday.lunch, sun_dn = pref.sunday.dinner
+            )
+        }
+
         return StudentDetailsDTO(
             id = student.id,
             name = student.name,
@@ -1156,7 +1170,8 @@ class AdminService(
             disabledUntil = student.disabledUntil?.toString(),
             disableReason = student.disableReason,
             planLabel = planLabel,
-            planDate = planDate.toString()
+            planDate = planDate.toString(),
+            weeklyPlan = weeklyPlanRequest
         )
     }
 

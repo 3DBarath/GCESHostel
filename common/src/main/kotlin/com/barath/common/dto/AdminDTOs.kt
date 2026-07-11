@@ -130,7 +130,8 @@ data class StudentDetailsDTO(
     val disabledUntil: String? = null,
     val disableReason: String? = null,
     val planLabel: String? = null,
-    val planDate: String? = null
+    val planDate: String? = null,
+    val weeklyPlan: WeeklyDietPlanRequest? = null
 )
 
 

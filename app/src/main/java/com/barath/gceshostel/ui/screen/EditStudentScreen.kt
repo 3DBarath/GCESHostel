@@ -397,7 +397,7 @@ fun EditStudentScreen(
 
     if (showWeeklyDialog && studentDetails != null) {
         WeeklyPlanDialog(
-            initialPlan = null,
+            initialPlan = studentDetails.weeklyPlan,
             isLoading = uiState.isLoading,
             onDismiss = { showWeeklyDialog = false },
             onSubmit = { plan ->
