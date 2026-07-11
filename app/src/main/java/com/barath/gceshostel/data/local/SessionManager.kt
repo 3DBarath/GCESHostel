@@ -3,6 +3,7 @@ package com.barath.gceshostel.data.local
 import android.util.Log
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.*
+import com.barath.common.data.Staff
 import com.barath.common.data.Student
 import com.barath.common.data.User
 import com.barath.common.dto.WeeklyMenuDto
@@ -648,6 +649,10 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
     }
 
     suspend fun isEligibleToReview(mealTime: String, date: String, dayOfWeek: String): Boolean {
+        // Bypass eligibility checks for staff
+        val user = getUser().firstOrNull()
+        if (user is Staff) return true
+
         // 1. Check overall attendance
         val prefs = dataStore.data.firstOrNull() ?: return false
         if (prefs[USER_ATTENDANCE] == false) return false
