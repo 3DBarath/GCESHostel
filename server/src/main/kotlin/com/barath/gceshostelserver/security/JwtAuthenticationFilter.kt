@@ -19,7 +19,7 @@ class JwtAuthenticationFilter(
     private val sessionRepository: SessionRepository
 ) : OncePerRequestFilter() {
 
-    private val logger = LoggerFactory.getLogger(this::class.java)
+    private val log = LoggerFactory.getLogger(this::class.java)
 
     override fun doFilterInternal(
         request: HttpServletRequest,
@@ -82,7 +82,7 @@ class JwtAuthenticationFilter(
                 } else {
 
 
-                    logger.warn("Token without sessionId detected for user: $userId. This should be refreshed.")
+                    log.warn("Token without sessionId detected for user: $userId. This should be refreshed.")
 
                     val authorities = listOf(SimpleGrantedAuthority(role))
                     val authentication = UsernamePasswordAuthenticationToken(userId, null, authorities)
@@ -91,7 +91,7 @@ class JwtAuthenticationFilter(
             } catch (e: ExpiredJwtException) {
 
 
-                logger.debug("Token expired for user. Client should refresh token.")
+                log.debug("Token expired for user. Client should refresh token.")
                 sendErrorResponse(
                     response,
                     HttpServletResponse.SC_UNAUTHORIZED,
@@ -100,7 +100,7 @@ class JwtAuthenticationFilter(
                 )
                 return
             } catch (e: JwtException) {
-                logger.error("Invalid JWT token: ${e.message}")
+                log.error("Invalid JWT token: ${e.message}")
                 sendErrorResponse(
                     response,
                     HttpServletResponse.SC_UNAUTHORIZED,
@@ -110,7 +110,7 @@ class JwtAuthenticationFilter(
                 return
             }
         } catch (e: Exception) {
-            logger.error("Cannot set user authentication: {}", e)
+            log.error("Cannot set user authentication: {}", e)
         }
 
         filterChain.doFilter(request, response)

@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.DelicateCoroutinesApi
 
 @RestController
 @RequestMapping("/api")
@@ -29,6 +30,7 @@ class LoginController(
     private val transactionTemplate: org.springframework.transaction.support.TransactionTemplate
 ) {
 
+    @OptIn(DelicateCoroutinesApi::class)
     @PostMapping("/login")
     fun login(@RequestBody loginRequest: LoginRequest): ResponseEntity<AuthResponse> {
         var attempts = 0

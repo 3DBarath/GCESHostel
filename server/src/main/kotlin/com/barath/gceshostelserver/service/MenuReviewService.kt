@@ -78,7 +78,7 @@ class MenuReviewService(
         val currentTime = now.toLocalTime()
 
 
-        if (date == today) {
+        if (date.isEqual(today)) {
             val allowedTime = when (type) {
                 MealTime.BREAKFAST -> java.time.LocalTime.of(7, 30)
                 MealTime.LUNCH -> java.time.LocalTime.of(12, 30)

@@ -4,7 +4,6 @@ import com.github.benmanes.caffeine.cache.Cache
 import com.github.benmanes.caffeine.cache.Caffeine
 import io.github.bucket4j.Bandwidth
 import io.github.bucket4j.Bucket
-import io.github.bucket4j.Refill
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import java.time.Duration
@@ -112,22 +111,34 @@ class SecurityService {
         val bandwidth = when (endpointType) {
             EndpointType.LOGIN -> {
                 // 5 attempts per 5 minutes
-                Bandwidth.classic(5, Refill.intervally(5, Duration.ofMinutes(5)))
+                Bandwidth.builder()
+                    .capacity(5)
+                    .refillIntervally(5, Duration.ofMinutes(5))
+                    .build()
             }
 
             EndpointType.FORGOT_PASSWORD -> {
                 // 3 attempts per 10 minutes (stricter for password reset)
-                Bandwidth.classic(3, Refill.intervally(3, Duration.ofMinutes(10)))
+                Bandwidth.builder()
+                    .capacity(3)
+                    .refillIntervally(3, Duration.ofMinutes(10))
+                    .build()
             }
 
             EndpointType.ADMIN -> {
                 // 100 requests per minute
-                Bandwidth.classic(100, Refill.intervally(100, Duration.ofMinutes(1)))
+                Bandwidth.builder()
+                    .capacity(100)
+                    .refillIntervally(100, Duration.ofMinutes(1))
+                    .build()
             }
 
             EndpointType.STUDENT -> {
                 // 1000 requests per minute
-                Bandwidth.classic(1000, Refill.intervally(1000, Duration.ofMinutes(1)))
+                Bandwidth.builder()
+                    .capacity(1000)
+                    .refillIntervally(1000, Duration.ofMinutes(1))
+                    .build()
             }
         }
 
