@@ -25,7 +25,8 @@ class SmartFoodSchedulerService(
     private val dailyMessStatsRepository: DailyMessStatsRepository,
     private val studentRepository: com.barath.gceshostelserver.repository.StudentRepository,
     private val fcmService: FCMService,
-    private val notificationLogRepository: NotificationLogRepository
+    private val notificationLogRepository: NotificationLogRepository,
+    private val jdbcTemplate: org.springframework.jdbc.core.JdbcTemplate
 ) {
     private val logger = LoggerFactory.getLogger(SmartFoodSchedulerService::class.java)
 
@@ -54,6 +55,22 @@ class SmartFoodSchedulerService(
         } catch (e: Exception) {
             logger.error("CRITICAL: Midnight reset failed!", e)
             alertAdmins("Daily Reset Failed", "Midnight reset job failed. Manual intervention required.")
+            throw e
+        }
+    }
+
+    @Scheduled(cron = "0 0 0 * * *", zone = "Asia/Kolkata")
+    @SchedulerLock(name = "resetPassedDayTokens", lockAtMostFor = "5m", lockAtLeastFor = "30s")
+    @Transactional
+    fun resetPassedDayTokens() {
+        try {
+            val yesterday = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata")).minusDays(1).dayOfWeek.name
+            logger.info("Running Midnight Reset for passed day: $yesterday")
+            syncActiveTokensFromPermanent(yesterday)
+            logger.info("Midnight token reset completed successfully for $yesterday")
+        } catch (e: Exception) {
+            logger.error("CRITICAL: Midnight token reset failed!", e)
+            alertAdmins("Token Reset Failed", "Midnight token reset job failed. Manual intervention required.")
             throw e
         }
     }
@@ -253,5 +270,26 @@ class SmartFoodSchedulerService(
         } catch (e: Exception) {
             logger.error("Failed to alert admins: ${e.message}", e)
         }
+    }
+
+    private fun syncActiveTokensFromPermanent(dayName: String) {
+        logger.info("Syncing active tokens from permanent subscriptions for $dayName")
+        
+        // 1. Delete active tokens for this day
+        val deleteSql = """
+            DELETE FROM student_active_tokens 
+            WHERE token_id IN (SELECT id FROM menu_tokens WHERE day = ?)
+        """.trimIndent()
+        jdbcTemplate.update(deleteSql, dayName)
+        
+        // 2. Insert active tokens from permanent subscriptions for this day
+        val insertSql = """
+            INSERT INTO student_active_tokens (student_id, token_id)
+            SELECT sps.student_id, mt.id
+            FROM student_permanent_subscriptions sps
+            JOIN menu_tokens mt ON sps.token_key = mt.id::text
+            WHERE mt.day = ?
+        """.trimIndent()
+        jdbcTemplate.update(insertSql, dayName)
     }
 }

@@ -55,6 +55,7 @@ class SmartFoodSchedulerServiceTest {
     @MockitoBean private StudentRepository studentRepository;
     @MockitoBean private FCMService fcmService;
     @MockitoBean private NotificationLogRepository notificationLogRepository;
+    @MockitoBean private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
 
     @Nested
     @DisplayName("resetDailyStatus()")
@@ -108,6 +109,24 @@ class SmartFoodSchedulerServiceTest {
                         anyString(),
                         anyMap()
                 );
+            }
+        }
+    }
+
+    @Nested
+    @DisplayName("resetPassedDayTokens()")
+    class ResetPassedDayTokensTests {
+
+        @Test
+        @DisplayName("Resets Monday tokens at midnight on Tuesday (yesterday was Monday)")
+        void resetsPassedDayTokens() {
+            LocalDate tuesday = LocalDate.of(2026, 4, 7); // Tuesday
+            try (MockedStatic<LocalDate> mockedDate = mockStatic(LocalDate.class, CALLS_REAL_METHODS)) {
+                mockedDate.when(() -> LocalDate.now(any(ZoneId.class))).thenReturn(tuesday);
+
+                schedulerService.resetPassedDayTokens();
+
+                verify(jdbcTemplate, times(2)).update(anyString(), eq("MONDAY"));
             }
         }
     }
