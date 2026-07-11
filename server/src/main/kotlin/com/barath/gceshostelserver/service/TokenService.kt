@@ -85,6 +85,7 @@ class TokenService(
 
         val active = student.activeTokens.toMutableSet()
         if (request.isToken) {
+            active.removeIf { it.day == token.day && it.mealTime == token.mealTime }
             active.add(token)
         } else {
             active.removeIf { it.id == tokenId }
@@ -94,7 +95,10 @@ class TokenService(
         val permanent = student.permanentTokens.toMutableList()
         val tokenKey = tokenId.toString()
         if (request.isAlwaysToken) {
-            if (!permanent.contains(tokenKey)) permanent.add(tokenKey)
+            val sameSlotTokens = menuTokenRepository.findByDayAndMealTime(token.day, token.mealTime)
+            val sameSlotTokenIds = sameSlotTokens.map { it.id.toString() }
+            permanent.removeAll(sameSlotTokenIds)
+            permanent.add(tokenKey)
         } else {
             permanent.remove(tokenKey)
         }

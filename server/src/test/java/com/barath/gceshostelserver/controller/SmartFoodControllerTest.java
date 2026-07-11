@@ -35,7 +35,7 @@ class SmartFoodControllerTest {
     @MockitoBean private WeeklyDietPlanRepository weeklyDietPlanRepository;
     @MockitoBean private StudentDailyStatusRepository studentDailyStatusRepository;
     @MockitoBean private UserRepository userRepository;
-    @MockitoBean private DailyConfirmationRepository dailyConfirmationRepository;
+    @MockitoBean private DailyMessStatsRepository dailyMessStatsRepository;
 
     @Test
     @DisplayName("updateNextDayStatus throws ValidationException during 11:00 AM - 12:00 PM lockout window")
@@ -59,7 +59,6 @@ class SmartFoodControllerTest {
             StudentEntity student = mock(StudentEntity.class);
             when(student.getId()).thenReturn("user1");
             when(userRepository.findById("user1")).thenReturn(Optional.of(student));
-            when(dailyConfirmationRepository.findByUserIdAndConfirmationDate(eq("user1"), any(LocalDate.class))).thenReturn(null);
             
             StudentDailyStatusEntity statusEntity = new StudentDailyStatusEntity("user1", student, false, false, false, false, 0);
             when(studentDailyStatusRepository.findById("user1")).thenReturn(Optional.of(statusEntity));

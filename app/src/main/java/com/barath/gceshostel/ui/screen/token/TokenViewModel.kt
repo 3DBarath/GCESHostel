@@ -86,7 +86,10 @@ class TokenViewModel @Inject constructor(
                 isAlwaysToken = isAlways
             )
 
-            result.onSuccess { onResult(it) }
+            result.onSuccess {
+                authRepository.getProfile(forceRefresh = true)
+                onResult(it)
+            }
                 .onFailure { onResult(it.message ?: "Update failed") }
 
             _loadingTokens.update { it - tokenKey }
@@ -112,7 +115,10 @@ class TokenViewModel @Inject constructor(
                 isAlwaysToken = isAlways
             )
 
-            result.onSuccess { onResult(it) }
+            result.onSuccess {
+                authRepository.getProfile(forceRefresh = true)
+                onResult(it)
+            }
                 .onFailure { onResult(it.message ?: "Update failed") }
 
             _loadingAlwaysTokens.update { it - tokenKey }

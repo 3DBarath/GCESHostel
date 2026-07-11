@@ -108,12 +108,12 @@ class AuthRepositoryImpl(
         }
     }
 
-    override suspend fun getProfile(): Result<User> {
+    override suspend fun getProfile(forceRefresh: Boolean): Result<User> {
         return com.barath.gceshostel.data.cloud.safeApiCall {
             val isStale = sessionManager.isProfileStale()
             val cachedUser = sessionManager.getUser().firstOrNull()
 
-            if (!isStale && cachedUser != null) {
+            if (!forceRefresh && !isStale && cachedUser != null) {
                 cachedUser!!
             } else {
                 try {
