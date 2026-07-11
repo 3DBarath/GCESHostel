@@ -73,6 +73,6 @@ class DynamicBaseUrlInterceptor @Inject constructor(
         }
 
         // If we reach here, all healthy nodes failed.
-        throw lastException ?: IOException("Failed to connect to any verified backend nodes.")
+        throw lastException ?: IOException("Connection failed. The server might be waking up. Please try again.")
     }
 }
