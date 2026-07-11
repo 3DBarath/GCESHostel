@@ -177,7 +177,7 @@ fun StudentDirectoryScreen(
                 }
 
                 AnimatedVisibility(
-                    visible = effectiveIsViewingList && !selectionMode && uiState.students.isNotEmpty() && uiState.searchQuery.isEmpty(),
+                    visible = effectiveIsViewingList && !selectionMode && uiState.students.isNotEmpty() && uiState.searchQuery.isEmpty() && uiState.totalCount > uiState.pageSize,
                     enter = androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn(),
                     exit = androidx.compose.animation.slideOutVertically { it } + androidx.compose.animation.fadeOut(),
                     modifier = Modifier
