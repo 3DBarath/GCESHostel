@@ -6,7 +6,7 @@ import com.barath.gceshostel.domain.repository.SmartFoodRepository
 import javax.inject.Inject
 
 class ClearCachesUseCase @Inject constructor(private val smartFoodRepository: SmartFoodRepository,private val adminRepository: AdminRepository,private val menuRepository: MenuRepository){
-    operator fun invoke() {
+    suspend operator fun invoke() {
         runCatching { smartFoodRepository.clearCache() }
         runCatching { adminRepository.clearCache() }
         runCatching { menuRepository.clearCache() }

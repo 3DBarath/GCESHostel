@@ -436,7 +436,7 @@ class AdminRepositoryImpl @Inject constructor(
         sessionManager.invalidateCachesByPrefix("students_")
     }
 
-    override fun clearCache() {
-        sessionManager.invalidateStudentCacheNonBlocking()
+    override suspend fun clearCache() {
+        sessionManager.invalidateCachesByPrefix("students_")
     }
 }

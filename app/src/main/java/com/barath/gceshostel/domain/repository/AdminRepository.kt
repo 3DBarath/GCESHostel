@@ -110,5 +110,5 @@ interface AdminRepository {
 
     suspend fun updateAppMinVersion(minVersion: String): Result<String>
 
-    fun clearCache()
+    suspend fun clearCache()
 }

@@ -150,7 +150,7 @@ class MenuRepositoryImpl @Inject constructor(
         }
     }
 
-    override fun clearCache() {
-        sessionManager.clearMenuCacheNonBlocking()
+    override suspend fun clearCache() {
+        sessionManager.clearMenuCache()
     }
 }

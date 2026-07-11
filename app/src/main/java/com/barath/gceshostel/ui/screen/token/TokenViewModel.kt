@@ -141,10 +141,23 @@ class TokenViewModel @Inject constructor(
         viewModelScope.launch {
             val result = tokenRepository.toggleHaltToken(tokenId, halted)
             result.onSuccess {
-                // Invalidate menu cache to sync new status
-                menuRepository.clearCache()
-                menuRepository.getWeeklyMenu()
+                // Update local state directly for instant UI response
+                _availableTokens.update { list ->
+                    list.map { item ->
+                        if (item.key == tokenKey) {
+                            item.copy(isHalted = halted)
+                        } else {
+                            item
+                        }
+                    }
+                }
                 onResult(it.message ?: "Token status updated successfully")
+
+                // Update persistent cache in background without blocking UI
+                viewModelScope.launch {
+                    menuRepository.clearCache()
+                    menuRepository.getWeeklyMenu()
+                }
             }.onFailure {
                 onResult(it.message ?: "Failed to update token status")
             }
