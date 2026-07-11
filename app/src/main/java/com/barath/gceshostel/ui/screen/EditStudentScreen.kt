@@ -258,6 +258,10 @@ fun EditStudentScreen(
 
                             if (uiState.userRole == "HEAD" || uiState.userRole == "DEV_ADMIN" || uiState.userRole == "HEAD_DEPT") {
                                 var isAdminExpanded by remember { mutableStateOf(false) }
+                                val targetAdminLevel = AdminLevel.fromString(studentDetails.adminLevel ?: "NONE")
+                                val currentAdminLevel = AdminLevel.fromString(uiState.userRole)
+                                val canEditRole = currentAdminLevel.priority > targetAdminLevel.priority &&
+                                        targetAdminLevel != AdminLevel.HEAD && targetAdminLevel != AdminLevel.DEV_ADMIN
 
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -280,15 +284,17 @@ fun EditStudentScreen(
                                             style = MaterialTheme.typography.titleMedium
                                         )
                                     }
-                                    IconButton(onClick = { isAdminExpanded = !isAdminExpanded }) {
-                                        Icon(
-                                            if (isAdminExpanded) Icons.Default.ExpandLess else Icons.Default.Edit,
-                                            "Edit Role"
-                                        )
+                                    if (canEditRole) {
+                                        IconButton(onClick = { isAdminExpanded = !isAdminExpanded }) {
+                                            Icon(
+                                                if (isAdminExpanded) Icons.Default.ExpandLess else Icons.Default.Edit,
+                                                "Edit Role"
+                                            )
+                                        }
                                     }
                                 }
 
-                                AnimatedVisibility(visible = isAdminExpanded) {
+                                AnimatedVisibility(visible = isAdminExpanded && canEditRole) {
                                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         HorizontalDivider(
                                             modifier = Modifier.padding(vertical = 8.dp),
@@ -298,9 +304,8 @@ fun EditStudentScreen(
                                         var selectedRole by remember(studentDetails) { mutableStateOf(studentDetails.adminLevel) }
 
                                         val availableRoles = if (uiState.userRole == "HEAD" || uiState.userRole == "DEV_ADMIN") {
-                                            AdminLevel.entries.filter { it.name != "HEAD" }
+                                            AdminLevel.entries.filter { it.name != "HEAD" && it.name != "DEV_ADMIN" }
                                         } else {
-
                                             listOf(AdminLevel.NONE, AdminLevel.NORMAL)
                                         }
 

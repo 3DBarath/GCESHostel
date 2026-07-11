@@ -20,7 +20,7 @@ class RoleService(
         val requester = userRepository.getOrThrow(requesterId, "User")
         val requesterRole = requester.role ?: "NONE"
 
-        if (requesterRole != "DEV_ADMIN" && requesterRole != "HEAD" && requesterRole != "HEAD_DEPT" && !requesterRole.startsWith("STAFF")) {
+        if (requesterRole != "DEV_ADMIN" && requesterRole != "HEAD" && requesterRole != "HEAD_DEPT") {
             throw SecurityException("Only authorized administrators can promote/demote users.")
         }
 
@@ -38,6 +38,28 @@ class RoleService(
 
         if (oldRole == AdminLevel.HEAD) {
             throw SecurityException("A HEAD admin cannot be demoted by another administrator. Please contact system maintenance.")
+        }
+
+        if (oldRole == AdminLevel.DEV_ADMIN) {
+            throw SecurityException("A DEV_ADMIN cannot be demoted by another administrator. Please contact system maintenance.")
+        }
+
+        if (newRole == AdminLevel.DEV_ADMIN || newRole == AdminLevel.HEAD) {
+            throw SecurityException("Promoting to HEAD or DEV_ADMIN is not allowed.")
+        }
+
+        val requesterAdminLevel = try {
+            AdminLevel.valueOf(requesterRole)
+        } catch (e: Exception) {
+            AdminLevel.NONE
+        }
+
+        if (oldRole.priority >= requesterAdminLevel.priority) {
+            throw SecurityException("You cannot modify the role of someone with an equal or higher administrator level.")
+        }
+
+        if (requesterAdminLevel == AdminLevel.HEAD_DEPT && newRole != AdminLevel.NONE && newRole != AdminLevel.NORMAL) {
+            throw SecurityException("A Department Representative can only assign Student (NONE) or Mess Committee (NORMAL) roles.")
         }
 
         target.admin_level = newRole.name
