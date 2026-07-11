@@ -63,7 +63,7 @@ fun EditStudentScreen(
         uiState.successMessage?.let {
             onShowToast(it)
             viewModel.clearMessages()
-
+            showWeeklyDialog = false
             viewModel.loadStudentDetails(studentId)
         }
     }

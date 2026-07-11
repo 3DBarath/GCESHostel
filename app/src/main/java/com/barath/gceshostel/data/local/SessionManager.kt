@@ -708,4 +708,57 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
             invalidateCachesByPrefix("students_")
         }
     }
+
+    private val DAILY_CONFIRM_COUNT = intPreferencesKey("daily_confirm_count")
+    private val DAILY_CONFIRM_DATE = stringPreferencesKey("daily_confirm_date")
+    private val WEEKLY_CONFIRM_COUNT = intPreferencesKey("weekly_confirm_count")
+    private val WEEKLY_CONFIRM_DATE = stringPreferencesKey("weekly_confirm_date")
+
+    fun getDailyConfirmCountFlow(): Flow<Int> = dataStore.data.map { prefs ->
+        val date = prefs[DAILY_CONFIRM_DATE]
+        val today = java.time.LocalDate.now().toString()
+        if (date == today) {
+            prefs[DAILY_CONFIRM_COUNT] ?: 0
+        } else {
+            0
+        }
+    }.distinctUntilChanged()
+
+    suspend fun incrementDailyConfirmCount() {
+        val today = java.time.LocalDate.now().toString()
+        dataStore.edit { prefs ->
+            val date = prefs[DAILY_CONFIRM_DATE]
+            if (date == today) {
+                val current = prefs[DAILY_CONFIRM_COUNT] ?: 0
+                prefs[DAILY_CONFIRM_COUNT] = current + 1
+            } else {
+                prefs[DAILY_CONFIRM_DATE] = today
+                prefs[DAILY_CONFIRM_COUNT] = 1
+            }
+        }
+    }
+
+    fun getWeeklyConfirmCountFlow(): Flow<Int> = dataStore.data.map { prefs ->
+        val date = prefs[WEEKLY_CONFIRM_DATE]
+        val today = java.time.LocalDate.now().toString()
+        if (date == today) {
+            prefs[WEEKLY_CONFIRM_COUNT] ?: 0
+        } else {
+            0
+        }
+    }.distinctUntilChanged()
+
+    suspend fun incrementWeeklyConfirmCount() {
+        val today = java.time.LocalDate.now().toString()
+        dataStore.edit { prefs ->
+            val date = prefs[WEEKLY_CONFIRM_DATE]
+            if (date == today) {
+                val current = prefs[WEEKLY_CONFIRM_COUNT] ?: 0
+                prefs[WEEKLY_CONFIRM_COUNT] = current + 1
+            } else {
+                prefs[WEEKLY_CONFIRM_DATE] = today
+                prefs[WEEKLY_CONFIRM_COUNT] = 1
+            }
+        }
+    }
 }

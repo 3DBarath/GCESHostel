@@ -3,13 +3,11 @@ package com.barath.gceshostelserver.controller
 import com.barath.common.dto.DailyStatusRequest
 import com.barath.common.dto.DailyStatusResponse
 import com.barath.common.dto.WeeklyDietPlanRequest
-import com.barath.gceshostelserver.data.entity.DailyConfirmationTrackerEntity
 import com.barath.gceshostelserver.data.entity.StudentDailyStatusEntity
 import com.barath.gceshostelserver.data.entity.StudentEntity
 import com.barath.gceshostelserver.data.entity.WeeklyDietPlanEntity
 import com.barath.gceshostelserver.data.entity.json.DailyMeals
 import com.barath.gceshostelserver.data.entity.json.WeeklyDietPlanJson
-import com.barath.gceshostelserver.repository.DailyConfirmationRepository
 import com.barath.gceshostelserver.repository.StudentDailyStatusRepository
 import com.barath.gceshostelserver.repository.UserRepository
 import com.barath.gceshostelserver.repository.WeeklyDietPlanRepository
@@ -24,7 +22,6 @@ class SmartFoodController(
     private val weeklyDietPlanRepository: WeeklyDietPlanRepository,
     private val studentDailyStatusRepository: StudentDailyStatusRepository,
     private val userRepository: UserRepository,
-    private val dailyConfirmationRepository: DailyConfirmationRepository,
     private val dailyMessStatsRepository: com.barath.gceshostelserver.repository.DailyMessStatsRepository
 ) {
 
@@ -96,10 +93,6 @@ class SmartFoodController(
         )
 
 
-        val today = LocalDate.now()
-        val tracker = dailyConfirmationRepository.findByUserIdAndConfirmationDate(student.id, today)
-
-
         val now = java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Kolkata"))
         val isAfterNoon = now.hour >= 12
         val planDate = if (isAfterNoon) now.toLocalDate().plusDays(2) else now.toLocalDate().plusDays(1)
@@ -111,8 +104,8 @@ class SmartFoodController(
                 next_day_bf = status.next_day_bf,
                 next_day_ln = status.next_day_ln,
                 next_day_dn = status.next_day_dn,
-                confirmationCount = tracker?.confirmationCount ?: 0,
-                hasConfirmedToday = tracker != null,
+                confirmationCount = 0,
+                hasConfirmedToday = false,
                 isVerified = status.isVerified,
                 plan_label = planLabel,
                 plan_date = planDate.toString()
@@ -151,36 +144,6 @@ class SmartFoodController(
 
         val student = userOpt.get() as? StudentEntity ?: return ResponseEntity.status(403).body(null)
 
-
-        val today = LocalDate.now()
-        var tracker = dailyConfirmationRepository.findByUserIdAndConfirmationDate(student.id, today)
-
-        if (tracker != null && tracker!!.confirmationCount >= 5) {
-            return ResponseEntity.badRequest().body(
-                DailyStatusResponse(
-                    next_day_bf = false,
-                    next_day_ln = false,
-                    next_day_dn = false,
-                    confirmationCount = 5,
-                    hasConfirmedToday = true,
-                    isVerified = studentDailyStatusRepository.findById(student.id).map { it.isVerified }.orElse(false)
-                )
-            )
-        }
-
-        if (tracker == null) {
-            tracker = DailyConfirmationTrackerEntity(
-                userId = student.id,
-                confirmationDate = today,
-                confirmationCount = 0
-            )
-        }
-
-
-        tracker!!.confirmationCount += 1
-        tracker!!.lastConfirmedAt = Instant.now()
-        dailyConfirmationRepository.save(tracker!!)
-
         val status = studentDailyStatusRepository.findById(student.id).orElse(
             StudentDailyStatusEntity(student.id, student)
         ).apply {
@@ -203,7 +166,7 @@ class SmartFoodController(
                 next_day_bf = status.next_day_bf,
                 next_day_ln = status.next_day_ln,
                 next_day_dn = status.next_day_dn,
-                confirmationCount = tracker!!.confirmationCount,
+                confirmationCount = 0,
                 hasConfirmedToday = true,
                 isVerified = status.isVerified,
                 plan_label = planLabel,

@@ -39,6 +39,7 @@ data class MyStatusUiState(
 
 
     val confirmationCount: Int = 0,
+    val weeklyUpdateCount: Int = 0,
     val hasConfirmedToday: Boolean = false,
     val isVerified: Boolean = false,
     val canEdit: Boolean = true,
@@ -84,7 +85,9 @@ class MyStatusViewModel @Inject constructor(
         _dailyStatus,
         _weeklyPlan,
         _tomorrowMenu,
-        _error
+        _error,
+        sessionManager.getDailyConfirmCountFlow(),
+        sessionManager.getWeeklyConfirmCountFlow()
     ) { flows ->
         val user = flows[0] as? User
         val attendanceLoading = flows[1] as Boolean
@@ -96,7 +99,8 @@ class MyStatusViewModel @Inject constructor(
         val tomorrowMenu = flows[5] as List<MenuResponse>
         val error = flows[6] as? String
 
-        val confirmCount = dailyStatus?.confirmationCount ?: 0
+        val localDailyCount = flows[7] as Int
+        val localWeeklyCount = flows[8] as Int
         val isConfirmed = dailyStatus?.hasConfirmedToday ?: false
 
         MyStatusUiState(
@@ -107,10 +111,11 @@ class MyStatusViewModel @Inject constructor(
             dailyStatus = dailyStatus,
             weeklyPlan = weeklyPlan,
             tomorrowMenu = tomorrowMenu,
-            confirmationCount = confirmCount,
+            confirmationCount = localDailyCount,
+            weeklyUpdateCount = localWeeklyCount,
             hasConfirmedToday = isConfirmed,
             isVerified = dailyStatus?.isVerified ?: false,
-            canEdit = confirmCount < 5,
+            canEdit = localDailyCount < 5,
             error = error
         )
     }.stateIn(
@@ -214,6 +219,13 @@ class MyStatusViewModel @Inject constructor(
     fun updateNextDayStatus(bf: Boolean, ln: Boolean, dn: Boolean, onShowToast: (String) -> Unit) {
         if (_planLoading.value) return
         val userId = currentUserId ?: return
+        
+        val localCount = uiState.value.confirmationCount
+        if (localCount >= 5) {
+            onShowToast("Daily limit reached. Try again tomorrow.")
+            return
+        }
+
         _planLoading.value = true
         viewModelScope.launch {
             val result = smartFoodRepository.updateNextDayStatus(
@@ -221,6 +233,7 @@ class MyStatusViewModel @Inject constructor(
             )
             result.onSuccess { status ->
                 onShowToast("Update Successfully")
+                sessionManager.incrementDailyConfirmCount()
                 _dailyStatus.value = status
                 status.plan_date?.let { date ->
                     viewModelScope.launch {
@@ -236,9 +249,16 @@ class MyStatusViewModel @Inject constructor(
         }
     }
 
-    fun updateWeeklyPlan(plan: WeeklyDietPlanRequest, onShowToast: (String) -> Unit) {
+    fun updateWeeklyPlan(plan: WeeklyDietPlanRequest, onShowToast: (String) -> Unit, onSuccess: () -> Unit) {
         if (_planLoading.value) return
         val userId = currentUserId ?: return
+        
+        val localCount = uiState.value.weeklyUpdateCount
+        if (localCount >= 5) {
+            onShowToast("Weekly routine update limit reached. You can only update it 5 times a day.")
+            return
+        }
+
         val securePlan = plan.copy(userId = userId)
         _planLoading.value = true
 
@@ -247,8 +267,10 @@ class MyStatusViewModel @Inject constructor(
 
             result.onSuccess {
                 _weeklyPlan.value = securePlan
+                sessionManager.incrementWeeklyConfirmCount()
                 _planLoading.value = false
                 onShowToast("Updated")
+                onSuccess()
             }.onFailure { e ->
                 onShowToast("Error while updating")
                 onShowToast(e.message.toString())

@@ -41,7 +41,7 @@ fun MyStatusRoute(
         uiState = uiState,
         onToggleAttendance = viewModel::onToggleAttendance,
         onUpdateDaily = { bf, ln, dn -> viewModel.updateNextDayStatus(bf, ln, dn, onShowToast) },
-        onUpdateWeekly = { plan -> viewModel.updateWeeklyPlan(plan, onShowToast) }
+        onUpdateWeekly = { plan, onSuccess -> viewModel.updateWeeklyPlan(plan, onShowToast, onSuccess) }
     )
 }
 
@@ -50,7 +50,7 @@ fun MyStatusScreen(
     uiState: MyStatusUiState,
     onToggleAttendance: (Boolean) -> Unit,
     onUpdateDaily: (Boolean, Boolean, Boolean) -> Unit,
-    onUpdateWeekly: (WeeklyDietPlanRequest) -> Unit
+    onUpdateWeekly: (WeeklyDietPlanRequest, () -> Unit) -> Unit
 ) {
     var showWeeklyDialog by remember { mutableStateOf(false) }
 
@@ -219,12 +219,32 @@ fun MyStatusScreen(
 
 
             item {
-                OutlinedButton(
-                    onClick = { showWeeklyDialog = true },
-                    modifier = Modifier.fillMaxWidth()
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Spacer(Modifier.width(8.dp))
-                    Text("Edit Weekly Routine")
+                    OutlinedButton(
+                        onClick = { showWeeklyDialog = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = uiState.weeklyUpdateCount < 5
+                    ) {
+                        Spacer(Modifier.width(8.dp))
+                        Text("Edit Weekly Routine")
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "Weekly updates used: ${uiState.weeklyUpdateCount}/5",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (uiState.weeklyUpdateCount >= 5) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (uiState.weeklyUpdateCount >= 5) {
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = "Weekly limit reached. Try again tomorrow.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
                 }
             }
 
@@ -238,10 +258,10 @@ fun MyStatusScreen(
             initialPlan = uiState.weeklyPlan,
             isLoading = uiState.planLoading,
             onDismiss = { showWeeklyDialog = false },
-            onSubmit = {
-                onUpdateWeekly(it)
-                // We don't close it immediately if we want to show loading on the button
-                // But the dialog itself might need to handle closing after success
+            onSubmit = { plan ->
+                onUpdateWeekly(plan) {
+                    showWeeklyDialog = false
+                }
             }
         )
     }

@@ -50,6 +50,7 @@ data class Student(
                 canSend = true,
                 sendAccessControl = AnnouncementLevel.ALL
             ),
+            tokenCap = baseStudentPermission.tokenCap.copy(canView = true),
             attendanceCap = baseStudentPermission.attendanceCap.copy(viewLevel = AttendanceLevel.FULL)
         )
 
