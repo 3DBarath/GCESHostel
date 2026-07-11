@@ -77,6 +77,15 @@ fun WeeklyPlanDialog(
             }
         },
         confirmButton = {
+            val isChanged = initialPlan == null ||
+                    monBf != initialPlan.mon_bf || monLn != initialPlan.mon_ln || monDn != initialPlan.mon_dn ||
+                    tueBf != initialPlan.tue_bf || tueLn != initialPlan.tue_ln || tueDn != initialPlan.tue_dn ||
+                    wedBf != initialPlan.wed_bf || wedLn != initialPlan.wed_ln || wedDn != initialPlan.wed_dn ||
+                    thuBf != initialPlan.thu_bf || thuLn != initialPlan.thu_ln || thuDn != initialPlan.thu_dn ||
+                    friBf != initialPlan.fri_bf || friLn != initialPlan.fri_ln || friDn != initialPlan.fri_dn ||
+                    satBf != initialPlan.sat_bf || satLn != initialPlan.sat_ln || satDn != initialPlan.sat_dn ||
+                    sunBf != initialPlan.sun_bf || sunLn != initialPlan.sun_ln || sunDn != initialPlan.sun_dn
+
             LoadingButton(
                 onClick = {
                     onSubmit(
@@ -92,7 +101,8 @@ fun WeeklyPlanDialog(
                         )
                     )
                 },
-                loading = isLoading
+                loading = isLoading,
+                enabled = isChanged
             ) { Text("Save") }
         },
         dismissButton = {

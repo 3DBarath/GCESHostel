@@ -133,12 +133,17 @@ fun MyStatusScreen(
                                 val canEdit = uiState.canEdit
 
                                 if (!hasConfirmed || isEditing) {
+                                    val isChanged = bf != (status?.next_day_bf ?: false) ||
+                                            ln != (status?.next_day_ln ?: false) ||
+                                            dn != (status?.next_day_dn ?: false)
+                                    val isEnabled = !hasConfirmed || isChanged
 
                                     LoadingButton(
                                         onClick = {
                                             onUpdateDaily(bf, ln, dn)
                                         },
                                         loading = uiState.planLoading,
+                                        enabled = isEnabled,
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Text(if (isEditing) "Update Plan" else "Confirm Plan")
