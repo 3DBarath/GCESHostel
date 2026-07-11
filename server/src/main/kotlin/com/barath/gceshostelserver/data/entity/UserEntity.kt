@@ -103,12 +103,17 @@ open class StudentEntity(
     @JoinTable(
         name = "student_active_tokens",
         joinColumns = [JoinColumn(name = "student_id")],
-        inverseJoinColumns = [JoinColumn(name = "token_id")]
+        inverseJoinColumns = [JoinColumn(name = "token_id")],
+        uniqueConstraints = [UniqueConstraint(columnNames = ["student_id", "token_id"])]
     )
     var activeTokens: MutableSet<MenuTokenEntity> = mutableSetOf(),
 
     @ElementCollection
-    @CollectionTable(name = "student_permanent_subscriptions", joinColumns = [JoinColumn(name = "student_id")])
+    @CollectionTable(
+        name = "student_permanent_subscriptions",
+        joinColumns = [JoinColumn(name = "student_id")],
+        uniqueConstraints = [UniqueConstraint(columnNames = ["student_id", "token_key"])]
+    )
     @Column(name = "token_key")
     var permanentTokens: MutableSet<String> = mutableSetOf()
 ) : UserEntity(id, name) {
