@@ -27,7 +27,8 @@ class TokenService(
                     id = token.id,
                     name = token.tokenName,
                     mealType = token.mealTime.name,
-                    day = token.day
+                    day = token.day,
+                    isHalted = token.isHalted
                 )
             }
         }
@@ -41,7 +42,8 @@ class TokenService(
                 id = token.id,
                 name = token.tokenName,
                 mealType = token.mealTime.name,
-                day = token.day
+                day = token.day,
+                isHalted = token.isHalted
             )
         }
         return AvailableTokensResponse("WEEKLY", allTokens)
@@ -82,6 +84,10 @@ class TokenService(
 
         val token = menuTokenRepository.findByIdOrNull(tokenId)
             ?: throw ResourceNotFoundException("Token", tokenId.toString())
+
+        if (token.isHalted) {
+            return MessageResponse("This token is currently halted by administration")
+        }
 
         val active = student.activeTokens.toMutableSet()
         if (request.isToken) {

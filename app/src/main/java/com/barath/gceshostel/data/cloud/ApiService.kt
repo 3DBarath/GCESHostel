@@ -119,6 +119,12 @@ interface ApiService {
     @GET("/api/tokens/weekly")
     suspend fun getWeeklyTokens(): ApiResponse<AvailableTokensResponse>
 
+    @POST("/api/admin/tokens/{id}/toggle-halt")
+    suspend fun toggleHaltToken(
+        @Path("id") tokenId: Long,
+        @Query("halted") halted: Boolean
+    ): MessageResponse
+
     @GET("/api/tokens/stats")
     suspend fun getTokenStats(
         @Query("date") date: String?

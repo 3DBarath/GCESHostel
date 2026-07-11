@@ -295,7 +295,7 @@ class SmartFoodSchedulerService(
             SELECT sps.student_id, mt.id
             FROM student_permanent_subscriptions sps
             JOIN menu_tokens mt ON sps.token_key = mt.id::text
-            WHERE mt.day = ?
+            WHERE mt.day = ? AND mt.is_halted = false
         """.trimIndent()
         jdbcTemplate.update(insertSql, dayName)
     }

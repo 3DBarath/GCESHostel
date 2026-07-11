@@ -480,7 +480,7 @@ fun getDashBoardItems(user: User): List<DashboardItem> {
         )
     }
 
-    if (user.permission.tokenCap.canPost) {
+    if (user.permission.tokenCap.canPost || user.permission.menuPermission.canEdit) {
         items.add(
             DashboardItem(
                 label = "Token",

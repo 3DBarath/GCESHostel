@@ -22,7 +22,8 @@ class GetAvailableTokensUseCase @Inject constructor(
                             TokenItem(
                                 key = tokenDto.id.toString(),
                                 label = tokenDto.name,
-                                day = tokenDto.day
+                                day = tokenDto.day,
+                                isHalted = tokenDto.isHalted
                             )
                         )
                     }

@@ -19,7 +19,7 @@ data class TokenUiState(
     val availableTokens: List<TokenItem> = emptyList()
 )
 
-data class TokenItem(val key: String, val label: String, val day: String = "")
+data class TokenItem(val key: String, val label: String, val day: String = "", val isHalted: Boolean = false)
 
 @HiltViewModel
 class TokenViewModel @Inject constructor(
@@ -27,7 +27,8 @@ class TokenViewModel @Inject constructor(
     private val updateTokenUseCase: UpdateTokenUseCase,
     private val getAvailableTokensUseCase: com.barath.gceshostel.domain.usecase.GetAvailableTokensUseCase,
     private val menuRepository: com.barath.gceshostel.domain.repository.MenuRepository,
-    private val authRepository: com.barath.gceshostel.domain.repository.AuthRepository
+    private val authRepository: com.barath.gceshostel.domain.repository.AuthRepository,
+    private val tokenRepository: com.barath.gceshostel.data.repository.TokenRepository
 ) : ViewModel() {
 
     private val _loadingTokens = MutableStateFlow<Set<String>>(emptySet())
@@ -122,6 +123,25 @@ class TokenViewModel @Inject constructor(
                 .onFailure { onResult(it.message ?: "Update failed") }
 
             _loadingAlwaysTokens.update { it - tokenKey }
+        }
+    }
+
+    fun onToggleHalt(
+        tokenKey: String,
+        halted: Boolean,
+        onResult: (String) -> Unit
+    ) {
+        val tokenId = tokenKey.toLongOrNull() ?: return
+        viewModelScope.launch {
+            val result = tokenRepository.toggleHaltToken(tokenId, halted)
+            result.onSuccess {
+                // Invalidate menu cache to sync new status
+                menuRepository.clearCache()
+                menuRepository.getWeeklyMenu()
+                onResult(it.message ?: "Token status updated successfully")
+            }.onFailure {
+                onResult(it.message ?: "Failed to update token status")
+            }
         }
     }
 }

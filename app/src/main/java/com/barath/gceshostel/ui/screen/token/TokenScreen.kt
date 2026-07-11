@@ -2,12 +2,15 @@ package com.barath.gceshostel.ui.screen.token
 
 import android.util.Log
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -16,8 +19,12 @@ import androidx.compose.material.icons.filled.Fastfood
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -31,22 +38,28 @@ import com.barath.gceshostel.ui.screen.LocalInnerPadding
 import com.barath.gceshostel.ui.screen.LocalOnBack
 import com.barath.gceshostel.ui.screen.NavBackTopBar
 
-
 @Composable
 fun TokenRoute(onShowToast: (String) -> Unit) {
     val viewModel: TokenViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    if (uiState.user is Student) {
-        TokenScreen(
-            uiState = uiState,
-            onDailyToggle = { key, isTaken ->
-                viewModel.onToggleDailyToken(key, isTaken) { onShowToast(it) }
-            },
-            onSubscriptionToggle = { key, isAlways ->
-                viewModel.onToggleSubscription(key, isAlways) { onShowToast(it) }
-            }
-        )
+    val user = uiState.user
+    if (user != null) {
+        val canEdit = user.permission.menuPermission.canEdit
+        if (user is Student || canEdit) {
+            TokenScreen(
+                uiState = uiState,
+                onDailyToggle = { key, isTaken ->
+                    viewModel.onToggleDailyToken(key, isTaken) { onShowToast(it) }
+                },
+                onSubscriptionToggle = { key, isAlways ->
+                    viewModel.onToggleSubscription(key, isAlways) { onShowToast(it) }
+                },
+                onHaltToggle = { key, halted ->
+                    viewModel.onToggleHalt(key, halted) { onShowToast(it) }
+                }
+            )
+        }
     }
 }
 
@@ -54,45 +67,142 @@ fun TokenRoute(onShowToast: (String) -> Unit) {
 fun TokenScreen(
     uiState: TokenUiState,
     onDailyToggle: (String, Boolean) -> Unit,
-    onSubscriptionToggle: (String, Boolean) -> Unit
+    onSubscriptionToggle: (String, Boolean) -> Unit,
+    onHaltToggle: (String, Boolean) -> Unit
 ) {
-    val student = uiState.user as Student
+    val user = uiState.user ?: return
+    val isStudent = user is Student
+    val canEdit = user.permission.menuPermission.canEdit
+
+    // Tab state: 0 = Booking, 1 = Halt control
+    var selectedTab by remember { mutableIntStateOf(0) }
 
     Scaffold(
-        topBar = NavBackTopBar("Tokens", onNavBack = LocalOnBack.current)
+        topBar = {
+            Column {
+                NavBackTopBar("Tokens", onNavBack = LocalOnBack.current)
+                if (isStudent && canEdit) {
+                    TabRow(selectedTabIndex = selectedTab) {
+                        Tab(
+                            selected = selectedTab == 0,
+                            onClick = { selectedTab = 0 },
+                            text = { Text("Book Tokens") }
+                        )
+                        Tab(
+                            selected = selectedTab == 1,
+                            onClick = { selectedTab = 1 },
+                            text = { Text("Halt Control") }
+                        )
+                    }
+                }
+            }
+        }
     ) { paddingValues ->
-        Column(
+        val showHaltControl = if (isStudent && canEdit) {
+            selectedTab == 1
+        } else {
+            !isStudent && canEdit
+        }
+
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(top = LocalInnerPadding.current.calculateTopPadding() + paddingValues.calculateTopPadding())
-                .padding(16.dp)
+                .padding(horizontal = 16.dp)
         ) {
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                modifier = Modifier.fillMaxSize()
-            ) {
-                items(uiState.availableTokens) { token ->
-                    val isTaken = student.active_tokens.contains(token.key)
-                    Log.d("Token key", token.key)
-                    val isAlways = student.permanent_tokens.contains(token.key)
-                    val isMainLoading = uiState.loadingTokens.contains(token.key)
-                    val isBadgeLoading = uiState.loadingAlwaysTokens.contains(token.key)
-
-                    FoodTile(
-                        label = token.label,
-                        day = token.day,
-                        isTaken = isTaken,
-                        isAlways = isAlways,
-                        isLoading = isMainLoading,
-                        isBadgeLoading = isBadgeLoading,
-                        primaryColor = MaterialTheme.colorScheme.tertiary,
-                        icon = Icons.Default.Fastfood,
-                        onToggleTaken = { onDailyToggle(token.key, it) },
-                        onToggleAlways = { onSubscriptionToggle(token.key, it) }
-                    )
+            if (showHaltControl) {
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxSize().padding(vertical = 16.dp)
+                ) {
+                    items(uiState.availableTokens) { token ->
+                        HaltControlRow(
+                            token = token,
+                            onHaltToggle = { onHaltToggle(token.key, it) }
+                        )
+                    }
                 }
+            } else if (isStudent) {
+                val student = user as Student
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(2),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    modifier = Modifier.fillMaxSize().padding(vertical = 16.dp)
+                ) {
+                    items(uiState.availableTokens) { token ->
+                        val isTaken = student.active_tokens.contains(token.key)
+                        Log.d("Token key", token.key)
+                        val isAlways = student.permanent_tokens.contains(token.key)
+                        val isMainLoading = uiState.loadingTokens.contains(token.key)
+                        val isBadgeLoading = uiState.loadingAlwaysTokens.contains(token.key)
+
+                        FoodTile(
+                            label = token.label,
+                            day = token.day,
+                            isTaken = isTaken,
+                            isAlways = isAlways,
+                            isLoading = isMainLoading,
+                            isBadgeLoading = isBadgeLoading,
+                            isHalted = token.isHalted,
+                            primaryColor = MaterialTheme.colorScheme.tertiary,
+                            icon = Icons.Default.Fastfood,
+                            onToggleTaken = { onDailyToggle(token.key, it) },
+                            onToggleAlways = { onSubscriptionToggle(token.key, it) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun HaltControlRow(
+    token: TokenItem,
+    onHaltToggle: (Boolean) -> Unit
+) {
+    val isActive = !token.isHalted
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (token.isHalted)
+                MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.2f)
+            else
+                MaterialTheme.colorScheme.surfaceContainerHigh
+        )
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = token.label,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = if (token.isHalted) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = token.day,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = if (token.isHalted) "HALTED" else "ACTIVE",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = if (token.isHalted) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(end = 8.dp)
+                )
+                Switch(
+                    checked = isActive,
+                    onCheckedChange = { isChecked -> onHaltToggle(!isChecked) }
+                )
             }
         }
     }
@@ -106,6 +216,7 @@ fun FoodTile(
     isAlways: Boolean,
     isLoading: Boolean,
     isBadgeLoading: Boolean,
+    isHalted: Boolean,
     primaryColor: Color,
     icon: ImageVector,
     onToggleTaken: (Boolean) -> Unit,
@@ -120,24 +231,30 @@ fun FoodTile(
     val borderColor by animateColorAsState(
         if (isTaken) primaryColor.copy(0.5f) else Color.Transparent
     )
+
+    val cardAlpha = if (isHalted) 0.5f else 1f
+
     Card(
         modifier = Modifier
             .aspectRatio(0.85f)
             .clip(RoundedCornerShape(24.dp))
-            .border(2.dp, color = borderColor, shape = RoundedCornerShape(24.dp))
-            .clickable(enabled = !isLoading) { onToggleTaken(!isTaken) },
+            .border(2.dp, color = if (isHalted) MaterialTheme.colorScheme.error.copy(0.4f) else borderColor, shape = RoundedCornerShape(24.dp))
+            .clickable(enabled = !isLoading && !isHalted) { onToggleTaken(!isTaken) }
+            .alpha(cardAlpha),
         colors = CardDefaults.cardColors(containerColor = containerColor)
     ) {
         Box(Modifier.fillMaxSize()) {
-            SubscriptionBadge(
-                isAlways = isAlways,
-                activeColor = primaryColor,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(12.dp),
-                onToggleAlways = onToggleAlways,
-                isLoading = isBadgeLoading
-            )
+            if (!isHalted) {
+                SubscriptionBadge(
+                    isAlways = isAlways,
+                    activeColor = primaryColor,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(12.dp),
+                    onToggleAlways = onToggleAlways,
+                    isLoading = isBadgeLoading
+                )
+            }
             Column(
                 modifier = Modifier.align(Alignment.Center),
                 horizontalAlignment = Alignment.CenterHorizontally
@@ -149,7 +266,7 @@ fun FoodTile(
                         imageVector = icon,
                         contentDescription = null,
                         modifier = Modifier.size(48.dp),
-                        tint = contentColor
+                        tint = if (isHalted) MaterialTheme.colorScheme.error else contentColor
                     )
                 }
                 Spacer(Modifier.height(8.dp))
@@ -157,20 +274,20 @@ fun FoodTile(
                     text = label,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = contentColor
+                    color = if (isHalted) MaterialTheme.colorScheme.error else contentColor
                 )
 
                 Text(
                     text = day,
                     style = MaterialTheme.typography.bodySmall,
-                    color = contentColor.copy(alpha = 0.8f)
+                    color = if (isHalted) MaterialTheme.colorScheme.error.copy(alpha = 0.6f) else contentColor.copy(alpha = 0.8f)
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = if (isTaken) "TAKEN" else "NO TOKEN",
+                    text = if (isHalted) "HALTED" else if (isTaken) "TAKEN" else "NO TOKEN",
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
-                    color = contentColor.copy(0.6f),
+                    color = if (isHalted) MaterialTheme.colorScheme.error else contentColor.copy(0.6f),
                     letterSpacing = 1.sp
                 )
             }

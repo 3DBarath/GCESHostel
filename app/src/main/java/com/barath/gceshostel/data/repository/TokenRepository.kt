@@ -79,5 +79,11 @@ class TokenRepository @Inject constructor(
             }
         }
     }
+
+    suspend fun toggleHaltToken(tokenId: Long, halted: Boolean): Result<com.barath.common.dto.MessageResponse> {
+        return com.barath.gceshostel.data.cloud.safeApiCall {
+            apiService.toggleHaltToken(tokenId, halted)
+        }
+    }
 }
 

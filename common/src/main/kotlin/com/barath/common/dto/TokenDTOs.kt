@@ -7,7 +7,8 @@ data class TokenItemDTO(
     val id: Long,
     val name: String,
     val mealType: String,
-    val day: String = ""
+    val day: String = "",
+    val isHalted: Boolean = false
 )
 
 @Serializable

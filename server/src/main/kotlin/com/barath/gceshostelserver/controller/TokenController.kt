@@ -33,7 +33,8 @@ class TokenController(
                     id = token.id,
                     name = token.tokenName,
                     mealType = token.mealTime.name,
-                    day = token.day
+                    day = token.day,
+                    isHalted = token.isHalted
                 )
             }
         }
@@ -55,7 +56,8 @@ class TokenController(
                 id = token.id,
                 name = token.tokenName,
                 mealType = token.mealTime.name,
-                day = token.day
+                day = token.day,
+                isHalted = token.isHalted
             )
         }
 
@@ -114,6 +116,10 @@ class TokenController(
             val token = menuTokenRepository.findByIdOrNull(tokenId)
                 ?: throw ResourceNotFoundException("Token", tokenId.toString())
 
+            if (token.isHalted) {
+                return ResponseEntity.badRequest().body(MessageResponse("This token is currently halted by administration"))
+            }
+
             val active = student.activeTokens.toMutableSet()
 
             if (request.isToken) {
@@ -136,8 +142,20 @@ class TokenController(
             userRepository.save(student)
             return ResponseEntity.ok(MessageResponse(message = "Updated token subscription", success = true))
         }
-
         return ResponseEntity.ok(MessageResponse("Update Fail"))
+    }
+
+    @PostMapping("/admin/tokens/{id}/toggle-halt")
+    @Transactional
+    fun toggleHaltToken(
+        @PathVariable id: Long,
+        @RequestParam halted: Boolean
+    ): ResponseEntity<MessageResponse> {
+        val token = menuTokenRepository.findByIdOrNull(id)
+            ?: throw ResourceNotFoundException("Token", id.toString())
+        token.isHalted = halted
+        menuTokenRepository.save(token)
+        return ResponseEntity.ok(MessageResponse(message = "Token status updated successfully", success = true))
     }
 
     @GetMapping("/tokens/stats")

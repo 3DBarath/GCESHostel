@@ -195,7 +195,10 @@ class MenuTokenEntity(
 
     @Enumerated(EnumType.STRING)
     @Column(name = "meal_time")
-    val mealTime: MealTime
+    val mealTime: MealTime,
+
+    @Column(name = "is_halted", nullable = false)
+    var isHalted: Boolean = false
 ) {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
