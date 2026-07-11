@@ -64,13 +64,20 @@ class SmartFoodSchedulerService(
     @Transactional
     fun resetPassedDayTokens() {
         try {
-            val yesterday = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata")).minusDays(1).dayOfWeek.name
-            logger.info("Running Midnight Reset for passed day: $yesterday")
-            syncActiveTokensFromPermanent(yesterday)
-            logger.info("Midnight token reset completed successfully for $yesterday")
+            val yesterdayDate = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata")).minusDays(1)
+            val yesterdayDayName = yesterdayDate.dayOfWeek.name
+            logger.info("Running Midnight Reset for passed day: $yesterdayDayName ($yesterdayDate)")
+            
+            // 1. Archive yesterday's active selections to student_token_history
+            archiveActiveTokens(yesterdayDate, yesterdayDayName)
+            
+            // 2. Sync active tokens back to permanent default subscriptions
+            syncActiveTokensFromPermanent(yesterdayDayName)
+            
+            logger.info("Midnight token reset and archiving completed successfully for $yesterdayDayName")
         } catch (e: Exception) {
-            logger.error("CRITICAL: Midnight token reset failed!", e)
-            alertAdmins("Token Reset Failed", "Midnight token reset job failed. Manual intervention required.")
+            logger.error("CRITICAL: Midnight token reset and archiving failed!", e)
+            alertAdmins("Token Reset/Archive Failed", "Midnight token reset/archive job failed. Manual intervention required.")
             throw e
         }
     }
@@ -291,5 +298,17 @@ class SmartFoodSchedulerService(
             WHERE mt.day = ?
         """.trimIndent()
         jdbcTemplate.update(insertSql, dayName)
+    }
+
+    private fun archiveActiveTokens(date: java.time.LocalDate, dayName: String) {
+        logger.info("Archiving active tokens for $date ($dayName)")
+        val archiveSql = """
+            INSERT INTO student_token_history (student_id, date, meal_time, token_id, token_name)
+            SELECT sat.student_id, ?, mt.meal_time, mt.id, mt.token_name
+            FROM student_active_tokens sat
+            JOIN menu_tokens mt ON sat.token_id = mt.id
+            WHERE mt.day = ?
+        """.trimIndent()
+        jdbcTemplate.update(archiveSql, date, dayName)
     }
 }

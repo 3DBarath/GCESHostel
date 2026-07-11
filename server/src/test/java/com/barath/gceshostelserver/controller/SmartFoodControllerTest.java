@@ -36,6 +36,7 @@ class SmartFoodControllerTest {
     @MockitoBean private StudentDailyStatusRepository studentDailyStatusRepository;
     @MockitoBean private UserRepository userRepository;
     @MockitoBean private DailyMessStatsRepository dailyMessStatsRepository;
+    @MockitoBean private StudentTokenHistoryRepository studentTokenHistoryRepository;
 
     @Test
     @DisplayName("updateNextDayStatus throws ValidationException during 11:00 AM - 12:00 PM lockout window")

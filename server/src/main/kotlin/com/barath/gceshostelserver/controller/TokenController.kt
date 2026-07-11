@@ -15,7 +15,8 @@ import java.time.LocalDate
 @RequestMapping("/api")
 class TokenController(
     private val menuTokenRepository: MenuTokenRepository,
-    private val userRepository: UserRepository
+    private val userRepository: UserRepository,
+    private val studentTokenHistoryRepository: com.barath.gceshostelserver.repository.StudentTokenHistoryRepository
 ) {
 
     @GetMapping("/tokens/available")
@@ -181,6 +182,23 @@ class TokenController(
                     stats = statsItems
                 ),
                 message = "Token statistics fetched successfully"
+            )
+        )
+    }
+
+    @GetMapping("/tokens/history")
+    fun getTokenHistory(
+        @RequestParam startDate: String,
+        @RequestParam endDate: String
+    ): ResponseEntity<ApiResponse<List<com.barath.gceshostelserver.data.entity.StudentTokenHistoryEntity>>> {
+        val start = LocalDate.parse(startDate)
+        val end = LocalDate.parse(endDate)
+        val history = studentTokenHistoryRepository.findByDateBetween(start, end)
+        return ResponseEntity.ok(
+            ApiResponse(
+                success = true,
+                data = history,
+                message = "Token history fetched successfully"
             )
         )
     }
