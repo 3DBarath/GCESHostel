@@ -46,8 +46,7 @@ fun TokenRoute(onShowToast: (String) -> Unit) {
     val user = uiState.user
     if (user != null) {
         val canBook = user.permission.tokenCap.canPost
-        val canEdit = user.permission.menuPermission.canEdit
-        if (canBook || canEdit) {
+        if (canBook) {
             TokenScreen(
                 uiState = uiState,
                 onDailyToggle = { key, isTaken ->
