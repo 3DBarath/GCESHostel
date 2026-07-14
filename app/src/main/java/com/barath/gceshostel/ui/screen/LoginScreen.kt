@@ -123,6 +123,10 @@ fun LoginScreen(
     val focusManager = LocalFocusManager.current
     var passwordVisible by remember { mutableStateOf(false) }
     val primaryColor = MaterialTheme.colorScheme.primary
+    // Cache configuration to avoid scope expansion on every recomposition
+    val configuration = LocalConfiguration.current
+    val screenWidthDp = configuration.screenWidthDp
+    val screenHeightDp = configuration.screenHeightDp
 
     Box(
         modifier = Modifier
@@ -160,7 +164,7 @@ fun LoginScreen(
                     painter = painterResource(id = R.drawable.gces),
                     contentDescription = "GCES Logo",
                     modifier = Modifier.size(
-                        (LocalConfiguration.current.screenWidthDp * 0.42f).coerceIn(
+                        (screenWidthDp * 0.42f).coerceIn(
                             120f,
                             180f
                         ).dp
@@ -168,7 +172,7 @@ fun LoginScreen(
                     contentScale = ContentScale.Fit
                 )
             }
-            Spacer(Modifier.height((LocalConfiguration.current.screenHeightDp * 0.02f).coerceIn(8f, 16f).dp))
+            Spacer(Modifier.height((screenHeightDp * 0.02f).coerceIn(8f, 16f).dp))
 
             Text(
                 text = "Welcome",
@@ -185,7 +189,7 @@ fun LoginScreen(
                 color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
                 modifier = Modifier.padding(
                     top = 8.dp,
-                    bottom = (LocalConfiguration.current.screenHeightDp * 0.04f).coerceIn(16f, 32f).dp
+                    bottom = (screenHeightDp * 0.04f).coerceIn(16f, 32f).dp
                 )
             )
 
@@ -297,7 +301,7 @@ fun LoginScreen(
 
             Spacer(
                 modifier = Modifier.height(
-                    (LocalConfiguration.current.screenHeightDp * 0.06f).coerceIn(
+                    (screenHeightDp * 0.06f).coerceIn(
                         24f,
                         48f
                     ).dp

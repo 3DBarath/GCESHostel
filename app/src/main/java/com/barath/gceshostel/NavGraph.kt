@@ -169,44 +169,24 @@ fun NavGraph(
         navController = navController,
         startDestination = startDestination,
         enterTransition = {
-            val initialIndex = bottomBarRoutes.indexOf(initialState.destination.route)
-            val targetIndex = bottomBarRoutes.indexOf(targetState.destination.route)
-            if (initialIndex != -1 && targetIndex != -1 && initialIndex != targetIndex) {
-                val direction = if (targetIndex > initialIndex) 1 else -1
-                fadeIn(animationSpec = tween(300)) + slideInHorizontally(animationSpec = tween(300)) { it / 4 * direction }
-            } else {
-                fadeIn(animationSpec = tween(300)) + slideInHorizontally(animationSpec = tween(300)) { it / 4 }
-            }
+            val direction = bottomBarNavDirection(initialState, targetState, bottomBarRoutes)
+            val slideOffset = if (direction != 0) direction else 1
+            fadeIn(animationSpec = tween(250)) + slideInHorizontally(animationSpec = tween(250)) { it / 4 * slideOffset }
         },
         exitTransition = {
-            val initialIndex = bottomBarRoutes.indexOf(initialState.destination.route)
-            val targetIndex = bottomBarRoutes.indexOf(targetState.destination.route)
-            if (initialIndex != -1 && targetIndex != -1 && initialIndex != targetIndex) {
-                val direction = if (targetIndex > initialIndex) -1 else 1
-                fadeOut(animationSpec = tween(300)) + slideOutHorizontally(animationSpec = tween(300)) { it / 4 * direction }
-            } else {
-                fadeOut(animationSpec = tween(300)) + slideOutHorizontally(animationSpec = tween(300)) { -it / 4 }
-            }
+            val direction = bottomBarNavDirection(initialState, targetState, bottomBarRoutes)
+            val slideOffset = if (direction != 0) -direction else -1
+            fadeOut(animationSpec = tween(250)) + slideOutHorizontally(animationSpec = tween(250)) { it / 4 * slideOffset }
         },
         popEnterTransition = {
-            val initialIndex = bottomBarRoutes.indexOf(initialState.destination.route)
-            val targetIndex = bottomBarRoutes.indexOf(targetState.destination.route)
-            if (initialIndex != -1 && targetIndex != -1 && initialIndex != targetIndex) {
-                val direction = if (targetIndex > initialIndex) 1 else -1
-                fadeIn(animationSpec = tween(300)) + slideInHorizontally(animationSpec = tween(300)) { it / 4 * direction }
-            } else {
-                fadeIn(animationSpec = tween(300)) + slideInHorizontally(animationSpec = tween(300)) { -it / 4 }
-            }
+            val direction = bottomBarNavDirection(initialState, targetState, bottomBarRoutes)
+            val slideOffset = if (direction != 0) direction else -1
+            fadeIn(animationSpec = tween(250)) + slideInHorizontally(animationSpec = tween(250)) { it / 4 * slideOffset }
         },
         popExitTransition = {
-            val initialIndex = bottomBarRoutes.indexOf(initialState.destination.route)
-            val targetIndex = bottomBarRoutes.indexOf(targetState.destination.route)
-            if (initialIndex != -1 && targetIndex != -1 && initialIndex != targetIndex) {
-                val direction = if (targetIndex > initialIndex) -1 else 1
-                fadeOut(animationSpec = tween(300)) + slideOutHorizontally(animationSpec = tween(300)) { it / 4 * direction }
-            } else {
-                fadeOut(animationSpec = tween(300)) + slideOutHorizontally(animationSpec = tween(300)) { it / 4 }
-            }
+            val direction = bottomBarNavDirection(initialState, targetState, bottomBarRoutes)
+            val slideOffset = if (direction != 0) -direction else 1
+            fadeOut(animationSpec = tween(250)) + slideOutHorizontally(animationSpec = tween(250)) { it / 4 * slideOffset }
         }
     ) {
         composable(route = Screen.Home.route) { backStackEntry ->
@@ -544,6 +524,21 @@ fun NavGraph(
             )
         }
     }
+}
+
+/**
+ * Computes the navigation direction for bottom-bar tab switching.
+ * Returns -1 (moving left), 0 (not a bottom-bar transition), or 1 (moving right).
+ */
+private fun bottomBarNavDirection(
+    initialState: androidx.navigation.NavBackStackEntry,
+    targetState: androidx.navigation.NavBackStackEntry,
+    bottomBarRoutes: List<String>
+): Int {
+    val initialIdx = bottomBarRoutes.indexOf(initialState.destination.route)
+    val targetIdx = bottomBarRoutes.indexOf(targetState.destination.route)
+    if (initialIdx == -1 || targetIdx == -1 || initialIdx == targetIdx) return 0
+    return if (targetIdx > initialIdx) 1 else -1
 }
 
 fun onMultiRoutes(

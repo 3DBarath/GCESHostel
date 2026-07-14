@@ -101,6 +101,10 @@ fun HomeScreen(
 ) {
     val menuItems = remember(user) { getDashBoardItems(user = user) }
 
+    // Cache configuration values to avoid recomposition scope expansion
+    val configuration = LocalConfiguration.current
+    val screenHeightDp = configuration.screenHeightDp
+    val screenWidthDp = configuration.screenWidthDp
 
     val scope = rememberCoroutineScope()
 
@@ -122,8 +126,6 @@ fun HomeScreen(
         ) {
 
             item(span = { GridItemSpan(maxLineSpan) }) {
-                val screenHeightDp = LocalConfiguration.current.screenHeightDp
-                val screenWidthDp = LocalConfiguration.current.screenWidthDp
                 val headerHeight = (screenHeightDp * 0.11f).coerceIn(70f, 110f).dp
 
                 Box(
@@ -263,40 +265,46 @@ fun StaggeredItem(
     }
 }
 
+private data class MealWindow(val openHour: Int, val openMinute: Int)
+
+private val mealWindows = mapOf(
+    "BREAKFAST" to MealWindow(7, 30),
+    "LUNCH" to MealWindow(12, 30),
+    "DINNER" to MealWindow(19, 30)
+)
+
+private fun isMealOpen(meal: String, currentMinutes: Int): Boolean {
+    val window = mealWindows[meal.uppercase()] ?: return true
+    return currentMinutes >= window.openHour * 60 + window.openMinute
+}
+
+private fun mealOpenTimeLabel(meal: String): String {
+    val window = mealWindows[meal.uppercase()] ?: return ""
+    val h = window.openHour
+    val m = window.openMinute
+    val suffix = if (h < 12) "AM" else "PM"
+    val displayH = if (h > 12) h - 12 else if (h == 0) 12 else h
+    return "Opens ${displayH}:${m.toString().padStart(2, '0')} $suffix"
+}
+
 @Composable
 fun AddReviewCard(user: User, stats: DailyReviewStats?, isLoading: Boolean, onNav: (List<String>) -> Unit) {
     val breakfastRating = stats?.breakfastStats?.averageRating?.toFloat() ?: 0f
     val lunchRating = stats?.lunchStats?.averageRating?.toFloat() ?: 0f
     val dinnerRating = stats?.dinnerStats?.averageRating?.toFloat() ?: 0f
 
-    val listReview = mapOf(
-        Pair("Breakfast", breakfastRating),
-        Pair("Lunch", lunchRating),
-        Pair("Dinner", dinnerRating)
-    )
-
-    data class MealWindow(val openHour: Int, val openMinute: Int)
-
-    val mealWindows = mapOf(
-        "BREAKFAST" to MealWindow(7, 30),
-        "LUNCH" to MealWindow(12, 30),
-        "DINNER" to MealWindow(19, 30)
-    )
-
-    fun isMealOpen(meal: String): Boolean {
-        val calendar = Calendar.getInstance(TimeZone.getTimeZone("Asia/Kolkata"))
-        val currentMinutes = calendar.get(Calendar.HOUR_OF_DAY) * 60 + calendar.get(Calendar.MINUTE)
-        val window = mealWindows[meal.uppercase()] ?: return true
-        return currentMinutes >= window.openHour * 60 + window.openMinute
+    val listReview = remember(breakfastRating, lunchRating, dinnerRating) {
+        mapOf(
+            "Breakfast" to breakfastRating,
+            "Lunch" to lunchRating,
+            "Dinner" to dinnerRating
+        )
     }
 
-    fun mealOpenTimeLabel(meal: String): String {
-        val window = mealWindows[meal.uppercase()] ?: return ""
-        val h = window.openHour
-        val m = window.openMinute
-        val suffix = if (h < 12) "AM" else "PM"
-        val displayH = if (h > 12) h - 12 else if (h == 0) 12 else h
-        return "Opens ${displayH}:${m.toString().padStart(2, '0')} $suffix"
+    // Compute current time once to avoid Calendar allocations on every recomposition
+    val currentMinutes = remember {
+        Calendar.getInstance(TimeZone.getTimeZone("Asia/Kolkata"))
+            .let { cal -> cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE) }
     }
 
     val scope = rememberCoroutineScope()
@@ -368,7 +376,7 @@ fun AddReviewCard(user: User, stats: DailyReviewStats?, isLoading: Boolean, onNa
             ) {
                 listOf("Breakfast", "Lunch", "Dinner").forEach { meal ->
                     val isUserAtHome = user is Student && !user.attendance
-                    val isOpen = isMealOpen(meal) && user.permission.reviewCap.canPost && !isUserAtHome
+                    val isOpen = isMealOpen(meal, currentMinutes) && user.permission.reviewCap.canPost && !isUserAtHome
                     ExpressiveButton(
                         onClick = {
                             if (isOpen) {
@@ -427,9 +435,9 @@ fun AddReviewCard(user: User, stats: DailyReviewStats?, isLoading: Boolean, onNa
 @Composable
 fun Review(value: Float) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        if (value > 0) {
+        if (value > 0f) {
             Text(
-                text = String.format("%.1f", value),
+                text = "%.1f".format(value),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(end = 4.dp)

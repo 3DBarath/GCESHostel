@@ -265,7 +265,7 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
                 null
             }
         }
-    }.distinctUntilChanged()
+    }.distinctUntilChanged().flowOn(Dispatchers.IO)
 
     suspend fun getUserId(): String? {
         return dataStore.data.map { it[USER_ID] }.firstOrNull() ?: getUser().firstOrNull()?.id
@@ -364,7 +364,7 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
         } catch (e: Exception) {
             null
         }
-    }.distinctUntilChanged()
+    }.distinctUntilChanged().flowOn(Dispatchers.IO)
 
     fun getDisableReason(): Flow<String?> = dataStore.data.map {
         val jsonString = it[USER_DATA] ?: return@map null
@@ -374,7 +374,7 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
         } catch (e: Exception) {
             null
         }
-    }.distinctUntilChanged()
+    }.distinctUntilChanged().flowOn(Dispatchers.IO)
 
     private val IS_APP_LOCKED = booleanPreferencesKey("is_app_locked")
     private val APP_LOCK_MESSAGE = stringPreferencesKey("app_lock_message")

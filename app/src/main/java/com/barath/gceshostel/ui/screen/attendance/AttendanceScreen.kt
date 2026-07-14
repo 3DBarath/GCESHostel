@@ -169,12 +169,8 @@ fun SwipeToToggle(isPresent: Boolean, isLoading: Boolean, onToggle: (Boolean) ->
 
         var offsetX by remember { mutableFloatStateOf(if (isPresent) endX else 0f) }
 
-        // Snap position when isPresent changes from outside (e.g. server update)
-        LaunchedEffect(isPresent) {
-            offsetX = if (isPresent) endX else 0f
-        }
-        // Also re-snap if endX changes (e.g. orientation / window resize)
-        LaunchedEffect(endX) {
+        // Snap position when isPresent or endX changes (e.g. server update, orientation change)
+        LaunchedEffect(isPresent, endX) {
             offsetX = if (isPresent) endX else 0f
         }
 

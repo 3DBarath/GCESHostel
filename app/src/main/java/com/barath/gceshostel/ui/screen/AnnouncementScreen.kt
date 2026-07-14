@@ -103,7 +103,7 @@ fun AnnouncementScreen(
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    items(uiState.announcements) { announcement ->
+                    items(uiState.announcements, key = { it.id }) { announcement ->
                         AnnouncementCard(announcement = announcement)
                     }
                 }
@@ -198,10 +198,13 @@ fun AnnouncementCard(announcement: com.barath.common.dto.AnnouncementResponse) {
     }
 }
 
+// Cached formatters to avoid re-allocation on every call
+private val dateFormat = ThreadLocal.withInitial { SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()) }
+private val displayFormat = ThreadLocal.withInitial { SimpleDateFormat("d MMM", Locale.getDefault()) }
+
 fun formatAnnouncementDate(rawDate: String): String {
     return try {
-        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
-        val date = sdf.parse(rawDate) ?: return rawDate
+        val date = dateFormat.get().parse(rawDate) ?: return rawDate
         val today = Calendar.getInstance()
         val cal = Calendar.getInstance().apply { time = date }
         when {
@@ -213,7 +216,7 @@ fun formatAnnouncementDate(rawDate: String): String {
                     today.get(Calendar.MONTH) == cal.get(Calendar.MONTH) &&
                     today.get(Calendar.YEAR) == cal.get(Calendar.YEAR) -> "Yesterday"
 
-            else -> SimpleDateFormat("d MMM", Locale.getDefault()).format(date)
+            else -> displayFormat.get().format(date)
         }
     } catch (e: Exception) {
         rawDate

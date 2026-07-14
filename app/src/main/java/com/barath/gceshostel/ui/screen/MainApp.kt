@@ -46,6 +46,11 @@ fun MainApp(
     val navController = rememberNavController()
     val context = LocalContext.current
 
+    // Defer ViewModel initialization so it doesn't block the first frame
+    LaunchedEffect(Unit) {
+        viewmodel.initialize()
+    }
+
     val currentBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = currentBackStackEntry?.destination?.route
 
@@ -154,7 +159,6 @@ fun MainApp(
             }
         }
     } else {
-
         Box(
             Modifier
                 .fillMaxSize()

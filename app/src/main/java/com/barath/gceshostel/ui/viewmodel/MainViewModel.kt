@@ -56,7 +56,10 @@ class MainViewModel @Inject constructor(
     private val _isRefreshing = MutableStateFlow(false)
     val isRefreshing = _isRefreshing.stateIn(viewModelScope, started = SharingStarted.WhileSubscribed(5000), false)
 
-    init {
+    /**
+     * Called once from MainApp's LaunchedEffect to avoid blocking initial composition.
+     */
+    fun initialize() {
         syncFcmToken()
         refreshUserStatus()
     }

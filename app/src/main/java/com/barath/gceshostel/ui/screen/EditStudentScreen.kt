@@ -46,7 +46,7 @@ fun EditStudentScreen(
     var localAttendance by remember { mutableStateOf(false) }
     var isInitialized by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(studentId) {
         viewModel.loadStudentDetails(studentId)
     }
 

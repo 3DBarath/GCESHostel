@@ -37,24 +37,29 @@ fun ViewAttendanceScreen(attendanceData: List<SQLAttendance>, isLoading: Boolean
         topBar = NavBackTopBar("Attendance Summary", LocalOnBack.current)
     ) { paddingValues ->
         var selectedGender by remember { mutableStateOf("Both") }
-        val options = listOf("Male", "Female", "Both")
+        val options = remember { listOf("Male", "Female", "Both") }
         val filteredData = remember(attendanceData, selectedGender) {
             if (selectedGender == "Both") attendanceData
             else attendanceData.filter { it.gender.equals(selectedGender, ignoreCase = true) }
         }
-        val stats = remember(filteredData) {
-            object {
+        // Use derivedStateOf for lazy computation — only computes when read during composition
+        val stats by remember(filteredData) {
+            derivedStateOf {
                 val present = filteredData.sumOf { it.presentCount }
                 val capacity = filteredData.sumOf { it.totalDeptWise }
-                val fillRatio = if (capacity > 0) present.toFloat() / capacity else 0f
-                val byYearPresent = filteredData.groupBy { it.year }
-                    .mapValues { it.value.sumOf { d -> d.presentCount } }
-                val byYearCapacity = filteredData.groupBy { it.year }
-                    .mapValues { it.value.sumOf { d -> d.totalDeptWise } }
-                val byYearAndDeptPresent = filteredData.groupBy { it.year }
-                    .mapValues { ye -> ye.value.associate { it.dept to it.presentCount } }
-                val byYearAndDeptCapacity = filteredData.groupBy { it.year }
-                    .mapValues { ye -> ye.value.associate { it.dept to it.totalDeptWise } }
+                object {
+                    val present = present
+                    val capacity = capacity
+                    val fillRatio = if (capacity > 0) present.toFloat() / capacity else 0f
+                    val byYearPresent = filteredData.groupBy { it.year }
+                        .mapValues { it.value.sumOf { d -> d.presentCount } }
+                    val byYearCapacity = filteredData.groupBy { it.year }
+                        .mapValues { it.value.sumOf { d -> d.totalDeptWise } }
+                    val byYearAndDeptPresent = filteredData.groupBy { it.year }
+                        .mapValues { ye -> ye.value.associate { it.dept to it.presentCount } }
+                    val byYearAndDeptCapacity = filteredData.groupBy { it.year }
+                        .mapValues { ye -> ye.value.associate { it.dept to it.totalDeptWise } }
+                }
             }
         }
 

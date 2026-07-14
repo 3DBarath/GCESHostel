@@ -176,7 +176,7 @@ fun AttendanceTabContent(
 
             else -> {
                 var selectedGender by remember { mutableStateOf("All") }
-                val options = listOf("All", "Male", "Female")
+                val options = remember { listOf("All", "Male", "Female") }
 
                 val filteredData = remember(attendanceData, selectedGender) {
                     val validData = attendanceData.filter { it.year != 0 }
@@ -184,18 +184,21 @@ fun AttendanceTabContent(
                     else validData.filter { it.gender.equals(selectedGender, ignoreCase = true) }
                 }
 
-                val stats = remember(filteredData, attendanceData) {
-                    val presentTotal = filteredData.sumOf { it.presentCount }
-                    val capacityTotal = filteredData.sumOf { it.totalDeptWise }
-                    val byYearPresent = filteredData.groupBy { it.year }
-                        .mapValues { entry -> entry.value.sumOf { it.presentCount } }
-                    val byYearAndDeptPresent = filteredData.groupBy { it.year }
-                        .mapValues { entry -> entry.value.associate { it.dept to it.presentCount } }
-                    object {
-                        val present = presentTotal
-                        val capacity = capacityTotal
-                        val byYear = byYearPresent
-                        val byYearAndDept = byYearAndDeptPresent
+                // Use derivedStateOf for lazy computation — only computes when read during composition
+                val stats by remember(filteredData) {
+                    derivedStateOf {
+                        val presentTotal = filteredData.sumOf { it.presentCount }
+                        val capacityTotal = filteredData.sumOf { it.totalDeptWise }
+                        val byYearPresent = filteredData.groupBy { it.year }
+                            .mapValues { entry -> entry.value.sumOf { it.presentCount } }
+                        val byYearAndDeptPresent = filteredData.groupBy { it.year }
+                            .mapValues { entry -> entry.value.associate { it.dept to it.presentCount } }
+                        object {
+                            val present = presentTotal
+                            val capacity = capacityTotal
+                            val byYear = byYearPresent
+                            val byYearAndDept = byYearAndDeptPresent
+                        }
                     }
                 }
 
