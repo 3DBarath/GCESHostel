@@ -42,7 +42,8 @@ class BulkActionViewModel @Inject constructor(
     fun updateSystemLock(isAppLocked: Boolean, lockMessage: String?) {
         if (currentState() is UiState.Loading) return
         launchWithState {
-            bulkActionUseCase.updateSystemLock(isAppLocked, lockMessage).getOrThrow().message
+            bulkActionUseCase.updateSystemLock(isAppLocked, lockMessage).getOrThrow()
+            "System lock updated successfully."
         }
     }
 }
