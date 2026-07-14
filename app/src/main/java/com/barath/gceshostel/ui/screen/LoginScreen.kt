@@ -289,6 +289,7 @@ fun LoginScreen(
                 keyboardActions = KeyboardActions(
                     onDone = {
                         focusManager.clearFocus()
+                        passwordVisible = false
                         onEvent(LoginEvent.OnLogin)
                     }
                 )
@@ -306,6 +307,7 @@ fun LoginScreen(
             ExpressiveButton(
                 onClick = {
                     focusManager.clearFocus()
+                    passwordVisible = false
                     onEvent(LoginEvent.OnLogin)
                 },
                 loading = isLoading,
