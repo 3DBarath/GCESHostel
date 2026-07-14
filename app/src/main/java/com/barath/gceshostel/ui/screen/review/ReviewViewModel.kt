@@ -30,7 +30,8 @@ data class ReviewUiState(
     val isTimeValid: Boolean = true,
     val timeError: String? = null,
     val isEligible: Boolean = true,
-    val eligibilityError: String? = null
+    val eligibilityError: String? = null,
+    val isCheckingEligibility: Boolean = true
 )
 
 @HiltViewModel
@@ -90,7 +91,10 @@ class ReviewViewModel @Inject constructor(
 
     fun fetchStats(mealTime: String) {
         viewModelScope.launch {
-            if (!checkTimeValidity(mealTime)) return@launch
+            if (!checkTimeValidity(mealTime)) {
+                _uiState.update { it.copy(isCheckingEligibility = false) }
+                return@launch
+            }
 
             val date = getTodayDate()
             val dayOfWeek = SimpleDateFormat("EEEE", Locale.US).apply {
@@ -102,14 +106,15 @@ class ReviewViewModel @Inject constructor(
                 _uiState.update { 
                     it.copy(
                         isEligible = false, 
-                        eligibilityError = "You are not registered or haven't opted-in for this meal."
+                        eligibilityError = "You are not registered or haven't opted-in for this meal.",
+                        isCheckingEligibility = false
                     )
                 }
                 return@launch
             }
 
-            // Clear any previous eligibility error
-            _uiState.update { it.copy(isEligible = true, eligibilityError = null) }
+            // Clear any previous eligibility error and mark checking as done
+            _uiState.update { it.copy(isEligible = true, eligibilityError = null, isCheckingEligibility = false) }
 
             val alreadyReviewed = sessionManager.hasReviewed(mealTime, date)
 

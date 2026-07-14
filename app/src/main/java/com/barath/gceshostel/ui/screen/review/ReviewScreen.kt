@@ -108,7 +108,9 @@ fun ReviewScreen(
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(24.dp)
                 ) {
-                    if (!uiState.isEligible) {
+                    if (uiState.isCheckingEligibility) {
+                        ReviewEligibilityLoadingCard()
+                    } else if (!uiState.isEligible) {
                         ReviewIneligibleCard(uiState)
                     } else if (!uiState.isTimeValid) {
                         ReviewLockedCard(uiState)
@@ -128,7 +130,9 @@ fun ReviewScreen(
                 verticalArrangement = Arrangement.spacedBy(24.dp)
             ) {
                 CommunityRatingCard(uiState)
-                if (!uiState.isEligible) {
+                if (uiState.isCheckingEligibility) {
+                    ReviewEligibilityLoadingCard()
+                } else if (!uiState.isEligible) {
                     ReviewIneligibleCard(uiState)
                 } else if (!uiState.isTimeValid) {
                     ReviewLockedCard(uiState)
@@ -202,6 +206,35 @@ fun CommunityRatingCard(uiState: ReviewUiState) {
     }
 }
 
+
+@Composable
+fun ReviewEligibilityLoadingCard() {
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer
+        ),
+        shape = AppShapes.extraLarge,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(40.dp),
+                color = MaterialTheme.colorScheme.primary
+            )
+            Text(
+                text = "Checking eligibility...",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
 
 @Composable
 fun ReviewLockedCard(uiState: ReviewUiState) {
