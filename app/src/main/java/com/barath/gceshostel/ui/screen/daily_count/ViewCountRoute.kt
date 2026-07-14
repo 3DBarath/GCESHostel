@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.dto.DailyMessStatsDto
+import com.barath.gceshostel.ui.common.UiState
 import com.barath.gceshostel.ui.components.PolygonLoader
 import com.barath.gceshostel.ui.components.LoadingButton
 import com.barath.gceshostel.ui.screen.LocalOnBack
@@ -42,23 +43,26 @@ fun ViewCountRoute(
                 .fillMaxSize(),
             contentAlignment = Alignment.Center
         ) {
-            if (uiState.loading) {
-                PolygonLoader()
-            } else if (uiState.error != null) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Error loading stats", color = MaterialTheme.colorScheme.error)
-                    Text(uiState.error ?: "Unknown error")
-                    LoadingButton(
-                        onClick = { viewModel.loadStats() },
-                        loading = uiState.loading
-                    ) {
-                        Text("Retry")
+            when (uiState) {
+                is UiState.Loading -> {
+                    PolygonLoader()
+                }
+                is UiState.Error -> {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("Error loading stats", color = MaterialTheme.colorScheme.error)
+                        Text((uiState as UiState.Error).message)
+                        LoadingButton(
+                            onClick = { viewModel.loadStats() },
+                            loading = false
+                        ) {
+                            Text("Retry")
+                        }
                     }
                 }
-            } else {
-                if (uiState.stats != null) {
-                    StatsContent(uiState.stats!!)
-                } else {
+                is UiState.Success -> {
+                    StatsContent((uiState as UiState.Success).data)
+                }
+                is UiState.Idle -> {
                     Text("No data available")
                 }
             }

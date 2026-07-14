@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.dto.DisableOption
+import com.barath.gceshostel.ui.common.UiState
 import com.barath.gceshostel.ui.components.ExpressiveScaffold
 import com.barath.gceshostel.ui.viewmodel.BulkActionViewModel
 import com.barath.gceshostel.ui.viewmodel.MainViewModel
@@ -54,18 +55,16 @@ fun BulkDisableScreen(
     )
 
 
-    LaunchedEffect(uiState.successMessage) {
-        uiState.successMessage?.let {
-            onShowToast(it)
-            viewModel.clearMessages()
-            onNavigateBack()
-        }
-    }
-
-    LaunchedEffect(uiState.error) {
-        uiState.error?.let {
-            onShowToast(it)
-            viewModel.clearMessages()
+    LaunchedEffect(uiState) {
+        when (uiState) {
+            is UiState.Success -> {
+                onShowToast((uiState as UiState.Success).data)
+                onNavigateBack()
+            }
+            is UiState.Error -> {
+                onShowToast((uiState as UiState.Error).message)
+            }
+            else -> {}
         }
     }
 
@@ -188,9 +187,9 @@ fun BulkDisableScreen(
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = !uiState.isLoading
+                enabled = uiState !is UiState.Loading
             ) {
-                if (uiState.isLoading) {
+                if (uiState is UiState.Loading) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(24.dp),
                         color = MaterialTheme.colorScheme.onPrimary
@@ -250,10 +249,10 @@ fun BulkDisableScreen(
                                 viewModel.updateSystemLock(isAppLocked, lockMessage.ifBlank { null })
                             },
                             modifier = Modifier.fillMaxWidth(),
-                            enabled = !uiState.isLoading,
+                            enabled = uiState !is UiState.Loading,
                             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                         ) {
-                            if (uiState.isLoading) {
+                            if (uiState is UiState.Loading) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(24.dp),
                                     color = MaterialTheme.colorScheme.onError

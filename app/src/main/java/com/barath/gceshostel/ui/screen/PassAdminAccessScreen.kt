@@ -15,6 +15,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.barath.gceshostel.ui.common.UiState
 import com.barath.gceshostel.ui.viewmodel.TransferAdminViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -25,11 +26,12 @@ fun PassAdminAccessScreen(
     viewModel: TransferAdminViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val targetIdError by viewModel.targetIdError.collectAsStateWithLifecycle()
     var targetRegNo by remember { mutableStateOf(TextFieldValue("")) }
     var confirmText by remember { mutableStateOf(TextFieldValue("")) }
 
-    LaunchedEffect(uiState.transferSuccess) {
-        if (uiState.transferSuccess) {
+    LaunchedEffect(uiState) {
+        if (uiState is UiState.Success) {
             onTransferComplete()
         }
     }
@@ -112,15 +114,18 @@ fun PassAdminAccessScreen(
 
             OutlinedTextField(
                 value = targetRegNo,
-                onValueChange = { targetRegNo = it },
+                onValueChange = { 
+                    targetRegNo = it
+                    viewModel.clearTargetIdError()
+                },
                 label = { Text("Target User Registration Number") },
                 placeholder = { Text("e.g., 6GB21CS001") },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = !uiState.isLoading,
+                enabled = uiState !is UiState.Loading,
                 singleLine = true,
-                isError = uiState.targetIdError != null,
+                isError = targetIdError != null,
                 supportingText = {
-                    uiState.targetIdError?.let {
+                    targetIdError?.let {
                         Text(it)
                     }
                 }
@@ -133,15 +138,16 @@ fun PassAdminAccessScreen(
                 label = { Text("Type: TRANSFER ADMIN ACCESS") },
                 placeholder = { Text("TRANSFER ADMIN ACCESS") },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = !uiState.isLoading,
+                enabled = uiState !is UiState.Loading,
                 singleLine = true,
                 isError = confirmText.text.isNotEmpty() && confirmText.text != "TRANSFER ADMIN ACCESS"
             )
 
 
-            uiState.error?.let { error ->
+            val errorMessage = (uiState as? UiState.Error)?.message
+            if (errorMessage != null) {
                 Text(
-                    text = error,
+                    text = errorMessage,
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier
@@ -153,6 +159,7 @@ fun PassAdminAccessScreen(
             Spacer(Modifier.weight(1f))
 
 
+            val isLoading = uiState is UiState.Loading
             Button(
                 onClick = {
                     viewModel.transferAdminAccess(
@@ -161,12 +168,12 @@ fun PassAdminAccessScreen(
                     )
                 },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = !uiState.isLoading &&
+                enabled = !isLoading &&
                         targetRegNo.text.isNotBlank() &&
                         confirmText.text == "TRANSFER ADMIN ACCESS",
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
             ) {
-                if (uiState.isLoading) {
+                if (isLoading) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(20.dp),
                         color = MaterialTheme.colorScheme.onError
@@ -174,7 +181,7 @@ fun PassAdminAccessScreen(
                     Spacer(Modifier.width(8.dp))
                 }
                 Text(
-                    if (uiState.isLoading) "Transferring..." else "Transfer Admin Access",
+                    if (isLoading) "Transferring..." else "Transfer Admin Access",
                     fontWeight = FontWeight.Bold
                 )
             }
