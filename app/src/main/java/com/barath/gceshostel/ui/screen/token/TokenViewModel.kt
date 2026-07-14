@@ -93,8 +93,11 @@ class TokenViewModel @Inject constructor(
             )
 
             result.onSuccess {
+                // UpdateTokenUseCase already calls sessionManager.updateTokenSubscription()
+                // which persists to DataStore and triggers getUser() flow → UI recomposition.
                 authRepository.getProfile(forceRefresh = true)
-                onResult(it)
+                val msg = if (isTaken) "Token taken" else "Token removed"
+                onResult(it.ifEmpty { msg })
             }
                 .onFailure { onResult(it.message ?: "Update failed") }
 
@@ -122,8 +125,11 @@ class TokenViewModel @Inject constructor(
             )
 
             result.onSuccess {
+                // UpdateTokenUseCase already calls sessionManager.updateTokenSubscription()
+                // which persists to DataStore and triggers getUser() flow → UI recomposition.
                 authRepository.getProfile(forceRefresh = true)
-                onResult(it)
+                val msg = if (isAlways) "Auto-subscribed" else "Subscription removed"
+                onResult(it.ifEmpty { msg })
             }
                 .onFailure { onResult(it.message ?: "Update failed") }
 
@@ -151,13 +157,14 @@ class TokenViewModel @Inject constructor(
                         }
                     }
                 }
-                onResult(it.message ?: "Token status updated successfully")
+                // Show specific toast based on action
+                val toastMsg = if (halted) "Token halted" else "Token continued"
+                onResult(toastMsg)
 
-                // Update persistent cache in background without blocking UI
-                viewModelScope.launch {
-                    menuRepository.clearCache()
-                    menuRepository.getWeeklyMenu()
-                }
+                // Update persistent cache: instead of clear+refetch (which causes a race
+                // condition where the collect flow overwrites _availableTokens), directly
+                // invalidate the menu so it refreshes on next open.
+                menuRepository.clearCache()
             }.onFailure {
                 onResult(it.message ?: "Failed to update token status")
             }
