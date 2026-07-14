@@ -172,22 +172,16 @@ class AuthService(
 
     @Transactional(readOnly = true)
     fun verifyStudentDetails(request: VerifyStudentRequest): Boolean {
-        val user = userRepository.findByRollNoOrRegisterNo(
-            rollNo = request.rollNo,
-            registerNo = request.registerNo
-        ) ?: return false
+        val user = userRepository.findByIdentifier(request.rollNo) ?: return false
 
-        return when (user) {
-            is StudentEntity -> {
-                user.dept.equals(request.dept, ignoreCase = true) &&
-                        user.gender.equals(request.gender, ignoreCase = true)
-            }
-            is StaffEntity -> {
-                user.department?.equals(request.dept, ignoreCase = true) == true &&
-                        user.gender?.equals(request.gender, ignoreCase = true) == true
-            }
-            else -> false
+        // Verify password matches the stored hash (same as login flow)
+        if (user.password == null ||
+            !passwordEncoder.matches(request.password, user.password)
+        ) {
+            return false
         }
+
+        return true
     }
 }
 
