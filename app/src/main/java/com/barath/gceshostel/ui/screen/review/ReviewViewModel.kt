@@ -113,12 +113,19 @@ class ReviewViewModel @Inject constructor(
                 return@launch
             }
 
-            // Clear any previous eligibility error and mark checking as done
-            _uiState.update { it.copy(isEligible = true, eligibilityError = null, isCheckingEligibility = false) }
-
             val alreadyReviewed = sessionManager.hasReviewed(mealTime, date)
 
-            _uiState.update { it.copy(isLoading = true, error = null, hasReviewed = alreadyReviewed) }
+            // Atomically transition out of eligibility-checking into data-loading
+            _uiState.update {
+                it.copy(
+                    isEligible = true,
+                    eligibilityError = null,
+                    isCheckingEligibility = false,
+                    isLoading = true,
+                    error = null,
+                    hasReviewed = alreadyReviewed
+                )
+            }
 
             reviewRepository.getReviewStats(date, mealTime)
                 .onSuccess { stats ->
