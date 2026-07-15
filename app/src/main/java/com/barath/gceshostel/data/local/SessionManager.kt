@@ -149,6 +149,7 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
             // Menu caches
             prefs.remove(WEEKLY_MENU_DATA)
             prefs.remove(WEEKLY_MENU_FETCHED_AT)
+            prefs.remove(MENU_VERSION)
             prefs[MENU_NEEDS_UPDATE] = true
             
             // Other caches & user states
@@ -399,19 +400,31 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
 
     private val WEEKLY_MENU_DATA = stringPreferencesKey("weekly_menu_data")
     private val MENU_NEEDS_UPDATE = booleanPreferencesKey("menu_needs_update")
+    private val MENU_VERSION = intPreferencesKey("menu_version")
 
-    suspend fun saveWeeklyMenu(menu: List<WeeklyMenuDto>) {
+    suspend fun saveWeeklyMenu(menu: List<WeeklyMenuDto>, menuVersion: Int = 0) {
         try {
             val jsonString = json.encodeToString(menu)
             dataStore.edit {
                 it[WEEKLY_MENU_DATA] = jsonString
                 it[MENU_NEEDS_UPDATE] = false
                 it[WEEKLY_MENU_FETCHED_AT] = System.currentTimeMillis()
+                it[MENU_VERSION] = menuVersion
             }
         } catch (e: Exception) {
             FirebaseCrashlytics.getInstance().log("Persistence: Failed to save weekly menu data")
             FirebaseCrashlytics.getInstance().recordException(e)
             e.printStackTrace()
+        }
+    }
+
+    suspend fun getLocalMenuVersion(): Int {
+        return dataStore.data.map { it[MENU_VERSION] }.firstOrNull() ?: -1
+    }
+
+    suspend fun setLocalMenuVersion(version: Int) {
+        dataStore.edit {
+            it[MENU_VERSION] = version
         }
     }
 
@@ -713,6 +726,7 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
         dataStore.edit {
             it.remove(WEEKLY_MENU_DATA)
             it.remove(WEEKLY_MENU_FETCHED_AT)
+            it.remove(MENU_VERSION)
             it[MENU_NEEDS_UPDATE] = true
         }
     }

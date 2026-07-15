@@ -64,6 +64,9 @@ interface ApiService {
     @GET("/api/menu/weekly")
     suspend fun getWeeklyMenu(): ApiResponse<List<WeeklyMenuDto>>
 
+    @GET("/api/menu/version")
+    suspend fun getMenuVersion(): ApiResponse<Int>
+
     @GET("/api/menu/today")
     suspend fun getTodayMenu(): ApiResponse<List<MenuResponse>>
 

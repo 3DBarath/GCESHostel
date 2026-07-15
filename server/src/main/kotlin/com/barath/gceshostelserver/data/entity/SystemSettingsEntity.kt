@@ -21,5 +21,8 @@ data class SystemSettingsEntity(
     var appMinVersion: String = "1.0.0",
 
     @Column(name = "token_lock_day", nullable = false)
-    var tokenLockDay: Int = 3
+    var tokenLockDay: Int = 3,
+
+    @Column(name = "menu_version", nullable = false)
+    var menuVersion: Int = 0
 )

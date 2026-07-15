@@ -26,18 +26,31 @@ class MenuRepositoryImpl @Inject constructor(
     }
 
     override suspend fun getWeeklyMenu(): Result<List<WeeklyMenuDto>> {
-
-
         return com.barath.gceshostel.data.cloud.safeApiCall {
             val needsUpdate = sessionManager.isMenuUpdateNeeded().firstOrNull() ?: true
             val cachedMenu = sessionManager.getWeeklyMenu().firstOrNull()
+            val localVersion = sessionManager.getLocalMenuVersion()
 
-            if (!needsUpdate && !cachedMenu.isNullOrEmpty()) {
-                cachedMenu
+            // Check server version first (lightweight) to decide if cache is stale
+            var shouldFetch = needsUpdate || cachedMenu.isNullOrEmpty()
+            if (!shouldFetch) {
+                try {
+                    val versionResponse = apiService.getMenuVersion()
+                    val serverVersion = versionResponse.menuVersion ?: -1
+                    if (serverVersion > localVersion) {
+                        shouldFetch = true
+                    }
+                } catch (_: Exception) {
+                    // If version check fails, fall back to existing needsUpdate logic
+                }
+            }
+
+            if (!shouldFetch) {
+                cachedMenu!!
             } else {
                 val response = apiService.getWeeklyMenu()
                 if (response.success && response.data != null) {
-                    sessionManager.saveWeeklyMenu(response.data!!)
+                    sessionManager.saveWeeklyMenu(response.data!!, response.menuVersion ?: localVersion)
                     response.data!!
                 } else {
                     if (!cachedMenu.isNullOrEmpty()) {

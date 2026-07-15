@@ -123,6 +123,12 @@ class MenuService(
         }
 
 
+        // Increment menu version in system settings
+        val settings = systemSettingsRepository.findById("GLOBAL")
+            .orElse(SystemSettingsEntity())
+        settings.menuVersion = settings.menuVersion + 1
+        systemSettingsRepository.save(settings)
+
         fcmService.sendTopicNotification(
             topic = "menu_updates",
             title = "Fresh Menu Arrived! \uD83C\uDF7D\uFE0F",
