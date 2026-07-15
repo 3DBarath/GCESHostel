@@ -147,6 +147,7 @@ fun TokenScreen(
                             isLoading = isMainLoading,
                             isBadgeLoading = isBadgeLoading,
                             isHalted = token.isHalted,
+                            isLocked = token.isLocked,
                             primaryColor = MaterialTheme.colorScheme.tertiary,
                             icon = Icons.Default.Fastfood,
                             onToggleTaken = { onDailyToggle(token.key, it) },
@@ -230,6 +231,7 @@ fun FoodTile(
     isLoading: Boolean,
     isBadgeLoading: Boolean,
     isHalted: Boolean,
+    isLocked: Boolean = false,
     primaryColor: Color,
     icon: ImageVector,
     onToggleTaken: (Boolean) -> Unit,
@@ -245,19 +247,28 @@ fun FoodTile(
         if (isTaken) primaryColor.copy(0.5f) else Color.Transparent
     )
 
-    val cardAlpha = if (isHalted) 0.5f else 1f
+    val isDisabled = isHalted || isLocked
+    val cardAlpha = if (isDisabled) 0.5f else 1f
 
     Card(
         modifier = Modifier
             .aspectRatio(0.85f)
             .clip(RoundedCornerShape(24.dp))
-            .border(2.dp, color = if (isHalted) MaterialTheme.colorScheme.error.copy(0.4f) else borderColor, shape = RoundedCornerShape(24.dp))
-            .clickable(enabled = !isLoading && !isHalted) { onToggleTaken(!isTaken) }
+            .border(
+                2.dp,
+                color = when {
+                    isHalted -> MaterialTheme.colorScheme.error.copy(0.4f)
+                    isLocked -> MaterialTheme.colorScheme.onSurfaceVariant.copy(0.2f)
+                    else -> borderColor
+                },
+                shape = RoundedCornerShape(24.dp)
+            )
+            .clickable(enabled = !isLoading && !isDisabled) { onToggleTaken(!isTaken) }
             .alpha(cardAlpha),
         colors = CardDefaults.cardColors(containerColor = containerColor)
     ) {
         Box(Modifier.fillMaxSize()) {
-            if (!isHalted) {
+            if (!isDisabled) {
                 SubscriptionBadge(
                     isAlways = isAlways,
                     activeColor = primaryColor,
@@ -279,7 +290,11 @@ fun FoodTile(
                         imageVector = icon,
                         contentDescription = null,
                         modifier = Modifier.size(48.dp),
-                        tint = if (isHalted) MaterialTheme.colorScheme.error else contentColor
+                        tint = when {
+                            isHalted -> MaterialTheme.colorScheme.error
+                            isLocked -> MaterialTheme.colorScheme.onSurfaceVariant.copy(0.4f)
+                            else -> contentColor
+                        }
                     )
                 }
                 Spacer(Modifier.height(8.dp))
@@ -287,20 +302,37 @@ fun FoodTile(
                     text = label,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = if (isHalted) MaterialTheme.colorScheme.error else contentColor
+                    color = when {
+                        isHalted -> MaterialTheme.colorScheme.error
+                        isLocked -> MaterialTheme.colorScheme.onSurfaceVariant.copy(0.5f)
+                        else -> contentColor
+                    }
                 )
 
                 Text(
                     text = day,
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (isHalted) MaterialTheme.colorScheme.error.copy(alpha = 0.6f) else contentColor.copy(alpha = 0.8f)
+                    color = when {
+                        isHalted -> MaterialTheme.colorScheme.error.copy(alpha = 0.6f)
+                        isLocked -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                        else -> contentColor.copy(alpha = 0.8f)
+                    }
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = if (isHalted) "HALTED" else if (isTaken) "TAKEN" else "NO TOKEN",
+                    text = when {
+                        isHalted -> "HALTED"
+                        isLocked -> "LOCKED"
+                        isTaken -> "TAKEN"
+                        else -> "NO TOKEN"
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
-                    color = if (isHalted) MaterialTheme.colorScheme.error else contentColor.copy(0.6f),
+                    color = when {
+                        isHalted -> MaterialTheme.colorScheme.error
+                        isLocked -> MaterialTheme.colorScheme.onSurfaceVariant.copy(0.5f)
+                        else -> contentColor.copy(0.6f)
+                    },
                     letterSpacing = 1.sp
                 )
             }

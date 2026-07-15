@@ -23,7 +23,8 @@ class GetAvailableTokensUseCase @Inject constructor(
                                 key = tokenDto.id.toString(),
                                 label = tokenDto.name,
                                 day = tokenDto.day,
-                                isHalted = tokenDto.isHalted
+                                isHalted = tokenDto.isHalted,
+                                isLocked = tokenDto.isLocked
                             )
                         )
                     }

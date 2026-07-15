@@ -2,19 +2,57 @@ package com.barath.gceshostelserver.service
 
 import com.barath.common.dto.*
 import com.barath.common.exception.ResourceNotFoundException
+import com.barath.gceshostelserver.data.entity.SystemSettingsEntity
 import com.barath.gceshostelserver.repository.MenuTokenRepository
+import com.barath.gceshostelserver.repository.SystemSettingsRepository
 import com.barath.gceshostelserver.repository.UserRepository
 import com.barath.gceshostelserver.repository.findByIdOrNull
 import com.barath.gceshostelserver.repository.getStudentOrThrow
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 
 @Service
 class TokenService(
     private val menuTokenRepository: MenuTokenRepository,
-    private val userRepository: UserRepository
+    private val userRepository: UserRepository,
+    private val systemSettingsRepository: SystemSettingsRepository
 ) {
+
+    private fun getTokenLockDays(): Int {
+        return systemSettingsRepository.findById("GLOBAL")
+            .orElse(SystemSettingsEntity())
+            .tokenLockDay
+    }
+
+    private fun getNextDateForDay(dayOfWeek: DayOfWeek): LocalDate {
+        val today = LocalDate.now(ZoneId.of("Asia/Kolkata"))
+        var daysUntil = dayOfWeek.value - today.dayOfWeek.value
+        if (daysUntil < 0) {
+            daysUntil += 7
+        }
+        return today.plusDays(daysUntil.toLong())
+    }
+
+    private fun isTokenLocked(tokenDay: String): Boolean {
+        val lockDays = getTokenLockDays()
+        val dayOfWeek = try {
+            DayOfWeek.valueOf(tokenDay)
+        } catch (e: IllegalArgumentException) {
+            return false
+        }
+        val nextDate = getNextDateForDay(dayOfWeek)
+        val today = LocalDate.now(ZoneId.of("Asia/Kolkata"))
+        val daysUntil = ChronoUnit.DAYS.between(today, nextDate)
+        return daysUntil < lockDays
+    }
+
+    private fun TokenItemDTO.withLockStatus(): TokenItemDTO {
+        return copy(isLocked = isTokenLocked(this.day))
+    }
 
     @Transactional(readOnly = true)
     fun getAvailableTokens(date: String): AvailableTokensResponse {
@@ -29,7 +67,7 @@ class TokenService(
                     mealType = token.mealTime.name,
                     day = token.day,
                     isHalted = token.isHalted
-                )
+                ).withLockStatus()
             }
         }
         return AvailableTokensResponse(date, allTokens)
@@ -44,7 +82,7 @@ class TokenService(
                 mealType = token.mealTime.name,
                 day = token.day,
                 isHalted = token.isHalted
-            )
+            ).withLockStatus()
         }
         return AvailableTokensResponse("WEEKLY", allTokens)
     }
@@ -87,6 +125,12 @@ class TokenService(
 
         if (token.isHalted) {
             return MessageResponse("This token is currently halted by administration")
+        }
+
+        // Check token lock: prevent updates within the lock period
+        if (isTokenLocked(token.day)) {
+            val lockDays = getTokenLockDays()
+            return MessageResponse("Token update locked: Cannot modify token within $lockDays days of the meal date")
         }
 
         val active = student.activeTokens.toMutableSet()

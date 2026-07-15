@@ -20,7 +20,7 @@ data class TokenUiState(
     val availableTokens: List<TokenItem> = emptyList()
 )
 
-data class TokenItem(val key: String, val label: String, val day: String = "", val isHalted: Boolean = false)
+data class TokenItem(val key: String, val label: String, val day: String = "", val isHalted: Boolean = false, val isLocked: Boolean = false)
 
 @HiltViewModel
 class TokenViewModel @Inject constructor(

@@ -4,21 +4,54 @@ import com.barath.common.dto.MealTime
 import com.barath.common.dto.MenuResponse
 import com.barath.common.dto.WeeklyMenuDto
 import com.barath.common.dto.WeeklyMenuUpdateRequest
+import com.barath.gceshostelserver.data.entity.SystemSettingsEntity
 import com.barath.gceshostelserver.data.entity.WeeklyMenuEntity
 import com.barath.gceshostelserver.repository.WeeklyMenuRepository
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 
 @Service
 class MenuService(
     private val weeklyMenuRepository: WeeklyMenuRepository,
     private val menuTokenRepository: com.barath.gceshostelserver.repository.MenuTokenRepository,
     private val fcmService: FCMService,
-    private val jdbcTemplate: org.springframework.jdbc.core.JdbcTemplate
+    private val jdbcTemplate: org.springframework.jdbc.core.JdbcTemplate,
+    private val systemSettingsRepository: com.barath.gceshostelserver.repository.SystemSettingsRepository
 ) {
     private val logger = org.slf4j.LoggerFactory.getLogger(MenuService::class.java)
+
+    private fun getTokenLockDays(): Int {
+        return systemSettingsRepository.findById("GLOBAL")
+            .orElse(SystemSettingsEntity())
+            .tokenLockDay
+    }
+
+    private fun getNextDateForDay(dayOfWeek: DayOfWeek): LocalDate {
+        val today = LocalDate.now(ZoneId.of("Asia/Kolkata"))
+        var daysUntil = dayOfWeek.value - today.dayOfWeek.value
+        if (daysUntil < 0) {
+            daysUntil += 7
+        }
+        return today.plusDays(daysUntil.toLong())
+    }
+
+    private fun isTokenLocked(tokenDay: String): Boolean {
+        val lockDays = getTokenLockDays()
+        val dayOfWeek = try {
+            DayOfWeek.valueOf(tokenDay)
+        } catch (e: IllegalArgumentException) {
+            return false
+        }
+        val nextDate = getNextDateForDay(dayOfWeek)
+        val today = LocalDate.now(ZoneId.of("Asia/Kolkata"))
+        val daysUntil = ChronoUnit.DAYS.between(today, nextDate)
+        return daysUntil < lockDays
+    }
 
     @Transactional(readOnly = true)
     fun getWeeklyMenu(): List<WeeklyMenuDto> {
@@ -35,7 +68,8 @@ class MenuService(
                     name = token.tokenName,
                     mealType = token.mealTime.name,
                     day = token.day,
-                    isHalted = token.isHalted
+                    isHalted = token.isHalted,
+                    isLocked = isTokenLocked(token.day)
                 )
             }
 

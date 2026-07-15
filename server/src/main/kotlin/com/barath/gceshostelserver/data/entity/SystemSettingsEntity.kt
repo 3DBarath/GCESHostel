@@ -18,5 +18,8 @@ data class SystemSettingsEntity(
     var appLockMessage: String? = null,
 
     @Column(name = "app_min_version", nullable = false)
-    var appMinVersion: String = "1.0.0"
+    var appMinVersion: String = "1.0.0",
+
+    @Column(name = "token_lock_day", nullable = false)
+    var tokenLockDay: Int = 3
 )
