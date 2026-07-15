@@ -53,6 +53,7 @@ class MenuService(
         }
     }
 
+    @Transactional
     fun updateWeeklyMenu(request: WeeklyMenuUpdateRequest): String {
         request.updates.forEach { dto ->
 
@@ -159,9 +160,11 @@ class MenuService(
     private fun archiveActiveTokensIfToday(day: String) {
         val today = LocalDate.now(java.time.ZoneId.of("Asia/Kolkata"))
         val dayOfWeek = today.dayOfWeek.name
-        
+
         if (day.equals(dayOfWeek, ignoreCase = true)) {
             logger.info("Admin is editing today's ($day) menu. Archiving active tokens before change.")
+
+            // 1. Archive today's active selections to token history
             val archiveSql = """
                 INSERT INTO student_token_history (student_id, date, meal_time, token_id, token_name)
                 SELECT sat.student_id, ?, mt.meal_time, mt.id, mt.token_name
@@ -176,6 +179,14 @@ class MenuService(
                   )
             """.trimIndent()
             jdbcTemplate.update(archiveSql, today, day, today)
+
+            // 2. Delete the archived active tokens so menu_tokens can be safely updated/deleted
+            //    without foreign key constraint violations.
+            val deleteActiveSql = """
+                DELETE FROM student_active_tokens
+                WHERE token_id IN (SELECT id FROM menu_tokens WHERE day = ?)
+            """.trimIndent()
+            jdbcTemplate.update(deleteActiveSql, day)
         }
     }
 }
