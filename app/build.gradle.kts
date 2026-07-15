@@ -108,6 +108,7 @@ dependencies {
     implementation(libs.extended.icon)
     implementation(libs.retrofit)
     implementation(libs.okhttp)
+    implementation(libs.okhttp.sse)
     implementation(libs.logging.interceptor)
     implementation(libs.retrofit.serializer)
     implementation(platform("com.google.firebase:firebase-bom:34.8.0"))

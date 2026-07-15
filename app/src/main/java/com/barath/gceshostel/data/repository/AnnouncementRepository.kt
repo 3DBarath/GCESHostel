@@ -1,6 +1,8 @@
 package com.barath.gceshostel.data.repository
 
+import com.barath.common.dto.AnnouncementPagedResponse
 import com.barath.common.dto.AnnouncementRequest
+import com.barath.common.dto.AnnouncementResponse
 import com.barath.gceshostel.data.cloud.ApiService
 import javax.inject.Inject
 
@@ -20,11 +22,24 @@ class AnnouncementRepository @Inject constructor(
         }
     }
 
-    suspend fun fetchAnnouncements(): Result<List<com.barath.common.dto.AnnouncementResponse>> {
+    suspend fun fetchAnnouncements(): Result<List<AnnouncementResponse>> {
         return try {
             val response = apiService.getAnnouncements()
             if (response.success) {
                 Result.success(response.data ?: emptyList())
+            } else {
+                Result.failure(Exception(response.message ?: "Unknown Error"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun fetchAnnouncementsPaged(page: Int, size: Int = 20): Result<AnnouncementPagedResponse> {
+        return try {
+            val response = apiService.getAnnouncementsPaged(page, size)
+            if (response.success && response.data != null) {
+                Result.success(response.data!!)
             } else {
                 Result.failure(Exception(response.message ?: "Unknown Error"))
             }

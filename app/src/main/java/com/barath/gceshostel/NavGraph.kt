@@ -87,9 +87,7 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
 
     data object Complaint : Screen("complaint", "Complaints", icon = Icons.Default.ReportProblem)
     data object Token : Screen("token", "Token", icon = Icons.Default.DeveloperBoard)
-    /*
-        data object Announcement : Screen("announcement", "Announcement")
-     */
+    data object Announcement : Screen("announcement", "Announcement")
     data object MultiView : Screen(
 
         route = "multiView?ids={ids}&title={title}&isColumn={isColumn}",
@@ -123,8 +121,8 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
                 Onboarding,
                 StudentList,
                 Token,
-                /* TODO FUTURE RELEASE
                 Announcement,
+                /*
                 TimeTable
 */
                 Complaint,

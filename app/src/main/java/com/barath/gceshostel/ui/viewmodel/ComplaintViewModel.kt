@@ -7,6 +7,8 @@ import com.barath.common.dto.ComplaintDTO
 import com.barath.common.dto.CreateComplaintRequest
 import com.barath.common.dto.UpdateComplaintStatusRequest
 import com.barath.gceshostel.data.cloud.ApiService
+import com.barath.gceshostel.data.cloud.SseConnectionManager
+import com.barath.gceshostel.data.local.SessionManager
 import com.barath.gceshostel.domain.usecase.GetUserUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,10 +18,14 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+private const val PAGE_SIZE = 20
+
 @HiltViewModel
 class ComplaintViewModel @Inject constructor(
     private val apiService: ApiService,
-    private val getUserUseCase: GetUserUseCase
+    private val getUserUseCase: GetUserUseCase,
+    private val sseConnectionManager: SseConnectionManager,
+    private val sessionManager: SessionManager
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<ComplaintUiState>(ComplaintUiState.Loading)
@@ -34,8 +40,24 @@ class ComplaintViewModel @Inject constructor(
     private val _isUpdating = MutableStateFlow(false)
     val isUpdating = _isUpdating.asStateFlow()
 
+    // Pagination state
+    private var currentPage = 0
+    private var hasNextPage = false
+    private var currentFilter: ComplaintType? = null
+    private var allLoadedComplaints = mutableListOf<ComplaintDTO>()
+
     init {
         loadComplaints()
+        // Listen for real-time SSE events to auto-refresh
+        viewModelScope.launch {
+            val token = sessionManager.getTokenSync() ?: return@launch
+            sseConnectionManager.connect(token).collect { event ->
+                if (event.name == "complaint") {
+                    // New complaint event — refresh the list
+                    loadComplaints(currentFilter)
+                }
+            }
+        }
     }
 
     private suspend fun fetchUserRoleData(): UserRoleData? {
@@ -57,6 +79,9 @@ class ComplaintViewModel @Inject constructor(
     }
 
     fun loadComplaints(filterType: ComplaintType? = null) {
+        currentPage = 0
+        currentFilter = filterType
+        allLoadedComplaints.clear()
         viewModelScope.launch {
             _uiState.value = ComplaintUiState.Loading
             try {
@@ -66,15 +91,54 @@ class ComplaintViewModel @Inject constructor(
                     return@launch
                 }
 
-                val list = if (roleData.isAdminOrMaintenance) {
-                    apiService.getAllComplaints(filterType).complaints
+                val response = if (roleData.isAdminOrMaintenance) {
+                    apiService.getAllComplaints(filterType, currentPage, PAGE_SIZE)
                 } else {
-                    apiService.getMyComplaints().complaints
+                    apiService.getMyComplaints(currentPage, PAGE_SIZE)
                 }
                 
-                _uiState.value = ComplaintUiState.Success(list)
+                allLoadedComplaints.addAll(response.complaints)
+                hasNextPage = response.hasNext
+                currentPage++
+                
+                _uiState.value = ComplaintUiState.Success(
+                    complaints = allLoadedComplaints.toList(),
+                    hasMore = hasNextPage,
+                    isLoadingMore = false
+                )
             } catch (e: Exception) {
                 _uiState.value = ComplaintUiState.Error(e.message ?: "Failed to fetch complaints")
+            }
+        }
+    }
+
+    fun loadMore() {
+        if (!hasNextPage || _uiState.value is ComplaintUiState.Loading) return
+        val currentState = _uiState.value as? ComplaintUiState.Success ?: return
+        if (currentState.isLoadingMore) return
+
+        _uiState.value = currentState.copy(isLoadingMore = true)
+        viewModelScope.launch {
+            try {
+                val roleData = fetchUserRoleData() ?: return@launch
+                val response = if (roleData.isAdminOrMaintenance) {
+                    apiService.getAllComplaints(currentFilter, currentPage, PAGE_SIZE)
+                } else {
+                    apiService.getMyComplaints(currentPage, PAGE_SIZE)
+                }
+                
+                allLoadedComplaints.addAll(response.complaints)
+                hasNextPage = response.hasNext
+                currentPage++
+                
+                _uiState.value = ComplaintUiState.Success(
+                    complaints = allLoadedComplaints.toList(),
+                    hasMore = hasNextPage,
+                    isLoadingMore = false
+                )
+            } catch (e: Exception) {
+                // Restore previous state on error
+                _uiState.value = currentState.copy(isLoadingMore = false)
             }
         }
     }
@@ -132,6 +196,10 @@ data class UserRoleData(
 
 sealed class ComplaintUiState {
     object Loading : ComplaintUiState()
-    data class Success(val complaints: List<ComplaintDTO>) : ComplaintUiState()
+    data class Success(
+        val complaints: List<ComplaintDTO>,
+        val hasMore: Boolean = false,
+        val isLoadingMore: Boolean = false
+    ) : ComplaintUiState()
     data class Error(val message: String) : ComplaintUiState()
 }

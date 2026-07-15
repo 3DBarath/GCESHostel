@@ -149,6 +149,12 @@ interface ApiService {
     @GET("/api/announcement")
     suspend fun getAnnouncements(): ApiResponse<List<AnnouncementResponse>>
 
+    @GET("/api/announcement/paged")
+    suspend fun getAnnouncementsPaged(
+        @Query("page") page: Int = 0,
+        @Query("size") size: Int = 20
+    ): ApiResponse<AnnouncementPagedResponse>
+
     @POST("/api/admin/manage/add")
     suspend fun addSkeletonUser(
         @Body request: AddSkeletonUserRequest
@@ -287,8 +293,23 @@ interface ApiService {
         @Path("index") index: Int
     ): ApiResponse<String>
 
+    // --- Monitoring / Metrics ---
+    @GET("/api/admin/monitor/metrics")
+    suspend fun getMonitorMetrics(): ApiResponse<MonitorResponse>
+
+    @DELETE("/api/admin/monitor/metrics")
+    suspend fun resetMonitorMetrics(): ApiResponse<String>
+
+    @GET("/api/admin/monitor/metrics/slowest")
+    suspend fun getSlowestEndpoints(
+        @Query("topN") topN: Int = 10
+    ): ApiResponse<MonitorResponse>
+
     @GET("/api/complaints/student/my-complaints")
-    suspend fun getMyComplaints(): ComplaintListResponse
+    suspend fun getMyComplaints(
+        @Query("page") page: Int = 0,
+        @Query("size") size: Int = 20
+    ): ComplaintPagedResponse
 
     @POST("/api/complaints/student/create")
     suspend fun createComplaint(
@@ -297,8 +318,10 @@ interface ApiService {
 
     @GET("/api/complaints/admin/all")
     suspend fun getAllComplaints(
-        @Query("type") type: com.barath.common.data.ComplaintType? = null
-    ): ComplaintListResponse
+        @Query("type") type: com.barath.common.data.ComplaintType? = null,
+        @Query("page") page: Int = 0,
+        @Query("size") size: Int = 20
+    ): ComplaintPagedResponse
 
     @PUT("/api/complaints/admin/update-status")
     suspend fun updateComplaintStatus(

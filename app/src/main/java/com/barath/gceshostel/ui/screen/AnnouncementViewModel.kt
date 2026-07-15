@@ -25,6 +25,11 @@ class AnnouncementViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(AnnouncementUiState())
     val uiState = _uiState.asStateFlow()
 
+    // Pagination state
+    private var currentPage = 0
+    private var hasNextPage = false
+    private var allLoadedAnnouncements = mutableListOf<AnnouncementResponse>()
+
     init {
         fetchUserPermissions()
         loadAnnouncements()
@@ -99,18 +104,47 @@ class AnnouncementViewModel @Inject constructor(
     }
 
     fun loadAnnouncements() {
+        currentPage = 0
+        hasNextPage = false
+        allLoadedAnnouncements.clear()
+
         if (_uiState.value.isLoading) return
         _uiState.value = _uiState.value.copy(isLoading = true)
         viewModelScope.launch {
-            repository.fetchAnnouncements()
-                .onSuccess { list ->
+            repository.fetchAnnouncementsPaged(currentPage)
+                .onSuccess { paged ->
+                    allLoadedAnnouncements.addAll(paged.announcements)
+                    hasNextPage = paged.hasNext
+                    currentPage++
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        announcements = list
+                        announcements = allLoadedAnnouncements.toList(),
+                        hasMore = hasNextPage
                     )
                 }
                 .onFailure {
                     _uiState.value = _uiState.value.copy(isLoading = false, error = it.message)
+                }
+        }
+    }
+
+    fun loadMore() {
+        if (!hasNextPage || _uiState.value.isLoadingMore) return
+        _uiState.value = _uiState.value.copy(isLoadingMore = true)
+        viewModelScope.launch {
+            repository.fetchAnnouncementsPaged(currentPage)
+                .onSuccess { paged ->
+                    allLoadedAnnouncements.addAll(paged.announcements)
+                    hasNextPage = paged.hasNext
+                    currentPage++
+                    _uiState.value = _uiState.value.copy(
+                        isLoadingMore = false,
+                        announcements = allLoadedAnnouncements.toList(),
+                        hasMore = hasNextPage
+                    )
+                }
+                .onFailure {
+                    _uiState.value = _uiState.value.copy(isLoadingMore = false, error = it.message)
                 }
         }
     }
@@ -124,6 +158,8 @@ data class AnnouncementUiState(
     val year: String? = null,
     val gender: String? = null,
     val isLoading: Boolean = false,
+    val isLoadingMore: Boolean = false,
+    val hasMore: Boolean = false,
     val error: String? = null,
     val userCapabilities: AnnouncementCapabilities? = null,
     val announcements: List<AnnouncementResponse> = emptyList()

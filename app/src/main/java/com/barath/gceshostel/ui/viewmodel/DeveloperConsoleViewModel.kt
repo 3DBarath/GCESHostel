@@ -2,6 +2,8 @@ package com.barath.gceshostel.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.barath.common.dto.MonitorResponse
+import com.barath.common.dto.SystemStatusResponse
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -43,8 +45,20 @@ class DeveloperConsoleViewModel @Inject constructor(
     private val _isCheckingHealth = MutableStateFlow(false)
     val isCheckingHealth: StateFlow<Boolean> = _isCheckingHealth
 
+    // Monitoring State
+    private val _monitorResponse = MutableStateFlow<MonitorResponse?>(null)
+    val monitorResponse: StateFlow<MonitorResponse?> = _monitorResponse
+
+    private val _isLoadingMetrics = MutableStateFlow(false)
+    val isLoadingMetrics: StateFlow<Boolean> = _isLoadingMetrics
+
+    private val _systemStatus = MutableStateFlow<SystemStatusResponse?>(null)
+    val systemStatus: StateFlow<SystemStatusResponse?> = _systemStatus
+
+    private val _isLoadingSystemStatus = MutableStateFlow(false)
+    val isLoadingSystemStatus: StateFlow<Boolean> = _isLoadingSystemStatus
+
     init {
-        // Collect current settings from SessionManager
         viewModelScope.launch {
             launch {
                 sessionManager.getManualServerUrl().collect {
@@ -75,11 +89,9 @@ class DeveloperConsoleViewModel @Inject constructor(
         viewModelScope.launch {
             _isCheckingHealth.value = true
             
-            // Set all to checking initially
             val initial = allServers.associateWith { com.barath.gceshostel.domain.usecase.developer.ServerHealthStatus.Checking }
             _serverHealthMap.value = initial
 
-            // Launch individual checks to update the map incrementally
             val jobs = allServers.map { url ->
                 launch {
                     val status = healthCheckUseCase.checkServer(url)
@@ -124,6 +136,74 @@ class DeveloperConsoleViewModel @Inject constructor(
                 _uiState.value = DeveloperConsoleUiState.Success(result.getOrDefault("Reminder $index triggered successfully"))
             } else {
                 _uiState.value = DeveloperConsoleUiState.Error(result.exceptionOrNull()?.message ?: "Failed to trigger reminder $index")
+            }
+        }
+    }
+
+    // ── Monitoring Actions ──────────────────────
+
+    fun fetchMonitorMetrics() {
+        if (_isLoadingMetrics.value) return
+        viewModelScope.launch {
+            _isLoadingMetrics.value = true
+            val result = developerRepository.getMonitorMetrics()
+            if (result.isSuccess) {
+                _monitorResponse.value = result.getOrNull()
+            } else {
+                _uiState.value = DeveloperConsoleUiState.Error(
+                    result.exceptionOrNull()?.message ?: "Failed to fetch metrics"
+                )
+            }
+            _isLoadingMetrics.value = false
+        }
+    }
+
+    fun resetMonitorMetrics() {
+        viewModelScope.launch {
+            _uiState.value = DeveloperConsoleUiState.Loading
+            val result = developerRepository.resetMonitorMetrics()
+            if (result.isSuccess) {
+                _monitorResponse.value = null
+                _uiState.value = DeveloperConsoleUiState.Success(
+                    result.getOrDefault("Metrics reset successfully")
+                )
+            } else {
+                _uiState.value = DeveloperConsoleUiState.Error(
+                    result.exceptionOrNull()?.message ?: "Failed to reset metrics"
+                )
+            }
+        }
+    }
+
+    fun fetchSystemStatus() {
+        if (_isLoadingSystemStatus.value) return
+        viewModelScope.launch {
+            _isLoadingSystemStatus.value = true
+            val result = developerRepository.getSystemStatus()
+            if (result.isSuccess) {
+                _systemStatus.value = result.getOrNull()
+            } else {
+                _uiState.value = DeveloperConsoleUiState.Error(
+                    result.exceptionOrNull()?.message ?: "Failed to fetch system status"
+                )
+            }
+            _isLoadingSystemStatus.value = false
+        }
+    }
+
+    fun updateSystemLock(isLocked: Boolean, lockMessage: String? = null) {
+        viewModelScope.launch {
+            _uiState.value = DeveloperConsoleUiState.Loading
+            val result = adminRepository.updateSystemLock(isLocked, lockMessage)
+            if (result.isSuccess) {
+                _systemStatus.value = result.getOrNull()
+                _uiState.value = DeveloperConsoleUiState.Success(
+                    if (isLocked) "System locked successfully" else "System unlocked successfully"
+                )
+            } else {
+                _uiState.value = DeveloperConsoleUiState.Error(
+                    result.exceptionOrNull()?.message ?: "Failed to update system lock"
+                )
             }
         }
     }
