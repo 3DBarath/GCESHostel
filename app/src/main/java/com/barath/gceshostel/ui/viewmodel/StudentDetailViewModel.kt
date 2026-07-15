@@ -33,8 +33,7 @@ class StudentDetailViewModel @Inject constructor(
     private val updateStudentUseCase: UpdateStudentUseCase,
     private val sessionManager: com.barath.gceshostel.data.local.SessionManager,
     private val getAvailableTokensUseCase: com.barath.gceshostel.domain.usecase.GetAvailableTokensUseCase,
-    private val updateTokenUseCase: com.barath.gceshostel.domain.usecase.UpdateTokenUseCase,
-    private val menuRepository: com.barath.gceshostel.domain.repository.MenuRepository
+    private val updateTokenUseCase: com.barath.gceshostel.domain.usecase.UpdateTokenUseCase
 ) : ViewModel() {
 
     init {
@@ -44,9 +43,6 @@ class StudentDetailViewModel @Inject constructor(
                     _uiState.update { it.copy(userRole = user.admin_level.name) }
                 }
             }
-        }
-        viewModelScope.launch {
-            menuRepository.getWeeklyMenu()
         }
         viewModelScope.launch {
             getAvailableTokensUseCase().collect { tokens ->

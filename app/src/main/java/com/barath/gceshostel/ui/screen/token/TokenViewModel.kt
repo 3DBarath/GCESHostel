@@ -27,7 +27,6 @@ class TokenViewModel @Inject constructor(
     private val getUserUseCase: GetUserUseCase,
     private val updateTokenUseCase: UpdateTokenUseCase,
     private val getAvailableTokensUseCase: com.barath.gceshostel.domain.usecase.GetAvailableTokensUseCase,
-    private val menuRepository: com.barath.gceshostel.domain.repository.MenuRepository,
     private val authRepository: com.barath.gceshostel.domain.repository.AuthRepository,
     private val tokenRepository: com.barath.gceshostel.data.repository.TokenRepository
 ) : ViewModel() {
@@ -59,10 +58,6 @@ class TokenViewModel @Inject constructor(
     }
 
     private fun fetchAvailableTokens() {
-        viewModelScope.launch {
-            menuRepository.clearCache()
-            menuRepository.getWeeklyMenu()
-        }
         viewModelScope.launch {
             authRepository.getProfile()
         }
@@ -161,10 +156,8 @@ class TokenViewModel @Inject constructor(
                 val toastMsg = if (halted) "Token halted" else "Token continued"
                 onResult(toastMsg)
 
-                // Update persistent cache: instead of clear+refetch (which causes a race
-                // condition where the collect flow overwrites _availableTokens), directly
-                // invalidate the menu so it refreshes on next open.
-                menuRepository.clearCache()
+                // Token version was incremented on the server; next screen visit
+                // will detect the version change via TokenRepository and refetch
             }.onFailure {
                 onResult(it.message ?: "Failed to update token status")
             }
