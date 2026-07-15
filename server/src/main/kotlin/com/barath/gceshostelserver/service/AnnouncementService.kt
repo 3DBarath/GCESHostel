@@ -2,13 +2,18 @@ package com.barath.gceshostelserver.service
 
 import com.barath.common.config.AppConfig
 import com.barath.common.data.AnnouncementLevel
+import com.barath.common.dto.AnnouncementPagedResponse
 import com.barath.common.dto.AnnouncementRequest
+import com.barath.common.dto.AnnouncementResponse
 import com.barath.common.exception.PermissionDeniedException
 import com.barath.gceshostelserver.data.entity.AnnouncementEntity
+import com.barath.gceshostelserver.data.entity.StudentEntity
 import com.barath.gceshostelserver.data.mapper.toDomain
 import com.barath.gceshostelserver.repository.AnnouncementRepository
 import com.barath.gceshostelserver.repository.UserRepository
 import com.barath.gceshostelserver.repository.getOrThrow
+import org.springframework.data.domain.PageRequest
+import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Service
 
 @Service
@@ -80,42 +85,29 @@ class AnnouncementService(
         return "Announcement Sent Successfully"
     }
 
-    fun getAnnouncements(userId: String): List<com.barath.common.dto.AnnouncementResponse> {
+    fun getAnnouncements(
+        userId: String,
+        page: Int = 0,
+        size: Int = 20
+    ): AnnouncementPagedResponse {
         val user = userRepository.getOrThrow(userId, "User").toDomain()
-
 
         var dept: String? = null
         var year: String? = null
         var gender: String? = null
 
         val studentEntity = userRepository.findByIdentifier(userId)
-        if (studentEntity is com.barath.gceshostelserver.data.entity.StudentEntity) {
+        if (studentEntity is StudentEntity) {
             dept = studentEntity.dept
             year = studentEntity.year.toString()
             gender = studentEntity.gender
         }
 
+        val pageable = PageRequest.of(page, size.coerceIn(1, 100), Sort.by(Sort.Direction.DESC, "timestamp"))
+        val announcementPage = announcementRepository.findFilteredAnnouncements(userId, dept, year, gender, pageable)
 
-        val allAnnouncements = announcementRepository.findAll()
-
-        return allAnnouncements.filter { entity ->
-            val matchLevel = when (entity.level) {
-                AnnouncementLevel.ALL -> true
-                AnnouncementLevel.NONE -> false
-                AnnouncementLevel.FULL -> {
-
-
-                    val matchesDept = entity.targetDept.isNullOrBlank() || entity.targetDept == dept
-                    val matchesYear = entity.targetYear.isNullOrBlank() || entity.targetYear == year
-                    val matchesGender = entity.targetGender.isNullOrBlank() || entity.targetGender == gender
-
-                    matchesDept && matchesYear && matchesGender
-                }
-            }
-
-            matchLevel || entity.userId == userId
-        }.map { entity ->
-            com.barath.common.dto.AnnouncementResponse(
+        val announcements = announcementPage.content.map { entity ->
+            AnnouncementResponse(
                 id = entity.id,
                 title = entity.title,
                 message = entity.message,
@@ -123,6 +115,15 @@ class AnnouncementService(
                 senderName = "Admin",
                 level = entity.level
             )
-        }.sortedByDescending { it.id }
+        }
+
+        return AnnouncementPagedResponse(
+            announcements = announcements,
+            page = announcementPage.number,
+            size = announcementPage.size,
+            totalItems = announcementPage.totalElements,
+            totalPages = announcementPage.totalPages,
+            hasNext = announcementPage.hasNext()
+        )
     }
 }

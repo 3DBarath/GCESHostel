@@ -596,29 +596,27 @@ class AdminService(
 
         val targetGender = if (head is StudentEntity && role != "DEV_ADMIN") head.gender else null
 
-        val studentsToDelete = if (!regnos.isNullOrEmpty()) {
-
-            val uniqueRegnos = regnos.toSet()
-
-            uniqueRegnos.mapNotNull { regno ->
-                val user = userRepository.findById(regno).orElse(null)
-                if (user is StudentEntity) user else null
+        val studentIds: List<String> = if (!regnos.isNullOrEmpty()) {
+            // Resolve roll numbers to user IDs via lightweight queries
+            regnos.toSet().mapNotNull { regno ->
+                val user = userRepository.findByIdentifier(regno.trim().uppercase())
+                if (user is StudentEntity) user.id else null
             }
         } else {
-
-            userRepository.findStudentsForBulkUpdate(
+            studentRepository.findStudentIdsForBulkDelete(
                 gender = targetGender,
                 dept = dept,
                 year = year
             )
         }
 
-        if (studentsToDelete.isEmpty()) {
+        if (studentIds.isEmpty()) {
             return "No students found matching deletion criteria"
         }
 
-
-        val tokens = studentsToDelete.mapNotNull { it.fcmToken }.filter { it.isNotBlank() }
+        // Lightweight FCM token fetch (avoids loading full entities)
+        val tokenRows = userRepository.findFcmTokensByIds(studentIds)
+        val tokens = tokenRows.mapNotNull { it[1] as? String }.filter { it.isNotBlank() }
         if (tokens.isNotEmpty()) {
             try {
                 fcmService.sendMulticastNotification(
@@ -635,18 +633,20 @@ class AdminService(
             }
         }
 
-
-        val deletedCount = studentsToDelete.size
-        val deletedIds = studentsToDelete.map { it.id }
-        userRepository.deleteAll(studentsToDelete)
-
+        // Native batch delete — handles all cascade tables in bulk SQL
+        userRepository.bulkDeleteActiveTokens(studentIds)
+        userRepository.bulkDeletePermanentSubscriptions(studentIds)
+        userRepository.bulkDeleteDietPlans(studentIds)
+        userRepository.bulkDeleteDailyStatus(studentIds)
+        userRepository.bulkDeleteStudentRecords(studentIds)
+        val deletedUsers = userRepository.bulkDeleteUserRecords(studentIds)
 
         val auditLog = AdminAuditLog(
             actorId = headId,
             targetId = "",
             actionType = "BULK_DELETE",
-            previousValue = "Deleted: ${deletedIds.joinToString(",")}",
-            newValue = "Count: $deletedCount",
+            previousValue = "Deleted: ${studentIds.joinToString(",")}",
+            newValue = "Count: $deletedUsers",
             ipAddress = null
         )
         auditLogRepository.save(auditLog)
@@ -660,7 +660,7 @@ class AdminService(
             if (regnos != null) append("${regnos.size} selected students")
         }
 
-        return "Deleted $deletedCount students ($filterDesc)"
+        return "Deleted $deletedUsers students ($filterDesc)"
     }
 
 
@@ -773,7 +773,7 @@ class AdminService(
             throw PermissionDeniedException("Only admins can perform bulk updates")
         }
 
-        var updatedCount = 0
+        val toUpdate = mutableListOf<StudentEntity>()
         var skippedCount = 0
         val errors = mutableListOf<String>()
 
@@ -798,12 +798,14 @@ class AdminService(
             }
 
             student.registerNumber = reg
-            userRepository.save(student)
-            updatedCount++
+            toUpdate.add(student)
         }
 
+        // Batch save all at once
+        userRepository.saveAll(toUpdate)
+
         val errorMsg = if (errors.isNotEmpty()) " Errors: ${errors.joinToString("; ")}" else ""
-        return "Successfully updated $updatedCount students. Skipped $skippedCount.$errorMsg"
+        return "Successfully updated ${toUpdate.size} students. Skipped $skippedCount.$errorMsg"
     }
 
     @Transactional
@@ -947,37 +949,46 @@ class AdminService(
         val targetGender = if (head is StudentEntity && role != "DEV_ADMIN") head.gender else null
 
 
-        val studentsToDelete = userRepository.findStudentsForBulkUpdate(
+        val studentIds = studentRepository.findStudentIdsForBulkDelete(
             gender = targetGender,
             dept = dept,
             year = 4
         )
 
-        if (studentsToDelete.isEmpty()) {
+        if (studentIds.isEmpty()) {
             return "No final year students found for deletion"
         }
 
-
-        studentsToDelete.forEach { student ->
-            try {
-                if (student.fcmToken != null) {
+        // Send individual FCM notifications via lightweight query
+        val tokenRows = userRepository.findFcmTokensByIds(studentIds)
+        tokenRows.forEach { row ->
+            val id = row[0] as? String ?: return@forEach
+            val token = row[1] as? String
+            if (!token.isNullOrBlank()) {
+                try {
                     fcmService.sendDataNotification(
-                        targetUserId = student.id,
+                        targetUserId = id,
                         data = mapOf(
                             "action" to "FORCE_LOGOUT",
                             "reason" to "Graduated - Account removed by admin"
                         )
                     )
+                } catch (e: Exception) {
+                    println("Failed to send logout notification: $e.message")
                 }
-            } catch (e: Exception) {
-                println("Failed to send logout notification: ${e.message}")
             }
         }
 
-        userRepository.deleteAll(studentsToDelete)
+        // Native batch delete
+        userRepository.bulkDeleteActiveTokens(studentIds)
+        userRepository.bulkDeletePermanentSubscriptions(studentIds)
+        userRepository.bulkDeleteDietPlans(studentIds)
+        userRepository.bulkDeleteDailyStatus(studentIds)
+        userRepository.bulkDeleteStudentRecords(studentIds)
+        val deletedUsers = userRepository.bulkDeleteUserRecords(studentIds)
 
         val deptDesc = dept ?: "All Departments"
-        return "Deleted ${studentsToDelete.size} final year students ($deptDesc)"
+        return "Deleted $deletedUsers final year students ($deptDesc)"
     }
 
 
@@ -997,31 +1008,42 @@ class AdminService(
         val targetGender = if (head is StudentEntity && role != "DEV_ADMIN") head.gender else null
 
 
-        val year4Students = userRepository.findStudentsForBulkUpdate(
+        val year4Ids = studentRepository.findStudentIdsForBulkDelete(
             gender = targetGender,
             dept = dept,
             year = 4
         )
 
-
-        year4Students.forEach { student ->
-            try {
-                if (student.fcmToken != null) {
-                    fcmService.sendDataNotification(
-                        targetUserId = student.id,
-                        data = mapOf(
-                            "action" to "FORCE_LOGOUT",
-                            "reason" to "Graduated - Account removed by admin"
+        // Notify year 4 students before deletion
+        if (year4Ids.isNotEmpty()) {
+            val tokenRows = userRepository.findFcmTokensByIds(year4Ids)
+            tokenRows.forEach { row ->
+                val id = row[0] as? String ?: return@forEach
+                val token = row[1] as? String
+                if (!token.isNullOrBlank()) {
+                    try {
+                        fcmService.sendDataNotification(
+                            targetUserId = id,
+                            data = mapOf(
+                                "action" to "FORCE_LOGOUT",
+                                "reason" to "Graduated - Account removed by admin"
+                            )
                         )
-                    )
+                    } catch (e: Exception) {
+                        println("Failed to send logout notification: $e.message")
+                    }
                 }
-            } catch (e: Exception) {
-                println("Failed to send logout notification: ${e.message}")
             }
-        }
 
-        userRepository.deleteAll(year4Students)
-        val deletedCount = year4Students.size
+            // Native batch delete year 4 students
+            userRepository.bulkDeleteActiveTokens(year4Ids)
+            userRepository.bulkDeletePermanentSubscriptions(year4Ids)
+            userRepository.bulkDeleteDietPlans(year4Ids)
+            userRepository.bulkDeleteDailyStatus(year4Ids)
+            userRepository.bulkDeleteStudentRecords(year4Ids)
+            userRepository.bulkDeleteUserRecords(year4Ids)
+        }
+        val deletedCount = year4Ids.size
 
 
         var p3 = 0

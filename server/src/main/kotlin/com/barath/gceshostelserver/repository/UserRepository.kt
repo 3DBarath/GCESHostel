@@ -37,6 +37,10 @@ interface UserRepository : JpaRepository<UserEntity, String> {
     @Query("SELECT u FROM UserEntity u WHERE u.id = :id")
     fun findByIdForUpdate(@Param("id") id: String): java.util.Optional<UserEntity>
 
+    /** Lightweight — returns only (id, fcmToken) pairs for bulk operations */
+    @Query("SELECT u.id, u.fcmToken FROM UserEntity u WHERE u.id IN :ids")
+    fun findFcmTokensByIds(@Param("ids") ids: Collection<String>): List<Array<Any?>>
+
     fun findByEmail(email: String): java.util.Optional<UserEntity>
 
     fun findByResetPasswordToken(token: String): java.util.Optional<UserEntity>
@@ -321,4 +325,36 @@ interface UserRepository : JpaRepository<UserEntity, String> {
     @org.springframework.data.jpa.repository.Modifying(clearAutomatically = true)
     @Query("UPDATE StudentEntity s SET s.isEnabled = true, s.disabledUntil = null, s.disableReason = null, s.attendance = true WHERE s.isEnabled = false AND s.disabledUntil <= :now")
     fun bulkEnableExpiredStudents(@Param("now") now: java.time.LocalDateTime): Int
+
+    // ──────────────────────────────────────────────
+    // Bulk native delete — handles JOINED inheritance
+    // cascade: students → weekly_diet_plans,
+    //          student_daily_status,
+    //          student_permanent_subscriptions,
+    //          student_active_tokens
+    // ──────────────────────────────────────────────
+
+    @org.springframework.data.jpa.repository.Modifying
+    @Query(value = "DELETE FROM student_active_tokens WHERE student_id IN :ids", nativeQuery = true)
+    fun bulkDeleteActiveTokens(@Param("ids") ids: List<String>): Int
+
+    @org.springframework.data.jpa.repository.Modifying
+    @Query(value = "DELETE FROM student_permanent_subscriptions WHERE student_id IN :ids", nativeQuery = true)
+    fun bulkDeletePermanentSubscriptions(@Param("ids") ids: List<String>): Int
+
+    @org.springframework.data.jpa.repository.Modifying
+    @Query(value = "DELETE FROM weekly_diet_plans WHERE student_id IN :ids", nativeQuery = true)
+    fun bulkDeleteDietPlans(@Param("ids") ids: List<String>): Int
+
+    @org.springframework.data.jpa.repository.Modifying
+    @Query(value = "DELETE FROM student_daily_status WHERE student_id IN :ids", nativeQuery = true)
+    fun bulkDeleteDailyStatus(@Param("ids") ids: List<String>): Int
+
+    @org.springframework.data.jpa.repository.Modifying
+    @Query(value = "DELETE FROM students WHERE user_id IN :ids", nativeQuery = true)
+    fun bulkDeleteStudentRecords(@Param("ids") ids: List<String>): Int
+
+    @org.springframework.data.jpa.repository.Modifying
+    @Query(value = "DELETE FROM users WHERE id IN :ids", nativeQuery = true)
+    fun bulkDeleteUserRecords(@Param("ids") ids: List<String>): Int
 }

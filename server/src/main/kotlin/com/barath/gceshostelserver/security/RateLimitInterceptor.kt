@@ -48,7 +48,7 @@ class RateLimitInterceptor(
         }
 
 
-        val endpointType = determineEndpointType(requestUri)
+        val endpointType = determineEndpointType(requestUri, request.method)
 
 
         val tokenBucket = securityService.resolveBucket(clientIp, endpointType)
@@ -110,19 +110,28 @@ class RateLimitInterceptor(
     }
 
 
-    private fun determineEndpointType(requestUri: String): EndpointType {
-        return when {
-            // Login endpoint
-            requestUri.contains("/api/login", ignoreCase = true) -> EndpointType.LOGIN
-
-            // Forgot password endpoints
+    private fun determineEndpointType(requestUri: String, method: String): EndpointType {
+        // Authentication endpoints always take priority regardless of HTTP method
+        when {
+            requestUri.contains("/api/login", ignoreCase = true) -> return EndpointType.LOGIN
             requestUri.contains("/api/auth/forgot-password", ignoreCase = true) ||
-            requestUri.contains("/api/auth/reset-password", ignoreCase = true) -> EndpointType.FORGOT_PASSWORD
+            requestUri.contains("/api/auth/reset-password", ignoreCase = true) -> return EndpointType.FORGOT_PASSWORD
+        }
 
-            // Admin endpoints
+        // Non-idempotent methods — classify as WRITE or BULK
+        if (method.uppercase() in listOf("POST", "PUT", "PATCH", "DELETE")) {
+            // Bulk/batch/cascade operations get the strictest limit
+            if (requestUri.contains("bulk", ignoreCase = true) ||
+                requestUri.contains("bundle", ignoreCase = true) ||
+                requestUri.contains("cascade", ignoreCase = true)
+            ) return EndpointType.BULK
+
+            return EndpointType.WRITE
+        }
+
+        // Read-only (GET, HEAD, OPTIONS)
+        return when {
             requestUri.startsWith("/api/admin", ignoreCase = true) -> EndpointType.ADMIN
-
-            // Default to student
             else -> EndpointType.STUDENT
         }
     }

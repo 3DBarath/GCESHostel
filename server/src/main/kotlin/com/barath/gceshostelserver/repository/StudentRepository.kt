@@ -3,6 +3,7 @@ package com.barath.gceshostelserver.repository
 import com.barath.gceshostelserver.data.entity.StudentEntity
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
+import org.springframework.data.repository.query.Param
 
 interface StudentRepository : JpaRepository<StudentEntity, String> {
 
@@ -207,4 +208,11 @@ interface StudentRepository : JpaRepository<StudentEntity, String> {
     @Query("UPDATE StudentEntity s SET s.year = :toYear WHERE s.year = :fromYear AND s.dept = :dept")
     fun bulkPromoteStudentsByDept(fromYear: Int, toYear: Int, dept: String): Int
 
+    /** Lightweight — returns student IDs matching the given filters without locking */
+    @Query("SELECT s.id FROM StudentEntity s WHERE (:dept IS NULL OR s.dept = :dept) AND (:year IS NULL OR s.year = :year) AND (:gender IS NULL OR s.gender = :gender) AND s.year > 0")
+    fun findStudentIdsForBulkDelete(
+        @Param("gender") gender: String?,
+        @Param("dept") dept: String?,
+        @Param("year") year: Int?
+    ): List<String>
 }

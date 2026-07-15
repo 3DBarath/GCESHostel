@@ -19,7 +19,8 @@ class WebConfig(
             .addPathPatterns("/**")
             .excludePathPatterns(
                 "/error",
-                "/actuator/**"
+                "/actuator/**",
+                "/api/sse/**"
             )
     }
 

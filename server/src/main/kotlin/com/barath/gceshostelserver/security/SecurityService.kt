@@ -15,7 +15,9 @@ enum class EndpointType {
     LOGIN,
     FORGOT_PASSWORD,
     ADMIN,
-    STUDENT
+    STUDENT,
+    WRITE,
+    BULK
 }
 
 
@@ -70,6 +72,8 @@ class SecurityService {
             EndpointType.FORGOT_PASSWORD -> 3
             EndpointType.ADMIN -> 5
             EndpointType.STUDENT -> 10
+            EndpointType.WRITE -> 8
+            EndpointType.BULK -> 5
         }
 
         if (newCount >= threshold) {
@@ -138,6 +142,22 @@ class SecurityService {
                 Bandwidth.builder()
                     .capacity(1000)
                     .refillIntervally(1000, Duration.ofMinutes(1))
+                    .build()
+            }
+
+            EndpointType.WRITE -> {
+                // 30 write requests per minute (POST/PUT/PATCH/DELETE)
+                Bandwidth.builder()
+                    .capacity(30)
+                    .refillIntervally(30, Duration.ofMinutes(1))
+                    .build()
+            }
+
+            EndpointType.BULK -> {
+                // 10 bulk operation requests per minute
+                Bandwidth.builder()
+                    .capacity(10)
+                    .refillIntervally(10, Duration.ofMinutes(1))
                     .build()
             }
         }

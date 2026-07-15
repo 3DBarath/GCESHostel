@@ -29,3 +29,13 @@ data class AnnouncementResponse(
     val senderName: String,
     val level: AnnouncementLevel
 )
+
+@Serializable
+data class AnnouncementPagedResponse(
+    val announcements: List<AnnouncementResponse>,
+    val page: Int,
+    val size: Int,
+    val totalItems: Long,
+    val totalPages: Int,
+    val hasNext: Boolean
+)
