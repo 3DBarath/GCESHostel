@@ -150,6 +150,7 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
             prefs.remove(WEEKLY_MENU_DATA)
             prefs.remove(WEEKLY_MENU_FETCHED_AT)
             prefs.remove(MENU_VERSION)
+            prefs.remove(TOKEN_VERSION)
             prefs[MENU_NEEDS_UPDATE] = true
             
             // Other caches & user states
@@ -401,6 +402,7 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
     private val WEEKLY_MENU_DATA = stringPreferencesKey("weekly_menu_data")
     private val MENU_NEEDS_UPDATE = booleanPreferencesKey("menu_needs_update")
     private val MENU_VERSION = intPreferencesKey("menu_version")
+    private val TOKEN_VERSION = intPreferencesKey("token_version")
 
     suspend fun saveWeeklyMenu(menu: List<WeeklyMenuDto>, menuVersion: Int = 0) {
         try {
@@ -425,6 +427,16 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
     suspend fun setLocalMenuVersion(version: Int) {
         dataStore.edit {
             it[MENU_VERSION] = version
+        }
+    }
+
+    suspend fun getLocalTokenVersion(): Int {
+        return dataStore.data.map { it[TOKEN_VERSION] }.firstOrNull() ?: -1
+    }
+
+    suspend fun setLocalTokenVersion(version: Int) {
+        dataStore.edit {
+            it[TOKEN_VERSION] = version
         }
     }
 

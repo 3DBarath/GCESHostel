@@ -24,5 +24,8 @@ data class SystemSettingsEntity(
     var tokenLockDay: Int = 3,
 
     @Column(name = "menu_version", nullable = false)
-    var menuVersion: Int = 0
+    var menuVersion: Int = 0,
+
+    @Column(name = "token_version", nullable = false)
+    var tokenVersion: Int = 0
 )

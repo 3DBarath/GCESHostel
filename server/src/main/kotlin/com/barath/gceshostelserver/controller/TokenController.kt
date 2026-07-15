@@ -31,6 +31,12 @@ class TokenController(
             .tokenLockDay
     }
 
+    private fun fetchTokenVersion(): Int {
+        return systemSettingsRepository.findById("GLOBAL")
+            .orElse(SystemSettingsEntity())
+            .tokenVersion
+    }
+
     private fun getNextDateForDay(dayOfWeek: DayOfWeek): LocalDate {
         val today = LocalDate.now(ZoneId.of("Asia/Kolkata"))
         var daysUntil = dayOfWeek.value - today.dayOfWeek.value
@@ -201,7 +207,20 @@ class TokenController(
             ?: throw ResourceNotFoundException("Token", id.toString())
         token.isHalted = halted
         menuTokenRepository.save(token)
+
+        // Increment token version to trigger client cache refresh
+        val settings = systemSettingsRepository.findById("GLOBAL")
+            .orElse(SystemSettingsEntity())
+        settings.tokenVersion = settings.tokenVersion + 1
+        systemSettingsRepository.save(settings)
+
         return ResponseEntity.ok(MessageResponse(message = "Token status updated successfully", success = true))
+    }
+
+    @GetMapping("/tokens/version")
+    fun getTokenVersion(): ResponseEntity<ApiResponse<Int>> {
+        val version = fetchTokenVersion()
+        return ResponseEntity.ok(ApiResponse(success = true, data = version))
     }
 
     @GetMapping("/tokens/stats")

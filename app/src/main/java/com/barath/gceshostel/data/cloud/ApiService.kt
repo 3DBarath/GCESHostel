@@ -126,6 +126,9 @@ interface ApiService {
     @GET("/api/tokens/available")
     suspend fun getAvailableTokens(@Query("date") date: String): ApiResponse<AvailableTokensResponse>
 
+    @GET("/api/tokens/version")
+    suspend fun getTokenVersion(): ApiResponse<Int>
+
     @GET("/api/tokens/weekly")
     suspend fun getWeeklyTokens(): ApiResponse<AvailableTokensResponse>
 

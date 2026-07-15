@@ -127,6 +127,7 @@ class MenuService(
         val settings = systemSettingsRepository.findById("GLOBAL")
             .orElse(SystemSettingsEntity())
         settings.menuVersion = settings.menuVersion + 1
+        settings.tokenVersion = settings.tokenVersion + 1
         systemSettingsRepository.save(settings)
 
         fcmService.sendTopicNotification(
