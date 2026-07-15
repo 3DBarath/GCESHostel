@@ -176,21 +176,14 @@ class MenuService(
         if (day.equals(dayOfWeek, ignoreCase = true)) {
             logger.info("Admin is editing today's ($day) menu. Archiving active tokens before change.")
 
-            // 1. Archive today's active selections to token history
-            val archiveSql = """
-                INSERT INTO student_token_history (student_id, date, meal_time, token_id, token_name)
-                SELECT sat.student_id, ?, mt.meal_time, mt.id, mt.token_name
-                FROM student_active_tokens sat
-                JOIN menu_tokens mt ON sat.token_id = mt.id
-                WHERE mt.day = ?
-                  AND NOT EXISTS (
-                      SELECT 1 FROM student_token_history h
-                      WHERE h.student_id = sat.student_id
-                        AND h.date = ?
-                        AND h.token_id = mt.id
-                  )
-            """.trimIndent()
-            jdbcTemplate.update(archiveSql, today, day, today)
+            // 1. Archive today's active selections to token history (atomic PG function)
+            val archivedCount = jdbcTemplate.queryForObject(
+                "SELECT * FROM archive_active_tokens_for_day(?, ?)",
+                Int::class.java,
+                today,
+                day
+            ) ?: 0
+            logger.info("Archived $archivedCount active tokens for $day")
 
             // 2. Delete the archived active tokens so menu_tokens can be safely updated/deleted
             //    without foreign key constraint violations.

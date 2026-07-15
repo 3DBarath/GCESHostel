@@ -15,6 +15,7 @@ import com.barath.gceshostelserver.repository.getOrThrow
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
 
 @Service
 class AnnouncementService(
@@ -23,6 +24,7 @@ class AnnouncementService(
     private val fcmService: FCMService
 ) {
 
+    @Transactional
     fun sendAnnouncement(request: AnnouncementRequest): String {
 
         val user = userRepository.getOrThrow(request.userId, "User").toDomain()
@@ -85,6 +87,7 @@ class AnnouncementService(
         return "Announcement Sent Successfully"
     }
 
+    @Transactional(readOnly = true)
     fun getAnnouncements(
         userId: String,
         page: Int = 0,

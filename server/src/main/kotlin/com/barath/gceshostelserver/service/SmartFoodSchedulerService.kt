@@ -302,19 +302,12 @@ class SmartFoodSchedulerService(
 
     private fun archiveActiveTokens(date: java.time.LocalDate, dayName: String) {
         logger.info("Archiving active tokens for $date ($dayName)")
-        val archiveSql = """
-            INSERT INTO student_token_history (student_id, date, meal_time, token_id, token_name)
-            SELECT sat.student_id, ?, mt.meal_time, mt.id, mt.token_name
-            FROM student_active_tokens sat
-            JOIN menu_tokens mt ON sat.token_id = mt.id
-            WHERE mt.day = ?
-              AND NOT EXISTS (
-                  SELECT 1 FROM student_token_history h
-                  WHERE h.student_id = sat.student_id
-                    AND h.date = ?
-                    AND h.token_id = mt.id
-              )
-        """.trimIndent()
-        jdbcTemplate.update(archiveSql, date, dayName, date)
+        val archivedCount = jdbcTemplate.queryForObject(
+            "SELECT * FROM archive_active_tokens_for_day(?, ?)",
+            Int::class.java,
+            date,
+            dayName
+        ) ?: 0
+        logger.info("Archived $archivedCount active tokens for $date ($dayName)")
     }
 }

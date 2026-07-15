@@ -6,6 +6,7 @@ import com.barath.gceshostelserver.repository.UserRepository
 import com.barath.gceshostelserver.repository.WeeklyMenuRepository
 import org.springframework.cache.annotation.Cacheable
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import kotlin.math.log10
@@ -21,6 +22,7 @@ class ReviewAnalyticsService(
 
 
     @Cacheable("analytics", key = "#startDate.toString() + '_' + #endDate.toString()")
+    @Transactional(readOnly = true)
     fun getRangeSummary(startDate: LocalDate, endDate: LocalDate): RangeSummaryDTO {
         val reviews = reviewRepository.findByDateRange(startDate, endDate)
 
@@ -71,6 +73,7 @@ class ReviewAnalyticsService(
 
 
     @Cacheable("analytics", key = "#itemName + '_' + #startDate.toString() + '_' + #endDate.toString()")
+    @Transactional(readOnly = true)
     fun getItemPerformance(itemName: String, startDate: LocalDate, endDate: LocalDate): ItemPerformanceDTO? {
         val reviews = reviewRepository.findByDateRange(startDate, endDate)
         val menus = menuRepository.findAll()
@@ -118,6 +121,7 @@ class ReviewAnalyticsService(
 
 
     @Cacheable("analytics", key = "#mealType.name + '_' + #startDate.toString() + '_' + #endDate.toString()")
+    @Transactional(readOnly = true)
     fun getMealPerformance(mealType: MealTime, startDate: LocalDate, endDate: LocalDate): MealPerformanceDTO {
         val reviews = reviewRepository.findByDateRange(startDate, endDate)
             .filter { it.mealTime == mealType }
@@ -177,6 +181,7 @@ class ReviewAnalyticsService(
 
 
     @Cacheable("analytics", key = "'admin_' + #startDate.toString() + '_' + #endDate.toString()")
+    @Transactional(readOnly = true)
     fun getAdminAnalytics(startDate: LocalDate, endDate: LocalDate): AdminAnalyticsDTO {
         val overallStats = getRangeSummary(startDate, endDate)
         val reviews = reviewRepository.findByDateRange(startDate, endDate)

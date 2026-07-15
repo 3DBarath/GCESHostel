@@ -6,7 +6,7 @@ import com.barath.common.dto.ReviewSummary
 import com.barath.gceshostelserver.data.entity.MenuReviewEntity
 import com.barath.gceshostelserver.data.entity.StudentEntity
 import com.barath.gceshostelserver.repository.MenuReviewRepository
-import jakarta.transaction.Transactional
+import org.springframework.transaction.annotation.Transactional
 import org.springframework.stereotype.Service
 import java.time.LocalDate
 
@@ -117,6 +117,7 @@ class MenuReviewService(
         repository.deleteById(reviewId)
     }
 
+    @Transactional(readOnly = true)
     fun getStats(date: LocalDate, mealTime: String): ReviewSummary {
         val type = try {
             MealTime.valueOf(mealTime)
@@ -126,6 +127,7 @@ class MenuReviewService(
         return repository.getStats(date, type)
     }
 
+    @Transactional(readOnly = true)
     fun getAnalytics(): List<com.barath.common.dto.FoodAnalyticsDTO> {
         val rawStats = repository.getAggregatedStats()
 
