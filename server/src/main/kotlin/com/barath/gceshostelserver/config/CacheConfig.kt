@@ -47,7 +47,14 @@ class CacheConfig {
             .expireAfterWrite(60, TimeUnit.SECONDS)
             .recordStats()
             .build())
-            
+
+        cacheManager.registerCustomCache("tomorrowStats", Caffeine.newBuilder()
+            .initialCapacity(1)
+            .maximumSize(2)
+            .expireAfterWrite(30, TimeUnit.SECONDS)
+            .recordStats()
+            .build())
+
         return cacheManager
     }
 

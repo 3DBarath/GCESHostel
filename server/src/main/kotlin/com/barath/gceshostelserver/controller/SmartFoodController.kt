@@ -13,6 +13,9 @@ import com.barath.gceshostelserver.repository.UserRepository
 import com.barath.gceshostelserver.repository.WeeklyDietPlanRepository
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.*
+import org.springframework.cache.annotation.CacheEvict
+import org.springframework.cache.annotation.Cacheable
+import com.barath.gceshostelserver.monitoring.Timed
 import java.time.Instant
 import java.time.LocalDate
 
@@ -25,6 +28,7 @@ class SmartFoodController(
     private val dailyMessStatsRepository: com.barath.gceshostelserver.repository.DailyMessStatsRepository
 ) {
 
+    @CacheEvict(value = ["tomorrowStats"], allEntries = true)
     @PostMapping("/weekly")
     fun updateWeeklyPlan(
         @RequestBody request: WeeklyDietPlanRequest
@@ -54,6 +58,7 @@ class SmartFoodController(
             .body("\"Weekly plan updated\"")
     }
 
+    @Timed
     @GetMapping("/weekly/{userId}")
     fun getWeeklyPlan(@PathVariable userId: String): ResponseEntity<WeeklyDietPlanRequest> {
         val userOpt = userRepository.findById(userId)
@@ -81,6 +86,7 @@ class SmartFoodController(
         )
     }
 
+    @Timed
     @GetMapping("/next-day/{userId}")
     fun getNextDayStatus(@PathVariable userId: String): ResponseEntity<DailyStatusResponse> {
         val userOpt = userRepository.findById(userId)
@@ -133,6 +139,7 @@ class SmartFoodController(
         return ResponseEntity.status(500).build()
     }
 
+    @CacheEvict(value = ["tomorrowStats"], allEntries = true)
     @org.springframework.transaction.annotation.Transactional
     protected fun performUpdateNextDayStatus(request: DailyStatusRequest): ResponseEntity<DailyStatusResponse> {
         val now = java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Kolkata"))
@@ -175,6 +182,8 @@ class SmartFoodController(
         )
     }
 
+    @Timed
+    @Cacheable(value = ["tomorrowStats"], unless = "#result == null")
     @GetMapping("/stats/tomorrow")
     fun getTomorrowStats(): ResponseEntity<com.barath.common.dto.DailyMessStatsDto> {
         val aggregatedStats = studentDailyStatusRepository.getTomorrowAggregatedStatsByGender()

@@ -51,6 +51,14 @@ dependencies {
 
     implementation("com.bucket4j:bucket4j-core:8.10.1")
 
+    // Actuator — production-ready monitoring & metrics
+    implementation("org.springframework.boot:spring-boot-starter-actuator")
+    // Micrometer Prometheus registry for Prometheus scraping
+    implementation("io.micrometer:micrometer-registry-prometheus")
+
+    // Spring AOP — performance monitoring aspect
+    implementation("org.springframework.boot:spring-boot-starter-aop")
+
     // ShedLock — distributed scheduler lock via the existing JDBC DataSource
     implementation("net.javacrumbs.shedlock:shedlock-spring:6.3.0")
     implementation("net.javacrumbs.shedlock:shedlock-provider-jdbc-template:6.3.0")

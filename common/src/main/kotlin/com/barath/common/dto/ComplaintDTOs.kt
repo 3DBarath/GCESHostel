@@ -45,3 +45,13 @@ data class ComplaintActionResponse(
     val success: Boolean,
     val message: String
 )
+
+@Serializable
+data class ComplaintPagedResponse(
+    val complaints: List<ComplaintDTO>,
+    val page: Int,
+    val size: Int,
+    val totalItems: Long,
+    val totalPages: Int,
+    val hasNext: Boolean
+)

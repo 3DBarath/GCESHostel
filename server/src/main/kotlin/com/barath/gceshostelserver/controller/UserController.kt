@@ -4,6 +4,7 @@ import com.barath.common.dto.ApiResponse
 import com.barath.common.dto.FcmTokenRequest
 import com.barath.gceshostelserver.data.mapper.toDomain
 import com.barath.gceshostelserver.repository.UserRepository
+import com.barath.gceshostelserver.monitoring.Timed
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.*
 
@@ -15,6 +16,7 @@ class UserController(
     private val adminService: com.barath.gceshostelserver.service.AdminService
 ) {
 
+    @Timed
     @GetMapping("/me")
     fun getProfile(@RequestHeader("Authorization") authHeader: String): ResponseEntity<ApiResponse<com.barath.common.data.User>> {
         val token = authHeader.replace("Bearer ", "")
@@ -22,13 +24,15 @@ class UserController(
             return ResponseEntity.status(401).body(ApiResponse(false, message = "Invalid Token"))
         }
         val userId = jwtUtils.getUserIdFromToken(token)
-        val userEntity = userRepository.findById(userId).orElse(null)
+        // Use EntityGraph query to eagerly load lazy collections in a single query
+        val userEntity = userRepository.findProfileById(userId).orElse(null)
             ?: return ResponseEntity.badRequest().body(ApiResponse(false, message = "User not found"))
 
         val domainUser = userEntity.toDomain()
         return ResponseEntity.ok(ApiResponse(true, message = "Profile Fetched", data = domainUser))
     }
 
+    @Timed
     @PostMapping("/fcm-token")
     fun updateFcmToken(@RequestBody request: FcmTokenRequest): ResponseEntity<ApiResponse<String>> {
         val user = userRepository.findById(request.userId).orElse(null)

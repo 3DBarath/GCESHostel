@@ -62,6 +62,11 @@ class SecurityConfig(
                 setRoleHierarchy(roleHierarchy)
             }
 
+        val devAdminAuthManager =
+            AuthorityAuthorizationManager.hasAuthority<RequestAuthorizationContext>("DEV_ADMIN").apply {
+                setRoleHierarchy(roleHierarchy)
+            }
+
         http
             .cors { }
             .csrf { it.disable() }
@@ -109,6 +114,11 @@ class SecurityConfig(
                     "/api/smart/stats/history",
                     "/api/smart/stats/available-dates"
                 ).access(normalAuthManager)
+
+                // DEV_ADMIN-only — server monitoring & metrics
+                auth.requestMatchers(
+                    "/api/admin/monitor/**"
+                ).access(devAdminAuthManager)
 
                 auth.requestMatchers(
                     "/api/notifications/send",

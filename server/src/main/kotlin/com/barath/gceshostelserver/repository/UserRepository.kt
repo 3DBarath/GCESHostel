@@ -2,6 +2,7 @@ package com.barath.gceshostelserver.repository
 
 import com.barath.gceshostelserver.data.entity.StudentEntity
 import com.barath.gceshostelserver.data.entity.UserEntity
+import org.springframework.data.jpa.repository.EntityGraph
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
@@ -9,6 +10,11 @@ import org.springframework.stereotype.Repository
 
 @Repository
 interface UserRepository : JpaRepository<UserEntity, String> {
+
+    // Profile fetch — eagerly loads lazy collections to avoid N+1 on /user/me
+    @EntityGraph(attributePaths = ["activeTokens", "permanentTokens"])
+    @Query("SELECT u FROM UserEntity u WHERE u.id = :id")
+    fun findProfileById(@Param("id") id: String): java.util.Optional<UserEntity>
 
     // Flexible login lookup — accepts roll number OR register number
     @Query("SELECT u FROM UserEntity u WHERE u.rollNumber = :identifier OR u.registerNumber = :identifier")
@@ -99,6 +105,49 @@ interface UserRepository : JpaRepository<UserEntity, String> {
 """
     )
     fun findManagedStaffDTOs(): List<com.barath.common.dto.ManagedStaffDTO>
+
+
+    @Query(
+        """
+        SELECT s FROM StaffEntity s 
+        WHERE s.role IS NOT NULL AND (
+            s.role LIKE CONCAT(:prefix, '%')
+        )
+    """
+    )
+    fun findStaffByRolePrefix(@Param("prefix") prefix: String): List<com.barath.gceshostelserver.data.entity.StaffEntity>
+
+    @Query(
+        """
+        SELECT s FROM StaffEntity s 
+        WHERE s.role IS NOT NULL AND (
+            s.role LIKE CONCAT(:prefix1, '%') 
+            OR s.role LIKE CONCAT(:prefix2, '%')
+        )
+    """
+    )
+    fun findStaffByTwoRolePrefixes(
+        @Param("prefix1") prefix1: String,
+        @Param("prefix2") prefix2: String
+    ): List<com.barath.gceshostelserver.data.entity.StaffEntity>
+
+    @Query(
+        """
+        SELECT s FROM StaffEntity s 
+        WHERE s.role IS NOT NULL AND (
+            s.role LIKE CONCAT(:prefix1, '%') 
+            OR s.role LIKE CONCAT(:prefix2, '%')
+            OR s.role LIKE CONCAT(:prefix3, '%')
+            OR s.role LIKE CONCAT(:prefix4, '%')
+        )
+    """
+    )
+    fun findStaffByFourRolePrefixes(
+        @Param("prefix1") prefix1: String,
+        @Param("prefix2") prefix2: String,
+        @Param("prefix3") prefix3: String,
+        @Param("prefix4") prefix4: String
+    ): List<com.barath.gceshostelserver.data.entity.StaffEntity>
 
 
     @Query(

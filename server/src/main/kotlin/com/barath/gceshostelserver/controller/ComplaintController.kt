@@ -4,8 +4,10 @@ import com.barath.common.data.ComplaintType
 import com.barath.common.dto.ComplaintActionResponse
 import com.barath.common.dto.ComplaintDTO
 import com.barath.common.dto.ComplaintListResponse
+import com.barath.common.dto.ComplaintPagedResponse
 import com.barath.common.dto.CreateComplaintRequest
 import com.barath.common.dto.UpdateComplaintStatusRequest
+import com.barath.gceshostelserver.monitoring.Timed
 import com.barath.gceshostelserver.security.CurrentUserId
 import com.barath.gceshostelserver.service.ComplaintService
 import org.springframework.http.ResponseEntity
@@ -37,14 +39,16 @@ class ComplaintController(
 
     // --- Staff Endpoints ---
 
+    @Timed
     @GetMapping("/admin/all")
     fun getAllComplaints(
         @CurrentUserId staffId: String,
-        @RequestParam(required = false) type: ComplaintType?
-    ): ResponseEntity<ComplaintListResponse> {
-        val complaints = complaintService.getAllComplaints(staffId)
-        val filtered = if (type != null) complaints.filter { it.type == type } else complaints
-        return ResponseEntity.ok(ComplaintListResponse(filtered))
+        @RequestParam(required = false) type: ComplaintType?,
+        @RequestParam(defaultValue = "0") page: Int,
+        @RequestParam(defaultValue = "20") size: Int
+    ): ResponseEntity<ComplaintPagedResponse> {
+        val result = complaintService.getAllComplaintsPaged(staffId, type, page, size.coerceIn(1, 100))
+        return ResponseEntity.ok(result)
     }
 
     @PutMapping("/admin/update-status")

@@ -3,17 +3,24 @@ package com.barath.gceshostelserver.service
 import com.barath.common.data.ComplaintType
 import com.barath.common.dto.ComplaintActionResponse
 import com.barath.common.dto.ComplaintDTO
+import com.barath.common.dto.ComplaintPagedResponse
 import com.barath.common.dto.CreateComplaintRequest
 import com.barath.common.dto.UpdateComplaintStatusRequest
 import com.barath.common.exception.PermissionDeniedException
 import com.barath.common.exception.ResourceNotFoundException
 import com.barath.common.exception.ValidationException
+import com.barath.gceshostelserver.event.ComplaintCreatedEvent
 import com.barath.gceshostelserver.data.entity.ComplaintEntity
 import com.barath.gceshostelserver.data.entity.StaffEntity
 import com.barath.gceshostelserver.repository.ComplaintRepository
 import com.barath.gceshostelserver.repository.UserRepository
 import com.barath.gceshostelserver.repository.getOrThrow
 import com.barath.gceshostelserver.repository.getStudentOrThrow
+import org.springframework.context.ApplicationEventPublisher
+import org.springframework.data.domain.Page
+import org.springframework.data.domain.PageRequest
+import org.springframework.data.domain.Pageable
+import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDateTime
@@ -23,6 +30,7 @@ class ComplaintService(
     private val complaintRepository: ComplaintRepository,
     private val userRepository: UserRepository,
     private val fcmService: FCMService,
+    private val eventPublisher: ApplicationEventPublisher,
 ) {
 
     @Transactional
@@ -43,40 +51,16 @@ class ComplaintService(
 
         complaintRepository.save(complaint)
 
-        // --- Notification Logic ---
-        val tokens = when (request.type) {
-            ComplaintType.MISSING_ITEM, ComplaintType.FLOOR -> {
-                // Notify all students in the same year
-                userRepository.findFcmTokensByCriteria(dept = null, year = student.year, gender = null)
-            }
-            ComplaintType.ELECTRIC -> {
-                // Notify only Electricians
-                userRepository.findStaffByRolePrefixes(listOf("STAFF_ELECTRITION")).mapNotNull { it.fcmToken }
-            }
-            else -> {
-                // Standard maintenance/admin notification
-                userRepository.findStaffByRolePrefixes(listOf("STAFF_ADMIN", "STAFF_MAINTENANCE", "DEV_ADMIN", "HEAD"))
-                    .mapNotNull { it.fcmToken }
-            }
-        }.filter { it.isNotBlank() }.distinct()
-        
-        if (tokens.isNotEmpty()) {
-            try {
-                val title = if (request.type == ComplaintType.MISSING_ITEM) "Missing Item Reported" else "New Complaint Raised"
-                val body = if (request.type == ComplaintType.MISSING_ITEM) 
-                    "A missing item has been reported in your year by ${student.name}."
-                    else "${student.name} raised a new ${request.type.name} complaint."
-
-                fcmService.sendMulticastNotification(
-                    tokens = tokens,
-                    title = title,
-                    body = body,
-                    data = mapOf("action" to "NEW_COMPLAINT", "type" to request.type.name)
-                )
-            } catch (e: Exception) {
-                // Ignore fcm errors
-            }
-        }
+        // Publish event for async side-effects (FCM notifications, audit logging, etc.)
+        eventPublisher.publishEvent(
+            ComplaintCreatedEvent(
+                studentId = student.id,
+                studentName = student.name ?: student.id,
+                studentYear = student.year,
+                complaintType = request.type,
+                complaintDescription = request.description
+            )
+        )
 
         return ComplaintActionResponse(true, "Complaint registered successfully")
     }
@@ -106,6 +90,44 @@ class ComplaintService(
         }
 
         return filteredComplaints.map { it.toDTO() }
+    }
+
+    @Transactional(readOnly = true)
+    fun getAllComplaintsPaged(
+        staffId: String,
+        type: ComplaintType?,
+        page: Int,
+        size: Int
+    ): ComplaintPagedResponse {
+        val staff = userRepository.getOrThrow(staffId, "Staff")
+        val role = staff.role ?: "NONE"
+        if (!isStaffAuthorizedForComplaints(role)) {
+            throw PermissionDeniedException("You do not have permission to view complaints pool")
+        }
+
+        val pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"))
+        val pageResult: Page<ComplaintEntity> = when {
+            role.startsWith("STAFF_ELECTRITION") -> {
+                // Electricians filtered by type at DB level
+                complaintRepository.findByTypeWithDetailsPaginated(ComplaintType.ELECTRIC, pageable)
+            }
+            type != null -> {
+                complaintRepository.findByTypeWithDetailsPaginated(type, pageable)
+            }
+            else -> {
+                complaintRepository.findAllWithDetailsPaginated(pageable)
+            }
+        }
+
+        val dtos = pageResult.content.map { it.toDTO() }
+        return ComplaintPagedResponse(
+            complaints = dtos,
+            page = pageResult.number,
+            size = pageResult.size,
+            totalItems = pageResult.totalElements,
+            totalPages = pageResult.totalPages,
+            hasNext = pageResult.hasNext()
+        )
     }
 
     @Transactional
@@ -209,12 +231,5 @@ class ComplaintService(
              throw ValidationException("User is not a staff member")
         }
         return user
-    }
-    
-    // Helper to get find by role prefixes
-    private fun UserRepository.findStaffByRolePrefixes(prefixes: List<String>): List<StaffEntity> {
-         // simplified fetch 
-         val allStaff = this.findManagedStaffDTOs().mapNotNull { this.findById(it.id).orElse(null) as? StaffEntity }
-         return allStaff.filter { s -> prefixes.any { p -> s.role?.startsWith(p) == true } }
     }
 }

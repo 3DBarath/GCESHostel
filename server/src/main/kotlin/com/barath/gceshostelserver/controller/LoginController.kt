@@ -7,16 +7,14 @@ import com.barath.gceshostelserver.data.mapper.toDomain
 import com.barath.gceshostelserver.repository.SessionRepository
 import com.barath.gceshostelserver.repository.UserRepository
 import com.barath.gceshostelserver.service.FCMService
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import org.springframework.http.ResponseEntity
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
-import kotlinx.coroutines.GlobalScope
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.DelicateCoroutinesApi
 
 @RestController
 @RequestMapping("/api")
@@ -27,10 +25,10 @@ class LoginController(
     private val jwtUtils: com.barath.gceshostelserver.security.JwtUtils,
     private val fcmService: FCMService,
     private val refreshTokenRepository: com.barath.gceshostelserver.repository.RefreshTokenRepository,
-    private val transactionTemplate: org.springframework.transaction.support.TransactionTemplate
+    private val transactionTemplate: org.springframework.transaction.support.TransactionTemplate,
+    private val applicationScope: CoroutineScope
 ) {
 
-    @OptIn(DelicateCoroutinesApi::class)
     @PostMapping("/login")
     fun login(@RequestBody loginRequest: LoginRequest): ResponseEntity<AuthResponse> {
         var attempts = 0
@@ -98,9 +96,9 @@ class LoginController(
 
                             // Async updates: fcmToken, lastLogin, and Welcome Notification
                             val fcmToken = loginRequest.fcmToken
-                            // Use GlobalScope here because we want this update to be application-scoped
-                            // and survive the request lifecycle even if the HTTP response is sent immediately.
-                            GlobalScope.launch(Dispatchers.IO) {
+                            // Use Spring-managed CoroutineScope so the lifecycle is tied to the application
+                            // context and survives request completion.
+                            applicationScope.launch {
                                 try {
                                     transactionTemplate.execute {
                                         repository.findById(userEntity.id).ifPresent { user ->
