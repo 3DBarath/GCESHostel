@@ -62,9 +62,15 @@ class TokenViewModel @Inject constructor(
             authRepository.getProfile()
         }
         viewModelScope.launch {
-            getAvailableTokensUseCase().collect { items ->
-                _availableTokens.value = items
-            }
+            val items = getAvailableTokensUseCase()
+            _availableTokens.value = items
+        }
+    }
+
+    fun refreshAvailableTokens() {
+        viewModelScope.launch {
+            val items = getAvailableTokensUseCase()
+            _availableTokens.value = items
         }
     }
 

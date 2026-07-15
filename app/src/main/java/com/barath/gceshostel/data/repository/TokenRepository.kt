@@ -1,16 +1,21 @@
 package com.barath.gceshostel.data.repository
 
+import android.util.Log
 import com.barath.common.dto.TokenItemDTO
 import com.barath.common.dto.TokenStatsResponse
 import com.barath.gceshostel.data.cloud.ApiService
 import com.barath.gceshostel.data.local.SessionManager
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 
 class TokenRepository @Inject constructor(
     private val apiService: ApiService,
     private val sessionManager: SessionManager
 ) {
+    private val mutex = Mutex()
+
     suspend fun getAvailableTokens(date: String, forceRefresh: Boolean = false): Result<List<TokenItemDTO>> {
         val cacheKey = "tokens_$date"
 
@@ -23,8 +28,7 @@ class TokenRepository @Inject constructor(
                     if (serverVersion <= localVersion) {
                         return Result.success(cached)
                     }
-                    // Version changed — update local and fall through to refetch
-                    sessionManager.setLocalTokenVersion(serverVersion)
+                    // Version changed — fall through to refetch (don't update local version yet)
                 } catch (_: Exception) {
                     // Version check failed — serve cached data
                     return Result.success(cached)
@@ -32,20 +36,20 @@ class TokenRepository @Inject constructor(
             }
         }
 
-        return com.barath.gceshostel.data.cloud.safeApiCall {
-            val response = apiService.getAvailableTokens(date)
-            if (response.success && response.data != null) {
-                sessionManager.saveCache(cacheKey, response.data!!.tokens, ttlMinutes = 10)
-                // Ensure local version is set after fetch
-                if (sessionManager.getLocalTokenVersion() < 0) {
+        return mutex.withLock {
+            com.barath.gceshostel.data.cloud.safeApiCall {
+                val response = apiService.getAvailableTokens(date)
+                if (response.success && response.data != null) {
+                    sessionManager.saveCache(cacheKey, response.data!!.tokens, ttlMinutes = 10)
+                    // Only update local version AFTER successful fetch
                     try {
                         val sv = apiService.getTokenVersion().data ?: -1
                         if (sv > 0) sessionManager.setLocalTokenVersion(sv)
                     } catch (_: Exception) { }
+                    response.data!!.tokens
+                } else {
+                    throw Exception(response.message ?: "Failed to fetch tokens")
                 }
-                response.data!!.tokens
-            } else {
-                throw Exception(response.message)
             }
         }
     }
@@ -63,26 +67,27 @@ class TokenRepository @Inject constructor(
                     if (serverVersion <= localVersion) {
                         return Result.success(cached)
                     }
-                    sessionManager.setLocalTokenVersion(serverVersion)
+                    // Version changed — fall through to refetch
                 } catch (_: Exception) {
                     return Result.success(cached)
                 }
             }
         }
 
-        return com.barath.gceshostel.data.cloud.safeApiCall {
-            val response = apiService.getWeeklyTokens()
-            if (response.success && response.data != null) {
-                sessionManager.saveCache(cacheKey, response.data!!.tokens, ttlMinutes = 10)
-                if (sessionManager.getLocalTokenVersion() < 0) {
+        return mutex.withLock {
+            com.barath.gceshostel.data.cloud.safeApiCall {
+                val response = apiService.getWeeklyTokens()
+                if (response.success && response.data != null) {
+                    sessionManager.saveCache(cacheKey, response.data!!.tokens, ttlMinutes = 10)
+                    // Only update local version AFTER successful fetch
                     try {
                         val sv = apiService.getTokenVersion().data ?: -1
                         if (sv > 0) sessionManager.setLocalTokenVersion(sv)
                     } catch (_: Exception) { }
+                    response.data!!.tokens
+                } else {
+                    throw Exception(response.message ?: "Failed to fetch tokens")
                 }
-                response.data!!.tokens
-            } else {
-                throw Exception(response.message)
             }
         }
     }

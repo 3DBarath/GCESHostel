@@ -1,5 +1,6 @@
 package com.barath.gceshostel.data.repository
 
+import android.util.Log
 import com.barath.common.dto.MenuResponse
 import com.barath.common.dto.MessageResponse
 import com.barath.common.dto.WeeklyMenuDto
@@ -7,12 +8,16 @@ import com.barath.common.dto.WeeklyMenuUpdateRequest
 import com.barath.gceshostel.data.cloud.ApiService
 import com.barath.gceshostel.domain.repository.MenuRepository
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 
 class MenuRepositoryImpl @Inject constructor(
     private val apiService: ApiService,
     private val sessionManager: com.barath.gceshostel.data.local.SessionManager
 ) : MenuRepository {
+
+    private val mutex = Mutex()
 
     override suspend fun updateWeeklyMenu(request: WeeklyMenuUpdateRequest): Result<MessageResponse> {
         return com.barath.gceshostel.data.cloud.safeApiCall {
@@ -26,37 +31,40 @@ class MenuRepositoryImpl @Inject constructor(
     }
 
     override suspend fun getWeeklyMenu(): Result<List<WeeklyMenuDto>> {
-        return com.barath.gceshostel.data.cloud.safeApiCall {
-            val needsUpdate = sessionManager.isMenuUpdateNeeded().firstOrNull() ?: true
-            val cachedMenu = sessionManager.getWeeklyMenu().firstOrNull()
-            val localVersion = sessionManager.getLocalMenuVersion()
+        return mutex.withLock {
+            com.barath.gceshostel.data.cloud.safeApiCall {
+                val needsUpdate = sessionManager.isMenuUpdateNeeded().firstOrNull() ?: true
+                val cachedMenu = sessionManager.getWeeklyMenu().firstOrNull()
+                val localVersion = sessionManager.getLocalMenuVersion()
 
-            // Check server version first (lightweight) to decide if cache is stale
-            var shouldFetch = needsUpdate || cachedMenu.isNullOrEmpty()
-            if (!shouldFetch) {
-                try {
-                    val versionResponse = apiService.getMenuVersion()
-                    val serverVersion = versionResponse.menuVersion ?: -1
-                    if (serverVersion > localVersion) {
-                        shouldFetch = true
+                // Check server version first (lightweight) to decide if cache is stale
+                var shouldFetch = needsUpdate || cachedMenu.isNullOrEmpty()
+                if (!shouldFetch) {
+                    try {
+                        val versionResponse = apiService.getMenuVersion()
+                        val serverVersion = versionResponse.menuVersion ?: -1
+                        if (serverVersion > localVersion) {
+                            shouldFetch = true
+                        }
+                    } catch (_: Exception) {
+                        // If version check fails, fall back to existing needsUpdate logic
                     }
-                } catch (_: Exception) {
-                    // If version check fails, fall back to existing needsUpdate logic
                 }
-            }
 
-            if (!shouldFetch) {
-                cachedMenu!!
-            } else {
-                val response = apiService.getWeeklyMenu()
-                if (response.success && response.data != null) {
-                    sessionManager.saveWeeklyMenu(response.data!!, response.menuVersion ?: localVersion)
-                    response.data!!
+                if (!shouldFetch) {
+                    cachedMenu!!
                 } else {
-                    if (!cachedMenu.isNullOrEmpty()) {
-                        cachedMenu
+                    val response = apiService.getWeeklyMenu()
+                    if (response.success && response.data != null) {
+                        sessionManager.saveWeeklyMenu(response.data!!, response.menuVersion ?: localVersion)
+                        response.data!!
                     } else {
-                        throw Exception(response.message ?: "Failed to fetch menu")
+                        if (!cachedMenu.isNullOrEmpty()) {
+                            Log.w("MenuRepo", "Server returned failure, serving stale cache: ${response.message}")
+                            cachedMenu
+                        } else {
+                            throw Exception(response.message ?: "Failed to fetch menu")
+                        }
                     }
                 }
             }
@@ -111,7 +119,8 @@ class MenuRepositoryImpl @Inject constructor(
             .atZone(java.time.ZoneId.systemDefault())
             .toLocalDate()
         
-        val weekFields = java.time.temporal.WeekFields.of(java.util.Locale.getDefault())
+        // Use ISO week definition (Monday start) to avoid locale-dependent behavior
+        val weekFields = java.time.temporal.WeekFields.ISO
         val startOfRequested = requestedDate.with(weekFields.dayOfWeek(), 1L)
         val startOfFetched = fetchedDate.with(weekFields.dayOfWeek(), 1L)
         

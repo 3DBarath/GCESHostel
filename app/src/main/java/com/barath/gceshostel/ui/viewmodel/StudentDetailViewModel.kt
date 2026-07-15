@@ -45,9 +45,8 @@ class StudentDetailViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
-            getAvailableTokensUseCase().collect { tokens ->
-                _uiState.update { it.copy(availableTokens = tokens) }
-            }
+            val tokens = getAvailableTokensUseCase()
+            _uiState.update { it.copy(availableTokens = tokens) }
         }
     }
 
