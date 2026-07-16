@@ -2,7 +2,6 @@ package com.barath.gceshostelserver.repository
 
 import com.barath.gceshostelserver.data.entity.StudentEntity
 import com.barath.gceshostelserver.data.entity.UserEntity
-import org.springframework.data.jpa.repository.EntityGraph
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
@@ -11,8 +10,7 @@ import org.springframework.stereotype.Repository
 @Repository
 interface UserRepository : JpaRepository<UserEntity, String> {
 
-    // Profile fetch — eagerly loads lazy collections to avoid N+1 on /user/me
-    @EntityGraph(attributePaths = ["activeTokens", "permanentTokens"])
+    // Profile fetch — uses StudentRepository's entity graph when applicable
     @Query("SELECT u FROM UserEntity u WHERE u.id = :id")
     fun findProfileById(@Param("id") id: String): java.util.Optional<UserEntity>
 
