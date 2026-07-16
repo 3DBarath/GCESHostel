@@ -1357,8 +1357,17 @@ class AdminService(
     @Transactional(readOnly = true)
     fun getAdminLogs(studentId: String): List<AdminLogEntryDTO> {
         val logs = auditLogRepository.findByTargetIdAndAcknowledgedFalseOrderByTimestampDesc(studentId)
+
+        // Batch-fetch all actor names in a single query instead of N+1
+        val actorIds = logs.map { it.actorId }.distinct()
+        val actorsById = if (actorIds.isNotEmpty()) {
+            userRepository.findAllById(actorIds).associateBy { it.id }
+        } else {
+            emptyMap()
+        }
+
         return logs.map { log ->
-            val actor = userRepository.findById(log.actorId).orElse(null)
+            val actor = actorsById[log.actorId]
             val actorName = actor?.name ?: log.actorId
             val actorRole = actor?.role ?: "Admin"
             val actionDesc = when (log.actionType) {

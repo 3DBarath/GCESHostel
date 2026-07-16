@@ -277,9 +277,9 @@ interface UserRepository : JpaRepository<UserEntity, String> {
         SELECT u.fcmToken 
         FROM UserEntity u 
         JOIN StudentEntity s ON u.id = s.id 
-        WHERE (COALESCE(:years, NULL) IS NULL OR s.year IN :years)
-        AND (COALESCE(:depts, NULL) IS NULL OR s.dept IN :depts)
-        AND (COALESCE(:genders, NULL) IS NULL OR s.gender IN :genders)
+        WHERE (:years IS NULL OR s.year IN :years)
+        AND (:depts IS NULL OR s.dept IN :depts)
+        AND (:genders IS NULL OR s.gender IN :genders)
         AND u.fcmToken IS NOT NULL
     """
     )

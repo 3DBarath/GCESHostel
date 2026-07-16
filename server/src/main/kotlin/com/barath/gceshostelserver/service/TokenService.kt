@@ -25,16 +25,14 @@ class TokenService(
         val localDate = LocalDate.parse(date)
         val dayOfWeek = localDate.dayOfWeek.name
 
-        val allTokens = MealTime.entries.flatMap { mealTime ->
-            menuTokenRepository.findByDayAndMealTime(dayOfWeek, mealTime).map { token ->
-                TokenItemDTO(
-                    id = token.id,
-                    name = token.tokenName,
-                    mealType = token.mealTime.name,
-                    day = token.day,
-                    isHalted = token.isHalted
-                ).withLockStatus(systemSettingsRepository)
-            }
+        val allTokens = menuTokenRepository.findByDay(dayOfWeek).map { token ->
+            TokenItemDTO(
+                id = token.id,
+                name = token.tokenName,
+                mealType = token.mealTime.name,
+                day = token.day,
+                isHalted = token.isHalted
+            ).withLockStatus(systemSettingsRepository)
         }
         return AvailableTokensResponse(date, allTokens)
     }

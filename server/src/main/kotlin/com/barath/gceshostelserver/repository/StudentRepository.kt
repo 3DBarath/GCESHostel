@@ -16,11 +16,10 @@ interface StudentRepository : JpaRepository<StudentEntity, String> {
     @Query(
         """
         SELECT s.fcmToken FROM StudentEntity s 
+        LEFT JOIN StudentDailyStatusEntity d ON s.id = d.student.id AND d.isVerified = true
         WHERE s.fcmToken IS NOT NULL 
         AND s.attendance = true 
-        AND s.id NOT IN (
-            SELECT d.student.id FROM StudentDailyStatusEntity d WHERE d.isVerified = true
-        )
+        AND d.student.id IS NULL
     """
     )
     fun findUnverifiedPresentTokens(): List<String>
@@ -35,10 +34,8 @@ interface StudentRepository : JpaRepository<StudentEntity, String> {
                COUNT(s)
         FROM students s 
         JOIN weekly_diet_plans w ON s.user_id = w.student_id
-        WHERE s.user_id NOT IN (
-            SELECT d.student_id FROM student_daily_status d 
-            WHERE d.is_verified = true
-        )
+        LEFT JOIN student_daily_status d ON s.user_id = d.student_id AND d.is_verified = true
+        WHERE d.student_id IS NULL
         AND s.attendance = true
         GROUP BY s.gender
     """, nativeQuery = true
@@ -54,10 +51,8 @@ interface StudentRepository : JpaRepository<StudentEntity, String> {
                COUNT(s)
         FROM students s 
         JOIN weekly_diet_plans w ON s.user_id = w.student_id
-        WHERE s.user_id NOT IN (
-            SELECT d.student_id FROM student_daily_status d 
-            WHERE d.is_verified = true
-        )
+        LEFT JOIN student_daily_status d ON s.user_id = d.student_id AND d.is_verified = true
+        WHERE d.student_id IS NULL
         AND s.attendance = true
         GROUP BY s.gender
     """, nativeQuery = true
@@ -73,10 +68,8 @@ interface StudentRepository : JpaRepository<StudentEntity, String> {
                COUNT(s)
         FROM students s 
         JOIN weekly_diet_plans w ON s.user_id = w.student_id
-        WHERE s.user_id NOT IN (
-            SELECT d.student_id FROM student_daily_status d 
-            WHERE d.is_verified = true
-        )
+        LEFT JOIN student_daily_status d ON s.user_id = d.student_id AND d.is_verified = true
+        WHERE d.student_id IS NULL
         AND s.attendance = true
         GROUP BY s.gender
     """, nativeQuery = true
@@ -92,10 +85,8 @@ interface StudentRepository : JpaRepository<StudentEntity, String> {
                COUNT(s)
         FROM students s 
         JOIN weekly_diet_plans w ON s.user_id = w.student_id
-        WHERE s.user_id NOT IN (
-            SELECT d.student_id FROM student_daily_status d 
-            WHERE d.is_verified = true
-        )
+        LEFT JOIN student_daily_status d ON s.user_id = d.student_id AND d.is_verified = true
+        WHERE d.student_id IS NULL
         AND s.attendance = true
         GROUP BY s.gender
     """, nativeQuery = true
@@ -111,10 +102,8 @@ interface StudentRepository : JpaRepository<StudentEntity, String> {
                COUNT(s)
         FROM students s 
         JOIN weekly_diet_plans w ON s.user_id = w.student_id
-        WHERE s.user_id NOT IN (
-            SELECT d.student_id FROM student_daily_status d 
-            WHERE d.is_verified = true
-        )
+        LEFT JOIN student_daily_status d ON s.user_id = d.student_id AND d.is_verified = true
+        WHERE d.student_id IS NULL
         AND s.attendance = true
         GROUP BY s.gender
     """, nativeQuery = true
@@ -130,10 +119,8 @@ interface StudentRepository : JpaRepository<StudentEntity, String> {
                COUNT(s)
         FROM students s 
         JOIN weekly_diet_plans w ON s.user_id = w.student_id
-        WHERE s.user_id NOT IN (
-            SELECT d.student_id FROM student_daily_status d 
-            WHERE d.is_verified = true
-        )
+        LEFT JOIN student_daily_status d ON s.user_id = d.student_id AND d.is_verified = true
+        WHERE d.student_id IS NULL
         AND s.attendance = true
         GROUP BY s.gender
     """, nativeQuery = true
@@ -149,10 +136,8 @@ interface StudentRepository : JpaRepository<StudentEntity, String> {
                COUNT(s)
         FROM students s 
         JOIN weekly_diet_plans w ON s.user_id = w.student_id
-        WHERE s.user_id NOT IN (
-            SELECT d.student_id FROM student_daily_status d 
-            WHERE d.is_verified = true
-        )
+        LEFT JOIN student_daily_status d ON s.user_id = d.student_id AND d.is_verified = true
+        WHERE d.student_id IS NULL
         AND s.attendance = true
         GROUP BY s.gender
     """, nativeQuery = true

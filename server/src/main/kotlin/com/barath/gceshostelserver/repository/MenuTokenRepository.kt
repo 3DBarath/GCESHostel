@@ -8,6 +8,8 @@ import org.springframework.stereotype.Repository
 @Repository
 interface MenuTokenRepository : JpaRepository<MenuTokenEntity, Long> {
     fun findByDayAndMealTime(day: String, mealTime: MealTime): List<MenuTokenEntity>
+
+    fun findByDay(day: String): List<MenuTokenEntity>
     
     fun findByDayAndMealTimeAndTokenName(day: String, mealTime: MealTime, tokenName: String): MenuTokenEntity?
     
