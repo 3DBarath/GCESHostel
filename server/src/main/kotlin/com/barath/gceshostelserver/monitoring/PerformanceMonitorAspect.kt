@@ -37,8 +37,8 @@ class PerformanceMonitorAspect {
     /** Calls slower than this threshold are logged as warnings */
     private val SLOW_THRESHOLD_MS = 200L
 
-    @Around("@annotation(timed) || @within(timed)")
-    fun measure(joinPoint: ProceedingJoinPoint, timed: Timed): Any? {
+    @Around("@annotation(com.barath.gceshostelserver.monitoring.Timed) || @within(com.barath.gceshostelserver.monitoring.Timed)")
+    fun measure(joinPoint: ProceedingJoinPoint): Any? {
         val key = buildKey(joinPoint)
         val metric = metrics.computeIfAbsent(key) { EndpointMetric() }
         val start = System.nanoTime()
