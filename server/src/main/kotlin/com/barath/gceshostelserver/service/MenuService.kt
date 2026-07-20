@@ -118,15 +118,43 @@ class MenuService(
         archiveActiveTokensIfToday(day)
 
         if (foundTokens.isEmpty()) {
+            // All tokens removed — delete all active-student references first (FK), then all menu_tokens
+            val deleteAllActiveSql = """
+                DELETE FROM student_active_tokens
+                WHERE token_id IN (SELECT id FROM menu_tokens WHERE day = ? AND meal_time = ?)
+            """.trimIndent()
+            jdbcTemplate.update(deleteAllActiveSql, day, mealTime.name)
 
-            menuTokenRepository.deleteByDayAndMealTime(day, mealTime)
+            val deleteAllSql = """
+                DELETE FROM menu_tokens
+                WHERE day = ? AND meal_time = ?
+            """.trimIndent()
+            jdbcTemplate.update(deleteAllSql, day, mealTime.name)
             return
         }
 
+        // Only remove active-student references for tokens being deleted (not in foundTokens)
+        val placeholders = foundTokens.joinToString(",") { "?" }
+        val deleteStaleActiveSql = """
+            DELETE FROM student_active_tokens
+            WHERE token_id IN (
+                SELECT id FROM menu_tokens
+                WHERE day = ? AND meal_time = ? AND token_name NOT IN ($placeholders)
+            )
+        """.trimIndent()
+        val params = mutableListOf<Any>(day, mealTime.name)
+        params.addAll(foundTokens)
+        jdbcTemplate.update(deleteStaleActiveSql, *params.toTypedArray())
 
-        menuTokenRepository.deleteByDayAndMealTimeAndTokenNameNotIn(day, mealTime, foundTokens)
+        // Delete tokens NOT in the new foundTokens list using native SQL
+        // This avoids Hibernate cascading issues
+        val deleteNotInSql = """
+            DELETE FROM menu_tokens
+            WHERE day = ? AND meal_time = ? AND token_name NOT IN ($placeholders)
+        """.trimIndent()
+        jdbcTemplate.update(deleteNotInSql, *params.toTypedArray())
 
-
+        // Insert new tokens that don't exist
         foundTokens.forEach { tokenName ->
             val existing = menuTokenRepository.findByDayAndMealTimeAndTokenName(day, mealTime, tokenName)
             if (existing == null) {
@@ -176,7 +204,7 @@ class MenuService(
         if (day.equals(dayOfWeek, ignoreCase = true)) {
             logger.info("Admin is editing today's ($day) menu. Archiving active tokens before change.")
 
-            // 1. Archive today's active selections to token history (atomic PG function)
+            // Archive today's active selections to token history (atomic PG function)
             val archivedCount = jdbcTemplate.queryForObject(
                 "SELECT * FROM archive_active_tokens_for_day(?, ?)",
                 Int::class.java,
@@ -185,13 +213,7 @@ class MenuService(
             ) ?: 0
             logger.info("Archived $archivedCount active tokens for $day")
 
-            // 2. Delete the archived active tokens so menu_tokens can be safely updated/deleted
-            //    without foreign key constraint violations.
-            val deleteActiveSql = """
-                DELETE FROM student_active_tokens
-                WHERE token_id IN (SELECT id FROM menu_tokens WHERE day = ?)
-            """.trimIndent()
-            jdbcTemplate.update(deleteActiveSql, day)
+            // Note: Active token references are now deleted in syncTokensForDay() before menu_tokens are deleted
         }
     }
 }

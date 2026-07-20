@@ -22,6 +22,8 @@ build/
 
 # Log/OS Files
 *.log
+build_output.txt
+build_log.txt
 # deploy.sh
 # Android Studio generated files and folders
 captures/
