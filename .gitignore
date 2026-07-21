@@ -67,3 +67,6 @@ google-services.json
 fastlane/
 gradle.properties.bak
 .kotlin/sessions/
+*.sql
+app.env
+*.env
