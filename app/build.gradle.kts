@@ -36,11 +36,11 @@ android {
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName("release")
-            buildConfigField("String", "API_BASE_URL", "\"https://gcesjar-fast.onrender.com/\"")
+            buildConfigField("String", "API_BASE_URL", "\"https://hostel-api.gces.net.in/\"")
             buildConfigField(
                 "String",
                 "API_BASE_URLS",
-                "\"https://3dbarath-gcesjar.hf.space/,https://gcesjar-fast.onrender.com/,https://3dbarath-gcesjar2.hf.space/\""
+                "\"https://hostel-api.gces.net.in/,https://3dbarath-gcesjar.hf.space/,https://gcesjar-fast.onrender.com/,https://3dbarath-gcesjar2.hf.space/\""
             )
             isMinifyEnabled = true
             isShrinkResources = true
@@ -48,11 +48,11 @@ android {
         }
         debug {
             applicationIdSuffix = ".debug"
-            buildConfigField("String", "API_BASE_URL", "\"https://gcesjar-fast.onrender.com/\"")
+            buildConfigField("String", "API_BASE_URL", "\"https://hostel-api.gces.net.in/\"")
             buildConfigField(
                 "String",
                 "API_BASE_URLS",
-                "\"https://3dbarath-gcesjar.hf.space/,https://gcesjar-fast.onrender.com/,https://3dbarath-gcesjar2.hf.space/\""
+                "\"https://hostel-api.gces.net.in/,https://3dbarath-gcesjar.hf.space/,https://gcesjar-fast.onrender.com/,https://3dbarath-gcesjar2.hf.space/\""
             )
             //buildConfigField("String", "API_BASE_URL", "\"http://127.0.0.1:7860/\"")
 //            buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:7860/\"")
