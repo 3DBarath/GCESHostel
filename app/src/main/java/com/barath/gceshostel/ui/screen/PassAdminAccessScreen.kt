@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.gceshostel.ui.common.UiState
+import com.barath.gceshostel.ui.components.LoadingButton
 import com.barath.gceshostel.ui.viewmodel.TransferAdminViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -160,7 +161,7 @@ fun PassAdminAccessScreen(
 
 
             val isLoading = uiState is UiState.Loading
-            Button(
+            LoadingButton(
                 onClick = {
                     viewModel.transferAdminAccess(
                         targetUserId = targetRegNo.text,
@@ -168,20 +169,13 @@ fun PassAdminAccessScreen(
                     )
                 },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = !isLoading &&
-                        targetRegNo.text.isNotBlank() &&
+                enabled = targetRegNo.text.isNotBlank() &&
                         confirmText.text == "TRANSFER ADMIN ACCESS",
+                loading = isLoading,
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
             ) {
-                if (isLoading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
-                        color = MaterialTheme.colorScheme.onError
-                    )
-                    Spacer(Modifier.width(8.dp))
-                }
                 Text(
-                    if (isLoading) "Transferring..." else "Transfer Admin Access",
+                    "Transfer Admin Access",
                     fontWeight = FontWeight.Bold
                 )
             }

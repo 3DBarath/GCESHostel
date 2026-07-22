@@ -119,7 +119,7 @@ fun CompleteProfileDialog(
                     } else null
                 )
 
-                Button(
+                LoadingButton(
                     onClick = {
                         val trimmedName = nameInput.trim()
                         if (trimmedName.isNotBlank()) {
@@ -136,17 +136,10 @@ fun CompleteProfileDialog(
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    enabled = !isLoading,
+                    loading = isLoading,
                     shape = RoundedCornerShape(12.dp)
                 ) {
-                    if (isLoading) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            color = MaterialTheme.colorScheme.onPrimary
-                        )
-                    } else {
-                        Text("Continue", style = MaterialTheme.typography.labelLarge)
-                    }
+                    Text("Continue", style = MaterialTheme.typography.labelLarge)
                 }
 
                 Text(

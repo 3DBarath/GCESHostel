@@ -27,6 +27,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.gceshostel.BuildConfig
 import com.barath.gceshostel.domain.usecase.developer.ServerHealthStatus
+import com.barath.gceshostel.ui.components.LoadingButton
 import com.barath.gceshostel.ui.viewmodel.DeveloperConsoleUiState
 import com.barath.gceshostel.ui.viewmodel.DeveloperConsoleViewModel
 
@@ -128,7 +129,7 @@ fun VersionControlScreen(
                 )
             }
 
-            Button(
+            LoadingButton(
                 onClick = {
                     val error = validateVersion(minVersionInput, BuildConfig.VERSION_NAME)
                     if (error != null) {
@@ -138,17 +139,14 @@ fun VersionControlScreen(
                     }
                 },
                 modifier = Modifier.fillMaxWidth().height(60.dp),
-                enabled = uiState !is DeveloperConsoleUiState.Loading && minVersionInput.isNotBlank(),
+                enabled = minVersionInput.isNotBlank(),
+                loading = uiState is DeveloperConsoleUiState.Loading,
                 shape = RoundedCornerShape(16.dp)
             ) {
-                if (uiState is DeveloperConsoleUiState.Loading) {
-                    CircularProgressIndicator(modifier = Modifier.size(24.dp), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 3.dp)
-                } else {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.CloudUpload, contentDescription = null, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(12.dp))
-                        Text("Push Update to Server", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                    }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.CloudUpload, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Text("Push Update to Server", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 }
             }
 

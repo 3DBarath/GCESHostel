@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.barath.gceshostel.ui.components.LoadingButton
 import com.barath.gceshostel.ui.viewmodel.PromotionViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -338,7 +339,7 @@ fun PromotionCard(
                 )
                 Text("to ${batch.nextLabel}", style = MaterialTheme.typography.bodySmall)
             }
-            Button(onClick = onPromote, enabled = studentCount > 0 && !isLoading) {
+            LoadingButton(onClick = onPromote, enabled = studentCount > 0, loading = isLoading) {
                 Text("Promote")
             }
         }
@@ -372,9 +373,10 @@ fun DeleteConfirmationDialog(
             }
         },
         confirmButton = {
-            Button(
+            LoadingButton(
                 onClick = { onConfirm(text) },
-                enabled = text == confirmString && !isLoading,
+                enabled = text == confirmString,
+                loading = isLoading,
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
             ) {
                 Text("CONFIRM ACTION")

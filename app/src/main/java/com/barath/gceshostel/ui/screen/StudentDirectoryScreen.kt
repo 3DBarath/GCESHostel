@@ -1385,7 +1385,7 @@ private fun BulkDeleteDialog(
             )
         },
         confirmButton = {
-            Button(
+            com.barath.gceshostel.ui.components.LoadingButton(
                 onClick = { onConfirm(); onDismiss() },
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
             ) {

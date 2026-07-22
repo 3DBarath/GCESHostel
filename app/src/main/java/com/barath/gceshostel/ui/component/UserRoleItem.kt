@@ -100,7 +100,7 @@ fun UserRoleItem(
             title = { Text("Confirm Role Change") },
             text = { Text("Are you sure you want to change ${userName}'s role to ${showConfirmDialog?.name}? This ensures administrative access.") },
             confirmButton = {
-                Button(
+                com.barath.gceshostel.ui.components.LoadingButton(
                     onClick = {
                         onRoleChange(showConfirmDialog!!)
                         showConfirmDialog = null

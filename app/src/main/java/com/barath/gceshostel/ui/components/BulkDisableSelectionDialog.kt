@@ -93,7 +93,7 @@ fun BulkDisableSelectionDialog(
         confirmButton = {
             val isFormValid = isEnabled || disableOption != DisableOption.CUSTOM || customDateIso != null
 
-            TextButton(
+            com.barath.gceshostel.ui.components.LoadingButton(
                 onClick = {
                     onConfirm(
                         isEnabled,

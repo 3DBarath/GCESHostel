@@ -14,6 +14,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.dto.DisableOption
 import com.barath.gceshostel.ui.common.UiState
 import com.barath.gceshostel.ui.components.ExpressiveScaffold
+import com.barath.gceshostel.ui.components.LoadingButton
 import com.barath.gceshostel.ui.viewmodel.BulkActionViewModel
 import com.barath.gceshostel.ui.viewmodel.MainViewModel
 
@@ -150,21 +151,21 @@ fun BulkDisableScreen(
 
             Spacer(Modifier.height(16.dp))
 
-            Button(
+            LoadingButton(
                 onClick = {
                     val yearInt = year.toIntOrNull()
                     if (yearInt == null) {
                         onShowToast("Please enter a valid year")
-                        return@Button
+                        return@LoadingButton
                     }
                     if (!isAllDepartments && dept.isBlank()) {
                         onShowToast("Please enter a department")
-                        return@Button
+                        return@LoadingButton
                     }
 
                     if (!isEnabled && disableOption == DisableOption.CUSTOM && customDateIso == null) {
                         onShowToast("Please select a date")
-                        return@Button
+                        return@LoadingButton
                     }
 
                     if (!isAllDepartments) {
@@ -187,16 +188,9 @@ fun BulkDisableScreen(
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = uiState !is UiState.Loading
+                loading = uiState is UiState.Loading
             ) {
-                if (uiState is UiState.Loading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(24.dp),
-                        color = MaterialTheme.colorScheme.onPrimary
-                    )
-                } else {
-                    Text(if (!isAllDepartments) "Update Class Status" else "Update Year Status")
-                }
+                Text(if (!isAllDepartments) "Update Class Status" else "Update Year Status")
             }
 
             if ((user as? com.barath.common.data.Student)?.admin_level?.name == "DEV_ADMIN") {
@@ -244,22 +238,15 @@ fun BulkDisableScreen(
                         
                         Spacer(Modifier.height(16.dp))
 
-                        Button(
+                        LoadingButton(
                             onClick = {
                                 viewModel.updateSystemLock(isAppLocked, lockMessage.ifBlank { null })
                             },
                             modifier = Modifier.fillMaxWidth(),
-                            enabled = uiState !is UiState.Loading,
+                            loading = uiState is UiState.Loading,
                             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                         ) {
-                            if (uiState is UiState.Loading) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(24.dp),
-                                    color = MaterialTheme.colorScheme.onError
-                                )
-                            } else {
-                                Text("Apply Global Lock Settings")
-                            }
+                            Text("Apply Global Lock Settings")
                         }
                     }
                 }

@@ -167,8 +167,9 @@ fun StudentsTab(
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
-                    Button(
+                    com.barath.gceshostel.ui.components.LoadingButton(
                         onClick = { viewModel.deleteSelected() },
+                        loading = uiState.isLoading,
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                     ) {
                         Icon(Icons.Default.Delete, null, Modifier.size(18.dp))

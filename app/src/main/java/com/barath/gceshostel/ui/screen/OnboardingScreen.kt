@@ -27,6 +27,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.gceshostel.ui.common.UiState
+import com.barath.gceshostel.ui.components.LoadingButton
 import com.barath.gceshostel.ui.theme.GCESHostelTheme
 import com.barath.gceshostel.ui.viewmodel.OnboardingFormState
 import com.barath.gceshostel.ui.viewmodel.OnboardingViewModel
@@ -283,23 +284,16 @@ fun OnboardingContent(
 
             Spacer(modifier = Modifier.weight(1f))
 
-            Button(
+            LoadingButton(
                 onClick = onSubmit,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(56.dp),
-                enabled = !formState.isLoading
+                loading = formState.isLoading
             ) {
-                if (formState.isLoading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(24.dp),
-                        color = MaterialTheme.colorScheme.onPrimary
-                    )
-                } else {
-                    Icon(Icons.Default.Check, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Complete Profile")
-                }
+                Icon(Icons.Default.Check, contentDescription = null)
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Complete Profile")
             }
         }
     }

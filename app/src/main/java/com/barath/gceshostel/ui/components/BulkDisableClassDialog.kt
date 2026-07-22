@@ -111,9 +111,9 @@ fun BulkDisableClassDialog(
                     InputValidator.validateYear(year) is InputValidator.ValidationResult.Valid &&
                     (isEnabled || disableOption != DisableOption.CUSTOM || customDateIso != null)
 
-            TextButton(
+            com.barath.gceshostel.ui.components.LoadingButton(
                 onClick = {
-                    val yearInt = year.toIntOrNull() ?: return@TextButton
+                    val yearInt = year.toIntOrNull() ?: return@LoadingButton
                     onConfirm(
                         dept,
                         yearInt,

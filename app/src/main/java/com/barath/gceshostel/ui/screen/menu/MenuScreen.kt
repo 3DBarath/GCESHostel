@@ -75,7 +75,7 @@ fun MenuScreen(
                             Text("Cancel")
                         }
                         Spacer(Modifier.weight(1f))
-                        Button(
+                        com.barath.gceshostel.ui.components.LoadingButton(
                             onClick = {
                                 val newDtos = editState.map { (type, days) ->
                                     WeeklyMenuDto(
@@ -89,6 +89,7 @@ fun MenuScreen(
                                 onUpdateWeekly(newDtos)
                                 isEditing = false
                             },
+                            loading = uiState.isLoading,
                             modifier = Modifier.padding(end = 16.dp)
                         ) {
                             Text("Save Changes")
