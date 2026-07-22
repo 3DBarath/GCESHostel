@@ -293,6 +293,7 @@ fun StudentDirectoryScreen(
         BulkDeleteDialog(
             count = deleteCount,
             isFilterMode = !selectionMode,
+            isLoading = uiState.isLoading,
             onDismiss = { viewModel.showBulkDeleteDialog(false) },
             onConfirm = {
                 if (selectionMode) {
@@ -306,6 +307,7 @@ fun StudentDirectoryScreen(
 
     if (uiState.showBulkDisableClassDialog) {
         com.barath.gceshostel.ui.components.BulkDisableClassDialog(
+            isLoading = uiState.isLoading,
             onDismiss = { viewModel.showBulkDisableClassDialog(false) },
             onConfirm = { dept, year, enabled, option, date, reason ->
                 viewModel.disableClass(dept, year, enabled, option, date, reason)
@@ -318,6 +320,7 @@ fun StudentDirectoryScreen(
         com.barath.gceshostel.ui.components.BulkDisableSelectionDialog(
             count = selectedCount,
             initialEnabled = allDisabled, // If they are all disabled, we are opening dialog to Enable them
+            isLoading = uiState.isLoading,
             onDismiss = { viewModel.showBulkDisableSelectDialog(false) },
             onConfirm = { enabled, option, date, reason ->
                 viewModel.disableSelectedStudents(enabled, option, date, reason)
@@ -1339,7 +1342,7 @@ fun FilterSortSection(
                     Text("Clear")
                 }
 
-                Button(
+                com.barath.gceshostel.ui.components.LoadingButton(
                     onClick = {
                         onApply(
                             sortBy,
@@ -1356,7 +1359,8 @@ fun FilterSortSection(
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                     enabled = (filterDept.isNullOrBlank() || com.barath.gceshostel.ui.util.InputValidator.validateDept(
                         filterDept!!
-                    ).let { it is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Valid })
+                    ).let { it is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Valid }),
+                    loading = uiState.isLoading
                 ) {
                     Text("Apply")
                 }
@@ -1370,6 +1374,7 @@ fun FilterSortSection(
 private fun BulkDeleteDialog(
     count: Int,
     isFilterMode: Boolean = false,
+    isLoading: Boolean = false,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit
 ) {
@@ -1387,6 +1392,7 @@ private fun BulkDeleteDialog(
         confirmButton = {
             com.barath.gceshostel.ui.components.LoadingButton(
                 onClick = { onConfirm(); onDismiss() },
+                loading = isLoading,
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
             ) {
                 Text("Delete")
@@ -1474,12 +1480,12 @@ fun GlobalFilterDialog(
             }
         },
         confirmButton = {
-            val isValid = dept.isNotBlank() && 
-                         year.isNotBlank() && 
+            val isValid = dept.isNotBlank() &&
+                         year.isNotBlank() &&
                          com.barath.gceshostel.ui.util.InputValidator.validateDept(dept) is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Valid
-            
-            Button(
-                onClick = { 
+
+            com.barath.gceshostel.ui.components.LoadingButton(
+                onClick = {
                     onConfirm(dept, year.toInt())
                     onDismiss()
                 },

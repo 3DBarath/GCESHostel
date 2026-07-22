@@ -17,6 +17,7 @@ fun UserRoleItem(
     userName: String,
     userRole: AdminLevel,
     currentUserRole: AdminLevel,
+    isLoading: Boolean = false,
     onRoleChange: (AdminLevel) -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -104,7 +105,8 @@ fun UserRoleItem(
                     onClick = {
                         onRoleChange(showConfirmDialog!!)
                         showConfirmDialog = null
-                    }
+                    },
+                    loading = isLoading
                 ) {
                     Text("Confirm")
                 }

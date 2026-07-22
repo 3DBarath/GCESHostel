@@ -168,21 +168,18 @@ fun ComplaintScreen(
                                             modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
                                             contentAlignment = Alignment.Center
                                         ) {
-                                            if (successState.isLoadingMore) {
-                                                CircularProgressIndicator(modifier = Modifier.size(32.dp))
-                                            } else {
-                                                OutlinedButton(
-                                                    onClick = { viewModel.loadMore() },
-                                                    shape = RoundedCornerShape(12.dp)
-                                                ) {
-                                                    Icon(
-                                                        Icons.Default.ExpandMore,
-                                                        contentDescription = null,
-                                                        modifier = Modifier.size(18.dp)
-                                                    )
-                                                    Spacer(Modifier.width(6.dp))
-                                                    Text("Load More")
-                                                }
+                                            LoadingButton(
+                                                onClick = { viewModel.loadMore() },
+                                                shape = RoundedCornerShape(12.dp),
+                                                loading = successState.isLoadingMore
+                                            ) {
+                                                Icon(
+                                                    Icons.Default.ExpandMore,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                                Spacer(Modifier.width(6.dp))
+                                                Text("Load More")
                                             }
                                         }
                                     }

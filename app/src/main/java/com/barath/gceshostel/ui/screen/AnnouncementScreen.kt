@@ -113,15 +113,12 @@ fun AnnouncementScreen(
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
                                 contentAlignment = Alignment.Center
                             ) {
-                                if (uiState.isLoadingMore) {
-                                    CircularProgressIndicator(modifier = Modifier.size(32.dp))
-                                } else {
-                                    OutlinedButton(
-                                        onClick = { viewModel.loadMore() },
-                                        shape = RoundedCornerShape(12.dp)
-                                    ) {
-                                        Text("Load More", fontWeight = FontWeight.Bold)
-                                    }
+                                LoadingButton(
+                                    onClick = { viewModel.loadMore() },
+                                    shape = RoundedCornerShape(12.dp),
+                                    loading = uiState.isLoadingMore
+                                ) {
+                                    Text("Load More", fontWeight = FontWeight.Bold)
                                 }
                             }
                         }

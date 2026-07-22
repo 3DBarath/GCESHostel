@@ -476,6 +476,7 @@ fun EditStudentScreen(
     if (showDisableDialog && studentDetails != null) {
         DisableUserDialog(
             isEnabled = studentDetails.isEnabled,
+            isLoading = uiState.isLoading,
             onDismiss = { showDisableDialog = false },
             onConfirm = { enabled, option, date, reason ->
                 viewModel.toggleUserStatus(studentDetails.id, enabled, option, date, reason)
@@ -538,6 +539,7 @@ fun MealChip(label: String, isSelected: Boolean, onClick: () -> Unit) {
 @Composable
 fun DisableUserDialog(
     isEnabled: Boolean,
+    isLoading: Boolean = false,
     onDismiss: () -> Unit,
     onConfirm: (Boolean, com.barath.common.dto.DisableOption?, String?, String?) -> Unit
 ) {
@@ -606,7 +608,7 @@ fun DisableUserDialog(
                     if (isEnabled) selectedOption else null,
                     if (isEnabled) selectedDateIso else null,
                     reason.ifBlank { null })
-            }, loading = false) { // The dialog itself is usually closed before VM call in this screen
+            }, loading = isLoading, enabled = !isLoading) {
                 Text(if (isEnabled) "Disable" else "Enable")
             }
         },

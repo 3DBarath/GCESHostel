@@ -17,6 +17,7 @@ import com.barath.gceshostel.ui.util.InputValidator
 fun BulkDisableClassDialog(
     initialDept: String? = null,
     initialYear: Int? = null,
+    isLoading: Boolean = false,
     onDismiss: () -> Unit,
     onConfirm: (dept: String, year: Int, enabled: Boolean, option: DisableOption?, date: String?, reason: String?) -> Unit
 ) {
@@ -123,7 +124,8 @@ fun BulkDisableClassDialog(
                         reason.ifBlank { null }
                     )
                 },
-                enabled = isFormValid
+                enabled = isFormValid,
+                loading = isLoading
             ) {
                 Text("Confirm")
             }

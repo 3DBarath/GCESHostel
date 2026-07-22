@@ -18,6 +18,7 @@ import com.barath.common.dto.DisableOption
 fun BulkDisableSelectionDialog(
     count: Int,
     initialEnabled: Boolean = false,
+    isLoading: Boolean = false,
     onDismiss: () -> Unit,
     onConfirm: (enabled: Boolean, option: DisableOption?, date: String?, reason: String?) -> Unit
 ) {
@@ -102,7 +103,8 @@ fun BulkDisableSelectionDialog(
                         reason.ifBlank { null }
                     )
                 },
-                enabled = isFormValid
+                enabled = isFormValid,
+                loading = isLoading
             ) {
                 Text(if (isEnabled) "Enable" else "Disable")
             }

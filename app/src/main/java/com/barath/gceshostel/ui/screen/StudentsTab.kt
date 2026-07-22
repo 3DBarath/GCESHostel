@@ -16,6 +16,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.barath.common.dto.ManagedStudentDTO
 import com.barath.gceshostel.ui.components.BulkDisableClassDialog
+import com.barath.gceshostel.ui.components.LoadingButton
 import com.barath.gceshostel.ui.viewmodel.StudentDirectoryUiState
 import com.barath.gceshostel.ui.viewmodel.StudentDirectoryViewModel
 import com.barath.gceshostel.ui.viewmodel.ViewScope
@@ -57,14 +58,15 @@ fun StudentsTab(
                     modifier = Modifier.weight(1f),
                     singleLine = true
                 )
-                Button(
+                LoadingButton(
                     onClick = {
                         viewModel.updateFilters(
                             if (deptInput.isBlank()) null else deptInput,
                             yearInput.toIntOrNull()
                         )
                     },
-                    modifier = Modifier.align(Alignment.CenterVertically)
+                    modifier = Modifier.align(Alignment.CenterVertically),
+                    loading = uiState.isLoading
                 ) {
                     Text("Apply")
                 }
@@ -185,6 +187,7 @@ fun StudentsTab(
             BulkDisableClassDialog(
                 initialDept = uiState.filterDept,
                 initialYear = uiState.filterYear,
+                isLoading = uiState.isLoading,
                 onDismiss = { viewModel.showBulkDisableClassDialog(false) },
                 onConfirm = { dept, year, enabled, option, date, reason ->
                     viewModel.disableClass(dept, year, enabled, option, date, reason)

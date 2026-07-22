@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.dto.ManagedStudentDTO
+import com.barath.gceshostel.ui.components.LoadingButton
 import com.barath.gceshostel.ui.viewmodel.StudentDirectoryViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -156,14 +157,15 @@ fun ViewStudentsScreen(
                                 viewModel.updateFilters(d, y)
                             })
                         )
-                        Button(
+                        LoadingButton(
                             onClick = {
                                 val y = filterYearInput.toIntOrNull()
                                 val d = if (filterDeptInput.isBlank()) null else filterDeptInput
                                 viewModel.updateFilters(d, y)
                             },
                             modifier = Modifier.align(Alignment.CenterVertically),
-                            enabled = !uiState.isLoading
+                            enabled = !uiState.isLoading,
+                            loading = uiState.isLoading
                         ) {
                             Text("Apply")
                         }
@@ -277,13 +279,14 @@ fun ViewStudentsScreen(
             title = { Text("Remove Student") },
             text = { Text("Are you sure you want to remove student $regno? They will be logged out immediately.") },
             confirmButton = {
-                TextButton(
+                LoadingButton(
                     onClick = {
                         viewModel.removeStudent(regno)
                         showDeleteDialog = null
                     },
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = MaterialTheme.colorScheme.error
+                    loading = uiState.isLoading,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error
                     )
                 ) {
                     Text("Remove")
