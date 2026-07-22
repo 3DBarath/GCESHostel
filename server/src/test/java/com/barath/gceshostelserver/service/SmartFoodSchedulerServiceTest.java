@@ -56,6 +56,8 @@ class SmartFoodSchedulerServiceTest {
     @MockitoBean private FCMService fcmService;
     @MockitoBean private NotificationLogRepository notificationLogRepository;
     @MockitoBean private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
+    @MockitoBean private MenuTokenRepository menuTokenRepository;
+    @MockitoBean private SystemSettingsRepository systemSettingsRepository;
 
     @Nested
     @DisplayName("resetDailyStatus()")
@@ -244,6 +246,40 @@ class SmartFoodSchedulerServiceTest {
                         eq("Action Required"),
                         anyString(),
                         anyMap()
+                );
+            }
+        }
+
+        @Test
+        @DisplayName("sendBeforeTokenLockReminder() sends reminder 3 days before lock day at 6 PM")
+        void sendBeforeTokenLockReminder_sendsNotification() {
+            LocalDate today = LocalDate.of(2026, 4, 11); // Saturday
+            LocalDate targetDate = today.plusDays(3); // Tuesday (2026-04-14)
+            try (MockedStatic<LocalDate> mockedDate = mockStatic(LocalDate.class, CALLS_REAL_METHODS)) {
+                mockedDate.when(() -> LocalDate.now(any(ZoneId.class))).thenReturn(today);
+
+                when(systemSettingsRepository.findById("GLOBAL"))
+                        .thenReturn(java.util.Optional.of(new SystemSettingsEntity()));
+
+                MenuTokenEntity chickenToken = new MenuTokenEntity(
+                        1L, "Chicken Special", "TUESDAY", com.barath.common.dto.MealTime.LUNCH, false
+                );
+                when(menuTokenRepository.findByDay("TUESDAY"))
+                        .thenReturn(List.of(chickenToken));
+
+                when(studentRepository.findAllPresentStudentTokens())
+                        .thenReturn(List.of("fcm-token-1"));
+
+                when(notificationLogRepository.existsByNotificationTypeAndReferenceDate(anyString(), any()))
+                        .thenReturn(false);
+
+                schedulerService.sendBeforeTokenLockReminder();
+
+                verify(fcmService).sendMulticastNotification(
+                        eq(List.of("fcm-token-1")),
+                        eq("Token Locking Soon ⏳"),
+                        contains("Chicken Special (Tuesday)"),
+                        argThat(map -> "token".equals(map.get("screen")))
                 );
             }
         }

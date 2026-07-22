@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AllInclusive
 import androidx.compose.material.icons.filled.Fastfood
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -110,49 +111,82 @@ fun TokenScreen(
                 .padding(top = LocalInnerPadding.current.calculateTopPadding() + paddingValues.calculateTopPadding())
                 .padding(horizontal = 16.dp)
         ) {
-            if (showHaltControl) {
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.fillMaxSize().padding(vertical = 16.dp)
+            if (uiState.isLoadingAvailableTokens) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
                 ) {
-                    items(uiState.availableTokens) { token ->
-                        val isLoading = uiState.loadingHaltTokens.contains(token.key)
-                        HaltControlRow(
-                            token = token,
-                            isLoading = isLoading,
-                            onHaltToggle = { onHaltToggle(token.key, it) }
+                    CircularProgressIndicator()
+                }
+            } else if (showHaltControl) {
+                if (uiState.availableTokens.isEmpty()) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "No tokens available",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    }
+                } else {
+                    LazyColumn(
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.fillMaxSize().padding(vertical = 16.dp)
+                    ) {
+                        items(uiState.availableTokens) { token ->
+                            val isLoading = uiState.loadingHaltTokens.contains(token.key)
+                            HaltControlRow(
+                                token = token,
+                                isLoading = isLoading,
+                                onHaltToggle = { onHaltToggle(token.key, it) }
+                            )
+                        }
                     }
                 }
             } else if (canBook) {
-                val student = user as Student
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(2),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    modifier = Modifier.fillMaxSize().padding(vertical = 16.dp)
-                ) {
-                    items(uiState.availableTokens) { token ->
-                        val isTaken = student.active_tokens.contains(token.key)
-                        Log.d("Token key", token.key)
-                        val isAlways = student.permanent_tokens.contains(token.key)
-                        val isMainLoading = uiState.loadingTokens.contains(token.key)
-                        val isBadgeLoading = uiState.loadingAlwaysTokens.contains(token.key)
-
-                        FoodTile(
-                            label = token.label,
-                            day = token.day,
-                            isTaken = isTaken,
-                            isAlways = isAlways,
-                            isLoading = isMainLoading,
-                            isBadgeLoading = isBadgeLoading,
-                            isHalted = token.isHalted,
-                            isLocked = token.isLocked,
-                            primaryColor = MaterialTheme.colorScheme.tertiary,
-                            icon = Icons.Default.Fastfood,
-                            onToggleTaken = { onDailyToggle(token.key, it) },
-                            onToggleAlways = { onSubscriptionToggle(token.key, it) }
+                if (uiState.availableTokens.isEmpty()) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "No tokens available",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    }
+                } else {
+                    val student = user as Student
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(2),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        modifier = Modifier.fillMaxSize().padding(vertical = 16.dp)
+                    ) {
+                        items(uiState.availableTokens) { token ->
+                            val isTaken = student.active_tokens.contains(token.key)
+                            Log.d("Token key", token.key)
+                            val isAlways = student.permanent_tokens.contains(token.key)
+                            val isMainLoading = uiState.loadingTokens.contains(token.key)
+                            val isBadgeLoading = uiState.loadingAlwaysTokens.contains(token.key)
+
+                            FoodTile(
+                                label = token.label,
+                                day = token.day,
+                                isTaken = isTaken,
+                                isAlways = isAlways,
+                                isLoading = isMainLoading,
+                                isBadgeLoading = isBadgeLoading,
+                                isHalted = token.isHalted,
+                                isLocked = token.isLocked,
+                                primaryColor = MaterialTheme.colorScheme.tertiary,
+                                icon = Icons.Default.Fastfood,
+                                onToggleTaken = { onDailyToggle(token.key, it) },
+                                onToggleAlways = { onSubscriptionToggle(token.key, it) }
+                            )
+                        }
                     }
                 }
             }
@@ -248,7 +282,11 @@ fun FoodTile(
     )
 
     val isDisabled = isHalted || isLocked
-    val cardAlpha = if (isDisabled) 0.5f else 1f
+    val cardAlpha = when {
+        isHalted -> 0.5f
+        isLocked -> if (isTaken) 0.85f else 0.6f
+        else -> 1f
+    }
 
     Card(
         modifier = Modifier
@@ -258,6 +296,7 @@ fun FoodTile(
                 2.dp,
                 color = when {
                     isHalted -> MaterialTheme.colorScheme.error.copy(0.4f)
+                    isTaken -> primaryColor.copy(0.5f)
                     isLocked -> MaterialTheme.colorScheme.onSurfaceVariant.copy(0.2f)
                     else -> borderColor
                 },
@@ -268,7 +307,7 @@ fun FoodTile(
         colors = CardDefaults.cardColors(containerColor = containerColor)
     ) {
         Box(Modifier.fillMaxSize()) {
-            if (!isDisabled) {
+            if (!isDisabled || isAlways) {
                 SubscriptionBadge(
                     isAlways = isAlways,
                     activeColor = primaryColor,
@@ -276,7 +315,8 @@ fun FoodTile(
                         .align(Alignment.TopEnd)
                         .padding(12.dp),
                     onToggleAlways = onToggleAlways,
-                    isLoading = isBadgeLoading
+                    isLoading = isBadgeLoading,
+                    enabled = !isDisabled
                 )
             }
             Column(
@@ -292,6 +332,7 @@ fun FoodTile(
                         modifier = Modifier.size(48.dp),
                         tint = when {
                             isHalted -> MaterialTheme.colorScheme.error
+                            isTaken -> primaryColor
                             isLocked -> MaterialTheme.colorScheme.onSurfaceVariant.copy(0.4f)
                             else -> contentColor
                         }
@@ -304,6 +345,7 @@ fun FoodTile(
                     fontWeight = FontWeight.SemiBold,
                     color = when {
                         isHalted -> MaterialTheme.colorScheme.error
+                        isTaken -> primaryColor
                         isLocked -> MaterialTheme.colorScheme.onSurfaceVariant.copy(0.5f)
                         else -> contentColor
                     }
@@ -314,27 +356,45 @@ fun FoodTile(
                     style = MaterialTheme.typography.bodySmall,
                     color = when {
                         isHalted -> MaterialTheme.colorScheme.error.copy(alpha = 0.6f)
+                        isTaken -> primaryColor.copy(alpha = 0.8f)
                         isLocked -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
                         else -> contentColor.copy(alpha = 0.8f)
                     }
                 )
                 Spacer(Modifier.height(4.dp))
-                Text(
-                    text = when {
-                        isHalted -> "HALTED"
-                        isLocked -> "LOCKED"
-                        isTaken -> "TAKEN"
-                        else -> "NO TOKEN"
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = when {
-                        isHalted -> MaterialTheme.colorScheme.error
-                        isLocked -> MaterialTheme.colorScheme.onSurfaceVariant.copy(0.5f)
-                        else -> contentColor.copy(0.6f)
-                    },
-                    letterSpacing = 1.sp
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    if (isLocked && !isHalted) {
+                        Icon(
+                            imageVector = Icons.Default.Lock,
+                            contentDescription = "Locked",
+                            modifier = Modifier.size(12.dp),
+                            tint = when {
+                                isTaken -> primaryColor
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(0.5f)
+                            }
+                        )
+                        Spacer(Modifier.width(3.dp))
+                    }
+                    Text(
+                        text = when {
+                            isHalted -> "HALTED"
+                            isTaken -> "TAKEN"
+                            else -> "NO TOKEN"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = when {
+                            isHalted -> MaterialTheme.colorScheme.error
+                            isTaken -> primaryColor
+                            isLocked -> MaterialTheme.colorScheme.onSurfaceVariant.copy(0.5f)
+                            else -> contentColor.copy(0.6f)
+                        },
+                        letterSpacing = 1.sp
+                    )
+                }
             }
         }
     }
@@ -346,7 +406,8 @@ fun SubscriptionBadge(
     activeColor: Color,
     modifier: Modifier,
     onToggleAlways: (Boolean) -> Unit,
-    isLoading: Boolean
+    isLoading: Boolean,
+    enabled: Boolean = true
 ) {
     val bgColor by animateColorAsState(
         if (isAlways) MaterialTheme.colorScheme.onSurfaceVariant.copy(0.1f) else MaterialTheme.colorScheme.onSurfaceVariant.copy(
@@ -360,7 +421,7 @@ fun SubscriptionBadge(
         modifier = modifier
             .size(40.dp)
             .clip(CircleShape)
-            .clickable(enabled = !isLoading) { onToggleAlways(!isAlways) },
+            .clickable(enabled = enabled && !isLoading) { onToggleAlways(!isAlways) },
         color = bgColor,
         shape = CircleShape
     ) {
@@ -377,3 +438,4 @@ fun SubscriptionBadge(
         }
     }
 }
+

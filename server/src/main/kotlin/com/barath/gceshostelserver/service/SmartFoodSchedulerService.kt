@@ -5,8 +5,10 @@ import com.barath.gceshostelserver.data.entity.json.DailyGenderStats
 import com.barath.gceshostelserver.data.entity.json.MealStats
 import com.barath.gceshostelserver.data.entity.NotificationLogEntity
 import com.barath.gceshostelserver.repository.DailyMessStatsRepository
+import com.barath.gceshostelserver.repository.MenuTokenRepository
 import com.barath.gceshostelserver.repository.NotificationLogRepository
 import com.barath.gceshostelserver.repository.StudentDailyStatusRepository
+import com.barath.gceshostelserver.repository.SystemSettingsRepository
 import jakarta.transaction.Transactional
 import org.slf4j.LoggerFactory
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock
@@ -26,7 +28,9 @@ class SmartFoodSchedulerService(
     private val studentRepository: com.barath.gceshostelserver.repository.StudentRepository,
     private val fcmService: FCMService,
     private val notificationLogRepository: NotificationLogRepository,
-    private val jdbcTemplate: org.springframework.jdbc.core.JdbcTemplate
+    private val jdbcTemplate: org.springframework.jdbc.core.JdbcTemplate,
+    private val menuTokenRepository: MenuTokenRepository,
+    private val systemSettingsRepository: SystemSettingsRepository
 ) {
     private val logger = LoggerFactory.getLogger(SmartFoodSchedulerService::class.java)
 
@@ -309,5 +313,51 @@ class SmartFoodSchedulerService(
             dayName
         ) ?: 0
         logger.info("Archived $archivedCount active tokens for $date ($dayName)")
+    }
+
+    @Scheduled(cron = "0 0 18 * * *", zone = "Asia/Kolkata")
+    @SchedulerLock(name = "sendBeforeTokenLockReminder", lockAtMostFor = "5m", lockAtLeastFor = "30s")
+    @Transactional
+    fun sendBeforeTokenLockReminder() {
+        try {
+            val today = LocalDate.now(ZoneId.of("Asia/Kolkata"))
+            val lockDays = com.barath.gceshostelserver.util.TokenLockUtil.getTokenLockDays(systemSettingsRepository)
+            val targetDate = today.plusDays(lockDays.toLong())
+            val targetDayName = targetDate.dayOfWeek.name
+
+            val notificationType = "BEFORE_TOKEN_LOCK_REMINDER_${targetDate}"
+            if (notificationLogRepository.existsByNotificationTypeAndReferenceDate(notificationType, today)) {
+                logger.info("Before-token-lock reminder already sent today for $targetDate ($targetDayName), skipping")
+                return
+            }
+
+            val tokensForTargetDay = menuTokenRepository.findByDay(targetDayName)
+                .filter { !it.isHalted }
+
+            if (tokensForTargetDay.isEmpty()) {
+                logger.info("No active tokens found for $targetDayName ($targetDate), skipping before-token-lock notification")
+                return
+            }
+
+            val tokenNames = tokensForTargetDay.map { it.tokenName }.distinct().joinToString(", ")
+            val formattedDay = targetDayName.lowercase().replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }
+
+            val fcmTokens = studentRepository.findAllPresentStudentTokens()
+                .filterNotNull()
+                .filter { it.isNotBlank() }
+
+            if (fcmTokens.isNotEmpty()) {
+                notificationLogRepository.save(NotificationLogEntity(notificationType = notificationType, referenceDate = today))
+                fcmService.sendMulticastNotification(
+                    tokens = fcmTokens,
+                    title = "Token Locking Soon ⏳",
+                    body = "$tokenNames ($formattedDay) token locking tonight! Make sure to book your token before lock.",
+                    data = mapOf("screen" to "token")
+                )
+                logger.info("Sent before-token-lock reminder for $tokenNames ($formattedDay) to ${fcmTokens.size} students")
+            }
+        } catch (e: Exception) {
+            logger.error("Failed to send before-token-lock reminder: ${e.message}", e)
+        }
     }
 }

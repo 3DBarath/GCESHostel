@@ -17,7 +17,8 @@ data class TokenUiState(
     val loadingTokens: Set<String> = emptySet(),
     val loadingAlwaysTokens: Set<String> = emptySet(),
     val loadingHaltTokens: Set<String> = emptySet(),
-    val availableTokens: List<TokenItem> = emptyList()
+    val availableTokens: List<TokenItem> = emptyList(),
+    val isLoadingAvailableTokens: Boolean = true
 )
 
 data class TokenItem(val key: String, val label: String, val day: String = "", val isHalted: Boolean = false, val isLocked: Boolean = false)
@@ -35,7 +36,7 @@ class TokenViewModel @Inject constructor(
     private val _loadingAlwaysTokens = MutableStateFlow<Set<String>>(emptySet())
     private val _loadingHaltTokens = MutableStateFlow<Set<String>>(emptySet())
 
-    private val _availableTokens = MutableStateFlow<List<TokenItem>>(emptyList())
+    private val _availableTokens = MutableStateFlow<List<TokenItem>?>(null)
 
     val uiState: StateFlow<TokenUiState> = combine(
         getUserUseCase(),
@@ -49,15 +50,17 @@ class TokenViewModel @Inject constructor(
             loadingTokens = loadingIds,
             loadingAlwaysTokens = loadingAlwaysId,
             loadingHaltTokens = loadingHaltIds,
-            availableTokens = available
+            availableTokens = available ?: emptyList(),
+            isLoadingAvailableTokens = available == null
         )
-    }.stateIn(viewModelScope, started = SharingStarted.WhileSubscribed(5000), TokenUiState())
+    }.stateIn(viewModelScope, started = SharingStarted.WhileSubscribed(5000), TokenUiState(isLoadingAvailableTokens = true))
 
     init {
         fetchAvailableTokens()
     }
 
     private fun fetchAvailableTokens() {
+        _availableTokens.value = null
         viewModelScope.launch {
             authRepository.getProfile()
         }
@@ -68,6 +71,7 @@ class TokenViewModel @Inject constructor(
     }
 
     fun refreshAvailableTokens() {
+        _availableTokens.value = null
         viewModelScope.launch {
             val items = getAvailableTokensUseCase()
             _availableTokens.value = items
@@ -150,7 +154,7 @@ class TokenViewModel @Inject constructor(
             result.onSuccess {
                 // Update local state directly for instant UI response
                 _availableTokens.update { list ->
-                    list.map { item ->
+                    list?.map { item ->
                         if (item.key == tokenKey) {
                             item.copy(isHalted = halted)
                         } else {
