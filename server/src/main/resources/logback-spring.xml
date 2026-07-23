@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+
+    <!-- ── Console appender (always on) ──────────────── -->
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} %5p [%15.15t] %-30.30logger{29} : %m%n</pattern>
+        </encoder>
+    </appender>
+
+    <!-- ── Telegram appender — tail + crash alerts ────── -->
+    <appender name="TELEGRAM" class="com.barath.gceshostelserver.monitoring.TelegramLogbackAppender">
+        <!-- Number of recent log lines kept in memory for context (default 50)  -->
+        <ringBufferSize>50</ringBufferSize>
+        <!-- Minimum level to trigger a notification: WARN, ERROR, or FATAL      -->
+        <triggerLevel>ERROR</triggerLevel>
+    </appender>
+
+    <!-- ── Async wrapper so Logback never blocks ──────── -->
+    <appender name="ASYNC_TELEGRAM" class="ch.qos.logback.classic.AsyncAppender">
+        <appender-ref ref="TELEGRAM"/>
+        <queueSize>512</queueSize>
+        <neverBlock>true</neverBlock>
+        <!-- Discard messages below WARN during queue overflow -->
+        <discardingThreshold>0</discardingThreshold>
+    </appender>
+
+    <!-- ── Root logger ────────────────────────────────── -->
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="ASYNC_TELEGRAM"/>
+    </root>
+
+    <!-- Reduce noise from deps -->
+    <logger name="org.springframework" level="INFO"/>
+    <logger name="org.hibernate" level="WARN"/>
+    <logger name="com.zaxxer.hikari" level="WARN"/>
+    <logger name="org.flywaydb" level="WARN"/>
+    <logger name="org.apache" level="WARN"/>
+
+</configuration>

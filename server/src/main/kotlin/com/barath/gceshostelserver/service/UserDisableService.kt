@@ -215,7 +215,7 @@ class UserDisableService(
 
             val auditLog = com.barath.gceshostelserver.data.entity.AdminAuditLog(
                 actorId = adminId,
-                targetId = "",
+                targetId = null,
                 actionType = if (enabled) "${actionPrefix}_ENABLED" else "${actionPrefix}_DISABLED",
                 previousValue = scopeName,
                 newValue = "${studentsToUpdate.size} students ${if (enabled) "enabled" else "disabled"}",

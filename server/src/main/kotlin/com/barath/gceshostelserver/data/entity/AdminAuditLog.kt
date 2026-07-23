@@ -20,7 +20,7 @@ class AdminAuditLog(
     val actorId: String,
 
     @Column(name = "target_id")
-    val targetId: String,
+    val targetId: String?,
 
     @Column(name = "action_type")
     val actionType: String,

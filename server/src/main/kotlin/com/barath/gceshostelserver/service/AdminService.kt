@@ -548,7 +548,7 @@ class AdminService(
 
         val auditLog = AdminAuditLog(
             actorId = headId,
-            targetId = "",
+            targetId = null,
             actionType = "BULK_PROMOTE",
             previousValue = "Year $fromYear: ${studentsToPromoteIds.joinToString(",")}",
             newValue = "Year $toYear",
@@ -643,7 +643,7 @@ class AdminService(
 
         val auditLog = AdminAuditLog(
             actorId = headId,
-            targetId = "",
+            targetId = null,
             actionType = "BULK_DELETE",
             previousValue = "Deleted: ${studentIds.joinToString(",")}",
             newValue = "Count: $deletedUsers",
