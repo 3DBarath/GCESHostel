@@ -70,3 +70,4 @@ gradle.properties.bak
 *.sql
 app.env
 *.env
+docs/
