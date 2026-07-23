@@ -15,8 +15,8 @@ class ComplaintEntity(
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long = 0,
 
-    @Enumerated(EnumType.STRING)
     @Column(nullable = false)
+    @Enumerated(EnumType.STRING)
     val type: ComplaintType,
 
     @Column(nullable = false, length = 1000)

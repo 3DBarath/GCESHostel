@@ -137,10 +137,10 @@ class MenuReviewService(
         val menuMap = menus.associateBy { it.mealTime }
 
         return rawStats.map { row ->
-            val mealTime = row[0] as MealTime
-            val dayName = (row[1] as String).trim().uppercase()
-            val avgRating = (row[2] as Number).toDouble()
-            val count = (row[3] as Number).toLong()
+            val mealTime = row[0] as? MealTime ?: throw IllegalArgumentException("Invalid meal time in analytics data")
+            val dayName = (row[1] as? String ?: "").trim().uppercase()
+            val avgRating = (row[2] as? Number ?: 0.0).toDouble()
+            val count = (row[3] as? Number ?: 0L).toLong()
 
 
             val menuEntity = menuMap[mealTime]

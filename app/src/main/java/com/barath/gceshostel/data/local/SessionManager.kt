@@ -39,6 +39,7 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
         ignoreUnknownKeys = true
         encodeDefaults = true
         classDiscriminator = "type"
+        coerceInputValues = true
     }
 
     private val cachedToken = java.util.concurrent.atomic.AtomicReference<String?>(null)

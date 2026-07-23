@@ -21,8 +21,8 @@ class AnnouncementEntity(
     @Column(columnDefinition = "TEXT", nullable = false)
     val message: String,
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "level", nullable = false)
+    @Enumerated(EnumType.STRING)
     val level: AnnouncementLevel,
 
 

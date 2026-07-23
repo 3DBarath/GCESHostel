@@ -41,8 +41,8 @@ fun StudentEntity.toDomain(): Student {
         dept = this.dept,
         year = this.year,
         attendance = this.attendance,
-        gender = Gender.valueOf(this.gender),
-        admin_level = AdminLevel.valueOf(this.admin_level),
+        gender = Gender.fromString(this.gender),
+        admin_level = AdminLevel.fromString(this.admin_level),
         active_tokens = this.activeTokens.map { it.id.toString() },
         permanent_tokens = this.permanentTokens.toList(),
         isProfileComplete = this.isProfileComplete,
@@ -51,7 +51,7 @@ fun StudentEntity.toDomain(): Student {
         disableReason = this.disableReason,
         rollNumber = this.rollNumber,
         registerNumber = this.registerNumber,
-        studentType = com.barath.common.data.StudentType.valueOf(this.studentType)
+        studentType = com.barath.common.data.StudentType.fromString(this.studentType)
     )
 }
 

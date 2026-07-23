@@ -7,8 +7,8 @@ import jakarta.persistence.*
 @Table(name = "weekly_menus")
 class WeeklyMenuEntity(
     @Id
-    @Enumerated(EnumType.STRING)
     @Column(name = "meal_time")
+    @Enumerated(EnumType.STRING)
     val mealTime: MealTime = MealTime.BREAKFAST,
 
     @Column(columnDefinition = "TEXT")

@@ -57,6 +57,7 @@ object NetworkModule {
         val json = Json {
             ignoreUnknownKeys = true
             classDiscriminator = "type"
+            coerceInputValues = true
         }
 
         val loggingInterceptor = HttpLoggingInterceptor().apply {

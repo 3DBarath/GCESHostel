@@ -917,8 +917,8 @@ class AdminService(
 
         val counts = results.map { row ->
             YearCountDTO(
-                year = row[0] as Int,
-                count = (row[1] as Long).toInt()
+                year = (row[0] as? Number)?.toInt() ?: 0,
+                count = (row[1] as? Number)?.toInt() ?: 0
             )
         }
 

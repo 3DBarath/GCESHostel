@@ -49,8 +49,8 @@ class ReviewAnalyticsService(
             val localDate = if (dateVal is java.sql.Date) dateVal.toLocalDate() else if (dateVal is LocalDate) dateVal else LocalDate.parse(dateVal.toString())
             DailyRating(
                 date = localDate.format(dateFormatter),
-                avgRating = (row[1] as Number).toDouble(),
-                voteCount = (row[2] as Number).toLong()
+                avgRating = (row[1] as? Number ?: 0.0).toDouble(),
+                voteCount = (row[2] as? Number ?: 0L).toLong()
             )
         })
 
@@ -217,8 +217,8 @@ class ReviewAnalyticsService(
             val localDate = if (dateVal is java.sql.Date) dateVal.toLocalDate() else if (dateVal is LocalDate) dateVal else LocalDate.parse(dateVal.toString())
             DailyRating(
                 date = localDate.format(dateFormatter),
-                avgRating = (row[1] as Number).toDouble(),
-                voteCount = (row[2] as Number).toLong()
+                avgRating = (row[1] as? Number ?: 0.0).toDouble(),
+                voteCount = (row[2] as? Number ?: 0L).toLong()
             )
         }
 
@@ -334,7 +334,7 @@ class ReviewAnalyticsService(
         val statsMap = rangeStats.associate { row ->
             val dateVal = row[0]
             val localDate = if (dateVal is java.sql.Date) dateVal.toLocalDate() else if (dateVal is LocalDate) dateVal else LocalDate.parse(dateVal.toString())
-            localDate to (row[1] as Number).toLong()
+            localDate to (row[1] as? Number ?: 0L).toLong()
         }
 
         val points = mutableListOf<ParticipationPoint>()

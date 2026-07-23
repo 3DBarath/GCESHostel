@@ -102,7 +102,9 @@ fun SettingsScreen(
                             else -> null
                         }
 
-                        if (gender == com.barath.common.data.Gender.MALE) {
+                        val isDevAdmin = localUser is com.barath.common.data.Student && localUser.admin_level == com.barath.common.data.AdminLevel.DEV_ADMIN
+
+                        if (gender == com.barath.common.data.Gender.MALE || isDevAdmin) {
                             routes.add(Screen.BulkDisable.route)
                             if (canAddRemove) {
                                 routes.add(Screen.PromotionScreen.route)

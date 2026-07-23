@@ -193,8 +193,8 @@ class MenuTokenEntity(
     @Column(name = "day")
     val day: String,
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "meal_time")
+    @Enumerated(EnumType.STRING)
     val mealTime: MealTime,
 
     @Column(name = "is_halted", nullable = false)

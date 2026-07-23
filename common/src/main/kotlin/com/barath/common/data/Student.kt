@@ -4,7 +4,15 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
-enum class StudentType { STANDARD, LATERAL, TRANSFER }
+enum class StudentType {
+    STANDARD, LATERAL, TRANSFER, UNSPECIFIED;
+
+    companion object {
+        fun fromString(value: String): StudentType {
+            return entries.firstOrNull { it.name == value } ?: UNSPECIFIED
+        }
+    }
+}
 
 
 val baseStudentPermission = UserPermission(
@@ -70,7 +78,14 @@ data class Student(
 @Serializable
 enum class Gender {
     MALE,
-    FEMALE
+    FEMALE,
+    UNSPECIFIED;
+
+    companion object {
+        fun fromString(value: String): Gender {
+            return entries.firstOrNull { it.name == value } ?: UNSPECIFIED
+        }
+    }
 }
 
 @Serializable

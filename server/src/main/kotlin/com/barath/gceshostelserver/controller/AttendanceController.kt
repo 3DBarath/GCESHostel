@@ -37,11 +37,11 @@ open class AttendanceController(protected val userRepository: UserRepository) {
     fun getAttendance(): ResponseEntity<ViewAttendanceResponse> {
         val usersOptional = userRepository.getAttendanceRaw().map {
             SQLAttendance(
-                year = (it["year"] as Number).toInt(),
-                dept = it["dept"] as String,
-                gender = it["gender"] as String,
-                totalDeptWise = (it["totalDeptWise"] as Number).toInt(),
-                presentCount = (it["presentCount"] as Number).toInt()
+                year = (it["year"] as? Number)?.toInt() ?: 0,
+                dept = it["dept"] as? String ?: "",
+                gender = it["gender"] as? String ?: "",
+                totalDeptWise = (it["totalDeptWise"] as? Number)?.toInt() ?: 0,
+                presentCount = (it["presentCount"] as? Number)?.toInt() ?: 0
             )
         }
         val now = java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Kolkata"))

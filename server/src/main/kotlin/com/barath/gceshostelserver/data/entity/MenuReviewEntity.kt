@@ -19,8 +19,8 @@ class MenuReviewEntity(
     @Column(name = "student_id", nullable = false)
     val studentId: String,
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "meal_time", nullable = false)
+    @Enumerated(EnumType.STRING)
     val mealTime: MealTime,
 
     @Column(name = "review_date", nullable = false)
