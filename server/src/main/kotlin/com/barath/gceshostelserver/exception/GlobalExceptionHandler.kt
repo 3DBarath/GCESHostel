@@ -2,6 +2,7 @@ package com.barath.gceshostelserver.exception
 
 import com.barath.common.dto.ApiResponse
 import com.barath.common.exception.*
+import org.springframework.orm.ObjectOptimisticLockingFailureException
 import org.springframework.dao.DataAccessException
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.http.HttpStatus
@@ -78,6 +79,18 @@ class GlobalExceptionHandler {
             .body(ApiResponse(success = false, message = "Invalid ID or password. Please try again."))
     }
 
+
+    @ExceptionHandler(ObjectOptimisticLockingFailureException::class)
+    fun handleOptimisticLockingFailure(ex: ObjectOptimisticLockingFailureException): ResponseEntity<ApiResponse<Nothing>> {
+        println("Optimistic locking failure: ${ex.message}")
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+            .body(
+                ApiResponse(
+                    success = false,
+                    message = "The record was updated by another request. Please refresh and try again."
+                )
+            )
+    }
 
     @ExceptionHandler(DataIntegrityViolationException::class)
     fun handleDataIntegrityViolation(ex: DataIntegrityViolationException): ResponseEntity<ApiResponse<Nothing>> {

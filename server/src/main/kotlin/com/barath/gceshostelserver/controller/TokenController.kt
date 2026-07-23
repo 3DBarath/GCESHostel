@@ -120,48 +120,54 @@ class TokenController(
     @Transactional
     @PostMapping("/update_token")
     fun updateToken(@RequestBody request: TokenRequest): ResponseEntity<MessageResponse> {
-        val student = userRepository.getStudentOrThrow(request.id)
+        val tokenId = request.tokenId ?: return ResponseEntity.ok(MessageResponse("Update Fail"))
 
-        val tokenId = request.tokenId
-        if (tokenId != null) {
-            val token = menuTokenRepository.findByIdOrNull(tokenId)
-                ?: throw ResourceNotFoundException("Token", tokenId.toString())
+        val token = menuTokenRepository.findByIdOrNull(tokenId)
+            ?: throw ResourceNotFoundException("Token", tokenId.toString())
 
-            if (token.isHalted) {
-                return ResponseEntity.badRequest().body(MessageResponse("This token is currently halted by administration"))
-            }
-
-            // Check token lock: prevent updates within the lock period
-            if (TokenLockUtil.isTokenLocked(token.day, systemSettingsRepository)) {
-                val lockDays = TokenLockUtil.getTokenLockDays(systemSettingsRepository)
-                return ResponseEntity.badRequest().body(
-                    MessageResponse("Token update locked: Cannot modify token within $lockDays days of the meal date")
-                )
-            }
-
-            val active = student.activeTokens.toMutableSet()
-
-            if (request.isToken) {
-                active.add(token)
-            } else {
-                active.removeIf { it.id == tokenId }
-            }
-            student.activeTokens = active
-
-
-            val permanent = student.permanentTokens.toMutableList()
-            val tokenKey = tokenId.toString()
-            if (request.isAlwaysToken) {
-                if (!permanent.contains(tokenKey)) permanent.add(tokenKey)
-            } else {
-                permanent.remove(tokenKey)
-            }
-            student.permanentTokens = permanent.toMutableSet()
-
-            userRepository.save(student)
-            return ResponseEntity.ok(MessageResponse(message = "Updated token subscription", success = true))
+        if (token.isHalted) {
+            return ResponseEntity.badRequest().body(MessageResponse("This token is currently halted by administration"))
         }
-        return ResponseEntity.ok(MessageResponse("Update Fail"))
+
+        // Check token lock: prevent updates within the lock period
+        if (TokenLockUtil.isTokenLocked(token.day, systemSettingsRepository)) {
+            val lockDays = TokenLockUtil.getTokenLockDays(systemSettingsRepository)
+            return ResponseEntity.badRequest().body(
+                MessageResponse("Token update locked: Cannot modify token within $lockDays days of the meal date")
+            )
+        }
+
+        var maxRetries = 3
+        while (maxRetries > 0) {
+            try {
+                val student = userRepository.getStudentOrThrow(request.id)
+
+                val active = student.activeTokens.toMutableSet()
+                if (request.isToken) {
+                    active.add(token)
+                } else {
+                    active.removeIf { it.id == tokenId }
+                }
+                student.activeTokens = active
+
+                val permanent = student.permanentTokens.toMutableList()
+                val tokenKey = tokenId.toString()
+                if (request.isAlwaysToken) {
+                    if (!permanent.contains(tokenKey)) permanent.add(tokenKey)
+                } else {
+                    permanent.remove(tokenKey)
+                }
+                student.permanentTokens = permanent.toMutableSet()
+
+                userRepository.saveAndFlush(student)
+                return ResponseEntity.ok(MessageResponse(message = "Updated token subscription", success = true))
+            } catch (ex: org.springframework.orm.ObjectOptimisticLockingFailureException) {
+                maxRetries--
+                if (maxRetries == 0) throw ex
+                Thread.sleep(50)
+            }
+        }
+        return ResponseEntity.ok(MessageResponse(message = "Updated token subscription", success = true))
     }
 
     @PostMapping("/admin/tokens/{id}/toggle-halt")
