@@ -255,13 +255,15 @@ interface UserRepository : JpaRepository<UserEntity, String> {
 
     @Query(
         """
-        SELECT u.fcmToken 
-        FROM UserEntity u 
-        JOIN StudentEntity s ON u.id = s.id 
-        WHERE (:dept IS NULL OR s.dept = :dept)
-        AND (:year IS NULL OR s.year = :year)
-        AND (:gender IS NULL OR s.gender = :gender)
-        AND u.fcmToken IS NOT NULL
+        SELECT u.fcmToken
+        FROM UserEntity u
+        LEFT JOIN StudentEntity s ON u.id = s.id
+        WHERE u.fcmToken IS NOT NULL
+        AND (
+          (s.id IS NOT NULL AND (:dept IS NULL OR s.dept = :dept) AND (:year IS NULL OR s.year = :year) AND (:gender IS NULL OR s.gender = :gender))
+          OR
+          (s.id IS NULL AND :dept IS NULL AND :year IS NULL AND :gender IS NULL)
+        )
     """
     )
     fun findFcmTokensByCriteria(
@@ -274,13 +276,15 @@ interface UserRepository : JpaRepository<UserEntity, String> {
 
     @Query(
         """
-        SELECT u.fcmToken 
-        FROM UserEntity u 
-        JOIN StudentEntity s ON u.id = s.id 
-        WHERE (:years IS NULL OR s.year IN :years)
-        AND (:depts IS NULL OR s.dept IN :depts)
-        AND (:genders IS NULL OR s.gender IN :genders)
-        AND u.fcmToken IS NOT NULL
+        SELECT u.fcmToken
+        FROM UserEntity u
+        LEFT JOIN StudentEntity s ON u.id = s.id
+        WHERE u.fcmToken IS NOT NULL
+        AND (
+          (s.id IS NOT NULL AND (:years IS NULL OR s.year IN :years) AND (:depts IS NULL OR s.dept IN :depts) AND (:genders IS NULL OR s.gender IN :genders))
+          OR
+          (s.id IS NULL AND :years IS NULL AND :depts IS NULL AND :genders IS NULL)
+        )
     """
     )
     fun findTokensByListCriteria(
