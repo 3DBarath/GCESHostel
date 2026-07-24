@@ -63,6 +63,7 @@ dependencies {
     implementation("net.javacrumbs.shedlock:shedlock-spring:6.3.0")
     implementation("net.javacrumbs.shedlock:shedlock-provider-jdbc-template:6.3.0")
     implementation("com.github.ben-manes.caffeine:caffeine:3.1.8")
+    implementation("org.apache.poi:poi-ooxml:5.3.0")
     implementation("io.hypersistence:hypersistence-utils-hibernate-63:3.7.3")
     testImplementation("com.diffblue.cover:cover-annotations:1.9.0")
     compileOnly("com.diffblue.cover:cover-annotations:1.9.0")
