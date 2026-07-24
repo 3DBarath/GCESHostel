@@ -83,7 +83,7 @@ fun UserRoleItem(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = currentRole.name,
+                            text = currentRole.displayName,
                             color = if (currentRole == AdminLevel.NONE) MaterialTheme.colorScheme.onSurface else chipColor,
                             fontWeight = fontWeight,
                             style = MaterialTheme.typography.labelLarge
@@ -110,7 +110,7 @@ fun UserRoleItem(
                             DropdownMenuItem(
                                 text = {
                                     Text(
-                                        text = role.name,
+                                        text = role.displayName,
                                         fontWeight = if (role == AdminLevel.HEAD) FontWeight.Bold else FontWeight.Normal,
                                         color = when (role) {
                                             AdminLevel.DEV_ADMIN -> MaterialTheme.colorScheme.error

@@ -335,12 +335,7 @@ fun EditStudentScreen(
                                             color = MaterialTheme.colorScheme.primary
                                         )
                                         Text(
-                                            text = when (studentDetails.adminLevel) {
-                                                "NONE" -> "Student"
-                                                "HEAD_DEPT" -> "Department Rep"
-                                                "NORMAL" -> "Mess Committee"
-                                                else -> studentDetails.adminLevel
-                                            },
+                                            text = targetAdminLevel.displayName,
                                             style = MaterialTheme.typography.titleMedium
                                         )
                                     }
@@ -376,12 +371,7 @@ fun EditStudentScreen(
                                                     onClick = { selectedRole = role.name }
                                                 )
                                                 Text(
-                                                    text = when (role.name) {
-                                                        "NONE" -> "Student (None)"
-                                                        "HEAD_DEPT" -> "Dept Representative"
-                                                        "NORMAL" -> "Mess Committee"
-                                                        else -> role.name
-                                                    }, style = MaterialTheme.typography.bodyMedium
+                                                    text = role.displayName, style = MaterialTheme.typography.bodyMedium
                                                 )
                                             }
                                         }

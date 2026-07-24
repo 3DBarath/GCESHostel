@@ -77,7 +77,7 @@ fun UserRoleItem(
                 ) {
                     AdminLevel.values().forEach { level ->
                         DropdownMenuItem(
-                            text = { Text(level.name) },
+                            text = { Text(level.displayName) },
                             onClick = {
                                 expanded = false
                                 if (level != AdminLevel.HEAD) {
@@ -99,7 +99,7 @@ fun UserRoleItem(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { showConfirmDialog = null },
             title = { Text("Confirm Role Change") },
-            text = { Text("Are you sure you want to change ${userName}'s role to ${showConfirmDialog?.name}? This ensures administrative access.") },
+            text = { Text("Are you sure you want to change ${userName}'s role to ${showConfirmDialog?.displayName}? This ensures administrative access.") },
             confirmButton = {
                 com.barath.gceshostel.ui.components.LoadingButton(
                     onClick = {

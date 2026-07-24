@@ -104,7 +104,7 @@ class AdminRepositoryImpl @Inject constructor(
         gender: String
     ): Result<String> {
         val result = com.barath.gceshostel.data.cloud.safeApiMessage(sessionManager, authRepository.get()) {
-            val request = com.barath.common.dto.AddSingleStudentRequest(regno, dept, year, gender)
+            val request = com.barath.common.dto.AddSingleStudentRequest(regno = regno, dept = dept, year = year, gender = gender)
             apiService.addSingleStudent(request)
         }
         if (result.isSuccess) {

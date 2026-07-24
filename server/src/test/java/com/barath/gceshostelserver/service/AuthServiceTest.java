@@ -3,6 +3,7 @@ package com.barath.gceshostelserver.service;
 import com.barath.common.dto.AuthResponse;
 import com.barath.common.dto.RefreshTokenRequest;
 import com.barath.common.dto.SystemStatusResponse;
+import com.barath.common.dto.VerifyStudentRequest;
 import com.barath.common.exception.PermissionDeniedException;
 import com.barath.common.exception.ResourceNotFoundException;
 import com.barath.common.exception.ValidationException;
@@ -643,6 +644,63 @@ class AuthServiceTest {
 
             assertThrows(RuntimeException.class,
                     () -> authService.resetPassword("any-token", "pass"));
+        }
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // verifyStudentDetails()
+    // ─────────────────────────────────────────────────────────────────────────
+
+    @Nested
+    @DisplayName("verifyStudentDetails()")
+    class VerifyStudentDetails {
+
+        @Test
+        @DisplayName("Valid rollNo and correct password — returns true")
+        void validRollNo_correctPassword_returnsTrue() {
+            UserEntity user = buildUserEntity("73772121101", "student@gces.edu");
+            when(userRepository.findByIdentifier("73772121101")).thenReturn(user);
+
+            VerifyStudentRequest request = new VerifyStudentRequest("73772121101", "default-password");
+            boolean result = authService.verifyStudentDetails(request);
+
+            assertTrue(result, "Should return true for valid rollNo and correct password");
+        }
+
+        @Test
+        @DisplayName("Valid rollNo but incorrect password — returns false")
+        void validRollNo_incorrectPassword_returnsFalse() {
+            UserEntity user = buildUserEntity("73772121101", "student@gces.edu");
+            when(userRepository.findByIdentifier("73772121101")).thenReturn(user);
+
+            VerifyStudentRequest request = new VerifyStudentRequest("73772121101", "wrong-password");
+            boolean result = authService.verifyStudentDetails(request);
+
+            assertFalse(result, "Should return false for wrong password");
+        }
+
+        @Test
+        @DisplayName("Unknown rollNo — returns false")
+        void unknownRollNo_returnsFalse() {
+            when(userRepository.findByIdentifier("unknown-roll")).thenReturn(null);
+
+            VerifyStudentRequest request = new VerifyStudentRequest("unknown-roll", "password");
+            boolean result = authService.verifyStudentDetails(request);
+
+            assertFalse(result, "Should return false if user not found");
+        }
+
+        @Test
+        @DisplayName("User has null password — returns false")
+        void nullUserPassword_returnsFalse() {
+            UserEntity user = buildUserEntity("73772121101", "student@gces.edu");
+            user.setPassword(null);
+            when(userRepository.findByIdentifier("73772121101")).thenReturn(user);
+
+            VerifyStudentRequest request = new VerifyStudentRequest("73772121101", "password");
+            boolean result = authService.verifyStudentDetails(request);
+
+            assertFalse(result, "Should return false if user password is null");
         }
     }
 

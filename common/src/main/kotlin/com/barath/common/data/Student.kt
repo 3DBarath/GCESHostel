@@ -96,6 +96,16 @@ enum class AdminLevel(val priority: Int) {
     NORMAL(1),
     NONE(0);
 
+    /** Human-readable display name shown throughout the UI. */
+    val displayName: String
+        get() = when (this) {
+            DEV_ADMIN -> "Dev Admin"
+            HEAD -> "Hostel Rep"
+            HEAD_DEPT -> "Dept. Rep"
+            NORMAL -> "Mess Committee"
+            NONE -> "Student"
+        }
+
     companion object {
         fun fromString(value: String): AdminLevel {
             return try {
