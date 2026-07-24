@@ -14,6 +14,7 @@ data class AddSkeletonUserRequest(
 data class AddSingleStudentRequest(
     @SerialName("id")
     val regno: String,
+    val name: String? = null,
     val dept: String,
     val year: Int,
     val gender: String
