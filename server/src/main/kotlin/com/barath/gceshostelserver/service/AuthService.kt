@@ -6,7 +6,9 @@ import com.barath.common.dto.SystemStatusResponse
 import com.barath.common.exception.PermissionDeniedException
 import com.barath.common.exception.ResourceNotFoundException
 import com.barath.common.exception.ValidationException
+import com.barath.gceshostelserver.data.entity.SessionEntity
 import com.barath.gceshostelserver.data.entity.SystemSettingsEntity
+import com.barath.gceshostelserver.data.mapper.toDomain
 import com.barath.gceshostelserver.entity.RefreshTokenEntity
 import com.barath.gceshostelserver.repository.RefreshTokenRepository
 import com.barath.gceshostelserver.repository.SessionRepository
@@ -16,6 +18,11 @@ import com.barath.gceshostelserver.security.JwtUtils
 import com.barath.common.dto.VerifyStudentRequest
 import com.barath.gceshostelserver.data.entity.StudentEntity
 import com.barath.gceshostelserver.data.entity.StaffEntity
+import com.barath.gceshostelserver.util.AfterCommitExecutor
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import org.slf4j.LoggerFactory
+import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDate
@@ -26,15 +33,110 @@ import java.util.*
 class AuthService(
     private val userRepository: UserRepository,
     private val emailService: EmailService,
-    private val passwordEncoder: org.springframework.security.crypto.password.PasswordEncoder,
+    private val passwordEncoder: PasswordEncoder,
     private val appStatsRepository: com.barath.gceshostelserver.repository.DailySystemStatsRepository,
     private val jwtUtils: JwtUtils,
     private val refreshTokenRepository: RefreshTokenRepository,
     private val sessionRepository: SessionRepository,
-    private val systemSettingsRepository: SystemSettingsRepository
+    private val systemSettingsRepository: SystemSettingsRepository,
+    private val fcmService: FCMService,
+    private val afterCommitExecutor: AfterCommitExecutor,
+    private val applicationScope: CoroutineScope
 ) {
+    private val log = LoggerFactory.getLogger(AuthService::class.java)
 
     private val MAX_DAILY_EMAILS = 300
+
+    @Transactional
+    fun login(identifier: String, password: String, deviceId: String, fcmToken: String?): AuthResponse {
+        val userEntity = userRepository.findByIdentifier(identifier)
+
+        if (userEntity != null) {
+            log.debug("User found: {}, type: {}", userEntity.id, userEntity::class.simpleName)
+            log.debug("User has password: {}", userEntity.password != null)
+
+            if (userEntity.password != null && passwordEncoder.matches(password, userEntity.password)) {
+
+                if (!userEntity.isProfileComplete) {
+                    val tempToken = jwtUtils.generateTempToken(userEntity.id)
+                    return AuthResponse(
+                        success = false,
+                        message = "ONBOARDING_REQUIRED",
+                        token = tempToken,
+                        user = null
+                    )
+                }
+
+                sessionRepository.invalidateOtherDeviceSessions(userEntity.id, deviceId)
+
+                val newSession = SessionEntity(
+                    userId = userEntity.id,
+                    deviceId = deviceId,
+                    accessToken = "",
+                    isActive = true
+                )
+                val savedSession = sessionRepository.save(newSession)
+                val token = jwtUtils.generateToken(
+                    userId = userEntity.id,
+                    role = userEntity.role ?: "STUDENT",
+                    sessionId = savedSession.sessionId
+                )
+                if (savedSession.sessionId == null) {
+                    throw IllegalStateException("SessionId must not be null after session creation")
+                }
+                val refreshToken = UUID.randomUUID().toString()
+                val refreshTokenEntity = RefreshTokenEntity(
+                    token = refreshToken,
+                    userId = userEntity.id,
+                    expiresAt = LocalDateTime.now().plusDays(365)
+                )
+                refreshTokenRepository.save(refreshTokenEntity)
+
+                savedSession.accessToken = token
+                sessionRepository.save(savedSession)
+
+                // Schedule async updates after transaction commits
+                scheduleLoginAsyncUpdates(userEntity.id, userEntity.name, fcmToken)
+
+                log.debug("About to call toDomain() on {}", userEntity::class.simpleName)
+                val domainUser = userEntity.toDomain()
+
+                return AuthResponse(
+                    success = true,
+                    user = domainUser,
+                    token = token,
+                    refreshToken = refreshToken
+                )
+            } else {
+                return AuthResponse(message = "Incorrect Password")
+            }
+        } else {
+            return AuthResponse(message = "Incorrect username")
+        }
+    }
+
+    private fun scheduleLoginAsyncUpdates(userId: String, userName: String?, fcmToken: String?) {
+        afterCommitExecutor.execute {
+            applicationScope.launch {
+                try {
+                    // Update FCM token and last login in a separate new transaction
+                    userRepository.findById(userId).ifPresent { user ->
+                        if (!fcmToken.isNullOrBlank()) user.fcmToken = fcmToken
+                        user.lastLogin = LocalDateTime.now()
+                        userRepository.save(user)
+                    }
+                    // Welcome notification
+                    fcmService.sendNotification(
+                        targetUserId = userId,
+                        title = "Welcome",
+                        body = "Welcome back, ${userName ?: userId}!"
+                    )
+                } catch (e: Exception) {
+                    log.warn("Async login update failed: {}", e.message)
+                }
+            }
+        }
+    }
 
     @Transactional(readOnly = true)
     fun getSystemStatus(): SystemStatusResponse {
@@ -120,8 +222,9 @@ class AuthService(
             ResourceNotFoundException("User", email)
         }
 
+        val chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789" // No 0/O/1/l/I to avoid confusion
         val secureRandom = java.security.SecureRandom()
-        val token = String.format("%06d", secureRandom.nextInt(1000000))
+        val token = (1..6).map { chars[secureRandom.nextInt(chars.length)] }.joinToString("")
         user.resetPasswordToken = token
         user.resetPasswordTokenExpiry = LocalDateTime.now().plusMinutes(20)
         userRepository.save(user)
