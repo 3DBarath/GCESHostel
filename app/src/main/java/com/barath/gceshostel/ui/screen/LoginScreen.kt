@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
@@ -162,7 +163,7 @@ fun LoginScreen(
             Box(contentAlignment = Alignment.Center) {
                 Image(
                     painter = painterResource(id = R.drawable.gces),
-                    contentDescription = "GCES Logo",
+                    contentDescription = stringResource(R.string.gces_logo_description),
                     modifier = Modifier.size(
                         (screenWidthDp * 0.42f).coerceIn(
                             120f,
@@ -175,7 +176,7 @@ fun LoginScreen(
             Spacer(Modifier.height((screenHeightDp * 0.02f).coerceIn(8f, 16f).dp))
 
             Text(
-                text = "Welcome",
+                text = stringResource(R.string.welcome),
                 style = MaterialTheme.typography.headlineMedium.copy(
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.5.sp
@@ -184,7 +185,7 @@ fun LoginScreen(
             )
 
             Text(
-                text = "Sign in to continue",
+                text = stringResource(R.string.sign_in_subtitle),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
                 modifier = Modifier.padding(
@@ -213,20 +214,20 @@ fun LoginScreen(
                 Tab(
                     selected = !formState.isStaffMode,
                     onClick = { onEvent(LoginEvent.ToggleLoginMode(false)) },
-                    text = { Text("Student", fontWeight = if (!formState.isStaffMode) FontWeight.Bold else FontWeight.Normal) }
+                    text = { Text(stringResource(R.string.student_tab), fontWeight = if (!formState.isStaffMode) FontWeight.Bold else FontWeight.Normal) }
                 )
                 Tab(
                     selected = formState.isStaffMode,
                     onClick = { onEvent(LoginEvent.ToggleLoginMode(true)) },
-                    text = { Text("Staff", fontWeight = if (formState.isStaffMode) FontWeight.Bold else FontWeight.Normal) }
+                    text = { Text(stringResource(R.string.staff_tab), fontWeight = if (formState.isStaffMode) FontWeight.Bold else FontWeight.Normal) }
                 )
             }
 
             OutlinedTextField(
                 value = formState.rollNo,
                 onValueChange = { onEvent(LoginEvent.OnRollnoChange(if (formState.isStaffMode) it.trim() else it.uppercase().trim())) },
-                label = { Text(if (formState.isStaffMode) "Staff User ID" else "Roll / Reg Number") },
-                placeholder = { Text(if (formState.isStaffMode) "e.g. ELEC_01" else "e.g. 23CS501 or 12-digit Reg No") },
+                label = { Text(if (formState.isStaffMode) stringResource(R.string.staff_user_id_label) else stringResource(R.string.roll_number_label)) },
+                placeholder = { Text(if (formState.isStaffMode) stringResource(R.string.staff_id_placeholder) else stringResource(R.string.roll_number_placeholder)) },
                 enabled = !isLoading,
                 leadingIcon = {
                     Icon(imageVector = Icons.Default.Person, contentDescription = null)
@@ -258,7 +259,7 @@ fun LoginScreen(
             OutlinedTextField(
                 value = formState.password,
                 onValueChange = { onEvent(LoginEvent.OnPasswordChange(it)) },
-                label = { Text("Password") },
+                label = { Text(stringResource(R.string.password_label)) },
                 leadingIcon = {
                     Icon(imageVector = Icons.Default.Lock, contentDescription = null)
                 },
@@ -268,7 +269,7 @@ fun LoginScreen(
                     IconButton(onClick = { passwordVisible = !passwordVisible }) {
                         Icon(
                             imageVector = image,
-                            contentDescription = if (passwordVisible) "Hide password" else "Show password"
+                            contentDescription = if (passwordVisible) stringResource(R.string.hide_password) else stringResource(R.string.show_password)
                         )
                     }
                 },
@@ -321,7 +322,7 @@ fun LoginScreen(
                 shape = RoundedCornerShape(12.dp),
             ) {
                 Text(
-                    text = "LOGIN",
+                    text = stringResource(R.string.login_button),
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                 )
             }
@@ -333,7 +334,7 @@ fun LoginScreen(
                 enabled = !isLoading
             ) {
                 Text(
-                    text = "Forgot Password?",
+                    text = stringResource(R.string.forgot_password),
                     style = MaterialTheme.typography.bodyMedium
                 )
             }

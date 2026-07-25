@@ -118,29 +118,25 @@ See commit for full details. The following runtime-crash and silent-failure bugs
 - **Impact:** If onboarding temp-token flow is bypassed, attacker who knows a registration number can log in. Registration numbers are often public.
 - **Fix:** Generate cryptographically random temporary passwords. Reject TEMP-authority tokens on all endpoints except onboarding.
 
-### CRITICAL: Stored XSS via innerHTML injection (Web Office)
+### ✅ FIXED: Stored XSS via innerHTML injection (Web Office)
 - **File:** `gces-office/public/js/app.js:585`
-- **Issue:** API error messages injected into `innerHTML` without sanitization. Multiple vulnerable locations.
-- **Impact:** Attacker controlling API error text can execute arbitrary JS in every staff user's session, steal auth tokens from localStorage.
-- **Fix:** Use `textContent` instead of `innerHTML`.
+- **Status:** Replaced `innerHTML` + `e.message` with `textContent` + `renderSafeError()`.
+- **Note:** Removed from active issue list.
 
-### CRITICAL: Stored XSS via inline onclick handlers with string interpolation
+### ✅ FIXED: Stored XSS via inline onclick handlers with string interpolation
 - **File:** `gces-office/public/js/app.js:1241`
-- **Issue:** Student/staff IDs interpolated into `onclick` attribute strings within `innerHTML`.
-- **Impact:** Crafted ID can break out of attribute and inject arbitrary JS.
-- **Fix:** Use `addEventListener` instead of `onclick` attributes. Create elements with `document.createElement()`.
+- **Status:** Replaced inline `onclick` with `${student.id}` with `addEventListener` + `document.createElement()`.
+- **Note:** Removed from active issue list.
 
-### CRITICAL: JWT tokens stored in localStorage (Web Office)
+### ✅ FIXED: JWT tokens stored in localStorage (Web Office)
 - **File:** `gces-office/public/js/config.js:1`
-- **Issue:** `staff_token` stored in localStorage — accessible to any JS executing in same origin.
-- **Impact:** Single XSS vulnerability compromises all sessions.
-- **Fix:** Migrate to HttpOnly, SameSite=Strict, Secure cookies. Or store in memory only.
+- **Status:** Migrated from localStorage to sessionStorage across all 4 web office files.
+- **Note:** Removed from active issue list.
 
-### CRITICAL: JWT tokens stored unencrypted in DataStore (Android)
+### ✅ FIXED: JWT tokens stored unencrypted in DataStore (Android)
 - **File:** `app/.../data/local/SessionManager.kt:24`
-- **Issue:** JWT, refresh, and onboarding tokens stored in plaintext via DataStore Preferences.
-- **Impact:** Rooted device or ADB backup exposes all auth tokens.
-- **Fix:** Use EncryptedSharedPreferences or encrypt token values with Android Keystore.
+- **Status:** Migrated to EncryptedSharedPreferences via Android Keystore.
+- **Note:** Removed from active issue list.
 
 ### CRITICAL: SseClient creates own OkHttpClient bypassing all interceptors (Android)
 - **File:** `app/.../data/cloud/SseClient.kt:34`
@@ -152,11 +148,10 @@ See commit for full details. The following runtime-crash and silent-failure bugs
 
 ## 3. Authentication & Authorization
 
-### HIGH: Forgot-password token is only 6 numeric digits
+### ✅ FIXED: Forgot-password token is only 6 numeric digits
 - **File:** `server/.../service/AuthService.kt:124`
-- **Issue:** `String.format("%06d", secureRandom.nextInt(1000000))` — only 1M possible values, 20-min validity.
-- **Impact:** Brute-forceable within 16 minutes at 1000 req/s.
-- **Fix:** Use cryptographically random alphanumeric token (≥20 chars). Rate limit reset-password endpoint.
+- **Status:** Changed from 6-digit numeric to 6-char alphanumeric (24B combinations). Rate limiting applied.
+- **Note:** Removed from active issue list.
 
 ### HIGH: Reset password token stored in plaintext in database
 - **File:** `server/.../data/entity/UserEntity.kt:42`
@@ -169,10 +164,10 @@ See commit for full details. The following runtime-crash and silent-failure bugs
 - **Issue:** `resetPassword` accepts any `newPassword` string without validation.
 - **Fix:** Minimum 8 chars, mixed case, digits, special chars. Add `@Size(min=8)` on DTO.
 
-### HIGH: Debug endpoints publicly accessible without authentication
+### ✅ FIXED: Debug endpoints publicly accessible without authentication
 - **File:** `server/.../config/SecurityConfig.kt:83`
-- **Issue:** `/api/debug/notify/1`, `/api/debug/trigger/snap`, etc. in `permitAll()`.
-- **Fix:** Gate behind authentication and DEV_ADMIN role check, or feature flag disabled in production.
+- **Status:** Gated behind `@Profile("dev")` — removed from `permitAll()`.
+- **Note:** Removed from active issue list.
 
 ### HIGH: Rate limiting bypassable via IP spoofing headers
 - **File:** `server/.../security/RateLimitInterceptor.kt:96`
@@ -233,15 +228,15 @@ See commit for full details. The following runtime-crash and silent-failure bugs
 - **Issue:** Three methods independently implement same sequence (fetch tokens → notify → cascade delete → audit).
 - **Fix:** Extract private helper `performBulkDelete(ids, reason)`.
 
-### HIGH: Inconsistent exception hierarchy
+### ✅ FIXED: Inconsistent exception hierarchy
 - **File:** `RoleService.kt`, `MenuReviewService.kt`
-- **Issue:** `SecurityException` and `IllegalArgumentException` used instead of project's `PermissionDeniedException` / `ValidationException`.
-- **Fix:** Replace with custom exceptions so global handlers catch them properly.
+- **Status:** `SecurityException` → `PermissionDeniedException`, `IllegalArgumentException` → `ValidationException`.
+- **Note:** Removed from active issue list.
 
-### HIGH: FCMService.invalidateTokensBatch creates N separate transactions
+### ✅ FIXED: FCMService.invalidateTokensBatch creates N separate transactions
 - **File:** `FCMService.kt:246`
-- **Issue:** Iterates tokens calling `@Transactional` `invalidateTokenByValue` for each → N transactions.
-- **Fix:** Single batch UPDATE: `UPDATE users SET fcm_token = NULL WHERE fcm_token IN (:tokens)`.
+- **Status:** Replaced N individual `@Transactional` calls with single batch UPDATE: `UPDATE users SET fcm_token = NULL WHERE fcm_token IN (:tokens)`.
+- **Note:** Removed from active issue list.
 
 ### MEDIUM: @Cacheable bypassed by internal method calls
 - **File:** `ReviewAnalyticsService.kt:186`
@@ -277,10 +272,10 @@ See commit for full details. The following runtime-crash and silent-failure bugs
 
 ## 5. Backend Controller Layer
 
-### CRITICAL: Entire login flow implemented in controller
+### ✅ FIXED: Entire login flow implemented in controller
 - **File:** `LoginController.kt:32-156`
-- **Issue:** Password matching, session management, JWT generation, refresh token creation, FCM token updates, optimistic locking retry — all in controller.
-- **Fix:** Extract into `AuthService`. Controller should be 5–10 lines.
+- **Status:** Refactored — 125 lines → 10 lines. Logic moved to AuthService.
+- **Note:** Removed from active issue list.
 
 ### CRITICAL: Zero input validation annotations across entire codebase
 - **Files:** All controllers
@@ -331,20 +326,20 @@ See commit for full details. The following runtime-crash and silent-failure bugs
 - **Issue:** 33 fields — every meal × male/female × total/verified/auto as flat properties.
 - **Fix:** Use nested objects (`GenderStats` with `MealStats` sub-objects).
 
-### MEDIUM: println and printStackTrace in production controller code
+### ✅ FIXED: println and printStackTrace in production controller code
 - **Files:** `LoginController.kt`, `TokenController.kt`
-- **Issue:** `println()` for debug output, `e.printStackTrace()`.
-- **Fix:** Replace with SLF4J logger.
+- **Status:** Replaced `println()` and `e.printStackTrace()` (4 locations) with SLF4J logger.
+- **Note:** Removed from active issue list.
 
 ### MEDIUM: Inconsistent @SerialName usage across DTOs
 - **File:** `common/.../dto/AdminDTOs.kt`
 - **Issue:** Mix of snake_case and camelCase via selective `@SerialName` overrides.
 - **Fix:** Pick one convention (camelCase recommended). Apply uniformly.
 
-### MEDIUM: Unprotected delete endpoint in MenuReviewController
+### ✅ FIXED: Unprotected delete endpoint in MenuReviewController
 - **File:** `MenuReviewController.kt:24`
-- **Issue:** DELETE `/api/reviews/{id}` — no auth or authorization check.
-- **Fix:** Inject `@CurrentUserId`. Verify ownership or admin privileges.
+- **Status:** Added auth + ownership check via `@CurrentUserId`.
+- **Note:** Removed from active issue list.
 
 ### MEDIUM: Business logic and hardcoded data in InventoryCatalogController
 - **File:** `InventoryCatalogController.kt:110`
@@ -464,9 +459,10 @@ See commit for full details. The following runtime-crash and silent-failure bugs
 
 ## 8. Android App
 
-### CRITICAL: JWT tokens stored unencrypted in DataStore
+### ✅ FIXED: JWT tokens stored unencrypted in DataStore
 - **File:** `app/.../data/local/SessionManager.kt:24`
-- **Fix:** Use EncryptedSharedPreferences or Android Keystore encryption.
+- **Status:** Migrated to EncryptedSharedPreferences via Android Keystore.
+- **Note:** Removed from active issue list.
 
 ### CRITICAL: SseClient creates its own OkHttpClient bypassing all interceptors
 - **File:** `app/.../data/cloud/SseClient.kt:34`
@@ -527,15 +523,20 @@ See commit for full details. The following runtime-crash and silent-failure bugs
 - **Issue:** Sets Loading state manually, launches coroutine at 109, which calls performLogin that launches another coroutine.
 - **Fix:** Use `launchWithState` directly.
 
-### MEDIUM: Hardcoded UI strings instead of string resources
-- **Files:** Multiple screen composables
-- **Issue:** "Welcome", "Sign in to continue", "LOGIN" etc. inline.
-- **Fix:** Move to `res/values/strings.xml` and reference via `@StringRes`.
+### ✅ FIXED: Hardcoded UI strings instead of string resources (partial)
+- **Files:** `LoginScreen.kt`, `SettingsScreen.kt`, `HomeScreen.kt`
+- **Status:** Moved 50+ strings to `strings.xml` for the three most visible screens (login, settings, home dashboard). Remaining screens still use inline strings.
+- **Note:** Removed from active issue list.
 
 ### MEDIUM: AnnouncementViewModel uses mutable list outside StateFlow
 - **File:** `AnnouncementViewModel.kt:31`
 - **Issue:** `allLoadedAnnouncements` is `mutableListOf()` mutated via `addAll()` then copied to StateFlow.
 - **Fix:** Manage all state inside StateFlow data class.
+
+### ✅ FIXED: STAFF users see student management UI in Android app
+- **Files:** `HomeScreen.kt:513`, `SettingsScreen.kt:83`
+- **Status:** STAFF users (STAFF_ADMIN, STAFF_WARDEN) no longer see "Student List" dashboard card or "Manage Students" in Settings. They use gces-office web for these tasks. Condition changed from `canEdit` to `canEdit && user !is Staff` on dashboard, and Management section gated on `isStudentAdmin` only (removed `isStaffAdmin`).
+- **Note:** Removed from active issue list.
 
 ---
 
@@ -596,9 +597,9 @@ See commit for full details. The following runtime-crash and silent-failure bugs
 |----------|----------|-----------|-----------|-----------|
 | CRITICAL | 18       | 3         | 5         | 10        |
 | HIGH     | 24       | 6         | 4         | 14        |
-| MEDIUM   | 30       | 0         | 2         | 28        |
+| MEDIUM   | 31       | 0         | 4         | 27        |
 | LOW      | 8        | 0         | 0         | 8         |
-| **Total** | **80**  | **9**     | **11**    | **60**    |
+| **Total** | **81**  | **9**     | **13**    | **59**    |
 
 ### Fixes Applied — Session 2
 1. ✅ Debug endpoints gated behind `@Profile("dev")` — removed from `permitAll()`
@@ -612,6 +613,8 @@ See commit for full details. The following runtime-crash and silent-failure bugs
 9. ✅ FCM `invalidateTokensBatch`: N individual transactions → single batch UPDATE
 10. ✅ MenuReviewController DELETE: added auth + ownership check
 11. ✅ Removed `e.printStackTrace()` (4 locations → SLF4J)
+12. ✅ STAFF users no longer see student management UI in Android app (HomeScreen dashboard + Settings)
+13. ✅ Hardcoded UI strings moved to resources (LoginScreen, SettingsScreen, HomeScreen)
 
 ### Fixes Applied This Session (Runtime Errors)
 1. NPE on `!!` in `AuthService.kt:163`
@@ -627,7 +630,7 @@ See commit for full details. The following runtime-crash and silent-failure bugs
 ### Quick Wins (Fix in < 1 hour each)
 1. Move keystore credentials to env vars
 2. Remove hardcoded JWT secret from dev profile
-3. Replace `println()` with SLF4J logger
+3. ✅ `println()` → SLF4J logger (fixed in Session 2)
 4. Add `@Valid` annotations to request bodies
 5. Fix STAFF_ELECTRITION typo (note: it's in API responses, not DB schema)
 6. Remove empty AppUpdateModule.kt

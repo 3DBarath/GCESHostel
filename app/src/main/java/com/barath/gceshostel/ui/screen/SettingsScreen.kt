@@ -21,7 +21,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.barath.gceshostel.R
 import com.barath.gceshostel.ui.theme.ThemeOverride
 import com.barath.gceshostel.ui.theme.ThemeTransitionController
 import com.barath.gceshostel.ui.theme.RevealMode
@@ -45,10 +47,10 @@ fun SettingsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Settings", fontWeight = FontWeight.Bold) },
+                title = { Text(stringResource(R.string.settings_title), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back_button))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -66,7 +68,7 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
             // Appearance Section
-            SettingsSection(title = "Appearance") {
+            SettingsSection(title = stringResource(R.string.appearance_section)) {
                 ThemeSettings(
                     currentTheme = themeOverride,
                     onThemeOverride = viewModel::setThemeOverride,
@@ -80,7 +82,7 @@ fun SettingsScreen(
                 (localUser.admin_level == com.barath.common.data.AdminLevel.HEAD || localUser.admin_level == com.barath.common.data.AdminLevel.DEV_ADMIN)
 
             if (isStudentAdmin) {
-                SettingsSection(title = "Management") {
+                SettingsSection(title = stringResource(R.string.management_section)) {
                     Card(
                         colors = CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
@@ -110,8 +112,8 @@ fun SettingsScreen(
                         if (routes.isNotEmpty()) {
                             SettingsClickItem(
                                 icon = Icons.Default.People,
-                                label = "Manage Students",
-                                description = "Add, disable, or promote students",
+                                label = stringResource(R.string.manage_students),
+                                description = stringResource(R.string.manage_students_desc),
                                 onClick = { onNavigateToManageUsers(routes) }
                             )
                         }
@@ -120,7 +122,7 @@ fun SettingsScreen(
             }
 
             // About Section
-            SettingsSection(title = "About") {
+            SettingsSection(title = stringResource(R.string.about_section)) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Card(
                         colors = CardDefaults.cardColors(
@@ -133,8 +135,8 @@ fun SettingsScreen(
                                 Icon(Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                                 Spacer(Modifier.width(16.dp))
                                 Column {
-                                    Text("GCES Hostel App", fontWeight = FontWeight.Bold)
-                                    Text("Version 1.4.1 (Stable)", style = MaterialTheme.typography.bodySmall)
+                                    Text(stringResource(R.string.app_name), fontWeight = FontWeight.Bold)
+                                    Text(stringResource(R.string.app_version), style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                         }
@@ -178,8 +180,8 @@ fun SettingsScreen(
                             Icon(Icons.Default.Code, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                             Spacer(Modifier.width(16.dp))
                             Column {
-                                Text("About Developer", fontWeight = FontWeight.Bold)
-                                Text("Built by 3DBarath • View Portfolio", style = MaterialTheme.typography.bodySmall)
+                                Text(stringResource(R.string.about_developer), fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.developer_credit), style = MaterialTheme.typography.bodySmall)
                             }
                             Spacer(Modifier.weight(1f))
                             Icon(Icons.AutoMirrored.Filled.ArrowForwardIos, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -190,7 +192,7 @@ fun SettingsScreen(
 
             Spacer(Modifier.height(48.dp))
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Text("Made with ❤️ for GCES", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.outline)
+                Text(stringResource(R.string.footer_credit), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.outline)
             }
         }
     }
@@ -229,7 +231,7 @@ private fun ThemeSettings(
 
         SettingsSwitchItem(
             icon = if (isDark) Icons.Default.DarkMode else Icons.Default.LightMode,
-            label = "Dark Mode",
+            label = stringResource(R.string.dark_mode),
             checked = isDark,
             onCheckedChange = { checked ->
                 // Small delay to ensure the switch toggle animation has started/stabilized
@@ -258,14 +260,14 @@ private fun ThemeSettings(
         Box {
             SettingsClickItem(
                 icon = Icons.Default.Palette,
-                label = "Theme Palette",
-                description = "Choose preset or custom colors",
+                label = stringResource(R.string.theme_palette),
+                description = stringResource(R.string.theme_palette_desc),
                 onClick = { expanded = true }
             )
             
             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                 val overrides = listOf(
-                    ThemeOverride.SystemDefault to "System Default",
+                    ThemeOverride.SystemDefault to stringResource(R.string.system_default),
                     ThemeOverride.ForceMaleLight to "Force Male Light",
                     ThemeOverride.ForceMaleDark to "Force Male Dark",
                     ThemeOverride.ForceFemaleLight to "Force Female Light",
@@ -275,8 +277,8 @@ private fun ThemeSettings(
                     DropdownMenuItem(text = { Text(label) }, onClick = { onThemeOverride(override); expanded = false })
                 }
                 HorizontalDivider()
-                DropdownMenuItem(text = { Text("Custom Color (Light)...") }, onClick = { showColorPicker = true; isPickingDarkTheme = false; expanded = false })
-                DropdownMenuItem(text = { Text("Custom Color (Dark)...") }, onClick = { showColorPicker = true; isPickingDarkTheme = true; expanded = false })
+                DropdownMenuItem(text = { Text(stringResource(R.string.custom_color_light)) }, onClick = { showColorPicker = true; isPickingDarkTheme = false; expanded = false })
+                DropdownMenuItem(text = { Text(stringResource(R.string.custom_color_dark)) }, onClick = { showColorPicker = true; isPickingDarkTheme = true; expanded = false })
             }
         }
 
