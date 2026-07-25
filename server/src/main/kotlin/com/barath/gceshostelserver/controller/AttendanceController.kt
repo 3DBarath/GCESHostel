@@ -14,12 +14,13 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
+import jakarta.validation.Valid
 
 @RestController
 @RequestMapping("/api")
 open class AttendanceController(protected val userRepository: UserRepository) {
     @PostMapping("/update_attendance")
-    fun updateAttendance(@RequestBody request: AttendanceRequest): ResponseEntity<MessageResponse> {
+    fun updateAttendance(@Valid @RequestBody request: AttendanceRequest): ResponseEntity<MessageResponse> {
         val user = userRepository.getOrThrow(request.id, "User")
         
         if (user is StudentEntity) {

@@ -6,6 +6,7 @@ import com.barath.common.dto.ReviewSummary
 import com.barath.gceshostelserver.service.MenuReviewService
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.*
+import jakarta.validation.Valid
 import java.time.LocalDate
 
 @RestController
@@ -16,7 +17,7 @@ class MenuReviewController(
 ) {
 
     @PostMapping
-    fun submitReview(@RequestBody request: ReviewRequest): ResponseEntity<ApiResponse<String>> {
+    fun submitReview(@Valid @RequestBody request: ReviewRequest): ResponseEntity<ApiResponse<String>> {
         val message = service.submitReview(request)
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
     }
@@ -52,7 +53,7 @@ class MenuReviewController(
 
     @PostMapping("/analytics/admin")
     fun getAdminAnalytics(
-        @RequestBody request: com.barath.common.dto.DateRangeRequest
+        @Valid @RequestBody request: com.barath.common.dto.DateRangeRequest
     ): ResponseEntity<ApiResponse<com.barath.common.dto.AdminAnalyticsDTO>> {
         return try {
             val sDate = request.startDate.replace("\"", "").trim().substringBefore("T")

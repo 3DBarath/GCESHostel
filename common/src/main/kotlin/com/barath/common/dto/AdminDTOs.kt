@@ -1,22 +1,29 @@
 package com.barath.common.dto
 
+import jakarta.validation.constraints.NotBlank
+import jakarta.validation.constraints.Positive
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 
 @Serializable
 data class AddSkeletonUserRequest(
+    @field:NotBlank
     val regno: String
 )
 
 
 @Serializable
 data class AddSingleStudentRequest(
+    @field:NotBlank
     @SerialName("id")
     val regno: String,
     val name: String? = null,
+    @field:NotBlank
     val dept: String,
+    @field:Positive
     val year: Int,
+    @field:NotBlank
     val gender: String
 )
 

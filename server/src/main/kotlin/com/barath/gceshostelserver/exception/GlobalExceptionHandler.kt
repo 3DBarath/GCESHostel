@@ -2,6 +2,7 @@ package com.barath.gceshostelserver.exception
 
 import com.barath.common.dto.ApiResponse
 import com.barath.common.exception.*
+import org.slf4j.LoggerFactory
 import org.springframework.orm.ObjectOptimisticLockingFailureException
 import org.springframework.dao.DataAccessException
 import org.springframework.dao.DataIntegrityViolationException
@@ -18,6 +19,8 @@ import java.time.format.DateTimeParseException
 
 @ControllerAdvice
 class GlobalExceptionHandler {
+
+    private val log = LoggerFactory.getLogger(GlobalExceptionHandler::class.java)
 
     @ExceptionHandler(UserNotFoundException::class)
     fun handleUserNotFound(ex: UserNotFoundException): ResponseEntity<ApiResponse<Nothing>> {
@@ -82,7 +85,7 @@ class GlobalExceptionHandler {
 
     @ExceptionHandler(ObjectOptimisticLockingFailureException::class)
     fun handleOptimisticLockingFailure(ex: ObjectOptimisticLockingFailureException): ResponseEntity<ApiResponse<Nothing>> {
-        println("Optimistic locking failure: ${ex.message}")
+        log.warn("Optimistic locking failure: {}", ex.message)
         return ResponseEntity.status(HttpStatus.CONFLICT)
             .body(
                 ApiResponse(
@@ -105,7 +108,7 @@ class GlobalExceptionHandler {
         }
 
 
-        println("Data integrity violation: ${ex.message}")
+        log.warn("Data integrity violation: {}", ex.message)
 
         return ResponseEntity.status(HttpStatus.CONFLICT)
             .body(ApiResponse(success = false, message = message))
@@ -115,7 +118,7 @@ class GlobalExceptionHandler {
     @ExceptionHandler(SQLException::class, DataAccessException::class)
     fun handleDatabaseError(ex: Exception): ResponseEntity<ApiResponse<Nothing>> {
 
-        println("Database error: ${ex.javaClass.simpleName} - ${ex.message}")
+        log.error("Database error: {} — {}", ex.javaClass.simpleName, ex.message)
         ex.printStackTrace()
 
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
@@ -142,7 +145,7 @@ class GlobalExceptionHandler {
     @ExceptionHandler(NullPointerException::class)
     fun handleNullPointer(ex: NullPointerException): ResponseEntity<ApiResponse<Nothing>> {
 
-        println("NullPointerException: ${ex.message}")
+        log.error("NullPointerException: {}", ex.message)
         ex.printStackTrace()
 
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
@@ -157,7 +160,7 @@ class GlobalExceptionHandler {
     @ExceptionHandler(Exception::class)
     fun handleGlobalException(ex: Exception): ResponseEntity<ApiResponse<Nothing>> {
 
-        println("Unhandled exception: ${ex.javaClass.simpleName} - ${ex.message}")
+        log.error("Unhandled exception: {} — {}", ex.javaClass.simpleName, ex.message)
         ex.printStackTrace()
 
 

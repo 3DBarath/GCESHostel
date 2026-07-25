@@ -12,6 +12,7 @@ import com.barath.gceshostelserver.data.mapper.toDomain
 import com.barath.gceshostelserver.repository.AnnouncementRepository
 import com.barath.gceshostelserver.repository.UserRepository
 import com.barath.gceshostelserver.repository.getOrThrow
+import com.barath.gceshostelserver.util.AfterCommitExecutor
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Service
@@ -21,7 +22,8 @@ import org.springframework.transaction.annotation.Transactional
 class AnnouncementService(
     private val announcementRepository: AnnouncementRepository,
     private val userRepository: UserRepository,
-    private val fcmService: FCMService
+    private val fcmService: FCMService,
+    private val afterCommitExecutor: AfterCommitExecutor
 ) {
 
     @Transactional
@@ -52,35 +54,38 @@ class AnnouncementService(
         announcementRepository.save(entity)
 
 
-        when (request.level) {
-            AnnouncementLevel.ALL -> {
-                fcmService.sendTopicNotification(
-                    topic = AppConfig.TOPIC_ANNOUNCEMENTS_ALL,
-                    title = request.title,
-                    body = request.message
-                )
-            }
-
-            AnnouncementLevel.FULL -> {
-                val yearInt = request.targetFilters.year?.toIntOrNull()
-
-                val tokens = userRepository.findFcmTokensByCriteria(
-                    dept = request.targetFilters.dept,
-                    year = yearInt,
-                    gender = request.targetFilters.gender
-                )
-
-                if (tokens.isNotEmpty()) {
-                    fcmService.sendMulticastNotification(
-                        tokens = tokens,
+        // Schedule notifications after transaction commit — FCM network failure must not roll back the announcement
+        afterCommitExecutor.execute {
+            when (request.level) {
+                AnnouncementLevel.ALL -> {
+                    fcmService.sendTopicNotification(
+                        topic = AppConfig.TOPIC_ANNOUNCEMENTS_ALL,
                         title = request.title,
                         body = request.message
                     )
                 }
-            }
 
-            AnnouncementLevel.NONE -> {
+                AnnouncementLevel.FULL -> {
+                    val yearInt = request.targetFilters.year?.toIntOrNull()
 
+                    val tokens = userRepository.findFcmTokensByCriteria(
+                        dept = request.targetFilters.dept,
+                        year = yearInt,
+                        gender = request.targetFilters.gender
+                    )
+
+                    if (tokens.isNotEmpty()) {
+                        fcmService.sendMulticastNotification(
+                            tokens = tokens,
+                            title = request.title,
+                            body = request.message
+                        )
+                    }
+                }
+
+                AnnouncementLevel.NONE -> {
+                    // No notification for NONE level
+                }
             }
         }
 

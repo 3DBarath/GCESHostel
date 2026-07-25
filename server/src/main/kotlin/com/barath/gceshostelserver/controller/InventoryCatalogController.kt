@@ -15,6 +15,7 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.http.ResponseEntity
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.bind.annotation.*
+import jakarta.validation.Valid
 import java.time.LocalDateTime
 
 data class CategoryDto(
@@ -111,7 +112,7 @@ class InventoryCatalogController(
     @Transactional
     fun saveCatalog(
         @CurrentUserId requesterId: String,
-        @RequestBody catalogJson: String
+        @Valid @RequestBody catalogJson: String
     ): ResponseEntity<Map<String, Any>> {
         validateMessStaffAccess(requesterId)
 
@@ -183,7 +184,7 @@ class InventoryCatalogController(
     @Transactional
     fun createCategory(
         @CurrentUserId requesterId: String,
-        @RequestBody category: InventoryCategoryEntity
+        @Valid @RequestBody category: InventoryCategoryEntity
     ): ResponseEntity<ApiResponse<InventoryCategoryEntity>> {
         validateMessStaffAccess(requesterId)
         if (inventoryCategoryRepository.existsById(category.categoryKey)) {
@@ -200,7 +201,7 @@ class InventoryCatalogController(
     fun updateCategory(
         @CurrentUserId requesterId: String,
         @PathVariable key: String,
-        @RequestBody request: SaveCategoryDto
+        @Valid @RequestBody request: SaveCategoryDto
     ): ResponseEntity<ApiResponse<InventoryCategoryEntity>> {
         validateMessStaffAccess(requesterId)
         val category = inventoryCategoryRepository.findById(key)
@@ -252,7 +253,7 @@ class InventoryCatalogController(
     @Transactional
     fun createItem(
         @CurrentUserId requesterId: String,
-        @RequestBody item: InventoryItemEntity
+        @Valid @RequestBody item: InventoryItemEntity
     ): ResponseEntity<ApiResponse<InventoryItemEntity>> {
         validateMessStaffAccess(requesterId)
         if (inventoryItemRepository.existsById(item.id)) {
@@ -274,7 +275,7 @@ class InventoryCatalogController(
     fun updateItem(
         @CurrentUserId requesterId: String,
         @PathVariable id: String,
-        @RequestBody request: SaveItemDto
+        @Valid @RequestBody request: SaveItemDto
     ): ResponseEntity<ApiResponse<InventoryItemEntity>> {
         validateMessStaffAccess(requesterId)
         val item = inventoryItemRepository.findById(id)
@@ -397,7 +398,7 @@ class InventoryCatalogController(
     @Transactional
     fun createOrUpsertStock(
         @CurrentUserId requesterId: String,
-        @RequestBody request: SaveStockRequest
+        @Valid @RequestBody request: SaveStockRequest
     ): ResponseEntity<ApiResponse<InventoryStockEntity>> {
         validateMessStaffAccess(requesterId)
 
@@ -442,7 +443,7 @@ class InventoryCatalogController(
     fun updateStock(
         @CurrentUserId requesterId: String,
         @PathVariable id: Long,
-        @RequestBody request: SaveStockRequest
+        @Valid @RequestBody request: SaveStockRequest
     ): ResponseEntity<ApiResponse<InventoryStockEntity>> {
         validateMessStaffAccess(requesterId)
         val stock = inventoryStockRepository.findById(id)

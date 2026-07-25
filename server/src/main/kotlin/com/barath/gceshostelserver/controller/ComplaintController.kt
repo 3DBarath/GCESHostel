@@ -12,6 +12,7 @@ import com.barath.gceshostelserver.security.CurrentUserId
 import com.barath.gceshostelserver.service.ComplaintService
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.*
+import jakarta.validation.Valid
 
 @RestController
 @RequestMapping("/api/complaints")
@@ -24,7 +25,7 @@ class ComplaintController(
     @PostMapping("/student/create")
     fun createComplaint(
         @CurrentUserId studentId: String,
-        @RequestBody request: CreateComplaintRequest
+        @Valid @RequestBody request: CreateComplaintRequest
     ): ResponseEntity<ComplaintActionResponse> {
         return ResponseEntity.ok(complaintService.createComplaint(studentId, request))
     }
@@ -54,7 +55,7 @@ class ComplaintController(
     @PutMapping("/admin/update-status")
     fun updateComplaintStatus(
         @CurrentUserId staffId: String,
-        @RequestBody request: UpdateComplaintStatusRequest
+        @Valid @RequestBody request: UpdateComplaintStatusRequest
     ): ResponseEntity<ComplaintActionResponse> {
         return ResponseEntity.ok(complaintService.updateComplaintStatus(staffId, request))
     }

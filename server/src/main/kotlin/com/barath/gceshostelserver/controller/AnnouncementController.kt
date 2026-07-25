@@ -5,6 +5,7 @@ import com.barath.common.dto.AnnouncementRequest
 import com.barath.common.dto.ApiResponse
 import com.barath.gceshostelserver.service.AnnouncementService
 import org.springframework.web.bind.annotation.*
+import jakarta.validation.Valid
 
 @RestController
 @RequestMapping("/api/announcement")
@@ -13,7 +14,7 @@ class AnnouncementController(
 ) {
 
     @PostMapping
-    fun createAnnouncement(@RequestBody request: AnnouncementRequest): ApiResponse<String> {
+    fun createAnnouncement(@Valid @RequestBody request: AnnouncementRequest): ApiResponse<String> {
         val resultMessage = announcementService.sendAnnouncement(request)
         return ApiResponse(success = true, message = resultMessage)
     }

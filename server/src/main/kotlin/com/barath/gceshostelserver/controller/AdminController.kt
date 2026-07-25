@@ -9,6 +9,7 @@ import com.barath.common.exception.PermissionDeniedException
 import com.barath.common.exception.ResourceNotFoundException
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.*
+import jakarta.validation.Valid
 
 @RestController
 @RequestMapping("/api/admin")
@@ -41,7 +42,7 @@ class AdminController(
     @PostMapping("/manage/add")
     fun addSkeletonUser(
         @com.barath.gceshostelserver.security.CurrentUserId requesterId: String,
-        @RequestBody request: AddSkeletonUserRequest
+        @Valid @RequestBody request: AddSkeletonUserRequest
     ): ResponseEntity<ApiResponse<String>> {
         val message = studentManagementService.addSkeletonStudent(requesterId, request.regno)
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
@@ -50,7 +51,7 @@ class AdminController(
     @PostMapping("/manage/add-single")
     fun addSingleStudent(
         @com.barath.gceshostelserver.security.CurrentUserId requesterId: String,
-        @RequestBody request: AddSingleStudentRequest
+        @Valid @RequestBody request: AddSingleStudentRequest
     ): ResponseEntity<ApiResponse<String>> {
         val message = studentManagementService.addSingleStudent(requesterId, request.regno, request.dept, request.year, request.gender)
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
@@ -59,7 +60,7 @@ class AdminController(
     @PostMapping("/manage/add-bundle")
     fun addBundleUser(
         @com.barath.gceshostelserver.security.CurrentUserId requesterId: String,
-        @RequestBody request: BundleAddRequest
+        @Valid @RequestBody request: BundleAddRequest
     ): ResponseEntity<ApiResponse<String>> {
         val message = studentManagementService.addBundleStudents(requesterId, request.startRegNo, request.endRegNo, request.dept, request.year, request.gender, request.excludeRegNos)
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
@@ -75,7 +76,7 @@ class AdminController(
     }
 
     @PostMapping("/manage/complete-profile")
-    fun completeProfile(@RequestBody request: CompleteProfileRequest): ResponseEntity<ApiResponse<String>> {
+    fun completeProfile(@Valid @RequestBody request: CompleteProfileRequest): ResponseEntity<ApiResponse<String>> {
         val message = profileService.completeUserProfile(request.userId, request.name)
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
     }
@@ -89,7 +90,7 @@ class AdminController(
     @PutMapping("/manage/students/promote-year")
     fun promoteYear(
         @com.barath.gceshostelserver.security.CurrentUserId requesterId: String,
-        @RequestBody request: PromoteYearRequest
+        @Valid @RequestBody request: PromoteYearRequest
     ): ResponseEntity<ApiResponse<String>> {
         val message = promotionService.promoteStudentsYear(requesterId, request.fromYear, request.toYear, request.dept)
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
@@ -98,7 +99,7 @@ class AdminController(
     @DeleteMapping("/manage/students/bulk")
     fun bulkDelete(
         @com.barath.gceshostelserver.security.CurrentUserId requesterId: String,
-        @RequestBody request: BulkDeleteRequest
+        @Valid @RequestBody request: BulkDeleteRequest
     ): ResponseEntity<ApiResponse<String>> {
         val message = studentManagementService.bulkDeleteStudents(requesterId, request.year, request.dept, request.regnos)
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
@@ -113,7 +114,7 @@ class AdminController(
     @PutMapping("/manage/student/update")
     fun updateStudent(
         @com.barath.gceshostelserver.security.CurrentUserId requesterId: String,
-        @RequestBody request: UpdateStudentRequest
+        @Valid @RequestBody request: UpdateStudentRequest
     ): ResponseEntity<ApiResponse<String>> {
         val message = studentDetailService.updateStudentDetails(requesterId, request.targetId, request.newYear, request.newDept, request.newGender, request.newRegisterNumber)
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
@@ -122,7 +123,7 @@ class AdminController(
     @PutMapping("/manage/students/bulk-register-numbers")
     fun bulkUpdateRegisterNumbers(
         @com.barath.gceshostelserver.security.CurrentUserId requesterId: String,
-        @RequestBody request: BulkRegisterNumberUpdateRequest
+        @Valid @RequestBody request: BulkRegisterNumberUpdateRequest
     ): ResponseEntity<ApiResponse<String>> {
         val message = studentDetailService.bulkUpdateRegisterNumbers(requesterId, request.mappings)
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
@@ -147,7 +148,7 @@ class AdminController(
     @DeleteMapping("/manage/students/final-year")
     fun deleteFinalYear(
         @com.barath.gceshostelserver.security.CurrentUserId requesterId: String,
-        @RequestBody request: DeleteFinalYearRequest
+        @Valid @RequestBody request: DeleteFinalYearRequest
     ): ResponseEntity<ApiResponse<String>> {
         val message = promotionService.deleteFinalYearStudents(requesterId, request.dept, request.confirmation)
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
@@ -156,7 +157,7 @@ class AdminController(
     @PostMapping("/manage/students/promote-cascade")
     fun promoteCascade(
         @com.barath.gceshostelserver.security.CurrentUserId requesterId: String,
-        @RequestBody request: CascadePromoteRequest
+        @Valid @RequestBody request: CascadePromoteRequest
     ): ResponseEntity<ApiResponse<String>> {
         val message = promotionService.cascadePromotion(requesterId, request.dept, request.confirmation)
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
@@ -165,7 +166,7 @@ class AdminController(
     @PostMapping("/manage/transfer-access")
     fun transferAdminAccess(
         @com.barath.gceshostelserver.security.CurrentUserId requesterId: String,
-        @RequestBody request: TransferAdminAccessRequest
+        @Valid @RequestBody request: TransferAdminAccessRequest
     ): ResponseEntity<ApiResponse<String>> {
         val message = roleManagementService.transferAdminAccess(requesterId, request.targetUserId, request.confirmation)
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
@@ -180,7 +181,7 @@ class AdminController(
     @PostMapping("/manage/student/admin-edit")
     fun adminEditStudent(
         @com.barath.gceshostelserver.security.CurrentUserId requesterId: String,
-        @RequestBody request: AdminEditRequest
+        @Valid @RequestBody request: AdminEditRequest
     ): ResponseEntity<ApiResponse<String>> {
         val message = studentDetailService.updateStudentField(requesterId, request)
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
@@ -204,19 +205,19 @@ class AdminController(
     @PostMapping("/manage/toggle-user-status")
     fun toggleUserStatus(
         @com.barath.gceshostelserver.security.CurrentUserId requesterId: String,
-        @RequestBody request: ToggleUserStatusRequest
+        @Valid @RequestBody request: ToggleUserStatusRequest
     ) = ResponseEntity.ok(ApiResponse(success = true, data = userDisableService.toggleUserEnabled(requesterId, request.targetUserId, request.enabled, request.disableOption, request.customDate, request.reason)))
 
     @PostMapping("/manage/disable-class")
     fun disableClass(
         @com.barath.gceshostelserver.security.CurrentUserId requesterId: String,
-        @RequestBody request: DisableClassRequest
+        @Valid @RequestBody request: DisableClassRequest
     ) = ResponseEntity.ok(ApiResponse(success = true, data = userDisableService.disableClass(requesterId, request.dept, request.year, request.enabled, request.disableOption, request.customDate, request.reason)))
 
     @PostMapping("/manage/disable-year")
     fun disableYear(
         @com.barath.gceshostelserver.security.CurrentUserId requesterId: String,
-        @RequestBody request: DisableYearRequest
+        @Valid @RequestBody request: DisableYearRequest
     ) = ResponseEntity.ok(ApiResponse(success = true, data = userDisableService.disableYear(requesterId, request.year, request.enabled, request.disableOption, request.customDate, request.reason)))
 
     @GetMapping("/manage/staffs")
@@ -227,7 +228,7 @@ class AdminController(
     @PostMapping("/manage/staffs")
     fun addStaff(
         @com.barath.gceshostelserver.security.CurrentUserId requesterId: String,
-        @RequestBody request: AddStaffRequest
+        @Valid @RequestBody request: AddStaffRequest
     ): ResponseEntity<ApiResponse<String>> {
         val message = staffManagementService.addStaff(requesterId, request)
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
@@ -236,7 +237,7 @@ class AdminController(
     @PutMapping("/manage/staffs")
     fun updateStaff(
         @com.barath.gceshostelserver.security.CurrentUserId requesterId: String,
-        @RequestBody request: UpdateStaffRequest
+        @Valid @RequestBody request: UpdateStaffRequest
     ): ResponseEntity<ApiResponse<String>> {
         val message = staffManagementService.updateStaff(requesterId, request)
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
@@ -254,7 +255,7 @@ class AdminController(
     @PutMapping("/system/lock")
     fun updateSystemLock(
         @com.barath.gceshostelserver.security.CurrentUserId requesterId: String,
-        @RequestBody request: UpdateSystemStatusRequest
+        @Valid @RequestBody request: UpdateSystemStatusRequest
     ): ResponseEntity<ApiResponse<SystemStatusResponse>> {
         val admin = userRepository.findById(requesterId).orElseThrow { ResourceNotFoundException("User", requesterId) }
         if (admin.role != "DEV_ADMIN") throw PermissionDeniedException("Only DEV_ADMIN can lock the entire application")

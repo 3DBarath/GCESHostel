@@ -14,6 +14,7 @@ import com.barath.gceshostelserver.repository.WeeklyDietPlanRepository
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.*
 import org.springframework.cache.annotation.CacheEvict
+import jakarta.validation.Valid
 import org.springframework.cache.annotation.Cacheable
 import com.barath.gceshostelserver.monitoring.Timed
 import java.time.Instant
@@ -31,7 +32,7 @@ class SmartFoodController(
     @CacheEvict(value = ["tomorrowStats"], allEntries = true)
     @PostMapping("/weekly")
     fun updateWeeklyPlan(
-        @RequestBody request: WeeklyDietPlanRequest
+        @Valid @RequestBody request: WeeklyDietPlanRequest
     ): ResponseEntity<String> {
         val userOpt = userRepository.findById(request.userId)
         if (userOpt.isEmpty) return ResponseEntity.status(404).body("User not found")
@@ -121,7 +122,7 @@ class SmartFoodController(
 
     @PostMapping("/next-day")
     fun updateNextDayStatus(
-        @RequestBody request: DailyStatusRequest
+        @Valid @RequestBody request: DailyStatusRequest
     ): ResponseEntity<DailyStatusResponse> {
         var attempts = 0
         while (attempts < 3) {

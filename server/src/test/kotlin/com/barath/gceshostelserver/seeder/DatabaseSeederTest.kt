@@ -40,7 +40,7 @@ class DatabaseSeederTest {
         seedStaff("staffmess",  "Test StaffMess",     encoded, role = "STAFF_MESS",        gender = "MALE",   department = "Mess")
         seedStaff("staffwarden","Test StaffWarden",   encoded, role = "STAFF_WARDEN",      gender = "MALE",   department = "Hostel")
         seedStaff("staffmaint", "Test StaffMaint",    encoded, role = "STAFF_MAINTENANCE",  gender = "MALE",   department = "Maintenance")
-        seedStaff("staffelec",  "Test StaffElec",     encoded, role = "STAFF_ELECTRITION",  gender = "MALE",   department = "Electrical")
+        seedStaff("staffelec",  "Test StaffElec",     encoded, role = "STAFF_ELECTRICIAN",  gender = "MALE",   department = "Electrical")
 
         println("\n✅  All seed users created / updated.  Password for all: $PASSWORD")
     }

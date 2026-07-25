@@ -18,6 +18,7 @@ import com.barath.gceshostelserver.repository.UserRepository
 import com.barath.gceshostelserver.repository.getOrThrow
 import org.springframework.data.domain.PageRequest
 import org.springframework.security.crypto.password.PasswordEncoder
+import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
@@ -29,6 +30,7 @@ class StudentManagementService(
     private val studentRepository: StudentRepository,
     private val auditLogRepository: AdminAuditLogRepository
 ) {
+    private val log = LoggerFactory.getLogger(StudentManagementService::class.java)
 
     @Transactional(readOnly = true)
     fun getStudentsForHead(
@@ -305,7 +307,7 @@ class StudentManagementService(
                 )
             }
         } catch (e: Exception) {
-            println("Failed to send logout notification to $regno: ${e.message}")
+            log.warn("Failed to send logout notification to {}: {}", regno, e.message)
         }
 
         userRepository.delete(student)
@@ -474,7 +476,7 @@ class StudentManagementService(
                     )
                 )
             } catch (e: Exception) {
-                println("Failed to send bulk logout notifications: ${e.message}")
+                log.warn("Failed to send bulk logout notifications: {}", e.message)
             }
         }
 

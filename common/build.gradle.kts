@@ -13,6 +13,8 @@ java {
 
 dependencies {
     api(libs.kotlinx.serialization.json)
+    // Jakarta Validation annotations (used by server's spring-boot-starter-validation at runtime)
+    compileOnly("jakarta.validation:jakarta.validation-api:3.1.1")
 }
 
 kotlin {

@@ -5,6 +5,7 @@ import com.barath.common.dto.OnboardingResponse
 import com.barath.gceshostelserver.service.OnboardingService
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.*
+import jakarta.validation.Valid
 
 @RestController
 @RequestMapping("/api/auth/onboarding")
@@ -15,7 +16,7 @@ class OnboardingController(
     @PostMapping("/complete")
     fun completeOnboarding(
         @RequestHeader("Authorization") authHeader: String,
-        @RequestBody request: OnboardingRequest
+        @Valid @RequestBody request: OnboardingRequest
     ): ResponseEntity<OnboardingResponse> {
         val tempToken = authHeader.removePrefix("Bearer ")
         val response = onboardingService.completeOnboarding(tempToken, request)

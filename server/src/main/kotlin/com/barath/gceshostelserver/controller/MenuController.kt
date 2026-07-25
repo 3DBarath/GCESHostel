@@ -13,6 +13,7 @@ import com.barath.gceshostelserver.repository.getOrThrow
 import com.barath.gceshostelserver.service.MenuService
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.*
+import jakarta.validation.Valid
 import java.time.LocalDate
 
 @RestController
@@ -45,7 +46,7 @@ class MenuController(
     }
 
     @PostMapping("/weekly")
-    fun updateWeeklyMenu(@RequestBody request: WeeklyMenuUpdateRequest): ResponseEntity<ApiResponse<String>> {
+    fun updateWeeklyMenu(@Valid @RequestBody request: WeeklyMenuUpdateRequest): ResponseEntity<ApiResponse<String>> {
         val user = userRepository.getOrThrow(request.userId, "User").toDomain()
 
         if (!user.permission.menuPermission.canEdit) {

@@ -10,6 +10,7 @@ import com.barath.gceshostelserver.repository.getOrThrow
 import com.barath.gceshostelserver.repository.getStudentOrThrow
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import org.slf4j.LoggerFactory
 
 @Service
 class RoleManagementService(
@@ -17,6 +18,7 @@ class RoleManagementService(
     private val fcmService: FCMService,
     private val studentRepository: StudentRepository
 ) {
+    private val log = LoggerFactory.getLogger(RoleManagementService::class.java)
 
     @Transactional
     fun updateUserRole(headId: String, targetId: String, newRole: String): String {
@@ -76,7 +78,7 @@ class RoleManagementService(
                 )
             }
         } catch (e: Exception) {
-            println("Failed to send role update notification to ${targetUser.id}: ${e.message}")
+            log.warn("Failed to send role update notification to {}: {}", targetUser.id, e.message)
         }
 
         return "User role updated to $newRole"
@@ -134,7 +136,7 @@ class RoleManagementService(
                     )
                 }
             } catch (e: Exception) {
-                println("Failed to send logout notification to ${user.id}: ${e.message}")
+                log.warn("Failed to send logout notification to {}: {}", user.id, e.message)
             }
         }
 

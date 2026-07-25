@@ -12,7 +12,7 @@ enum class Role {
     STAFF_WARDEN,
     STAFF_ADMIN,
     STAFF_MAINTENANCE,
-    STAFF_ELECTRITION,
+    STAFF_ELECTRICIAN,
     DEV_ADMIN;
 
     companion object {

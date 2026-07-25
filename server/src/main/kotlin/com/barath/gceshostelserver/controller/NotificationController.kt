@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
+import jakarta.validation.Valid
 
 @RestController
 @RequestMapping("/api")
@@ -19,7 +20,7 @@ class NotificationController(
 
     @PostMapping("/notifications/send")
     fun sendNotification(
-        @RequestBody request: NotificationRequest
+        @Valid @RequestBody request: NotificationRequest
     ): ResponseEntity<ApiResponse<String>> {
 
         fcmService.sendNotification(request.targetUserId, request.title, request.body)
@@ -28,7 +29,7 @@ class NotificationController(
 
     @PostMapping("/notifications/broadcast")
     fun broadcastNotification(
-        @RequestBody request: NotificationTargetRequest
+        @Valid @RequestBody request: NotificationTargetRequest
     ): ResponseEntity<ApiResponse<String>> {
         val allTokens = mutableSetOf<String>()
 

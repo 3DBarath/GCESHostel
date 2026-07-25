@@ -4,6 +4,7 @@ import com.barath.common.data.AdminLevel
 import com.barath.gceshostelserver.security.JwtUtils
 import com.barath.gceshostelserver.service.RoleService
 import jakarta.servlet.http.HttpServletRequest
+import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.*
@@ -23,7 +24,7 @@ class AdminRoleController(
     @PutMapping("/update")
     fun updateRole(
         @RequestHeader("Authorization") authHeader: String,
-        @RequestBody request: RoleUpdateRequest,
+        @Valid @RequestBody request: RoleUpdateRequest,
         httpRequest: HttpServletRequest
     ): ResponseEntity<Any> {
         val token = authHeader.replace("Bearer ", "")

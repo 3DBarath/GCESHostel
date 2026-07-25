@@ -8,6 +8,7 @@ import com.barath.common.exception.ValidationException
 import com.barath.gceshostelserver.repository.UserRepository
 import com.barath.gceshostelserver.repository.getOrThrow
 import com.barath.gceshostelserver.repository.getStudentOrThrow
+import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import org.springframework.transaction.support.TransactionTemplate
 import java.time.LocalDateTime
@@ -21,6 +22,7 @@ class UserDisableService(
     private val auditLogRepository: com.barath.gceshostelserver.repository.AdminAuditLogRepository,
     private val transactionTemplate: TransactionTemplate
 ) {
+    private val log = LoggerFactory.getLogger(UserDisableService::class.java)
 
     fun toggleUserEnabled(
         adminId: String,
@@ -305,7 +307,7 @@ class UserDisableService(
                 body = body
             )
         } catch (e: Exception) {
-            println("Failed to send notification to $targetUserId: ${e.message}")
+            log.warn("Failed to send notification to {}: {}", targetUserId, e.message)
         }
     }
 }

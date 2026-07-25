@@ -10,9 +10,11 @@ import com.barath.gceshostelserver.repository.findByIdOrNull
 import com.barath.gceshostelserver.repository.getStudentOrThrow
 import com.barath.gceshostelserver.util.TokenLockUtil
 import com.barath.gceshostelserver.util.withLockStatus
+import org.slf4j.LoggerFactory
 import org.springframework.http.ResponseEntity
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.bind.annotation.*
+import jakarta.validation.Valid
 import java.time.LocalDate
 
 @RestController
@@ -23,6 +25,8 @@ class TokenController(
     private val studentTokenHistoryRepository: com.barath.gceshostelserver.repository.StudentTokenHistoryRepository,
     private val systemSettingsRepository: SystemSettingsRepository
 ) {
+
+    private val log = LoggerFactory.getLogger(TokenController::class.java)
 
     private fun fetchTokenVersion(): Int {
         return systemSettingsRepository.findById("GLOBAL")
@@ -35,10 +39,10 @@ class TokenController(
         val localDate = LocalDate.parse(date)
         val dayOfWeek = localDate.dayOfWeek.name
 
-        println("Debug: Fetching tokens for Date: $date, Day: $dayOfWeek")
+        log.debug("Fetching tokens for Date: {}, Day: {}", date, dayOfWeek)
         val allTokens = MealTime.entries.flatMap { mealTime ->
             val tokens = menuTokenRepository.findByDayAndMealTime(dayOfWeek, mealTime)
-            println("Debug: Found ${tokens.size} tokens for $mealTime")
+            log.debug("Found {} tokens for {}", tokens.size, mealTime)
             tokens.map { token ->
                 TokenItemDTO(
                     id = token.id,
@@ -49,7 +53,7 @@ class TokenController(
                 ).withLockStatus(systemSettingsRepository)
             }
         }
-        println("Debug: Total tokens returning: ${allTokens.size}")
+        log.debug("Total tokens returning: {}", allTokens.size)
 
         return ResponseEntity.ok(
             ApiResponse(
@@ -82,7 +86,7 @@ class TokenController(
     }
 
     @PostMapping("/get_token_subscribers")
-    fun getTokenSubscribers(@RequestBody request: ViewTokenRequest): ResponseEntity<ViewTokenResponse> {
+    fun getTokenSubscribers(@Valid @RequestBody request: ViewTokenRequest): ResponseEntity<ViewTokenResponse> {
         val names = userRepository.getSubscriberNames(
             request.year,
             request.dept,
@@ -99,7 +103,7 @@ class TokenController(
     }
 
     @PostMapping("/get_token_by_year_dept")
-    fun getTokenSubscribersByYearDept(@RequestBody viewTokenRequest: ViewTokenRequest): ResponseEntity<ViewTokenResponse> {
+    fun getTokenSubscribersByYearDept(@Valid @RequestBody viewTokenRequest: ViewTokenRequest): ResponseEntity<ViewTokenResponse> {
         val names = userRepository.getTokenNameListByYearAndDept(
             viewTokenRequest.year,
             viewTokenRequest.dept,
@@ -119,7 +123,7 @@ class TokenController(
 
     @Transactional
     @PostMapping("/update_token")
-    fun updateToken(@RequestBody request: TokenRequest): ResponseEntity<MessageResponse> {
+    fun updateToken(@Valid @RequestBody request: TokenRequest): ResponseEntity<MessageResponse> {
         val tokenId = request.tokenId ?: return ResponseEntity.ok(MessageResponse("Update Fail"))
 
         val token = menuTokenRepository.findByIdOrNull(tokenId)

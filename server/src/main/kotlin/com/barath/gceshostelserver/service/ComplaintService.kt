@@ -16,6 +16,8 @@ import com.barath.gceshostelserver.repository.ComplaintRepository
 import com.barath.gceshostelserver.repository.UserRepository
 import com.barath.gceshostelserver.repository.getOrThrow
 import com.barath.gceshostelserver.repository.getStudentOrThrow
+import com.barath.gceshostelserver.util.AfterCommitExecutor
+import org.slf4j.LoggerFactory
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.PageRequest
@@ -31,7 +33,9 @@ class ComplaintService(
     private val userRepository: UserRepository,
     private val fcmService: FCMService,
     private val eventPublisher: ApplicationEventPublisher,
+    private val afterCommitExecutor: AfterCommitExecutor,
 ) {
+    private val log = LoggerFactory.getLogger(ComplaintService::class.java)
 
     @Transactional
     fun createComplaint(studentId: String, request: CreateComplaintRequest): ComplaintActionResponse {
@@ -84,7 +88,7 @@ class ComplaintService(
         
         // Filter based on role
         val filteredComplaints = when {
-            role.startsWith("STAFF_ELECTRITION") -> allComplaints.filter { it.type == ComplaintType.ELECTRIC }
+            role.startsWith("STAFF_ELECTRICIAN") || role.startsWith("STAFF_ELECTRITION") -> allComplaints.filter { it.type == ComplaintType.ELECTRIC }
             role.startsWith("STAFF_MAINTENANCE") || role.startsWith("STAFF_ADMIN") || role.startsWith("DEV_ADMIN") || role.startsWith("HEAD") -> allComplaints
             else -> emptyList()
         }
@@ -107,7 +111,7 @@ class ComplaintService(
 
         val pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"))
         val pageResult: Page<ComplaintEntity> = when {
-            role.startsWith("STAFF_ELECTRITION") -> {
+            role.startsWith("STAFF_ELECTRICIAN") || role.startsWith("STAFF_ELECTRITION") -> {
                 // Electricians filtered by type at DB level
                 complaintRepository.findByTypeWithDetailsPaginated(ComplaintType.ELECTRIC, pageable)
             }
@@ -143,7 +147,7 @@ class ComplaintService(
             ?: throw ResourceNotFoundException("Complaint", request.complaintId.toString())
 
         // Ensure electrician can only update electric complaints
-        if (staffRole.startsWith("STAFF_ELECTRITION") && complaint.type != ComplaintType.ELECTRIC) {
+        if ((staffRole.startsWith("STAFF_ELECTRICIAN") || staffRole.startsWith("STAFF_ELECTRITION")) && complaint.type != ComplaintType.ELECTRIC) {
             throw PermissionDeniedException("You can only manage electrical complaints")
         }
 
@@ -182,19 +186,21 @@ class ComplaintService(
 
         complaintRepository.save(complaint)
 
-        // Notify student if status changed
+        // Notify student after transaction commits (FCM network failure must not roll back DB)
         if (oldStatus != newStatus) {
             val studentToken = complaint.student.fcmToken
             if (!studentToken.isNullOrBlank()) {
-                 try {
-                     fcmService.sendNotification(
-                         targetUserId = complaint.student.id,
-                         title = "Complaint Status Updated",
-                         body = "Your ${complaint.type.name} complaint is now $newStatus"
-                     )
-                 } catch (e: Exception) {
-                     // ignore
-                 }
+                afterCommitExecutor.execute {
+                    try {
+                        fcmService.sendNotification(
+                            targetUserId = complaint.student.id,
+                            title = "Complaint Status Updated",
+                            body = "Your ${complaint.type.name} complaint is now $newStatus"
+                        )
+                    } catch (e: Exception) {
+                        log.warn("Failed to send complaint status notification: {}", e.message)
+                    }
+                }
             }
         }
 
@@ -202,7 +208,7 @@ class ComplaintService(
     }
 
     private fun isStaffAuthorizedForComplaints(role: String): Boolean {
-        return role == "STAFF_MAINTENANCE" || role == "STAFF_ADMIN" || role == "DEV_ADMIN" || role == "HEAD" || role == "STAFF_ELECTRITION"
+        return role == "STAFF_MAINTENANCE" || role == "STAFF_ADMIN" || role == "DEV_ADMIN" || role == "HEAD" || role == "STAFF_ELECTRICIAN" || role == "STAFF_ELECTRITION"
     }
 
     private fun ComplaintEntity.toDTO(): ComplaintDTO {

@@ -1,13 +1,19 @@
 package com.barath.common.dto
 
 import com.barath.common.data.AnnouncementLevel
+import jakarta.validation.constraints.NotBlank
+import jakarta.validation.constraints.NotNull
 import kotlinx.serialization.Serializable
 
 @Serializable
 data class AnnouncementRequest(
+    @field:NotBlank(message = "User ID is required")
     val userId: String,
+    @field:NotBlank(message = "Title cannot be empty")
     val title: String,
+    @field:NotBlank(message = "Message cannot be empty")
     val message: String,
+    @field:NotNull(message = "Announcement level is required")
     val level: AnnouncementLevel,
     val targetFilters: TargetFilters = TargetFilters()
 )

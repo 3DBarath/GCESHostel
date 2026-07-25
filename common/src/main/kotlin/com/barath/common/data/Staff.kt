@@ -66,7 +66,7 @@ data class Staff(
                 menuPermission = MenuCap(canView = false, canEdit = false),
                 tokenCap = TokenCap(canView = false, canPost = false)
             )
-            StaffRole.STAFF_ELECTRITION -> UserPermission(
+            StaffRole.STAFF_ELECTRICIAN -> UserPermission(
                 announcementCapabilities = AnnouncementCapabilities(canSend = false, sendAccessControl = AnnouncementLevel.NONE),
                 complaintCapabilities = ComplaintCapabilities(sendLevel = ComplaintType.NONE, receiveLevel = listOf(ComplaintType.ELECTRIC)),
                 reviewCap = ReviewCap(canPost = false, canView = false),

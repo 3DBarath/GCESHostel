@@ -10,6 +10,7 @@ import org.springframework.http.CacheControl
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.*
+import jakarta.validation.Valid
 import org.springframework.beans.factory.annotation.Value
 import java.util.concurrent.TimeUnit
 
@@ -27,7 +28,7 @@ class AuthController(
         .body(authService.getSystemStatus())
 
     @PostMapping("/refresh")
-    fun refreshToken(@RequestBody request: RefreshTokenRequest): ResponseEntity<AuthResponse> {
+    fun refreshToken(@Valid @RequestBody request: RefreshTokenRequest): ResponseEntity<AuthResponse> {
         val result = authService.refreshToken(request)
         val status = if (result.success) HttpStatus.OK else HttpStatus.UNAUTHORIZED
         return ResponseEntity.status(status).body(result)
@@ -40,13 +41,13 @@ class AuthController(
     }
 
     @PostMapping("/forgot-password")
-    fun forgotPassword(@RequestBody request: ForgotPasswordRequest): ResponseEntity<AuthResponse> {
+    fun forgotPassword(@Valid @RequestBody request: ForgotPasswordRequest): ResponseEntity<AuthResponse> {
         authService.forgotPassword(request.email, request.platform)
         return ResponseEntity.ok(AuthResponse(success = true, message = "Password reset link sent to your email"))
     }
 
     @PostMapping("/reset-password")
-    fun resetPassword(@RequestBody request: ResetPasswordRequest): ResponseEntity<AuthResponse> {
+    fun resetPassword(@Valid @RequestBody request: ResetPasswordRequest): ResponseEntity<AuthResponse> {
         authService.resetPassword(request.token, request.newPassword)
         return ResponseEntity.ok(AuthResponse(success = true, message = "Password reset successfully"))
     }
@@ -54,7 +55,7 @@ class AuthController(
     @PostMapping("/verify-details")
     fun verifyDetails(
         @RequestHeader(value = "X-Api-Key", required = false) apiKey: String?,
-        @RequestBody request: com.barath.common.dto.VerifyStudentRequest
+        @Valid @RequestBody request: com.barath.common.dto.VerifyStudentRequest
     ): ResponseEntity<Boolean> {
         if (apiKey == null || apiKey != verificationApiKey) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(false)

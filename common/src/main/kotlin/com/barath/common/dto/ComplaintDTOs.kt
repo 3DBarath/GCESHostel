@@ -1,6 +1,8 @@
 package com.barath.common.dto
 
 import com.barath.common.data.ComplaintType
+import jakarta.validation.constraints.NotBlank
+import jakarta.validation.constraints.NotNull
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -23,7 +25,9 @@ data class ComplaintDTO(
 
 @Serializable
 data class CreateComplaintRequest(
+    @field:NotNull(message = "Complaint type is required")
     val type: ComplaintType,
+    @field:NotBlank(message = "Description cannot be empty")
     val description: String,
     val location: String? = null
 )
@@ -31,6 +35,7 @@ data class CreateComplaintRequest(
 @Serializable
 data class UpdateComplaintStatusRequest(
     val complaintId: Long,
+    @field:NotBlank(message = "Status is required")
     val newStatus: String, // PENDING, IN_PROGRESS, RESOLVED, REJECTED
     val adminRemarks: String? = null
 )

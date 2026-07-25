@@ -35,7 +35,7 @@ class ComplaintEventListener(
                 }
                 ComplaintType.ELECTRIC -> {
                     // Notify only Electricians
-                    userRepository.findStaffByRolePrefix("STAFF_ELECTRITION")
+                    userRepository.findStaffByRolePrefix("STAFF_ELECTRICIAN")
                         .mapNotNull { it.fcmToken }
                 }
                 else -> {

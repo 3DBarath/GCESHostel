@@ -38,6 +38,7 @@ dependencies {
     implementation(libs.spring.boot.starter.data.jpa)
     implementation(libs.spring.boot.starter.web)
     implementation("org.springframework.boot:spring-boot-starter-mail")
+    implementation("org.springframework.boot:spring-boot-starter-validation")
     implementation(libs.flyway.core)
     implementation(libs.flyway.database.postgresql)
     // implementation(libs.spring.boot.devtools)

@@ -8,7 +8,7 @@ enum class StaffRole {
     STAFF_MESS,          // Food/menu/attendance only
     STAFF_WARDEN,        // Student management + attendance
     STAFF_MAINTENANCE,   // Complaints management
-    STAFF_ELECTRITION,   // Electrical complaints only
+    STAFF_ELECTRICIAN,   // Electrical complaints only
     STAFF_NORMAL;        // No student access
 
     /** Human-readable display name shown throughout the UI. */
@@ -18,7 +18,7 @@ enum class StaffRole {
             STAFF_MESS -> "Mess Staff"
             STAFF_WARDEN -> "Warden"
             STAFF_MAINTENANCE -> "Maintenance"
-            STAFF_ELECTRITION -> "Electrician"
+            STAFF_ELECTRICIAN -> "Electrician"
             STAFF_NORMAL -> "Staff"
         }
 }

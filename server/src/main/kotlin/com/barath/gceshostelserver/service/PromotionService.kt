@@ -11,6 +11,7 @@ import com.barath.gceshostelserver.repository.UserRepository
 import com.barath.gceshostelserver.repository.getOrThrow
 import jakarta.persistence.EntityManager
 import jakarta.persistence.LockModeType
+import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
@@ -22,6 +23,7 @@ class PromotionService(
     private val auditLogRepository: AdminAuditLogRepository,
     private val entityManager: EntityManager
 ) {
+    private val log = LoggerFactory.getLogger(PromotionService::class.java)
 
     @Transactional
     fun promoteStudentsYear(headId: String, fromYear: Int, toYear: Int, dept: String? = null): String {
@@ -160,7 +162,7 @@ class PromotionService(
                         )
                     )
                 } catch (e: Exception) {
-                    println("Failed to send logout notification: $e.message")
+                    log.warn("Failed to send logout notification: {}", e.message)
                 }
             }
         }
@@ -212,7 +214,7 @@ class PromotionService(
                             )
                         )
                     } catch (e: Exception) {
-                        println("Failed to send logout notification: $e.message")
+                        log.warn("Failed to send logout notification: {}", e.message)
                     }
                 }
             }

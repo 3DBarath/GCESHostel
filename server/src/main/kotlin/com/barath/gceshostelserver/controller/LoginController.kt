@@ -9,12 +9,14 @@ import com.barath.gceshostelserver.repository.UserRepository
 import com.barath.gceshostelserver.service.FCMService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import org.slf4j.LoggerFactory
 import org.springframework.http.ResponseEntity
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
+import jakarta.validation.Valid
 
 @RestController
 @RequestMapping("/api")
@@ -29,8 +31,10 @@ class LoginController(
     private val applicationScope: CoroutineScope
 ) {
 
+    private val log = LoggerFactory.getLogger(LoginController::class.java)
+
     @PostMapping("/login")
-    fun login(@RequestBody loginRequest: LoginRequest): ResponseEntity<AuthResponse> {
+    fun login(@Valid @RequestBody loginRequest: LoginRequest): ResponseEntity<AuthResponse> {
         var attempts = 0
         val maxAttempts = 3
         
@@ -47,8 +51,8 @@ class LoginController(
 
                     if (userEntity != null) {
                         
-                        println("DEBUG: User found: ${userEntity.id}, type: ${userEntity::class.simpleName}")
-                        println("DEBUG: User has password: ${userEntity.password != null}")
+                        log.debug("User found: {}, type: {}", userEntity.id, userEntity::class.simpleName)
+                        log.debug("User has password: {}", userEntity.password != null)
                         
                         // Check password for any user type (Student or Staff)
                         if (userEntity.password != null && passwordEncoder.matches(loginRequest.password, userEntity.password)) {
@@ -113,11 +117,11 @@ class LoginController(
                                         body = "Welcome back, ${userEntity.name}!"
                                     )
                                 } catch (e: Exception) {
-                                    println("Async login update failed: ${e.message}")
+                                    log.warn("Async login update failed: {}", e.message)
                                 }
                             }
 
-                            println("DEBUG: About to call toDomain() on ${userEntity::class.simpleName}")
+                            log.debug("About to call toDomain() on {}", userEntity::class.simpleName)
                             val domainUser = userEntity.toDomain()
                             
                             return@execute ResponseEntity.ok(
@@ -141,13 +145,13 @@ class LoginController(
             } catch (e: org.springframework.orm.ObjectOptimisticLockingFailureException) {
                 attempts++
                 if (attempts >= maxAttempts) {
-                    println("ERROR in login after $maxAttempts attempts: ${e.message}")
+                    log.error("Login failed after {} attempts: {}", maxAttempts, e.message)
                     return ResponseEntity.status(500).body(AuthResponse(success = false, message = "Server busy, please try again."))
                 }
                 // Small delay and then retry
                 Thread.sleep(100)
             } catch (e: Exception) {
-                println("ERROR in login: ${e.message}")
+                log.error("Login error: {}", e.message)
                 e.printStackTrace()
                 return ResponseEntity.status(500).body(AuthResponse(success = false, message = e.message ?: "Login Failed"))
             }

@@ -8,6 +8,7 @@ import com.barath.gceshostelserver.monitoring.Timed
 import com.barath.gceshostelserver.service.AuditLogService
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.*
+import jakarta.validation.Valid
 
 @RestController
 @RequestMapping("/api/user")
@@ -34,7 +35,7 @@ class UserController(
 
     @Timed
     @PostMapping("/fcm-token")
-    fun updateFcmToken(@RequestBody request: FcmTokenRequest): ResponseEntity<ApiResponse<String>> {
+    fun updateFcmToken(@Valid @RequestBody request: FcmTokenRequest): ResponseEntity<ApiResponse<String>> {
         val user = userRepository.findById(request.userId).orElse(null)
             ?: return ResponseEntity.badRequest().body(ApiResponse(false, message = "User not found"))
 
