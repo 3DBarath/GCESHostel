@@ -1,5 +1,6 @@
 package com.barath.gceshostel.data.local
 
+import android.content.Context
 import android.util.Log
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.*
@@ -17,7 +18,11 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) {
+class SessionManager @Inject constructor(
+    val dataStore: DataStore<Preferences>,
+    @dagger.hilt.android.qualifiers.ApplicationContext context: Context
+) {
+    private val encryptedTokenStore = EncryptedTokenStore(context)
 
     private val IS_LOGGED = booleanPreferencesKey("is_logged") // Standardize the naming while we are at it.
     private val USER_DATA = stringPreferencesKey("user_data")
@@ -46,17 +51,8 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     init {
-        // Asynchronously synchronize values from DataStore. 
-        // Eliminates runBlocking to prevent main thread hitches on startup.
-        dataStore.data
-            .map { it[JWT_TOKEN] }
-            .distinctUntilChanged()
-            .catch { e ->
-                FirebaseCrashlytics.getInstance().recordException(e)
-                emit(null)
-            }
-            .onEach { cachedToken.set(it) }
-            .launchIn(scope)
+        // Initialize the cached token from encrypted storage on startup
+        cachedToken.set(encryptedTokenStore.getToken(EncryptedTokenStore.KEY_JWT))
 
         // One-time Data Migration: Extracts fields from USER_DATA into normalized keys
         scope.launch {
@@ -92,50 +88,45 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
     }
 
     suspend fun saveToken(token: String) {
-        dataStore.edit {
-            it[JWT_TOKEN] = token
-        }
+        encryptedTokenStore.saveToken(EncryptedTokenStore.KEY_JWT, token)
     }
 
     suspend fun getToken(): String? {
-        val prefs = dataStore.data.firstOrNull() ?: return null
-        return prefs[JWT_TOKEN]
+        return encryptedTokenStore.getToken(EncryptedTokenStore.KEY_JWT)
     }
 
     fun getTokenSync(): String? {
-        return cachedToken.get()
+        return encryptedTokenStore.getToken(EncryptedTokenStore.KEY_JWT) ?: cachedToken.get()
     }
 
 
     private val REFRESH_TOKEN = stringPreferencesKey("refresh_token")
 
     suspend fun saveRefreshToken(token: String) {
-        dataStore.edit {
-            it[REFRESH_TOKEN] = token
-        }
+        encryptedTokenStore.saveToken(EncryptedTokenStore.KEY_REFRESH, token)
     }
 
     suspend fun getRefreshToken(): String? {
-        val prefs = dataStore.data.firstOrNull() ?: return null
-        return prefs[REFRESH_TOKEN]
+        return encryptedTokenStore.getToken(EncryptedTokenStore.KEY_REFRESH)
     }
 
     suspend fun clearTokens() {
-        dataStore.edit {
-            it.remove(JWT_TOKEN)
-            it.remove(REFRESH_TOKEN)
-        }
+        encryptedTokenStore.removeToken(EncryptedTokenStore.KEY_JWT)
+        encryptedTokenStore.removeToken(EncryptedTokenStore.KEY_REFRESH)
     }
 
     suspend fun clear() {
         dataStore.edit {
             it.clear()
         }
+        encryptedTokenStore.clearAll()
     }
 
     suspend fun logout() {
         dataStore.edit { prefs ->
             prefs[IS_LOGGED] = false
+            encryptedTokenStore.removeToken(EncryptedTokenStore.KEY_JWT)
+            encryptedTokenStore.removeToken(EncryptedTokenStore.KEY_REFRESH)
             prefs.remove(JWT_TOKEN)
             prefs.remove(REFRESH_TOKEN)
             prefs.remove(USER_DATA)
@@ -175,9 +166,7 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
     suspend fun saveOnboardingToken(token: String) {
         if (com.barath.gceshostel.BuildConfig.DEBUG) Log.d("SESSION_DEBUG", "Saving Token: '[REDACTED]'")
         try {
-            dataStore.edit { prefs ->
-                prefs[ONBOARDING_TOKEN] = token
-            }
+            encryptedTokenStore.saveToken(EncryptedTokenStore.KEY_ONBOARDING, token)
             if (com.barath.gceshostel.BuildConfig.DEBUG) Log.d("SESSION_DEBUG", "Token Saved Successfully")
         } catch (e: Exception) {
             FirebaseCrashlytics.getInstance().log("DataStore: Failed to save onboarding token")
@@ -187,21 +176,16 @@ class SessionManager @Inject constructor(val dataStore: DataStore<Preferences>) 
     }
 
     suspend fun getOnboardingToken(): String? {
-        val token = dataStore.data
-            .catch { exception ->
-                if (exception is IOException) {
-                    FirebaseCrashlytics.getInstance().log("DataStore: Read error while getting onboarding token")
-                    Log.e("SESSION_DEBUG", "DataStore read error", exception)
-                    emit(emptyPreferences())
-                } else {
-                    throw exception
-                }
-            }
-            .map { prefs -> prefs[ONBOARDING_TOKEN] }
-            .first()
-
-        if (com.barath.gceshostel.BuildConfig.DEBUG) Log.d("SESSION_DEBUG", "Retrieved Token: '[REDACTED]'")
-        return token
+        return try {
+            val token = encryptedTokenStore.getToken(EncryptedTokenStore.KEY_ONBOARDING)
+            if (com.barath.gceshostel.BuildConfig.DEBUG) Log.d("SESSION_DEBUG", "Retrieved Token: '[REDACTED]'")
+            token
+        } catch (e: Exception) {
+            FirebaseCrashlytics.getInstance().log("EncryptedStore: Read error while getting onboarding token")
+            FirebaseCrashlytics.getInstance().recordException(e)
+            Log.e("SESSION_DEBUG", "EncryptedStore read error", e)
+            null
+        }
     }
 
     suspend fun saveLastProfileFetchedAt(timestamp: Long) {

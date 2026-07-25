@@ -119,7 +119,6 @@ class GlobalExceptionHandler {
     fun handleDatabaseError(ex: Exception): ResponseEntity<ApiResponse<Nothing>> {
 
         log.error("Database error: {} — {}", ex.javaClass.simpleName, ex.message)
-        ex.printStackTrace()
 
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
             .body(
@@ -145,8 +144,7 @@ class GlobalExceptionHandler {
     @ExceptionHandler(NullPointerException::class)
     fun handleNullPointer(ex: NullPointerException): ResponseEntity<ApiResponse<Nothing>> {
 
-        log.error("NullPointerException: {}", ex.message)
-        ex.printStackTrace()
+        log.error("NullPointerException: {}", ex.message, ex)
 
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
             .body(
@@ -160,8 +158,7 @@ class GlobalExceptionHandler {
     @ExceptionHandler(Exception::class)
     fun handleGlobalException(ex: Exception): ResponseEntity<ApiResponse<Nothing>> {
 
-        log.error("Unhandled exception: {} — {}", ex.javaClass.simpleName, ex.message)
-        ex.printStackTrace()
+        log.error("Unhandled exception: {} — {}", ex.javaClass.simpleName, ex.message, ex)
 
 
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)

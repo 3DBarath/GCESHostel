@@ -10,7 +10,8 @@ import org.springframework.transaction.annotation.Transactional
 @Service
 class FCMService(
     private val userRepository: UserRepository,
-    private val firebaseApp: com.google.firebase.FirebaseApp?
+    private val firebaseApp: com.google.firebase.FirebaseApp?,
+    private val jdbcTemplate: org.springframework.jdbc.core.JdbcTemplate
 ) {
     private val logger = LoggerFactory.getLogger(FCMService::class.java)
 
@@ -244,6 +245,9 @@ class FCMService(
 
     @Transactional
     protected fun invalidateTokensBatch(tokens: List<String>) {
-        tokens.forEach { token -> invalidateTokenByValue(token) }
+        if (tokens.isEmpty()) return
+        val placeholders = tokens.map { "?" }.joinToString(",")
+        jdbcTemplate.update("UPDATE users SET fcm_token = NULL WHERE fcm_token IN ($placeholders)", *tokens.toTypedArray())
+        logger.info("Invalidated {} FCM tokens in single batch", tokens.size)
     }
 }

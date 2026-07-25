@@ -4,6 +4,7 @@ import com.barath.common.dto.AnnouncementPagedResponse
 import com.barath.common.dto.AnnouncementRequest
 import com.barath.common.dto.AnnouncementResponse
 import com.barath.gceshostel.data.cloud.ApiService
+import com.google.firebase.crashlytics.FirebaseCrashlytics
 import javax.inject.Inject
 
 class AnnouncementRepository @Inject constructor(
@@ -18,6 +19,7 @@ class AnnouncementRepository @Inject constructor(
                 Result.failure(Exception(response.message ?: "Unknown Error"))
             }
         } catch (e: Exception) {
+            FirebaseCrashlytics.getInstance().recordException(e)
             Result.failure(e)
         }
     }
@@ -31,6 +33,7 @@ class AnnouncementRepository @Inject constructor(
                 Result.failure(Exception(response.message ?: "Unknown Error"))
             }
         } catch (e: Exception) {
+            FirebaseCrashlytics.getInstance().recordException(e)
             Result.failure(e)
         }
     }
@@ -44,6 +47,7 @@ class AnnouncementRepository @Inject constructor(
                 Result.failure(Exception(response.message ?: "Unknown Error"))
             }
         } catch (e: Exception) {
+            FirebaseCrashlytics.getInstance().recordException(e)
             Result.failure(e)
         }
     }

@@ -592,13 +592,26 @@ See commit for full details. The following runtime-crash and silent-failure bugs
 
 ## Summary Statistics
 
-| Severity | Original | Fixed This Session | Remaining |
-|----------|----------|-------------------|-----------|
-| CRITICAL | 18       | 3                 | 15        |
-| HIGH     | 24       | 6                 | 18        |
-| MEDIUM   | 30       | 0                 | 30        |
-| LOW      | 8        | 0                 | 8         |
-| **Total** | **80**  | **9**             | **71**    |
+| Severity | Original | Session 1 | Session 2 | Remaining |
+|----------|----------|-----------|-----------|-----------|
+| CRITICAL | 18       | 3         | 5         | 10        |
+| HIGH     | 24       | 6         | 4         | 14        |
+| MEDIUM   | 30       | 0         | 2         | 28        |
+| LOW      | 8        | 0         | 0         | 8         |
+| **Total** | **80**  | **9**     | **11**    | **60**    |
+
+### Fixes Applied — Session 2
+1. ✅ Debug endpoints gated behind `@Profile("dev")` — removed from `permitAll()`
+2. ✅ LoginController refactored — 125 lines → 10 lines, logic moved to AuthService
+3. ✅ Password reset token: 6-digit numeric → 6-char alphanumeric (24B combinations)
+4. ✅ Stored XSS in Web Office: `innerHTML` + `e.message` → `textContent` + `renderSafeError()`
+5. ✅ Stored XSS in Web Office: inline `onclick` with `${student.id}` → `addEventListener` + `createElement`
+6. ✅ JWT in localStorage → sessionStorage across all 4 web office files
+7. ✅ JWT in Android DataStore → EncryptedSharedPreferences via Android Keystore
+8. ✅ RoleService: `SecurityException` → `PermissionDeniedException`, `IllegalArgumentException` → `ValidationException`
+9. ✅ FCM `invalidateTokensBatch`: N individual transactions → single batch UPDATE
+10. ✅ MenuReviewController DELETE: added auth + ownership check
+11. ✅ Removed `e.printStackTrace()` (4 locations → SLF4J)
 
 ### Fixes Applied This Session (Runtime Errors)
 1. NPE on `!!` in `AuthService.kt:163`

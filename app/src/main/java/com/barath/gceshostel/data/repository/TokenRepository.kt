@@ -1,6 +1,7 @@
 package com.barath.gceshostel.data.repository
 
 import android.util.Log
+import com.google.firebase.crashlytics.FirebaseCrashlytics
 import com.barath.common.dto.TokenItemDTO
 import com.barath.common.dto.TokenStatsResponse
 import com.barath.gceshostel.data.cloud.ApiService
@@ -29,7 +30,8 @@ class TokenRepository @Inject constructor(
                         return Result.success(cached)
                     }
                     // Version changed — fall through to refetch (don't update local version yet)
-                } catch (_: Exception) {
+                } catch (e: Exception) {
+                    FirebaseCrashlytics.getInstance().recordException(e)
                     // Version check failed — serve cached data
                     return Result.success(cached)
                 }
@@ -45,7 +47,7 @@ class TokenRepository @Inject constructor(
                     try {
                         val sv = apiService.getTokenVersion().data ?: -1
                         if (sv > 0) sessionManager.setLocalTokenVersion(sv)
-                    } catch (_: Exception) { }
+                    } catch (e: Exception) { FirebaseCrashlytics.getInstance().recordException(e) }
                     response.data!!.tokens
                 } else {
                     throw Exception(response.message ?: "Failed to fetch tokens")
@@ -68,7 +70,8 @@ class TokenRepository @Inject constructor(
                         return Result.success(cached)
                     }
                     // Version changed — fall through to refetch
-                } catch (_: Exception) {
+                } catch (e: Exception) {
+                    FirebaseCrashlytics.getInstance().recordException(e)
                     return Result.success(cached)
                 }
             }
@@ -83,7 +86,7 @@ class TokenRepository @Inject constructor(
                     try {
                         val sv = apiService.getTokenVersion().data ?: -1
                         if (sv > 0) sessionManager.setLocalTokenVersion(sv)
-                    } catch (_: Exception) { }
+                    } catch (e: Exception) { FirebaseCrashlytics.getInstance().recordException(e) }
                     response.data!!.tokens
                 } else {
                     throw Exception(response.message ?: "Failed to fetch tokens")

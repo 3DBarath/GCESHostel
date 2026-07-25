@@ -1,6 +1,8 @@
 package com.barath.gceshostelserver.service
 
 import com.barath.common.data.AdminLevel
+import com.barath.common.exception.PermissionDeniedException
+import com.barath.common.exception.ValidationException
 import com.barath.gceshostelserver.data.entity.AdminAuditLog
 import com.barath.gceshostelserver.repository.AdminAuditRepository
 import com.barath.gceshostelserver.repository.UserRepository
@@ -21,11 +23,11 @@ class RoleService(
         val requesterRole = requester.role ?: "NONE"
 
         if (requesterRole != "DEV_ADMIN" && requesterRole != "HEAD" && requesterRole != "HEAD_DEPT") {
-            throw SecurityException("Only authorized administrators can promote/demote users.")
+            throw PermissionDeniedException("Only authorized administrators can promote/demote users.")
         }
 
         if (requester.id == targetUserId) {
-            throw IllegalArgumentException("You cannot change your own role. Transfer power first if needed.")
+            throw ValidationException("You cannot change your own role. Transfer power first if needed.")
         }
 
         val target = userRepository.getStudentOrThrow(targetUserId)

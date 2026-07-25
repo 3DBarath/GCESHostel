@@ -6,6 +6,7 @@ import com.barath.common.dto.OnboardingRequest
 import com.barath.gceshostel.data.cloud.ApiService
 import com.barath.gceshostel.data.local.SessionManager
 import com.barath.gceshostel.domain.repository.AuthRepository
+import com.google.firebase.crashlytics.FirebaseCrashlytics
 import kotlinx.coroutines.flow.firstOrNull
 
 class AuthRepositoryImpl(
@@ -127,6 +128,7 @@ class AuthRepositoryImpl(
                         cachedUser ?: throw Exception(response.message ?: "Failed to fetch profile")
                     }
                 } catch (e: Exception) {
+                    FirebaseCrashlytics.getInstance().recordException(e)
                     if (e is kotlinx.coroutines.CancellationException) throw e
                     // Fallback to stale cache if network fails, as a best-effort approach.
                     cachedUser ?: throw e

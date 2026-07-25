@@ -36,6 +36,7 @@ class AdminRepositoryImpl @Inject constructor(
                         "Failed to update role: ${response.code()}"
                     }
                 } catch (e: Exception) {
+                    FirebaseCrashlytics.getInstance().recordException(e)
                     "Failed to update role: ${response.code()}"
                 }
                 Result.failure(Exception(message))
@@ -250,6 +251,7 @@ class AdminRepositoryImpl @Inject constructor(
                 Result.failure(Exception(response.message ?: "Failed to fetch student details"))
             }
         } catch (e: Exception) {
+            FirebaseCrashlytics.getInstance().recordException(e)
             Result.failure(e)
         }
     }
@@ -269,6 +271,7 @@ class AdminRepositoryImpl @Inject constructor(
                 Result.failure(Exception(response.message))
             }
         } catch (e: Exception) {
+            FirebaseCrashlytics.getInstance().recordException(e)
             Result.failure(e)
         }
     }
@@ -291,6 +294,7 @@ class AdminRepositoryImpl @Inject constructor(
                 Result.failure(Exception(response.message))
             }
         } catch (e: Exception) {
+            FirebaseCrashlytics.getInstance().recordException(e)
             Result.failure(e)
         }
     }

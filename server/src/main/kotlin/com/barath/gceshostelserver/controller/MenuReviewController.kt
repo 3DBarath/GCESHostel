@@ -3,6 +3,8 @@ package com.barath.gceshostelserver.controller
 import com.barath.common.dto.ApiResponse
 import com.barath.common.dto.ReviewRequest
 import com.barath.common.dto.ReviewSummary
+import com.barath.common.exception.PermissionDeniedException
+import com.barath.gceshostelserver.security.CurrentUserId
 import com.barath.gceshostelserver.service.MenuReviewService
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.*
@@ -23,8 +25,11 @@ class MenuReviewController(
     }
 
     @DeleteMapping("/{id}")
-    fun deleteReview(@PathVariable id: Long): ResponseEntity<ApiResponse<String>> {
-        service.deleteReview(id)
+    fun deleteReview(
+        @CurrentUserId userId: String,
+        @PathVariable id: Long
+    ): ResponseEntity<ApiResponse<String>> {
+        service.deleteReview(userId, id)
         return ResponseEntity.ok(ApiResponse(success = true, message = "Review deleted successfully", data = null))
     }
 
@@ -72,7 +77,6 @@ class MenuReviewController(
             val analytics = analyticsService.getAdminAnalytics(startDate, endDate)
             ResponseEntity.ok(ApiResponse(success = true, data = analytics))
         } catch (e: Exception) {
-            e.printStackTrace()
             ResponseEntity.badRequest().body(
                 ApiResponse(success = false, message = "Error: ${e.message}", data = null)
             )

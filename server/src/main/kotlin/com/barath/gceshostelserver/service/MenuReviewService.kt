@@ -3,6 +3,7 @@ package com.barath.gceshostelserver.service
 import com.barath.common.dto.MealTime
 import com.barath.common.dto.ReviewRequest
 import com.barath.common.dto.ReviewSummary
+import com.barath.common.exception.PermissionDeniedException
 import com.barath.gceshostelserver.data.entity.MenuReviewEntity
 import com.barath.gceshostelserver.data.entity.StudentEntity
 import com.barath.gceshostelserver.repository.MenuReviewRepository
@@ -110,9 +111,17 @@ class MenuReviewService(
     }
 
     @Transactional
-    fun deleteReview(reviewId: Long) {
-        if (!repository.existsById(reviewId)) {
-            throw IllegalArgumentException("Review not found")
+    fun deleteReview(userId: String, reviewId: Long) {
+        val user = userRepository.findById(userId).orElse(null)
+        val role = user?.role ?: "NONE"
+        val isAdmin = role == "DEV_ADMIN" || role == "STAFF_ADMIN" || role == "HEAD"
+        if (!isAdmin) {
+            val review = repository.findById(reviewId).orElse(null)
+            if (review == null || review.studentId != userId) {
+                throw PermissionDeniedException("You can only delete your own reviews")
+            }
+        } else if (!repository.existsById(reviewId)) {
+            throw PermissionDeniedException("Review not found")
         }
         repository.deleteById(reviewId)
     }
