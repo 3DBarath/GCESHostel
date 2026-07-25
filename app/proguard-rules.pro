@@ -30,3 +30,11 @@
 -keep class androidx.compose.ui.autofill.** { *; }
 -keep class androidx.compose.ui.semantics.** { *; }
 
+# Jakarta Validation annotations are used on DTOs in the :common module (compileOnly dependency).
+# They're compile-time markers for server-side validation and aren't needed at runtime on Android.
+-dontwarn jakarta.validation.constraints.Email
+-dontwarn jakarta.validation.constraints.NotBlank
+-dontwarn jakarta.validation.constraints.NotNull
+-dontwarn jakarta.validation.constraints.Positive
+-dontwarn jakarta.validation.constraints.Size
+
