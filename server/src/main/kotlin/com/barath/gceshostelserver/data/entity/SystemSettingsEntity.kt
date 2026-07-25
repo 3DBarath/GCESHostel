@@ -4,10 +4,11 @@ import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.Id
 import jakarta.persistence.Table
+import java.util.Objects
 
 @Entity
 @Table(name = "system_settings")
-data class SystemSettingsEntity(
+class SystemSettingsEntity(
     @Id
     val id: String = "GLOBAL",
 
@@ -28,4 +29,12 @@ data class SystemSettingsEntity(
 
     @Column(name = "token_version", nullable = false)
     var tokenVersion: Int = 0
-)
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is SystemSettingsEntity) return false
+        return id == other.id
+    }
+
+    override fun hashCode(): Int = Objects.hash(id)
+}

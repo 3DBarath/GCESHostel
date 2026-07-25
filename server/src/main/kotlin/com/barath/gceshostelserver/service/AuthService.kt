@@ -160,7 +160,9 @@ class AuthService(
             PermissionDeniedException("Invalid password reset token")
         }
 
-        if (user.resetPasswordTokenExpiry!!.isBefore(LocalDateTime.now())) {
+        val expiry = user.resetPasswordTokenExpiry
+            ?: throw PermissionDeniedException("Password reset token has expired or was never issued")
+        if (expiry.isBefore(LocalDateTime.now())) {
             throw PermissionDeniedException("Password reset token has expired")
         }
 

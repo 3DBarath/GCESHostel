@@ -9,12 +9,12 @@ import com.barath.gceshostelserver.repository.MenuTokenRepository
 import com.barath.gceshostelserver.repository.NotificationLogRepository
 import com.barath.gceshostelserver.repository.StudentDailyStatusRepository
 import com.barath.gceshostelserver.repository.SystemSettingsRepository
-import jakarta.transaction.Transactional
+import org.springframework.transaction.annotation.Transactional
+import org.springframework.transaction.annotation.Isolation
 import org.slf4j.LoggerFactory
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
-import org.springframework.transaction.annotation.Isolation
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.ZoneId
@@ -100,8 +100,8 @@ class SmartFoodSchedulerService(
         }
     }
 
-    @org.springframework.transaction.annotation.Transactional(isolation = Isolation.SERIALIZABLE)
-    private fun takeSnapshotInternal() {
+    @Transactional(isolation = Isolation.SERIALIZABLE)
+    fun takeSnapshotInternal() {
         val nextDayDate = LocalDate.now(ZoneId.of("Asia/Kolkata")).plusDays(1)
         val targetDay = nextDayDate.dayOfWeek
 

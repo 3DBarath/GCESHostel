@@ -68,7 +68,17 @@ fun User.toEntity(): UserEntity {
             admin_level = this.admin_level.name
         )
 
-        is Staff -> StaffEntity(id = this.id, name = this.name, password = "", role = "STAFF")
+        is Staff -> {
+            val roleStr = when (this.role) {
+                com.barath.common.data.StaffRole.STAFF_ADMIN -> "STAFF_ADMIN"
+                com.barath.common.data.StaffRole.STAFF_MESS -> "STAFF_MESS"
+                com.barath.common.data.StaffRole.STAFF_WARDEN -> "STAFF_WARDEN"
+                com.barath.common.data.StaffRole.STAFF_MAINTENANCE -> "STAFF_MAINTENANCE"
+                com.barath.common.data.StaffRole.STAFF_ELECTRITION -> "STAFF_ELECTRITION"
+                com.barath.common.data.StaffRole.STAFF_NORMAL -> "STAFF_NORMAL"
+            }
+            StaffEntity(id = this.id, name = this.name, password = "", role = roleStr)
+        }
     }
 }
 

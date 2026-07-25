@@ -55,8 +55,9 @@ class ReportService(
             val tokenName = (row[2] as? String) ?: continue
             val count = (row[3] as? Number)?.toLong() ?: 0L
 
-            if (studentData.containsKey(rollNo)) {
-                studentData[rollNo]!!.second[tokenName] = count
+            val existing = studentData[rollNo]
+            if (existing != null) {
+                existing.second[tokenName] = count
             } else {
                 studentOrder.add(rollNo)
                 studentData[rollNo] = studentName to mutableMapOf(tokenName to count)

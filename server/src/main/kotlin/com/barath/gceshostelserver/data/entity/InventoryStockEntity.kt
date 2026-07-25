@@ -2,10 +2,11 @@ package com.barath.gceshostelserver.data.entity
 
 import jakarta.persistence.*
 import java.time.LocalDateTime
+import java.util.Objects
 
 @Entity
 @Table(name = "inventory_stocks")
-data class InventoryStockEntity(
+class InventoryStockEntity(
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long = 0,
@@ -35,4 +36,12 @@ data class InventoryStockEntity(
     fun calculateTotalValue() {
         this.totalValue = this.quantity * this.price
     }
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is InventoryStockEntity) return false
+        return id != 0L && id == other.id
+    }
+
+    override fun hashCode(): Int = Objects.hash(id)
 }

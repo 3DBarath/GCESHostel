@@ -203,8 +203,9 @@ class MenuTokenEntity(
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is MenuTokenEntity) return false
-        if (id == 0L) return false
-        return id == other.id
+        // Transient (unsaved) entities are never equal to ensure HashSet safety
+        // Persisted entities compare by their database identity
+        return id != 0L && id == other.id
     }
 
     override fun hashCode(): Int {

@@ -89,7 +89,7 @@ class UserDisableService(
                     disabledUntil = computedDisabledUntil?.toString()
                 ), computedDisabledUntil
             )
-        }!!
+        } ?: throw IllegalStateException("Transaction returned null when toggling user status")
         val response = resultPair.first
         val disabledUntil = resultPair.second
 
@@ -225,7 +225,7 @@ class UserDisableService(
 
 
             Triple(studentsToUpdate.size, studentsToUpdate.map { it.id }, disabledUntil)
-        }!!
+        } ?: throw IllegalStateException("Transaction returned null when disabling class")
 
         val affectedCount = result.first
         val studentIds = result.second

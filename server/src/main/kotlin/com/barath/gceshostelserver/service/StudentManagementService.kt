@@ -239,7 +239,7 @@ class StudentManagementService(
 
         val toCreate = allIds.filter { it !in existing && it !in excluded }
 
-        val students = toCreate.parallelStream().map { id ->
+        val students = toCreate.map { id ->
             StudentEntity(
                 id = id,
                 name = "Student $id",
@@ -251,7 +251,7 @@ class StudentManagementService(
                 isProfileComplete = false,
                 studentType = StudentEntity.detectStudentType(id)
             )
-        }.toList()
+        }
 
         userRepository.saveAll(students)
         return "Added ${students.size}, skipped ${existing.size}"

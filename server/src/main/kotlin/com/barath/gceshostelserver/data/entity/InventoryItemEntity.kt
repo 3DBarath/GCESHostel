@@ -4,10 +4,11 @@ import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.Id
 import jakarta.persistence.Table
+import java.util.Objects
 
 @Entity
 @Table(name = "inventory_items")
-data class InventoryItemEntity(
+class InventoryItemEntity(
     @Id
     @Column(length = 30)
     var id: String,
@@ -23,4 +24,12 @@ data class InventoryItemEntity(
 
     @Column(name = "default_unit", length = 10, nullable = false)
     var defaultUnit: String
-)
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is InventoryItemEntity) return false
+        return id == other.id
+    }
+
+    override fun hashCode(): Int = Objects.hash(id)
+}
