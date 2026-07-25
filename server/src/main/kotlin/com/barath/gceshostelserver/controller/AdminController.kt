@@ -116,7 +116,7 @@ class AdminController(
         @com.barath.gceshostelserver.security.CurrentUserId requesterId: String,
         @Valid @RequestBody request: UpdateStudentRequest
     ): ResponseEntity<ApiResponse<String>> {
-        val message = studentDetailService.updateStudentDetails(requesterId, request.targetId, request.newYear, request.newDept, request.newGender, request.newRegisterNumber)
+        val message = studentDetailService.updateStudentDetails(requesterId, request.targetId, request.newYear, request.newDept, request.newGender, request.newRegisterNumber, request.newEmail)
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
     }
 

@@ -49,11 +49,12 @@ interface UserRepository : JpaRepository<UserEntity, String> {
     @Query(
         """
     SELECT new com.barath.common.dto.ManagedStudentDTO(
-        s.id, s.name, s.isProfileComplete, s.year, s.dept, s.gender, 
-        s.role, 
+        s.id, s.name, s.isProfileComplete, s.year, s.dept, s.gender,
+        s.role,
         s.isEnabled, s.attendance,
         COALESCE(ds.isVerified, false),
-        s.registerNumber
+        s.registerNumber,
+        s.email
     )
     FROM StudentEntity s
     LEFT JOIN s.studentDailyStatus ds

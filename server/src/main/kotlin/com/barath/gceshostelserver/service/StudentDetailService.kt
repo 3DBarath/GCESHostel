@@ -96,7 +96,8 @@ class StudentDetailService(
         newYear: Int? = null,
         newDept: String? = null,
         newGender: String? = null,
-        newRegisterNumber: String? = null
+        newRegisterNumber: String? = null,
+        newEmail: String? = null
     ): String {
         val head = userRepository.getOrThrow(headId, "User")
         val role = head.role ?: "NONE"
@@ -125,6 +126,22 @@ class StudentDetailService(
                 throw ValidationException("Register number $regNo is already assigned to another student")
             }
             student.registerNumber = regNo
+        }
+
+        newEmail?.let { email ->
+            if (email.isNotBlank()) {
+                val emailRegex = Regex("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")
+                if (!emailRegex.matches(email)) {
+                    throw ValidationException("Invalid email format")
+                }
+                val existingUser = userRepository.findByEmail(email)
+                if (existingUser.isPresent && existingUser.get().id != student.id) {
+                    throw ValidationException("Email $email is already in use by another user")
+                }
+                student.email = email
+            } else {
+                student.email = null
+            }
         }
 
         userRepository.save(student)

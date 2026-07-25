@@ -8,5 +8,6 @@ data class UpdateStudentRequest(
     val newYear: Int? = null,
     val newDept: String? = null,
     val newGender: String? = null,
-    val newRegisterNumber: String? = null  // admin sets this when university issues it
+    val newRegisterNumber: String? = null,  // admin sets this when university issues it
+    val newEmail: String? = null
 )
