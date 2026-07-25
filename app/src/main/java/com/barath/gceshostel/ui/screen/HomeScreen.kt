@@ -510,7 +510,7 @@ fun getDashBoardItems(user: User): List<DashboardItem> {
 //        )
 //    }
     
-    if (user.permission.userCapabilities.canEdit) {
+    if (user.permission.userCapabilities.canEdit && user !is Staff) {
         items.add(
             DashboardItem(
                 label = "Student List",

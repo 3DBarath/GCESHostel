@@ -78,9 +78,8 @@ fun SettingsScreen(
             val localUser = user
             val isStudentAdmin = localUser is com.barath.common.data.Student &&
                 (localUser.admin_level == com.barath.common.data.AdminLevel.HEAD || localUser.admin_level == com.barath.common.data.AdminLevel.DEV_ADMIN)
-            val isStaffAdmin = localUser is com.barath.common.data.Staff && localUser.permission.userCapabilities.canEdit
 
-            if (isStudentAdmin || isStaffAdmin) {
+            if (isStudentAdmin) {
                 SettingsSection(title = "Management") {
                     Card(
                         colors = CardDefaults.cardColors(
@@ -89,20 +88,15 @@ fun SettingsScreen(
                         shape = AppShapes.large, modifier = Modifier.fillMaxWidth()
                     ) {
                         val routes = mutableListOf<String>()
-                        val canAddRemove = (localUser is com.barath.common.data.Student && localUser.admin_level == com.barath.common.data.AdminLevel.DEV_ADMIN) ||
-                                           (localUser is com.barath.common.data.Staff && localUser.permission.userCapabilities.canEdit)
+                        val canAddRemove = localUser.admin_level == com.barath.common.data.AdminLevel.DEV_ADMIN
 
                         if (canAddRemove) {
                             routes.add(Screen.AddStudent.route)
                         }
 
-                        val gender = when (localUser) {
-                            is com.barath.common.data.Student -> localUser.gender
-                            is com.barath.common.data.Staff -> localUser.gender ?: com.barath.common.data.Gender.MALE
-                            else -> null
-                        }
+                        val gender = localUser.gender
 
-                        val isDevAdmin = localUser is com.barath.common.data.Student && localUser.admin_level == com.barath.common.data.AdminLevel.DEV_ADMIN
+                        val isDevAdmin = localUser.admin_level == com.barath.common.data.AdminLevel.DEV_ADMIN
 
                         if (gender == com.barath.common.data.Gender.MALE || isDevAdmin) {
                             routes.add(Screen.BulkDisable.route)
@@ -111,9 +105,7 @@ fun SettingsScreen(
                             }
                         }
 
-                        if (localUser is com.barath.common.data.Student) {
-                            routes.add(Screen.PassAdminAccess.route)
-                        }
+                        routes.add(Screen.PassAdminAccess.route)
 
                         if (routes.isNotEmpty()) {
                             SettingsClickItem(
