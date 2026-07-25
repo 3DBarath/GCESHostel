@@ -13,11 +13,40 @@ class NetworkException(override val message: String, cause: Throwable? = null) :
 
 private val refreshMutex = kotlinx.coroutines.sync.Mutex()
 
+// ── Rate-Limit Cooldown (self-block) ───────────
+// Once the server returns 429, the client blocks ALL API calls for the
+// duration so it doesn't waste requests hammering a banned endpoint.
+private var rateLimitCooldownUntil: Long = 0L // epoch millis
+
+private fun isInRateLimitCooldown(): Boolean {
+    if (rateLimitCooldownUntil == 0L) return false
+    if (System.currentTimeMillis() < rateLimitCooldownUntil) return true
+    rateLimitCooldownUntil = 0L // expired
+    return false
+}
+
+private fun setRateLimitCooldown(retryAfterSeconds: Long) {
+    val clampedSeconds = retryAfterSeconds.coerceIn(1, 3600) // max 1 hour
+    rateLimitCooldownUntil = System.currentTimeMillis() + (clampedSeconds * 1000L)
+    android.util.Log.w("SafeApiCall", "Rate limited: blocking requests for ${clampedSeconds}s")
+}
+
+private fun checkAndFailIfCooldown(): Result<Nothing>? {
+    if (isInRateLimitCooldown()) {
+        val remaining = (rateLimitCooldownUntil - System.currentTimeMillis()) / 1000
+        return Result.failure(ApiException(429, "Server is busy. Please try again in ${remaining}s."))
+    }
+    return null
+}
+
 suspend fun <T> safeApiCall(
     sessionManager: com.barath.gceshostel.data.local.SessionManager? = null,
     authRepository: com.barath.gceshostel.domain.repository.AuthRepository? = null,
     apiCall: suspend () -> T
 ): Result<T> {
+    // Self-block: fail fast if currently in cooldown
+    checkAndFailIfCooldown()?.let { return it }
+
     var currentRetry = 0
     val maxRetries = 3
     val initialDelay = 500L
@@ -63,16 +92,19 @@ suspend fun <T> safeApiCall(
                 if (retryAfterHeader != null) {
                     try {
                         val seconds = retryAfterHeader.toLong()
+                        setRateLimitCooldown(seconds)
                         val timeString = when {
                             seconds < 60 -> "$seconds sec"
                             seconds < 3600 -> "${seconds / 60} min"
                             else -> "${seconds / 3600} hr"
                         }
-                        "You cannot try for $timeString."
+                        "Rate limited for $timeString."
                     } catch (ex: Exception) {
+                        setRateLimitCooldown(300)
                         "Rate limit exceeded. Please try again later."
                     }
                 } else {
+                    setRateLimitCooldown(300)
                     parseErrorBody(e)
                 }
             } else {
@@ -83,7 +115,7 @@ suspend fun <T> safeApiCall(
                 FirebaseCrashlytics.getInstance().log("Network: Server error ($code) during API call")
                 FirebaseCrashlytics.getInstance().recordException(e)
             }
-            
+
             return Result.failure(ApiException(code, errorMessage, e))
         } catch (e: IOException) {
             if (currentRetry < maxRetries) {
@@ -127,6 +159,9 @@ suspend fun <T> safeApiRequest(
     authRepository: com.barath.gceshostel.domain.repository.AuthRepository? = null,
     apiCall: suspend () -> ApiResponse<T>
 ): Result<T> {
+    // Self-block: fail fast if currently in cooldown
+    checkAndFailIfCooldown()?.let { return it }
+
     var currentRetry = 0
     val maxRetries = 3
     val initialDelay = 500L
@@ -166,6 +201,14 @@ suspend fun <T> safeApiRequest(
                     kotlinx.coroutines.delay(delayTime)
                     continue
                 }
+                // Exhausted retries — set cooldown on 429
+                if (code == 429) {
+                    val retryAfter = e.response()?.headers()?.get("Retry-After")
+                        ?: e.response()?.headers()?.get("X-Rate-Limit-Retry-After-Seconds")
+                    setRateLimitCooldown(retryAfter?.toLongOrNull() ?: 300)
+                    val msg = if (retryAfter != null) "Rate limited for ${retryAfter}s." else "Rate limit exceeded."
+                    return Result.failure(ApiException(429, msg, e))
+                }
             }
             return Result.failure(Exception(parseErrorBody(e)))
         } catch (e: IOException) {
@@ -192,6 +235,9 @@ suspend fun safeApiMessage(
     authRepository: com.barath.gceshostel.domain.repository.AuthRepository? = null,
     apiCall: suspend () -> ApiResponse<String>
 ): Result<String> {
+    // Self-block: fail fast if currently in cooldown
+    checkAndFailIfCooldown()?.let { return it }
+
     var currentRetry = 0
     val maxRetries = 3
     val initialDelay = 500L
@@ -225,6 +271,14 @@ suspend fun safeApiMessage(
                     val delayTime = (initialDelay * Math.pow(factor, (currentRetry - 1).toDouble())).toLong().coerceAtMost(maxDelay)
                     kotlinx.coroutines.delay(delayTime)
                     continue
+                }
+                // Exhausted retries — set cooldown on 429
+                if (code == 429) {
+                    val retryAfter = e.response()?.headers()?.get("Retry-After")
+                        ?: e.response()?.headers()?.get("X-Rate-Limit-Retry-After-Seconds")
+                    setRateLimitCooldown(retryAfter?.toLongOrNull() ?: 300)
+                    val msg = if (retryAfter != null) "Rate limited for ${retryAfter}s." else "Rate limit exceeded."
+                    return Result.failure(ApiException(429, msg, e))
                 }
             }
             return Result.failure(Exception(parseErrorBody(e)))
