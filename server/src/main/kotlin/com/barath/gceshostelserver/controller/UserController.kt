@@ -5,6 +5,7 @@ import com.barath.common.dto.FcmTokenRequest
 import com.barath.gceshostelserver.data.mapper.toDomain
 import com.barath.gceshostelserver.repository.UserRepository
 import com.barath.gceshostelserver.monitoring.Timed
+import com.barath.gceshostelserver.service.AuditLogService
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.*
 
@@ -13,7 +14,7 @@ import org.springframework.web.bind.annotation.*
 class UserController(
     private val userRepository: UserRepository,
     private val jwtUtils: com.barath.gceshostelserver.security.JwtUtils,
-    private val adminService: com.barath.gceshostelserver.service.AdminService
+    private val auditLogService: AuditLogService
 ) {
 
     @Timed
@@ -24,7 +25,6 @@ class UserController(
             return ResponseEntity.status(401).body(ApiResponse(false, message = "Invalid Token"))
         }
         val userId = jwtUtils.getUserIdFromToken(token)
-        // Use EntityGraph query to eagerly load lazy collections in a single query
         val userEntity = userRepository.findProfileById(userId).orElse(null)
             ?: return ResponseEntity.badRequest().body(ApiResponse(false, message = "User not found"))
 
@@ -47,7 +47,7 @@ class UserController(
     fun getMyAuditLogs(
         @com.barath.gceshostelserver.security.CurrentUserId userId: String
     ): ResponseEntity<ApiResponse<List<com.barath.common.dto.AdminLogEntryDTO>>> {
-        val logs = adminService.getStudentAuditLogs(userId)
+        val logs = auditLogService.getStudentAuditLogs(userId)
         return ResponseEntity.ok(ApiResponse(success = true, data = logs))
     }
 
@@ -56,7 +56,7 @@ class UserController(
         @com.barath.gceshostelserver.security.CurrentUserId userId: String,
         @PathVariable logId: Long
     ): ResponseEntity<ApiResponse<String>> {
-        val message = adminService.clearAdminLog(logId, userId)
+        val message = auditLogService.clearAdminLog(logId, userId)
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
     }
 }

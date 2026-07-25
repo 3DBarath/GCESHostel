@@ -1,0 +1,143 @@
+package com.barath.gceshostelserver.service
+
+import com.barath.common.exception.PermissionDeniedException
+import com.barath.common.exception.ValidationException
+import com.barath.gceshostelserver.data.entity.StudentEntity
+import com.barath.gceshostelserver.service.FCMService
+import com.barath.gceshostelserver.repository.StudentRepository
+import com.barath.gceshostelserver.repository.UserRepository
+import com.barath.gceshostelserver.repository.getOrThrow
+import com.barath.gceshostelserver.repository.getStudentOrThrow
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+
+@Service
+class RoleManagementService(
+    private val userRepository: UserRepository,
+    private val fcmService: FCMService,
+    private val studentRepository: StudentRepository
+) {
+
+    @Transactional
+    fun updateUserRole(headId: String, targetId: String, newRole: String): String {
+        val head = userRepository.getOrThrow(headId, "User")
+        val role = head.role ?: "NONE"
+
+        if (role !in listOf("HEAD", "STAFF_ADMIN", "HEAD_DEPT", "DEV_ADMIN")) {
+            throw PermissionDeniedException("Insufficient permissions to change user roles")
+        }
+
+        val targetUser = userRepository.getStudentOrThrow(targetId)
+
+        if ((targetUser.admin_level == "HEAD" || targetUser.admin_level == "DEV_ADMIN") && targetUser.id != head.id) {
+            throw PermissionDeniedException("Cannot modify other HEAD or DEV_ADMIN admins")
+        }
+
+        if (role == "HEAD_DEPT") {
+            if (head is StudentEntity) {
+                if (targetUser.dept != head.dept || targetUser.year != head.year || targetUser.gender != head.gender) {
+                    throw PermissionDeniedException("Cannot change role of student from another class")
+                }
+            }
+            if (targetUser.admin_level == "HEAD_DEPT" && targetUser.id != head.id) {
+                throw PermissionDeniedException("Cannot modify other Class Reps")
+            }
+        }
+
+        val validRoles = listOf("NONE", "HEAD_DEPT", "NORMAL")
+        if (newRole !in validRoles) {
+            throw ValidationException("Invalid role: $newRole")
+        }
+
+        if (newRole == "HEAD_DEPT") {
+            val existingRep = userRepository.findByDeptAndYearAndGenderAndAdminLevel(
+                dept = targetUser.dept,
+                year = targetUser.year,
+                gender = targetUser.gender,
+                adminLevel = "HEAD_DEPT"
+            )
+
+            if (existingRep != null && existingRep.id != targetUser.id) {
+                throw ValidationException("A Class Representative (${existingRep.name}) already exists for ${targetUser.dept} Year ${targetUser.year}")
+            }
+        }
+
+        targetUser.admin_level = newRole
+        userRepository.save(targetUser)
+
+        try {
+            if (targetUser.fcmToken != null) {
+                fcmService.sendDataNotification(
+                    targetUserId = targetUser.id,
+                    data = mapOf(
+                        "action" to "ROLE_UPDATED",
+                        "newRole" to newRole
+                    )
+                )
+            }
+        } catch (e: Exception) {
+            println("Failed to send role update notification to ${targetUser.id}: ${e.message}")
+        }
+
+        return "User role updated to $newRole"
+    }
+
+    @Transactional
+    fun transferAdminAccess(currentHeadId: String, targetUserId: String, confirmation: String): String {
+        val currentHead = userRepository.getStudentOrThrow(currentHeadId)
+        val role = currentHead.role ?: "NONE"
+
+        if (role != "HEAD" && role != "STAFF_ADMIN" && role != "DEV_ADMIN") {
+            throw PermissionDeniedException("Only HEAD can transfer admin access")
+        }
+
+        if (confirmation != "TRANSFER ADMIN ACCESS") {
+            throw ValidationException("Incorrect confirmation text. Please type 'TRANSFER ADMIN ACCESS'")
+        }
+
+        if (currentHeadId == targetUserId) {
+            throw ValidationException("Cannot transfer admin access to yourself")
+        }
+
+        val targetUser = studentRepository.findById(targetUserId).orElse(null)
+            ?: throw ValidationException("Target user not found")
+
+        if (targetUser.gender != currentHead.gender) {
+            throw ValidationException("Target user is not in the same gender group (${currentHead.gender})")
+        }
+
+        if (targetUser.admin_level == "HEAD") {
+            throw ValidationException("Target user is already a HEAD. Cannot transfer to existing HEAD.")
+        }
+
+        currentHead.admin_level = "NONE"
+        targetUser.admin_level = "HEAD"
+
+        studentRepository.save(currentHead)
+        studentRepository.save(targetUser)
+
+        listOf<StudentEntity>(currentHead, targetUser).forEach { user ->
+            try {
+                if (user.fcmToken != null) {
+                    val reason = if (user.id == currentHeadId) {
+                        "Admin access transferred to ${targetUser.name ?: targetUser.id}"
+                    } else {
+                        "You have been promoted to HEAD by ${currentHead.name ?: currentHead.id}"
+                    }
+
+                    fcmService.sendDataNotification(
+                        targetUserId = user.id,
+                        data = mapOf(
+                            "action" to "FORCE_LOGOUT",
+                            "reason" to reason
+                        )
+                    )
+                }
+            } catch (e: Exception) {
+                println("Failed to send logout notification to ${user.id}: ${e.message}")
+            }
+        }
+
+        return "Admin access transferred successfully from ${currentHead.name.ifEmpty { currentHeadId }} to ${targetUser.name.ifEmpty { targetUserId }}. Both users have been logged out."
+    }
+}
