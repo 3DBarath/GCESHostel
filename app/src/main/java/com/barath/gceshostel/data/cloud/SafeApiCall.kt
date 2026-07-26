@@ -26,9 +26,10 @@ private fun isInRateLimitCooldown(): Boolean {
 }
 
 private fun setRateLimitCooldown(retryAfterSeconds: Long) {
-    val clampedSeconds = retryAfterSeconds.coerceIn(1, 3600) // max 1 hour
+    if (retryAfterSeconds <= 0L) return
+    val clampedSeconds = retryAfterSeconds.coerceIn(1, 86400) // max 24 hours
     rateLimitCooldownUntil = System.currentTimeMillis() + (clampedSeconds * 1000L)
-    android.util.Log.w("SafeApiCall", "Rate limited: blocking requests for ${clampedSeconds}s")
+    android.util.Log.w("SafeApiCall", "Server requested rate limit cooldown for ${clampedSeconds}s")
 }
 
 private fun checkAndFailIfCooldown(): Result<Nothing>? {
@@ -37,6 +38,34 @@ private fun checkAndFailIfCooldown(): Result<Nothing>? {
         return Result.failure(ApiException(429, "Server is busy. Please try again in ${remaining}s."))
     }
     return null
+}
+
+private fun handle429(e: HttpException): ApiException {
+    val retryAfterHeader = e.response()?.headers()?.get("Retry-After")
+        ?: e.response()?.headers()?.get("X-Rate-Limit-Retry-After-Seconds")
+
+    val seconds = retryAfterHeader?.toLongOrNull()
+    if (seconds != null && seconds > 0) {
+        setRateLimitCooldown(seconds)
+    }
+
+    val serverMsg = parseErrorBody(e)
+    val errorMessage = if (serverMsg.startsWith("Server error:")) {
+        if (seconds != null && seconds > 0) {
+            val timeString = when {
+                seconds < 60 -> "$seconds sec"
+                seconds < 3600 -> "${seconds / 60} min"
+                else -> "${seconds / 3600} hr"
+            }
+            "Rate limited. Please try again in $timeString."
+        } else {
+            "Rate limit exceeded. Please try again later."
+        }
+    } else {
+        serverMsg
+    }
+
+    return ApiException(429, errorMessage, e)
 }
 
 suspend fun <T> safeApiCall(
@@ -76,7 +105,11 @@ suspend fun <T> safeApiCall(
                 return Result.failure(ApiException(code, "Session expired. Please login again.", e))
             }
 
-            if (code >= 500 || code == 429) {
+            if (code == 429) {
+                return Result.failure(handle429(e))
+            }
+
+            if (code >= 500) {
                 if (currentRetry < maxRetries) {
                     currentRetry++
                     val delayTime = (initialDelay * Math.pow(factor, (currentRetry - 1).toDouble())).toLong().coerceAtMost(maxDelay)
@@ -85,31 +118,7 @@ suspend fun <T> safeApiCall(
                 }
             }
 
-            val errorMessage = if (code == 429) {
-                val retryAfterHeader = e.response()?.headers()?.get("Retry-After")
-                    ?: e.response()?.headers()?.get("X-Rate-Limit-Retry-After-Seconds")
-
-                if (retryAfterHeader != null) {
-                    try {
-                        val seconds = retryAfterHeader.toLong()
-                        setRateLimitCooldown(seconds)
-                        val timeString = when {
-                            seconds < 60 -> "$seconds sec"
-                            seconds < 3600 -> "${seconds / 60} min"
-                            else -> "${seconds / 3600} hr"
-                        }
-                        "Rate limited for $timeString."
-                    } catch (ex: Exception) {
-                        setRateLimitCooldown(300)
-                        "Rate limit exceeded. Please try again later."
-                    }
-                } else {
-                    setRateLimitCooldown(300)
-                    parseErrorBody(e)
-                }
-            } else {
-                parseErrorBody(e)
-            }
+            val errorMessage = parseErrorBody(e)
 
             if (code >= 500) {
                 FirebaseCrashlytics.getInstance().log("Network: Server error ($code) during API call")
@@ -194,20 +203,16 @@ suspend fun <T> safeApiRequest(
                 return Result.failure(ApiException(code, "Session expired. Please login again.", e))
             }
 
-            if (code >= 500 || code == 429) {
+            if (code == 429) {
+                return Result.failure(handle429(e))
+            }
+
+            if (code >= 500) {
                 if (currentRetry < maxRetries) {
                     currentRetry++
                     val delayTime = (initialDelay * Math.pow(factor, (currentRetry - 1).toDouble())).toLong().coerceAtMost(maxDelay)
                     kotlinx.coroutines.delay(delayTime)
                     continue
-                }
-                // Exhausted retries — set cooldown on 429
-                if (code == 429) {
-                    val retryAfter = e.response()?.headers()?.get("Retry-After")
-                        ?: e.response()?.headers()?.get("X-Rate-Limit-Retry-After-Seconds")
-                    setRateLimitCooldown(retryAfter?.toLongOrNull() ?: 300)
-                    val msg = if (retryAfter != null) "Rate limited for ${retryAfter}s." else "Rate limit exceeded."
-                    return Result.failure(ApiException(429, msg, e))
                 }
             }
             return Result.failure(Exception(parseErrorBody(e)))
@@ -265,20 +270,16 @@ suspend fun safeApiMessage(
                 return Result.failure(ApiException(code, "Session expired. Please login again.", e))
             }
 
-            if (code >= 500 || code == 429) {
+            if (code == 429) {
+                return Result.failure(handle429(e))
+            }
+
+            if (code >= 500) {
                 if (currentRetry < maxRetries) {
                     currentRetry++
                     val delayTime = (initialDelay * Math.pow(factor, (currentRetry - 1).toDouble())).toLong().coerceAtMost(maxDelay)
                     kotlinx.coroutines.delay(delayTime)
                     continue
-                }
-                // Exhausted retries — set cooldown on 429
-                if (code == 429) {
-                    val retryAfter = e.response()?.headers()?.get("Retry-After")
-                        ?: e.response()?.headers()?.get("X-Rate-Limit-Retry-After-Seconds")
-                    setRateLimitCooldown(retryAfter?.toLongOrNull() ?: 300)
-                    val msg = if (retryAfter != null) "Rate limited for ${retryAfter}s." else "Rate limit exceeded."
-                    return Result.failure(ApiException(429, msg, e))
                 }
             }
             return Result.failure(Exception(parseErrorBody(e)))
@@ -304,12 +305,8 @@ private fun parseErrorBody(exception: HttpException): String {
     return try {
         val errorJson = exception.response()?.errorBody()?.string()
         if (errorJson != null) {
-
-
             val json = errorJson.trim()
             if (json.startsWith("{")) {
-
-
                 val match = "\"message\"\\s*:\\s*\"(.*?)\"".toRegex().find(json)
                 match?.groupValues?.get(1) ?: "Server error: ${exception.code()}"
             } else {

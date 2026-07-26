@@ -57,6 +57,14 @@ class GlobalExceptionHandler {
             .body(ApiResponse(success = false, message = message))
     }
 
+    @ExceptionHandler(org.springframework.web.bind.MethodArgumentNotValidException::class)
+    fun handleMethodArgumentNotValid(ex: org.springframework.web.bind.MethodArgumentNotValidException): ResponseEntity<ApiResponse<Nothing>> {
+        val errorMessage = ex.bindingResult.fieldErrors.firstOrNull()?.defaultMessage
+            ?: "Invalid request payload"
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+            .body(ApiResponse(success = false, message = errorMessage))
+    }
+
     @ExceptionHandler(ValidationException::class)
     fun handleValidation(ex: ValidationException): ResponseEntity<ApiResponse<Nothing>> {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)

@@ -22,7 +22,7 @@ class AuthRepositoryImpl(
     ): Result<Pair<User?, String?>> {
 
         return com.barath.gceshostel.data.cloud.safeApiCall {
-            val request = LoginRequest(id = id, password = password, fcmToken = fcmToken, deviceId = deviceId)
+            val request = LoginRequest(identifier = id, id = id, password = password, fcmToken = fcmToken, deviceId = deviceId)
             val response = apiService.login(request = request)
 
             // Prefer the type-safe enum field; fall back to the legacy message string
