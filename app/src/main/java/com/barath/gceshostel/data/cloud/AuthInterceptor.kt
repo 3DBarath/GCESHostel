@@ -32,10 +32,16 @@ class AuthInterceptor @Inject constructor(
     override fun intercept(chain: Interceptor.Chain): Response {
         val originalRequest = chain.request()
 
+        // If request already has an explicit Authorization header (e.g. temporary onboarding token), preserve it
+        if (originalRequest.header("Authorization") != null) {
+            return chain.proceed(originalRequest)
+        }
+
         val token = sessionManager.getTokenSync()
 
         val isPublicPath = originalRequest.url.encodedPath.contains("/api/auth/refresh") ||
-                originalRequest.url.encodedPath.contains("/api/login")
+                originalRequest.url.encodedPath.contains("/api/login") ||
+                originalRequest.url.encodedPath.contains("/api/auth/onboarding/complete")
 
         return if (token != null && !isPublicPath) {
             val newRequest = originalRequest.newBuilder()
