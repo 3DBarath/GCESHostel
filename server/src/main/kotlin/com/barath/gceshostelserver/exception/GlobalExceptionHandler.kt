@@ -65,6 +65,13 @@ class GlobalExceptionHandler {
             .body(ApiResponse(success = false, message = errorMessage))
     }
 
+    @ExceptionHandler(org.springframework.http.converter.HttpMessageNotReadableException::class)
+    fun handleHttpMessageNotReadable(ex: org.springframework.http.converter.HttpMessageNotReadableException): ResponseEntity<ApiResponse<Nothing>> {
+        log.warn("Malformed JSON payload or missing field: {}", ex.message)
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+            .body(ApiResponse(success = false, message = "Invalid request format or missing required fields"))
+    }
+
     @ExceptionHandler(ValidationException::class)
     fun handleValidation(ex: ValidationException): ResponseEntity<ApiResponse<Nothing>> {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)

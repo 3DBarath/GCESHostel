@@ -11,7 +11,7 @@ data class LoginRequest(
     val identifier: String = "",   // accepts roll number OR register number
     val id: String = "",            // TODO(CLEANUP): Remove after app vNEXT is fully rolled out
     @field:NotBlank(message = "Password is required")
-    val password: String,
+    val password: String = "",
     val fcmToken: String? = null,
     val deviceId: String? = null
 )
@@ -84,7 +84,7 @@ data class ResetPasswordRequest(
 @Serializable
 data class VerifyStudentRequest(
     @field:NotBlank
-    val rollNo: String,
+    val rollNo: String = "",
     @field:NotBlank
-    val password: String
+    val password: String = ""
 )
