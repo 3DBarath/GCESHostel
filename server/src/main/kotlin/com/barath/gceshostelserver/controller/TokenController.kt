@@ -210,14 +210,17 @@ class TokenController(
         val dayOfWeek = targetDate.dayOfWeek.name
 
         val rows = userRepository.findActiveTokenDetailsByDay(dayOfWeek)
-        val groupedByToken = rows.groupBy { it[3] as? String ?: "" }
+        val validRows = rows.filter { ((it[1] as? Number)?.toInt() ?: 0) > 0 }
+        val groupedByToken = validRows.groupBy { it[3] as? String ?: "" }
         val statsItems = groupedByToken.map { (tokenName, studentRows) ->
             val total = studentRows.size.toLong()
             val male = studentRows.count { (it[0] as? String ?: "").equals("MALE", ignoreCase = true) }.toLong()
             val female = total - male
             val yearBreakdown = studentRows.groupBy { (it[1] as? Number)?.toInt() ?: 0 }
+                .filterKeys { it > 0 }
                 .mapValues { it.value.size.toLong() }
             val classBreakdown = studentRows.groupBy { "${(it[1] as? Number)?.toInt() ?: 0} ${it[2] as? String ?: ""}" }
+                .filterKeys { key -> (key.split(" ").firstOrNull()?.toIntOrNull() ?: 0) > 0 }
                 .mapValues { it.value.size.toLong() }
 
             TokenStatsItem(

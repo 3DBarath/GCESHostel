@@ -250,6 +250,7 @@ interface UserRepository : JpaRepository<UserEntity, String> {
         FROM StudentEntity s
         JOIN s.activeTokens mt
         WHERE mt.day = :day
+        AND s.year > 0
     """
     )
     fun findActiveTokenDetailsByDay(@Param("day") day: String): List<Array<Any>>

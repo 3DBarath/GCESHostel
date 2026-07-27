@@ -1132,7 +1132,10 @@ fun TokenDetailCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    stat.classBreakdown.entries.sortedBy { it.key }.forEach { (classKey, count) ->
+                    stat.classBreakdown.entries
+                        .filter { (classKey, _) -> (classKey.split(" ").firstOrNull()?.toIntOrNull() ?: 0) > 0 }
+                        .sortedBy { it.key }
+                        .forEach { (classKey, count) ->
                         val parts = classKey.split(" ")
                         val year = parts.getOrNull(0)?.toIntOrNull() ?: 0
                         val dept = parts.getOrNull(1) ?: ""
