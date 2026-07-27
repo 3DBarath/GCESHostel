@@ -45,7 +45,7 @@ class StudentManagementService(
         val head = userRepository.getOrThrow(headId, "User")
         val role = head.role ?: "NONE"
 
-        if (role !in listOf("HEAD", "HEAD_DEPT", "DEV_ADMIN") && role != "STAFF_ADMIN" && role != "STAFF_WARDEN") {
+        if (role !in listOf("HEAD", "HEAD_DEPT", "DEV_ADMIN") && role != "STAFF_ADMIN") {
             throw PermissionDeniedException("Insufficient permissions to view managed students")
         }
 
@@ -319,7 +319,7 @@ class StudentManagementService(
         val head = userRepository.getOrThrow(headId, "User")
         val role = head.role ?: "NONE"
 
-        if (role !in listOf("HEAD", "HEAD_DEPT", "DEV_ADMIN") && role != "STAFF_ADMIN" && role != "STAFF_WARDEN") {
+        if (role !in listOf("HEAD", "HEAD_DEPT", "DEV_ADMIN") && role != "STAFF_ADMIN") {
             throw PermissionDeniedException("Insufficient permissions to search students")
         }
 
@@ -375,7 +375,7 @@ class StudentManagementService(
         val head = userRepository.getOrThrow(headId, "User")
         val role = head.role ?: "NONE"
 
-        if (role !in listOf("HEAD", "HEAD_DEPT", "DEV_ADMIN") && role != "STAFF_ADMIN" && role != "STAFF_WARDEN") {
+        if (role !in listOf("HEAD", "HEAD_DEPT", "DEV_ADMIN") && role != "STAFF_ADMIN") {
             throw PermissionDeniedException("Insufficient permissions")
         }
 
