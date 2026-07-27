@@ -45,6 +45,9 @@ import com.barath.gceshostel.ui.theme.AppShapes
 import androidx.compose.material3.windowsizeclass.WindowHeightSizeClass
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.lazy.itemsIndexed
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ViewStatusRoute(
@@ -66,54 +69,74 @@ fun ViewStatusRoute(
 
     val safeTab = if (uiState.selectedTab >= tabs.size) 0 else uiState.selectedTab
 
-    Scaffold(
-        topBar = NavBackTopBar("View Status", LocalOnBack.current) {
-            IconButton(onClick = { viewModel.refreshCurrentTab(onShowToast) }) {
-                Icon(Icons.Filled.Refresh, "Refresh")
-            }
-        },
-        containerColor = MaterialTheme.colorScheme.background
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .padding(padding)
-                .fillMaxWidth()
-        ) {
-            // Custom pill tab row
-            StatusTabRow(
-                tabs = tabs,
-                selectedTab = safeTab,
-                onTabChanged = { viewModel.onTabChanged(it) }
-            )
+    if (uiState.selectedClassForSubscribers != null) {
+        val target = uiState.selectedClassForSubscribers!!
+        val cacheKey = "${target.tokenName}_${target.year}_${target.dept}"
+        val isLoading = uiState.subscribersLoading.contains(cacheKey)
+        ClassSubscribersFullScreen(
+            target = target,
+            subscribers = uiState.subscribers,
+            isLoading = isLoading,
+            onBack = { viewModel.selectClassForSubscribers(null) }
+        )
+    } else if (uiState.selectedTokenForBreakdown != null) {
+        val tokenStat = uiState.selectedTokenForBreakdown!!
+        ClassBreakdownFullScreen(
+            tokenStat = tokenStat,
+            user = user,
+            onBack = { viewModel.selectTokenForBreakdown(null) },
+            onSelectClass = { target -> viewModel.selectClassForSubscribers(target) }
+        )
+    } else {
+        Scaffold(
+            topBar = NavBackTopBar("View Status", LocalOnBack.current) {
+                IconButton(onClick = { viewModel.refreshCurrentTab(onShowToast) }) {
+                    Icon(Icons.Filled.Refresh, "Refresh")
+                }
+            },
+            containerColor = MaterialTheme.colorScheme.background
+        ) { padding ->
+            Column(
+                modifier = Modifier
+                    .padding(padding)
+                    .fillMaxWidth()
+            ) {
+                // Custom pill tab row
+                StatusTabRow(
+                    tabs = tabs,
+                    selectedTab = safeTab,
+                    onTabChanged = { viewModel.onTabChanged(it) }
+                )
 
-            when (tabs.getOrNull(safeTab)) {
-                "Attendance" -> AttendanceTabContent(
-                    attendanceData = uiState.attendanceData,
-                    date = uiState.attendanceDate,
-                    dayOfWeek = uiState.attendanceDayOfWeek,
-                    isLoading = uiState.attendanceLoading,
-                    error = uiState.attendanceError,
-                    onRetry = { viewModel.loadAttendanceData(onShowToast) },
-                    isCompactHeight = isCompactHeight
-                )
-                "Food Count" -> FoodCountTabContent(
-                    stats = uiState.countStats,
-                    isLoading = uiState.countLoading,
-                    error = uiState.countError,
-                    onRetry = { viewModel.loadCountStats() }
-                )
-                "Token Count" -> TokenCountTabContent(
-                    stats = uiState.tokenStats,
-                    isLoading = uiState.tokenLoading,
-                    error = uiState.tokenError,
-                    subscribers = uiState.subscribers,
-                    subscribersLoading = uiState.subscribersLoading,
-                    user = user,
-                    selectedDate = uiState.tokenDate,
-                    onDateSelected = { viewModel.loadTokenStats(it) },
-                    onLoadSubscribers = { tokenName, yr, dept -> viewModel.loadSubscribers(tokenName, yr, dept) },
-                    onRetry = { viewModel.loadTokenStats() }
-                )
+                when (tabs.getOrNull(safeTab)) {
+                    "Attendance" -> AttendanceTabContent(
+                        attendanceData = uiState.attendanceData,
+                        date = uiState.attendanceDate,
+                        dayOfWeek = uiState.attendanceDayOfWeek,
+                        isLoading = uiState.attendanceLoading,
+                        error = uiState.attendanceError,
+                        onRetry = { viewModel.loadAttendanceData(onShowToast) },
+                        isCompactHeight = isCompactHeight
+                    )
+                    "Food Count" -> FoodCountTabContent(
+                        stats = uiState.countStats,
+                        isLoading = uiState.countLoading,
+                        error = uiState.countError,
+                        onRetry = { viewModel.loadCountStats() }
+                    )
+                    "Token Count" -> TokenCountTabContent(
+                        stats = uiState.tokenStats,
+                        isLoading = uiState.tokenLoading,
+                        error = uiState.tokenError,
+                        subscribers = uiState.subscribers,
+                        subscribersLoading = uiState.subscribersLoading,
+                        user = user,
+                        selectedDate = uiState.tokenDate,
+                        onDateSelected = { viewModel.loadTokenStats(it) },
+                        onOpenBreakdown = { viewModel.selectTokenForBreakdown(it) },
+                        onRetry = { viewModel.loadTokenStats() }
+                    )
+                }
             }
         }
     }
@@ -823,7 +846,7 @@ fun TokenCountTabContent(
     user: com.barath.common.data.User?,
     selectedDate: String?,
     onDateSelected: (String?) -> Unit,
-    onLoadSubscribers: (String, Int, String) -> Unit,
+    onOpenBreakdown: (TokenStatsItem) -> Unit,
     onRetry: () -> Unit
 ) {
     var showDatePicker by remember { mutableStateOf(false) }
@@ -868,13 +891,11 @@ fun TokenCountTabContent(
             error != null -> ErrorState(onRetry)
             stats != null -> TokenCountContent(
                 stats = stats,
-                subscribers = subscribers,
-                subscribersLoading = subscribersLoading,
                 user = user,
                 selectedDate = selectedDate,
                 onDateClick = { showDatePicker = true },
                 onClearDate = { onDateSelected(null) },
-                onLoadSubscribers = onLoadSubscribers
+                onOpenBreakdown = onOpenBreakdown
             )
             else -> EmptyState("No token stats available")
         }
@@ -884,13 +905,11 @@ fun TokenCountTabContent(
 @Composable
 fun TokenCountContent(
     stats: TokenStatsResponse,
-    subscribers: Map<String, List<String>>,
-    subscribersLoading: Set<String>,
     user: com.barath.common.data.User?,
     selectedDate: String?,
     onDateClick: () -> Unit,
     onClearDate: () -> Unit,
-    onLoadSubscribers: (String, Int, String) -> Unit
+    onOpenBreakdown: (TokenStatsItem) -> Unit
 ) {
     val isStaff = user is Staff
     val displayedStats = if (isStaff) {
@@ -995,10 +1014,8 @@ fun TokenCountContent(
         items(displayedStats, key = { it.tokenName }) { tokenStat ->
             TokenDetailCard(
                 stat = tokenStat,
-                subscribers = subscribers,
-                subscribersLoading = subscribersLoading,
                 user = user,
-                onLoadSubscribers = onLoadSubscribers
+                onOpenBreakdown = onOpenBreakdown
             )
         }
     }
@@ -1007,10 +1024,8 @@ fun TokenCountContent(
 @Composable
 fun TokenDetailCard(
     stat: TokenStatsItem,
-    subscribers: Map<String, List<String>>,
-    subscribersLoading: Set<String>,
     user: com.barath.common.data.User?,
-    onLoadSubscribers: (String, Int, String) -> Unit
+    onOpenBreakdown: (TokenStatsItem) -> Unit
 ) {
     ExpressiveCard(
         onClick = {},
@@ -1121,40 +1136,43 @@ fun TokenDetailCard(
                 }
             }
 
-            // Class Breakdown & Names Viewing (hidden for staff)
+            // View Class Breakdown Button (hidden for staff)
             if (user !is Staff) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
 
-                Text(
-                    "CLASS BREAKDOWN",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
-                )
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    stat.classBreakdown.entries
-                        .filter { (classKey, _) -> (classKey.split(" ").firstOrNull()?.toIntOrNull() ?: 0) > 0 }
-                        .sortedBy { it.key }
-                        .forEach { (classKey, count) ->
-                        val parts = classKey.split(" ")
-                        val year = parts.getOrNull(0)?.toIntOrNull() ?: 0
-                        val dept = parts.getOrNull(1) ?: ""
-
-                        val isDevAdmin = user is Student && user.admin_level == AdminLevel.DEV_ADMIN
-                        val isOwnClass = user is Student && user.year == year && user.dept == dept
-                        val isRep = user is Student && (user.admin_level == AdminLevel.HEAD || user.admin_level == AdminLevel.HEAD_DEPT)
-                        val isAuthorized = isDevAdmin || (isRep && isOwnClass)
-
-                        ClassBreakdownRow(
-                            tokenName = stat.tokenName,
-                            classKey = classKey,
-                            year = year,
-                            dept = dept,
-                            count = count,
-                            isAuthorized = isAuthorized,
-                            subscribers = subscribers,
-                            subscribersLoading = subscribersLoading,
-                            onLoadSubscribers = onLoadSubscribers
+                Surface(
+                    onClick = { onOpenBreakdown(stat) },
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                Icons.Filled.Class,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                "View Class Breakdown",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                        Icon(
+                            Icons.Filled.ChevronRight,
+                            contentDescription = "View Breakdown",
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(22.dp)
                         )
                     }
                 }
@@ -1163,107 +1181,356 @@ fun TokenDetailCard(
     }
 }
 
-@Composable
-fun ClassBreakdownRow(
-    tokenName: String,
-    classKey: String,
-    year: Int,
-    dept: String,
-    count: Long,
-    isAuthorized: Boolean,
-    subscribers: Map<String, List<String>>,
-    subscribersLoading: Set<String>,
-    onLoadSubscribers: (String, Int, String) -> Unit
-) {
-    var expanded by remember { mutableStateOf(false) }
-    val cacheKey = "${tokenName}_${year}_${dept}"
-    val names = subscribers[cacheKey] ?: emptyList()
-    val isLoading = subscribersLoading.contains(cacheKey)
+fun canUserAccessClass(user: com.barath.common.data.User?, year: Int, dept: String): Boolean {
+    if (user == null) return false
+    if (user is Staff) return false
+    if (user is Student) {
+        return when (user.admin_level) {
+            AdminLevel.DEV_ADMIN, AdminLevel.HEAD -> true
+            AdminLevel.HEAD_DEPT -> user.dept.equals(dept, ignoreCase = true)
+            AdminLevel.NORMAL, AdminLevel.NONE -> user.year == year && user.dept.equals(dept, ignoreCase = true)
+        }
+    }
+    return false
+}
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .clickable(enabled = isAuthorized) {
-                expanded = !expanded
-                if (expanded && names.isEmpty()) {
-                    onLoadSubscribers(tokenName, year, dept)
-                }
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ClassBreakdownFullScreen(
+    tokenStat: TokenStatsItem,
+    user: com.barath.common.data.User?,
+    onBack: () -> Unit,
+    onSelectClass: (ClassSubscribersTarget) -> Unit
+) {
+    BackHandler(onBack = onBack)
+
+    val accessibleEntries = remember(tokenStat, user) {
+        tokenStat.classBreakdown.entries
+            .mapNotNull { (classKey, count) ->
+                val parts = classKey.split(" ")
+                val year = parts.getOrNull(0)?.toIntOrNull() ?: 0
+                val dept = parts.getOrNull(1) ?: ""
+                if (year > 0 && canUserAccessClass(user, year, dept)) {
+                    Triple(classKey, year, dept) to count
+                } else null
             }
-            .padding(12.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            .sortedBy { (triple, _) -> triple.first }
+    }
+
+    val totalAccessibleCount = accessibleEntries.sumOf { it.second }
+
+    Scaffold(
+        topBar = NavBackTopBar(
+            title = "${tokenStat.tokenName} - Class Breakdown",
+            onNavBack = onBack
+        ),
+        containerColor = MaterialTheme.colorScheme.background
+    ) { padding ->
+        LazyColumn(
+            modifier = Modifier
+                .padding(padding)
+                .fillMaxSize(),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            val classLabel = classLabel(year, dept)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (isAuthorized) {
-                    Icon(
-                        imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                        contentDescription = "Expand",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-                Text(
-                    text = classLabel,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium
-                )
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (!isAuthorized) {
-                    Icon(
-                        Icons.Filled.Lock,
-                        contentDescription = "Restricted",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                        modifier = Modifier.size(12.dp)
-                    )
-                }
-                Surface(
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    shape = RoundedCornerShape(6.dp)
+            // Hero summary
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                    shape = AppShapes.extraLarge
                 ) {
-                    Text(
-                        count.toString(),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                    )
+                    Column(
+                        modifier = Modifier.padding(24.dp).fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            "ACCESSIBLE SUBSCRIBERS",
+                            style = MaterialTheme.typography.labelSmall,
+                            letterSpacing = 1.sp,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
+                        )
+                        Text(
+                            totalAccessibleCount.toString(),
+                            style = MaterialTheme.typography.displayMedium,
+                            fontWeight = FontWeight.Black,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            "across ${accessibleEntries.size} accessible class(es)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.6f)
+                        )
+                    }
+                }
+            }
+
+            if (accessibleEntries.isEmpty()) {
+                item {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().padding(32.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            "No class breakdown available for your permission scope",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            } else {
+                items(accessibleEntries, key = { it.first.first }) { (triple, count) ->
+                    val (classKey, year, dept) = triple
+                    val label = classLabel(year, dept)
+
+                    ExpressiveCard(
+                        onClick = {
+                            onSelectClass(
+                                ClassSubscribersTarget(
+                                    tokenName = tokenStat.tokenName,
+                                    classKey = classKey,
+                                    year = year,
+                                    dept = dept,
+                                    count = count
+                                )
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.secondaryContainer),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        Icons.Filled.School,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                Column {
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = "$dept Department • Year $year",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.primary,
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Text(
+                                        text = count.toString(),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onPrimary,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                                    )
+                                }
+                                Icon(
+                                    imageVector = Icons.Filled.ChevronRight,
+                                    contentDescription = "Open Subscribers",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
+    }
+}
 
-        if (expanded && isAuthorized) {
-            Spacer(modifier = Modifier.height(8.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
-            Spacer(modifier = Modifier.height(8.dp))
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ClassSubscribersFullScreen(
+    target: ClassSubscribersTarget,
+    subscribers: Map<String, List<String>>,
+    isLoading: Boolean,
+    onBack: () -> Unit
+) {
+    BackHandler(onBack = onBack)
 
-            when {
-                isLoading -> {
-                    Box(modifier = Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+    val cacheKey = "${target.tokenName}_${target.year}_${target.dept}"
+    val names = subscribers[cacheKey] ?: emptyList()
+    val classTitle = classLabel(target.year, target.dept)
+
+    var searchQuery by remember { mutableStateOf("") }
+    val filteredNames = remember(names, searchQuery) {
+        if (searchQuery.isBlank()) names
+        else names.filter { it.contains(searchQuery, ignoreCase = true) }
+    }
+
+    Scaffold(
+        topBar = NavBackTopBar(
+            title = "$classTitle - ${target.tokenName}",
+            onNavBack = onBack
+        ),
+        containerColor = MaterialTheme.colorScheme.background
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .padding(padding)
+                .fillMaxSize()
+        ) {
+            // Header card
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                shape = AppShapes.large
+            ) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = classTitle,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Token: ${target.tokenName}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text(
+                            text = "${names.size} Subscribers",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
                     }
                 }
-                names.isEmpty() -> {
-                    Text(
-                        "No subscribers found in this class.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                    )
-                }
-                else -> {
-                    names.forEachIndexed { idx, name ->
-                        Text(
-                            text = "${idx + 1}. $name",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Normal,
-                            modifier = Modifier.padding(vertical = 2.dp)
-                        )
+            }
+
+            // Search bar
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                placeholder = { Text("Search student name...") },
+                leadingIcon = { Icon(Icons.Filled.Search, null) },
+                trailingIcon = {
+                    if (searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { searchQuery = "" }) {
+                            Icon(Icons.Filled.Clear, null)
+                        }
+                    }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp)
+            )
+
+            Spacer(Modifier.height(12.dp))
+
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentAlignment = Alignment.Center
+            ) {
+                when {
+                    isLoading -> {
+                        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                    }
+                    filteredNames.isEmpty() -> {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                Icons.Filled.Inbox,
+                                null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(48.dp)
+                            )
+                            Text(
+                                if (searchQuery.isNotEmpty()) "No matching students found" else "No subscribers found for this class",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    else -> {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            itemsIndexed(filteredNames, key = { idx, name -> "$name-$idx" }) { idx, name ->
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    color = MaterialTheme.colorScheme.surfaceContainer,
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(14.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(32.dp)
+                                                .clip(CircleShape)
+                                                .background(MaterialTheme.colorScheme.primaryContainer),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = "${idx + 1}",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
+                                        Text(
+                                            text = name,
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            fontWeight = FontWeight.Medium,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }

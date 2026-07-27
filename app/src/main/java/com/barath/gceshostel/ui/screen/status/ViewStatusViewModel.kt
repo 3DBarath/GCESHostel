@@ -17,7 +17,16 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.barath.common.dto.TokenStatsItem
 import javax.inject.Inject
+
+data class ClassSubscribersTarget(
+    val tokenName: String,
+    val classKey: String,
+    val year: Int,
+    val dept: String,
+    val count: Long
+)
 
 data class ViewStatusUiState(
     val attendanceData: List<SQLAttendance> = emptyList(),
@@ -38,7 +47,9 @@ data class ViewStatusUiState(
     val subscribers: Map<String, List<String>> = emptyMap(),
     val subscribersLoading: Set<String> = emptySet(),
 
-    val selectedTab: Int = 0
+    val selectedTab: Int = 0,
+    val selectedTokenForBreakdown: TokenStatsItem? = null,
+    val selectedClassForSubscribers: ClassSubscribersTarget? = null
 )
 
 @HiltViewModel
@@ -128,11 +139,15 @@ class ViewStatusViewModel @Inject constructor(
 
             val result = getTokenStatsUseCase(date = date)
             result.onSuccess { stats ->
-                _uiState.update {
-                    it.copy(
+                _uiState.update { current ->
+                    val updatedSelectedToken = current.selectedTokenForBreakdown?.let { currentSel ->
+                        stats.stats.firstOrNull { it.tokenName == currentSel.tokenName } ?: currentSel
+                    }
+                    current.copy(
                         tokenStats = stats,
                         tokenLoading = false,
-                        tokenError = null
+                        tokenError = null,
+                        selectedTokenForBreakdown = updatedSelectedToken
                     )
                 }
             }.onFailure { e ->
@@ -143,6 +158,17 @@ class ViewStatusViewModel @Inject constructor(
                     )
                 }
             }
+        }
+    }
+
+    fun selectTokenForBreakdown(token: TokenStatsItem?) {
+        _uiState.update { it.copy(selectedTokenForBreakdown = token, selectedClassForSubscribers = null) }
+    }
+
+    fun selectClassForSubscribers(target: ClassSubscribersTarget?) {
+        _uiState.update { it.copy(selectedClassForSubscribers = target) }
+        if (target != null) {
+            loadSubscribers(target.tokenName, target.year, target.dept)
         }
     }
 
