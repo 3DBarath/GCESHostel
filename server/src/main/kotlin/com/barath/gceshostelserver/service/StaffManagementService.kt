@@ -44,8 +44,9 @@ class StaffManagementService(
             throw ValidationException("Staff ID, Name, and Role are mandatory")
         }
 
-        if (request.role == "STAFF_ADMIN" && role != "DEV_ADMIN") {
-            throw PermissionDeniedException("Creating additional STAFF_ADMIN accounts is restricted.")
+        val restrictedRoles = setOf("STAFF_ADMIN", "HEAD", "DEV_ADMIN")
+        if (request.role in restrictedRoles && role != "DEV_ADMIN") {
+            throw PermissionDeniedException("Creating staff with role ${request.role} is restricted to DEV_ADMIN.")
         }
 
         if (userRepository.existsById(request.id)) {
@@ -80,12 +81,13 @@ class StaffManagementService(
             throw ValidationException("Target user is not a staff member")
         }
 
-        if ((targetUser.role == "HEAD" || targetUser.role == "DEV_ADMIN") && targetUser.id != admin.id) {
-            throw PermissionDeniedException("Cannot modify other HEAD or DEV_ADMIN staff")
+        val restrictedRoles = setOf("STAFF_ADMIN", "HEAD", "DEV_ADMIN")
+        if (targetUser.role in restrictedRoles && targetUser.id != admin.id && adminRole != "DEV_ADMIN") {
+            throw PermissionDeniedException("Cannot modify ${targetUser.role} staff members")
         }
 
-        if (request.role == "STAFF_ADMIN" && targetUser.role != "STAFF_ADMIN" && adminRole != "DEV_ADMIN") {
-            throw PermissionDeniedException("Promoting staff to STAFF_ADMIN is restricted.")
+        if (request.role != null && request.role in restrictedRoles && targetUser.role != request.role && adminRole != "DEV_ADMIN") {
+            throw PermissionDeniedException("Promoting staff to ${request.role} is restricted to DEV_ADMIN.")
         }
 
         request.role?.let { targetUser.role = it }

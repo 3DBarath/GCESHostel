@@ -31,8 +31,9 @@ class RoleManagementService(
 
         val targetUser = userRepository.getStudentOrThrow(targetId)
 
-        if ((targetUser.admin_level == "HEAD" || targetUser.admin_level == "DEV_ADMIN") && targetUser.id != head.id) {
-            throw PermissionDeniedException("Cannot modify other HEAD or DEV_ADMIN admins")
+        val protectedTargetRoles = setOf("HEAD", "DEV_ADMIN", "STAFF_ADMIN")
+        if (targetUser.admin_level in protectedTargetRoles && targetUser.id != head.id && role != "DEV_ADMIN") {
+            throw PermissionDeniedException("Cannot modify ${targetUser.admin_level} accounts")
         }
 
         if (role == "HEAD_DEPT") {
