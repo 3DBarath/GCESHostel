@@ -3,7 +3,7 @@ package com.barath.gceshostel.domain.repository
 import com.barath.common.data.User
 
 interface AuthRepository {
-    suspend fun login(id: String, password: String, fcmToken: String?, deviceId: String?): Result<Pair<User?, String?>>
+    suspend fun login(identifier: String, password: String, fcmToken: String?, deviceId: String?): Result<Pair<User?, String?>>
     suspend fun completeOnboarding(
         token: String,
         request: com.barath.common.dto.OnboardingRequest

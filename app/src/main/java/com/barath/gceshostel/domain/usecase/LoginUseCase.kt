@@ -24,9 +24,9 @@ class LoginUseCase @Inject constructor(
     private val authRepository: AuthRepository,
     private val deviceInfoProvider: DeviceInfoProvider
 ) {
-    suspend operator fun invoke(id: String, password: String, fcmToken: String?): LoginUseCaseResult {
+    suspend operator fun invoke(identifier: String, password: String, fcmToken: String?): LoginUseCaseResult {
 
-        if (id.isEmpty()) {
+        if (identifier.isEmpty()) {
             return LoginUseCaseResult.Error("Please Enter RollNo")
         }
 
@@ -37,7 +37,7 @@ class LoginUseCase @Inject constructor(
         val deviceId = deviceInfoProvider.getDeviceId()
 
         val result = authRepository.login(
-            id = id,
+            identifier = identifier,
             password = password,
             fcmToken = fcmToken,
             deviceId = deviceId

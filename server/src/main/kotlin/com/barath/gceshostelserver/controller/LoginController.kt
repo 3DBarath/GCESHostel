@@ -27,12 +27,10 @@ class LoginController(
 
         while (attempts < maxAttempts) {
             try {
-                // TODO(CLEANUP): Remove 'id' fallback after app vNEXT is fully rolled out
-                val identifier = loginRequest.identifier.ifBlank { loginRequest.id }
                 val deviceId = loginRequest.deviceId ?: "unknown"
 
                 val authResponse = authService.login(
-                    identifier = identifier,
+                    identifier = loginRequest.identifier,
                     password = loginRequest.password,
                     deviceId = deviceId,
                     fcmToken = loginRequest.fcmToken

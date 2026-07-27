@@ -9,7 +9,6 @@ import jakarta.validation.constraints.Size
 data class LoginRequest(
     @field:NotBlank(message = "Identifier is required")
     val identifier: String = "",   // accepts roll number OR register number
-    val id: String = "",            // TODO(CLEANUP): Remove after app vNEXT is fully rolled out
     @field:NotBlank(message = "Password is required")
     val password: String = "",
     val fcmToken: String? = null,
