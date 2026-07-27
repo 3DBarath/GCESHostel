@@ -345,7 +345,7 @@ fun ProfileDetailsSection(
                     ProfileItem(
                         icon = Icons.Default.Work,
                         label = "Role",
-                        value = "Staff Member"
+                        value = (user as? com.barath.common.data.Staff)?.role?.displayName ?: "Staff"
                     )
                 }
             }
@@ -424,12 +424,18 @@ fun ProfileHeader(
             shape = CircleShape
         )
 
+        AdminLevel.NORMAL -> Modifier.border(
+            width = 2.dp,
+            color = MaterialTheme.colorScheme.tertiary,
+            shape = CircleShape
+        )
+
         else -> Modifier
     }
 
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(contentAlignment = Alignment.BottomEnd) {
-            Box(modifier = ringModifier.padding(if (adminLevel != null && adminLevel != AdminLevel.NORMAL) 3.dp else 0.dp)) {
+            Box(modifier = ringModifier.padding(if (adminLevel != null && adminLevel != AdminLevel.NONE) 3.dp else 0.dp)) {
                 InitialsAvatar(
                     name = user.name,
                     size = 120.dp,
@@ -446,14 +452,14 @@ fun ProfileHeader(
         )
 
         // Show admin badge directly below name if applicable
-        if (adminLevel != null && adminLevel != AdminLevel.NORMAL) {
+        if (adminLevel != null && adminLevel != AdminLevel.NONE) {
             AdminBadge(adminLevel)
         } else {
             SuggestionChip(
                 onClick = {},
                 label = {
                     Text(
-                        if (user is Student) "Student" else "Staff",
+                        if (user is Student) "Student" else (user as? com.barath.common.data.Staff)?.role?.displayName ?: "Staff",
                         style = MaterialTheme.typography.labelLarge
                     )
                 },
@@ -729,7 +735,21 @@ fun AuditLogItem(
 ) {
     val actorWithRole = log.message.substringAfterLast(" by ", "")
     val actorName = actorWithRole.substringBefore(" (", actorWithRole).trim()
-    val actorRole = actorWithRole.substringAfter(" (", "").removeSuffix(")").trim()
+    val rawRole = actorWithRole.substringAfter(" (", "").removeSuffix(")").trim()
+    val actorRole = when (rawRole) {
+        "HEAD" -> "Hostel Rep"
+        "HEAD_DEPT" -> "Dept. Rep"
+        "NORMAL" -> "Mess Committee"
+        "NONE" -> "Student"
+        "DEV_ADMIN" -> "Dev Admin"
+        "STAFF_WARDEN" -> "Warden"
+        "STAFF_MESS" -> "Mess Staff"
+        "STAFF_ADMIN" -> "Staff Admin"
+        "STAFF_MAINTENANCE" -> "Maintenance"
+        "STAFF_ELECTRICIAN" -> "Electrician"
+        "STAFF_NORMAL" -> "Staff"
+        else -> rawRole
+    }
 
     val actionDesc = log.message.substringBeforeLast(" by ", log.message)
 

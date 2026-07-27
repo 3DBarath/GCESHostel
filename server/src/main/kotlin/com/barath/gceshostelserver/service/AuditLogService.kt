@@ -1,5 +1,7 @@
 package com.barath.gceshostelserver.service
 
+import com.barath.common.data.AdminLevel
+import com.barath.common.data.StaffRole
 import com.barath.common.dto.AdminLogEntryDTO
 import com.barath.common.exception.PermissionDeniedException
 import com.barath.common.exception.ResourceNotFoundException
@@ -29,7 +31,17 @@ class AuditLogService(
         return logs.map { log ->
             val actor = actorsById[log.actorId]
             val actorName = actor?.name ?: log.actorId
-            val actorRole = actor?.role ?: "Admin"
+            val rawRole = actor?.role ?: "Admin"
+            val actorRole = try {
+                val lvl = AdminLevel.fromString(rawRole)
+                if (lvl != AdminLevel.NONE) lvl.displayName else rawRole
+            } catch (e: Exception) {
+                try {
+                    StaffRole.valueOf(rawRole).displayName
+                } catch (e2: Exception) {
+                    rawRole
+                }
+            }
             val actionDesc = when (log.actionType) {
                 "ATTENDANCE_EDIT" -> "Attendance status modified from '${log.previousValue}' to '${log.newValue}'"
                 "WEEKLY_PLAN_EDIT" -> "Weekly meal plan modified from '${log.previousValue}' to '${log.newValue}'"

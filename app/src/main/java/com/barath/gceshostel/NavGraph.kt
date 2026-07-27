@@ -266,9 +266,9 @@ fun NavGraph(
 
         composable(Screen.ClearancePortal.route) {
             ClearancePortalScreen(
-                url = "https://gces-no-due-clearance-portal.onrender.com/",
+                url = "https://nodue.gces.net.in/",
                 title = "No Due Clearance",
-                allowedHost = "onrender.com",
+                allowedHost = "gces.net.in",
                 onNavigateBack = { navController.popBackStack() }
             )
         }

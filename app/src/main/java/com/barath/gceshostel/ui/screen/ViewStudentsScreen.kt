@@ -24,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.barath.common.data.AdminLevel
 import com.barath.common.dto.ManagedStudentDTO
 import com.barath.gceshostel.ui.components.LoadingButton
 import com.barath.gceshostel.ui.viewmodel.StudentDirectoryViewModel
@@ -381,24 +382,25 @@ private fun StudentItem(
                         )
 
 
-                        if (student.adminLevel != null && student.adminLevel != "NONE") {
+                        val level = AdminLevel.fromString(student.adminLevel ?: "")
+                        if (level != AdminLevel.NONE) {
                             Surface(
                                 shape = RoundedCornerShape(4.dp),
-                                color = when (student.adminLevel) {
-                                    "HEAD" -> MaterialTheme.colorScheme.tertiaryContainer
-                                    "HEAD_DEPT" -> MaterialTheme.colorScheme.primaryContainer
-                                    "NORMAL" -> MaterialTheme.colorScheme.secondaryContainer
+                                color = when (level) {
+                                    AdminLevel.HEAD, AdminLevel.DEV_ADMIN -> MaterialTheme.colorScheme.tertiaryContainer
+                                    AdminLevel.HEAD_DEPT -> MaterialTheme.colorScheme.primaryContainer
+                                    AdminLevel.NORMAL -> MaterialTheme.colorScheme.secondaryContainer
                                     else -> MaterialTheme.colorScheme.surfaceVariant
                                 }
                             ) {
                                 Text(
-                                    text = student.adminLevel ?: "",
+                                    text = level.displayName,
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = when (student.adminLevel) {
-                                        "HEAD" -> MaterialTheme.colorScheme.onTertiaryContainer
-                                        "HEAD_DEPT" -> MaterialTheme.colorScheme.onPrimaryContainer
-                                        "NORMAL" -> MaterialTheme.colorScheme.onSecondaryContainer
+                                    color = when (level) {
+                                        AdminLevel.HEAD, AdminLevel.DEV_ADMIN -> MaterialTheme.colorScheme.onTertiaryContainer
+                                        AdminLevel.HEAD_DEPT -> MaterialTheme.colorScheme.onPrimaryContainer
+                                        AdminLevel.NORMAL -> MaterialTheme.colorScheme.onSecondaryContainer
                                         else -> MaterialTheme.colorScheme.onSurfaceVariant
                                     },
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
