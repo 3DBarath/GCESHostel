@@ -44,6 +44,10 @@ class StaffManagementService(
             throw ValidationException("Staff ID, Name, and Role are mandatory")
         }
 
+        if (request.role == "STAFF_ADMIN" && role != "DEV_ADMIN") {
+            throw PermissionDeniedException("Creating additional STAFF_ADMIN accounts is restricted.")
+        }
+
         if (userRepository.existsById(request.id)) {
             throw ValidationException("User with ID ${request.id} already exists")
         }
@@ -78,6 +82,10 @@ class StaffManagementService(
 
         if ((targetUser.role == "HEAD" || targetUser.role == "DEV_ADMIN") && targetUser.id != admin.id) {
             throw PermissionDeniedException("Cannot modify other HEAD or DEV_ADMIN staff")
+        }
+
+        if (request.role == "STAFF_ADMIN" && targetUser.role != "STAFF_ADMIN" && adminRole != "DEV_ADMIN") {
+            throw PermissionDeniedException("Promoting staff to STAFF_ADMIN is restricted.")
         }
 
         request.role?.let { targetUser.role = it }
