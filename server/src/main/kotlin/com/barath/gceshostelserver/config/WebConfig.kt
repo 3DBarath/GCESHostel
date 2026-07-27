@@ -23,6 +23,15 @@ class WebConfig(
         coerceInputValues = true
     }
 
+    override fun addCorsMappings(registry: org.springframework.web.servlet.config.annotation.CorsRegistry) {
+        registry.addMapping("/**")
+            .allowedOriginPatterns("*")
+            .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH")
+            .allowedHeaders("*")
+            .exposedHeaders("Authorization")
+            .allowCredentials(true)
+    }
+
     override fun addInterceptors(registry: InterceptorRegistry) {
         registry.addInterceptor(rateLimitInterceptor)
             .addPathPatterns("/**")

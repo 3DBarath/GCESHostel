@@ -68,7 +68,7 @@ class SecurityConfig(
             }
 
         http
-            .cors { }
+            .cors { it.configurationSource(corsConfigurationSource()) }
             .csrf { it.disable() }
             .formLogin { it.disable() }
             .httpBasic { it.disable() }
@@ -151,6 +151,11 @@ class SecurityConfig(
         val source = org.springframework.web.cors.UrlBasedCorsConfigurationSource()
         source.registerCorsConfiguration("/**", configuration)
         return source
+    }
+
+    @Bean
+    fun corsFilter(): org.springframework.web.filter.CorsFilter {
+        return org.springframework.web.filter.CorsFilter(corsConfigurationSource())
     }
 }
 

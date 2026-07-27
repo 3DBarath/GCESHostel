@@ -21,6 +21,10 @@ class RateLimitInterceptor(
         response: HttpServletResponse,
         handler: Any
     ): Boolean {
+        if ("OPTIONS".equals(request.method, ignoreCase = true)) {
+            return true
+        }
+
         val clientIp = extractClientIp(request)
         val requestUri = request.requestURI
 
