@@ -892,7 +892,13 @@ fun TokenCountContent(
     onClearDate: () -> Unit,
     onLoadSubscribers: (String, Int, String) -> Unit
 ) {
-    val grandTotal = stats.stats.sumOf { it.totalCount }
+    val isStaff = user is Staff
+    val displayedStats = if (isStaff) {
+        stats.stats.filter { !it.tokenName.contains("egg", ignoreCase = true) }
+    } else {
+        stats.stats
+    }
+    val grandTotal = displayedStats.sumOf { it.totalCount }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -986,7 +992,7 @@ fun TokenCountContent(
         }
 
         // Token list cards
-        items(stats.stats, key = { it.tokenName }) { tokenStat ->
+        items(displayedStats, key = { it.tokenName }) { tokenStat ->
             TokenDetailCard(
                 stat = tokenStat,
                 subscribers = subscribers,
@@ -1115,41 +1121,39 @@ fun TokenDetailCard(
                 }
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+            // Class Breakdown & Names Viewing (hidden for staff)
+            if (user !is Staff) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
 
-            // Class Breakdown & Names Viewing
-            Text(
-                "CLASS BREAKDOWN",
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                stat.classBreakdown.entries.sortedBy { it.key }.forEach { (classKey, count) ->
-                    val parts = classKey.split(" ")
-                    val year = parts.getOrNull(0)?.toIntOrNull() ?: 0
-                    val dept = parts.getOrNull(1) ?: ""
+                Text(
+                    "CLASS BREAKDOWN",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    stat.classBreakdown.entries.sortedBy { it.key }.forEach { (classKey, count) ->
+                        val parts = classKey.split(" ")
+                        val year = parts.getOrNull(0)?.toIntOrNull() ?: 0
+                        val dept = parts.getOrNull(1) ?: ""
 
-                    // Authorization:
-                    // 1. Staff and DevAdmin can expand any class to view names.
-                    // 2. Head and HeadDept can only expand their own class to view names.
-                    val isStaff = user is Staff
-                    val isDevAdmin = user is Student && user.admin_level == AdminLevel.DEV_ADMIN
-                    val isOwnClass = user is Student && user.year == year && user.dept == dept
-                    val isRep = user is Student && (user.admin_level == AdminLevel.HEAD || user.admin_level == AdminLevel.HEAD_DEPT)
-                    val isAuthorized = isStaff || isDevAdmin || (isRep && isOwnClass)
+                        val isDevAdmin = user is Student && user.admin_level == AdminLevel.DEV_ADMIN
+                        val isOwnClass = user is Student && user.year == year && user.dept == dept
+                        val isRep = user is Student && (user.admin_level == AdminLevel.HEAD || user.admin_level == AdminLevel.HEAD_DEPT)
+                        val isAuthorized = isDevAdmin || (isRep && isOwnClass)
 
-                    ClassBreakdownRow(
-                        tokenName = stat.tokenName,
-                        classKey = classKey,
-                        year = year,
-                        dept = dept,
-                        count = count,
-                        isAuthorized = isAuthorized,
-                        subscribers = subscribers,
-                        subscribersLoading = subscribersLoading,
-                        onLoadSubscribers = onLoadSubscribers
-                    )
+                        ClassBreakdownRow(
+                            tokenName = stat.tokenName,
+                            classKey = classKey,
+                            year = year,
+                            dept = dept,
+                            count = count,
+                            isAuthorized = isAuthorized,
+                            subscribers = subscribers,
+                            subscribersLoading = subscribersLoading,
+                            onLoadSubscribers = onLoadSubscribers
+                        )
+                    }
                 }
             }
         }
