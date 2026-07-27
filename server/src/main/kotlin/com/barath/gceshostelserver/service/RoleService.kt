@@ -38,16 +38,16 @@ class RoleService(
             AdminLevel.NONE
         }
 
-        if (oldRole == AdminLevel.HEAD) {
+        if (oldRole == AdminLevel.HEAD && requesterRole != "DEV_ADMIN") {
             throw SecurityException("A HEAD admin cannot be demoted by another administrator. Please contact system maintenance.")
         }
 
-        if (oldRole == AdminLevel.DEV_ADMIN) {
+        if (oldRole == AdminLevel.DEV_ADMIN && requesterRole != "DEV_ADMIN") {
             throw SecurityException("A DEV_ADMIN cannot be demoted by another administrator. Please contact system maintenance.")
         }
 
-        if (newRole == AdminLevel.DEV_ADMIN || newRole == AdminLevel.HEAD) {
-            throw SecurityException("Promoting to HEAD or DEV_ADMIN is not allowed.")
+        if ((newRole == AdminLevel.DEV_ADMIN || newRole == AdminLevel.HEAD) && requesterRole != "DEV_ADMIN") {
+            throw SecurityException("Only DEV_ADMIN can promote users to HEAD or DEV_ADMIN.")
         }
 
         val requesterAdminLevel = try {

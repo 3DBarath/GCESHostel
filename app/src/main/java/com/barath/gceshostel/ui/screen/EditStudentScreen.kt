@@ -320,8 +320,12 @@ fun EditStudentScreen(
                                 var isAdminExpanded by remember { mutableStateOf(false) }
                                 val targetAdminLevel = AdminLevel.fromString(studentDetails.adminLevel ?: "NONE")
                                 val currentAdminLevel = AdminLevel.fromString(uiState.userRole)
-                                val canEditRole = currentAdminLevel.priority > targetAdminLevel.priority &&
-                                        targetAdminLevel != AdminLevel.HEAD && targetAdminLevel != AdminLevel.DEV_ADMIN
+                                val canEditRole = if (currentAdminLevel == AdminLevel.DEV_ADMIN) {
+                                    true
+                                } else {
+                                    currentAdminLevel.priority > targetAdminLevel.priority &&
+                                            targetAdminLevel != AdminLevel.HEAD && targetAdminLevel != AdminLevel.DEV_ADMIN
+                                }
 
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -358,7 +362,9 @@ fun EditStudentScreen(
 
                                         var selectedRole by remember(studentDetails) { mutableStateOf(studentDetails.adminLevel) }
 
-                                        val availableRoles = if (uiState.userRole == "HEAD" || uiState.userRole == "DEV_ADMIN") {
+                                        val availableRoles = if (uiState.userRole == "DEV_ADMIN") {
+                                            AdminLevel.entries.toList()
+                                        } else if (uiState.userRole == "HEAD") {
                                             AdminLevel.entries.filter { it.name != "HEAD" && it.name != "DEV_ADMIN" }
                                         } else {
                                             listOf(AdminLevel.NONE, AdminLevel.NORMAL)

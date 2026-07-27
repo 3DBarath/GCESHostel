@@ -103,11 +103,13 @@ fun UserRoleItem(
                     expanded = expanded,
                     onDismissRequest = { expanded = false }
                 ) {
-                    AdminLevel.values().forEach { role ->
-
-
-                        if (role != currentRole) {
-                            DropdownMenuItem(
+                    val selectableRoles = if (currentUserRole == AdminLevel.DEV_ADMIN) {
+                        AdminLevel.entries.filter { it != currentRole }
+                    } else {
+                        AdminLevel.entries.filter { it != currentRole && it != AdminLevel.HEAD && it != AdminLevel.DEV_ADMIN }
+                    }
+                    selectableRoles.forEach { role ->
+                        DropdownMenuItem(
                                 text = {
                                     Text(
                                         text = role.displayName,
@@ -128,7 +130,6 @@ fun UserRoleItem(
                             )
                         }
                     }
-                }
             }
         }
     }

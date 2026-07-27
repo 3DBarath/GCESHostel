@@ -46,7 +46,11 @@ class RoleManagementService(
             }
         }
 
-        val validRoles = listOf("NONE", "HEAD_DEPT", "NORMAL")
+        val validRoles = if (role == "DEV_ADMIN") {
+            listOf("NONE", "HEAD_DEPT", "NORMAL", "HEAD", "STAFF_ADMIN", "DEV_ADMIN")
+        } else {
+            listOf("NONE", "HEAD_DEPT", "NORMAL")
+        }
         if (newRole !in validRoles) {
             throw ValidationException("Invalid role: $newRole")
         }
