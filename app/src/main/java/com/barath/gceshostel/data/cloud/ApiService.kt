@@ -58,6 +58,9 @@ interface ApiService {
         @Query("size") size: Int? = null
     ): ApiResponse<ManagedStudentsResponse>
 
+    @GET("/api/departments")
+    suspend fun getDepartments(): ApiResponse<List<DepartmentDTO>>
+
     @POST("/api/menu/weekly")
     suspend fun updateWeeklyMenu(@Body request: WeeklyMenuUpdateRequest): ApiResponse<String>
 
