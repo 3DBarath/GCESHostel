@@ -106,6 +106,19 @@ class RegisterNumberGenerationTest {
             assertEquals("104", StudentManagementService.resolveDeptCode("Cse"));
             assertEquals("104", StudentManagementService.resolveDeptCode("CSE"));
         }
+
+        @Test
+        @DisplayName("Dynamic department added in DB resolves to 3-digit code")
+        void dynamicDeptInRepo_resolvesToCode() {
+            com.barath.gceshostelserver.repository.DepartmentRepository mockRepo = 
+                org.mockito.Mockito.mock(com.barath.gceshostelserver.repository.DepartmentRepository.class);
+            org.mockito.Mockito.when(mockRepo.existsById("AIML")).thenReturn(true);
+
+            String code = StudentManagementService.resolveDeptCode("AIML", mockRepo);
+            assertNotNull(code);
+            assertEquals(3, code.length());
+            assertTrue(code.matches("^\\d{3}$"));
+        }
     }
 
     @Nested

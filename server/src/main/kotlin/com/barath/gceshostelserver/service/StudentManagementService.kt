@@ -13,6 +13,7 @@ import com.barath.gceshostelserver.data.entity.StaffEntity
 import com.barath.gceshostelserver.data.entity.StudentEntity
 import com.barath.gceshostelserver.repository.AdminAuditLogRepository
 import com.barath.gceshostelserver.service.FCMService
+import com.barath.gceshostelserver.repository.DepartmentRepository
 import com.barath.gceshostelserver.repository.StudentRepository
 import com.barath.gceshostelserver.repository.UserRepository
 import com.barath.gceshostelserver.repository.getOrThrow
@@ -23,6 +24,7 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
 import kotlin.jvm.JvmStatic
+import kotlin.jvm.JvmOverloads
 
 @Service
 class StudentManagementService(
@@ -30,7 +32,8 @@ class StudentManagementService(
     private val passwordEncoder: PasswordEncoder,
     private val fcmService: FCMService,
     private val studentRepository: StudentRepository,
-    private val auditLogRepository: AdminAuditLogRepository
+    private val auditLogRepository: AdminAuditLogRepository,
+    private val departmentRepository: DepartmentRepository
 ) {
     private val log = LoggerFactory.getLogger(StudentManagementService::class.java)
 
@@ -136,7 +139,7 @@ class StudentManagementService(
             throw ValidationException("Registration number cannot be empty")
         }
 
-        val registerNo = parseOrGenerateRegisterNumber(regno, dept, year)
+        val registerNo = parseOrGenerateRegisterNumber(regno, dept, year, departmentRepository)
 
         if (userRepository.findByRollNumber(registerNo) != null) {
             throw ValidationException("Student with register number $registerNo already exists")
@@ -185,7 +188,7 @@ class StudentManagementService(
             throw ValidationException("Registration number cannot be empty")
         }
 
-        val registerNo = parseOrGenerateRegisterNumber(regno, dept, year)
+        val registerNo = parseOrGenerateRegisterNumber(regno, dept, year, departmentRepository)
 
         if (userRepository.findByRollNumber(registerNo) != null) {
             throw ValidationException("Student with register number $registerNo already exists")
@@ -244,15 +247,21 @@ class StudentManagementService(
         val toCreate = mutableListOf<StudentEntity>()
         var skipped = 0
 
-        val batchCode = if (startRegNo.trim().length == 12 && startRegNo.trim().toLongOrNull() != null) {
+        val isFullRegNo = startRegNo.trim().length == 12 && startRegNo.trim().toLongOrNull() != null
+        val batchCode = if (isFullRegNo) {
             startRegNo.trim().substring(4, 6)
         } else {
             (year % 100).toString().padStart(2, '0')
         }
+        val deptCode = if (isFullRegNo) {
+            startRegNo.trim().substring(6, 9)
+        } else {
+            resolveDeptCode(dept, departmentRepository)
+        }
 
         for (seq in startSeq..endSeq) {
             val seqStr = seq.toString().padStart(3, '0')
-            val registerNoStr = "$COLLEGE_CODE$batchCode${resolveDeptCode(dept)}$seqStr"
+            val registerNoStr = "$COLLEGE_CODE$batchCode$deptCode$seqStr"
             val registerNo = registerNoStr.toLong()
 
             if (excludeRegNos.any { ex ->
@@ -468,8 +477,21 @@ class StudentManagementService(
         )
 
         @JvmStatic
-        fun resolveDeptCode(dept: String): String =
-            DEPT_CODE_MAP[dept.uppercase()] ?: throw ValidationException("Unknown department: $dept")
+        @JvmOverloads
+        fun resolveDeptCode(dept: String, departmentRepository: DepartmentRepository? = null): String {
+            val clean = dept.trim().uppercase()
+            if (clean.isBlank()) {
+                throw ValidationException("Department cannot be empty")
+            }
+            DEPT_CODE_MAP[clean]?.let { return it }
+            if (clean.matches(Regex("""^\d{1,3}$"""))) {
+                return clean.padStart(3, '0')
+            }
+            if (departmentRepository != null && departmentRepository.existsById(clean)) {
+                return (Math.abs(clean.hashCode()) % 700 + 200).toString().padStart(3, '0')
+            }
+            throw ValidationException("Unknown department: $dept")
+        }
 
         @JvmStatic
         fun extractSequenceNumber(input: String): Int? {
@@ -481,7 +503,13 @@ class StudentManagementService(
         }
 
         @JvmStatic
-        fun parseOrGenerateRegisterNumber(regno: String, dept: String, year: Int): Long {
+        @JvmOverloads
+        fun parseOrGenerateRegisterNumber(
+            regno: String,
+            dept: String,
+            year: Int,
+            departmentRepository: DepartmentRepository? = null
+        ): Long {
             val clean = regno.trim()
             return when {
                 clean.length == 12 && clean.toLongOrNull() != null -> clean.toLong()
@@ -489,18 +517,24 @@ class StudentManagementService(
                     val seq = clean.toInt()
                     if (seq !in 1..999) throw ValidationException("Sequence number must be between 1 and 999")
                     val batchCode = (year % 100).toString().padStart(2, '0')
-                    val deptCode = resolveDeptCode(dept)
+                    val deptCode = resolveDeptCode(dept, departmentRepository)
                     val seqStr = seq.toString().padStart(3, '0')
                     "$COLLEGE_CODE$batchCode$deptCode$seqStr".toLong()
                 }
-                else -> generateRegisterNumber(dept, year, "STANDARD")
+                else -> generateRegisterNumber(dept, year, "STANDARD", departmentRepository)
             }
         }
 
         @JvmStatic
-        fun generateRegisterNumber(dept: String, year: Int, studentType: String): Long {
+        @JvmOverloads
+        fun generateRegisterNumber(
+            dept: String,
+            year: Int,
+            studentType: String,
+            departmentRepository: DepartmentRepository? = null
+        ): Long {
             val batchCode = (year % 100).toString().padStart(2, '0')
-            val deptCode = resolveDeptCode(dept)
+            val deptCode = resolveDeptCode(dept, departmentRepository)
             val seqStart = when (studentType) {
                 "LATERAL" -> 300
                 "TRANSFER" -> 700
