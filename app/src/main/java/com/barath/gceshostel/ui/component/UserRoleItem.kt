@@ -48,7 +48,10 @@ fun UserRoleItem(
         ) {
             Column {
                 Text(text = userName, style = MaterialTheme.typography.titleMedium)
-                Text(text = "ID: ${userId}", style = MaterialTheme.typography.bodySmall)
+                val displayId = com.barath.gceshostel.ui.util.formatDisplayId(null, userId)
+                if (displayId.isNotBlank()) {
+                    Text(text = "ID: $displayId", style = MaterialTheme.typography.bodySmall)
+                }
             }
 
             Box {

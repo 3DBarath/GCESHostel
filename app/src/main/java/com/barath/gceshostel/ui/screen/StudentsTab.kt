@@ -235,11 +235,14 @@ private fun StudentItemWithCheckbox(
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Medium
                 )
-                Text(
-                    student.registerNumber ?: student.id,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                val displayId = com.barath.gceshostel.ui.util.formatDisplayId(student.registerNumber, student.id)
+                if (displayId.isNotBlank()) {
+                    Text(
+                        displayId,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(student.dept, style = MaterialTheme.typography.labelSmall)

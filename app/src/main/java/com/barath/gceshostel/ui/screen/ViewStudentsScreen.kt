@@ -39,7 +39,7 @@ fun ViewStudentsScreen(
     viewModel: StudentDirectoryViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    var showDeleteDialog by remember { mutableStateOf<String?>(null) }
+    var showDeleteDialog by remember { mutableStateOf<ManagedStudentDTO?>(null) }
 
     LaunchedEffect(userId) {
         viewModel.loadStudents()
@@ -263,7 +263,7 @@ fun ViewStudentsScreen(
                         val showDeleteOption = uiState.userRole == "DEV_ADMIN" || uiState.userRole == "STAFF"
                         StudentItem(
                             student = student,
-                            onDelete = remember(student.id) { { showDeleteDialog = student.id } },
+                            onDelete = remember(student.id) { { showDeleteDialog = student } },
                             enabled = !uiState.isLoading,
                             showDeleteOption = showDeleteOption
                         )
@@ -273,16 +273,17 @@ fun ViewStudentsScreen(
         }
     }
 
-    showDeleteDialog?.let { regno ->
+    showDeleteDialog?.let { targetStudent ->
+        val displayIdentifier = com.barath.gceshostel.ui.util.formatDisplayId(targetStudent.registerNumber, targetStudent.name).ifEmpty { targetStudent.name }
         AlertDialog(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { showDeleteDialog = null },
             title = { Text("Remove Student") },
-            text = { Text("Are you sure you want to remove student $regno? They will be logged out immediately.") },
+            text = { Text("Are you sure you want to remove student $displayIdentifier? They will be logged out immediately.") },
             confirmButton = {
                 LoadingButton(
                     onClick = {
-                        viewModel.removeStudent(regno)
+                        viewModel.removeStudent(targetStudent.id)
                         showDeleteDialog = null
                     },
                     loading = uiState.isLoading,
@@ -358,12 +359,15 @@ private fun StudentItem(
                 }
 
                 Column {
-                    Text(
-                        student.registerNumber ?: student.id,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    val displayId = com.barath.gceshostel.ui.util.formatDisplayId(student.registerNumber, student.id)
+                    if (displayId.isNotBlank()) {
+                        Text(
+                            displayId,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically

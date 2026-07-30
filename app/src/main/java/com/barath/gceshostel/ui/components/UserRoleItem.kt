@@ -60,8 +60,9 @@ fun UserRoleItem(
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.SemiBold
                 )
+                val displayId = com.barath.gceshostel.ui.util.formatDisplayId(student.registerNumber, student.id)
                 Text(
-                    text = "${student.registerNumber ?: student.id} • ${student.dept}",
+                    text = if (displayId.isNotBlank()) "$displayId • ${student.dept}" else student.dept,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

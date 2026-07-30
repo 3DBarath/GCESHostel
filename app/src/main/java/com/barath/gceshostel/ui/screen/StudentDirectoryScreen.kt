@@ -758,12 +758,15 @@ fun RichStudentCard(
                             )
                         }
                     }
-                    Text(
-                        text = student.registerNumber ?: student.id,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = FontWeight.Medium
-                    )
+                    val displayId = com.barath.gceshostel.ui.util.formatDisplayId(student.registerNumber, student.id)
+                    if (displayId.isNotBlank()) {
+                        Text(
+                            text = displayId,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
                 }
 
 

@@ -95,11 +95,14 @@ fun EditStudentScreen(
                                 )
                             }
                         }
-                        Text(
-                            studentDetails?.id ?: "",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        val displayId = com.barath.gceshostel.ui.util.formatDisplayId(studentDetails?.registerNumber, studentDetails?.id)
+                        if (displayId.isNotBlank()) {
+                            Text(
+                                displayId,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 },
                 navigationIcon = {

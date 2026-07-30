@@ -64,11 +64,14 @@ private fun StudentItemSimple(student: ManagedStudentDTO) {
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Medium
                 )
-                Text(
-                    student.registerNumber ?: student.id,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                val displayId = com.barath.gceshostel.ui.util.formatDisplayId(student.registerNumber, student.id)
+                if (displayId.isNotBlank()) {
+                    Text(
+                        displayId,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(student.dept, style = MaterialTheme.typography.labelSmall)

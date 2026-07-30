@@ -316,7 +316,7 @@ fun ProfileDetailsSection(
                 ProfileItem(
                     icon = Icons.Outlined.AccountCircle,
                     label = if (user is Student) "Register Number" else "User ID",
-                    value = (user as? Student)?.registerNumber?.toString() ?: user.id
+                    value = com.barath.gceshostel.ui.util.formatDisplayId((user as? Student)?.registerNumber?.toString(), user.id).ifEmpty { "N/A" }
                 )
                 if (user is Student) {
                     HorizontalDivider(

@@ -302,9 +302,7 @@ class StudentManagementService(
             throw PermissionDeniedException("Only admins can remove users")
         }
 
-        val student = userRepository.findById(regno).orElseThrow {
-            ResourceNotFoundException("Student", regno)
-        }
+        val student = userRepository.findByIdentifier(regno) ?: throw ResourceNotFoundException("Student", regno)
 
         if (student !is StudentEntity) {
             throw NotAStudentException(regno)

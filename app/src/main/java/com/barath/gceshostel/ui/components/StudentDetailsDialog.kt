@@ -100,11 +100,14 @@ fun StudentDetailsDialog(
                             color = MaterialTheme.colorScheme.onSurface,
                             textAlign = TextAlign.Center
                         )
-                        Text(
-                            text = student.registerNumber ?: student.id,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        val displayId = com.barath.gceshostel.ui.util.formatDisplayId(student.registerNumber, student.id)
+                        if (displayId.isNotBlank()) {
+                            Text(
+                                text = displayId,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
@@ -235,7 +238,7 @@ fun StudentDetailsDialog(
                     }
                 } else {
                     Text(
-                        text = "No details found for $studentId",
+                        text = "No details found for the requested student",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = 24.dp)
