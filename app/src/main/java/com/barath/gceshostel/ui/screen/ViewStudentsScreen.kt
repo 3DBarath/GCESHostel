@@ -274,7 +274,7 @@ fun ViewStudentsScreen(
     }
 
     showDeleteDialog?.let { targetStudent ->
-        val displayIdentifier = com.barath.gceshostel.ui.util.formatDisplayId(targetStudent.registerNumber, targetStudent.name).ifEmpty { targetStudent.name }
+        val displayIdentifier = com.barath.gceshostel.ui.util.formatDisplayId(targetStudent.registerNumber, targetStudent.id).ifBlank { targetStudent.name }
         AlertDialog(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             onDismissRequest = { showDeleteDialog = null },
