@@ -255,6 +255,18 @@ class StudentManagementService(
             val registerNoStr = "$COLLEGE_CODE$batchCode${resolveDeptCode(dept)}$seqStr"
             val registerNo = registerNoStr.toLong()
 
+            if (excludeRegNos.any { ex ->
+                val cleanEx = ex.trim()
+                cleanEx.equals(registerNoStr, ignoreCase = true) ||
+                cleanEx == seq.toString() ||
+                cleanEx == seqStr ||
+                cleanEx.equals(registerNo.toString(), ignoreCase = true) ||
+                (cleanEx.length == 12 && cleanEx.endsWith(seqStr))
+            }) {
+                skipped++
+                continue
+            }
+
             if (userRepository.findByRollNumber(registerNo) != null) {
                 skipped++
                 continue

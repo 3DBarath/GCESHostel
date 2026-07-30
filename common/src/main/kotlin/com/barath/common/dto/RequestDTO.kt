@@ -46,16 +46,15 @@ data class ViewTokenRequest(
 
 @Serializable
 data class BundleAddRequest(
-    @field:NotBlank
-    val headId: String,
-    @field:NotBlank
+    val headId: String = "",
+    @field:NotBlank(message = "Start Register Number / Sequence is required")
     val startRegNo: String,
-    @field:NotBlank
+    @field:NotBlank(message = "End Register Number / Sequence is required")
     val endRegNo: String,
-    @field:NotBlank
+    @field:NotBlank(message = "Department is required")
     val dept: String,
     val year: Int,
-    @field:NotBlank
+    @field:NotBlank(message = "Gender is required")
     val gender: String,
     val excludeRegNos: List<String> = emptyList()
 )
