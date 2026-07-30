@@ -27,7 +27,7 @@ class LoginUseCase @Inject constructor(
     suspend operator fun invoke(identifier: String, password: String, fcmToken: String?): LoginUseCaseResult {
 
         if (identifier.isEmpty()) {
-            return LoginUseCaseResult.Error("Please Enter RollNo")
+            return LoginUseCaseResult.Error("Please enter Register Number")
         }
 
         if (password.isEmpty()) {

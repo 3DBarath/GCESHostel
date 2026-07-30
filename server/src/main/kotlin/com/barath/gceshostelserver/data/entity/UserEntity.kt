@@ -5,6 +5,8 @@ import com.fasterxml.jackson.annotation.JsonSubTypes
 import com.fasterxml.jackson.annotation.JsonTypeInfo
 import jakarta.persistence.*
 import java.time.LocalDateTime
+import java.util.UUID
+import kotlin.jvm.JvmStatic
 
 
 @JsonTypeInfo(
@@ -29,11 +31,8 @@ abstract class UserEntity(
     @Id val id: String,
     var name: String,
 
-    @Column(name = "roll_number", unique = true, nullable = false)
-    var rollNumber: String = id,
-
     @Column(name = "register_number", unique = true, nullable = true)
-    var registerNumber: String? = null,
+    var rollNumber: Long? = null,
 
     @Column(name = "email", unique = true)
     var email: String? = null,
@@ -97,7 +96,7 @@ open class StudentEntity(
     isProfileComplete: Boolean = true,
 
     @Column(name = "student_type", nullable = false)
-    var studentType: String = detectStudentType(id),
+    var studentType: String = "STANDARD",
 
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(
@@ -122,7 +121,6 @@ open class StudentEntity(
         this.password = password
         this.role = admin_level
         this.isProfileComplete = isProfileComplete
-        this.rollNumber = id
     }
 
     var admin_level: String
@@ -139,15 +137,19 @@ open class StudentEntity(
     var studentDailyStatus: StudentDailyStatusEntity? = null
 
     companion object {
-        /** Derives student type from roll number format:
-         *  23CS512  → STANDARD
-         *  23LCS512 → LATERAL
-         *  23TCS512 → TRANSFER
+        /** Derives student type from the register number's sequence digits (last 3 digits):
+         *  001-299  → STANDARD
+         *  300-699  → LATERAL
+         *  700-999  → TRANSFER
          */
-        fun detectStudentType(rollNo: String): String = when {
-            rollNo.matches(Regex("""^\d{2}[Ll][A-Za-z].*""")) -> "LATERAL"
-            rollNo.matches(Regex("""^\d{2}[Tt][A-Za-z].*""")) -> "TRANSFER"
-            else -> "STANDARD"
+        @JvmStatic
+        fun detectStudentType(rollNumber: Long): String {
+            val seq = (rollNumber % 1000).toInt()
+            return when {
+                seq in 300..699 -> "LATERAL"
+                seq in 700..999 -> "TRANSFER"
+                else -> "STANDARD"
+            }
         }
     }
 

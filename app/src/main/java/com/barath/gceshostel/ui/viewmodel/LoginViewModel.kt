@@ -21,15 +21,15 @@ import javax.inject.Inject
 
 @Immutable
 data class LoginFormState(
-    val rollNo: String = "",
+    val registerNo: String = "",
     val password: String = "",
-    val rollNoError: String? = null,
+    val registerNoError: String? = null,
     val passwordError: String? = null,
     val isStaffMode: Boolean = false
 )
 
 sealed class LoginEvent {
-    data class OnRollnoChange(val rollNo: String) : LoginEvent()
+    data class OnRegisterNoChange(val registerNo: String) : LoginEvent()
     data class OnPasswordChange(val password: String) : LoginEvent()
     data object OnLogin : LoginEvent()
     data class ToggleLoginMode(val isStaff: Boolean) : LoginEvent()
@@ -60,17 +60,17 @@ class LoginViewModel @Inject constructor(
                 )
             }
 
-            is LoginEvent.OnRollnoChange -> _formState.update {
+            is LoginEvent.OnRegisterNoChange -> _formState.update {
                 it.copy(
-                    rollNo = event.rollNo,
-                    rollNoError = null
+                    registerNo = event.registerNo,
+                    registerNoError = null
                 )
             }
 
             is LoginEvent.ToggleLoginMode -> _formState.update {
                 it.copy(
                     isStaffMode = event.isStaff,
-                    rollNoError = null,
+                    registerNoError = null,
                     passwordError = null
                 )
             }
@@ -82,17 +82,17 @@ class LoginViewModel @Inject constructor(
         val currentForm = _formState.value
 
         var hasError = false
-        var newState = currentForm.copy(rollNoError = null, passwordError = null)
+        var newState = currentForm.copy(registerNoError = null, passwordError = null)
 
         val identifierValidation = if (currentForm.isStaffMode) {
-            if (currentForm.rollNo.isBlank()) InputValidator.ValidationResult.Invalid("User ID cannot be empty")
+            if (currentForm.registerNo.isBlank()) InputValidator.ValidationResult.Invalid("User ID cannot be empty")
             else InputValidator.ValidationResult.Valid
         } else {
-            InputValidator.validateLoginIdentifier(currentForm.rollNo)
+            InputValidator.validateLoginIdentifier(currentForm.registerNo)
         }
 
         if (identifierValidation is InputValidator.ValidationResult.Invalid) {
-            newState = newState.copy(rollNoError = identifierValidation.reason)
+            newState = newState.copy(registerNoError = identifierValidation.reason)
             hasError = true
         }
 
@@ -120,7 +120,7 @@ class LoginViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val form = _formState.value
-                when (val result = loginUseCase(form.rollNo, form.password, fcmToken)) {
+                when (val result = loginUseCase(form.registerNo, form.password, fcmToken)) {
                     is LoginUseCaseResult.Success -> {
                         clearCachesUseCase()
 

@@ -277,7 +277,7 @@ class AuthService(
 
     @Transactional(readOnly = true)
     fun verifyStudentDetails(request: VerifyStudentRequest): Boolean {
-        val user = userRepository.findByIdentifier(request.rollNo) ?: return false
+        val user = userRepository.findByIdentifier(request.registerNo) ?: return false
 
         // Verify password matches the stored hash (same as login flow)
         if (user.password == null ||

@@ -23,15 +23,15 @@ import com.barath.gceshostel.ui.viewmodel.StudentDetailViewModel
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StudentDetailsDialog(
-    rollNumber: String,
+    studentId: String,
     onDismiss: () -> Unit,
     viewModel: StudentDetailViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val student = uiState.selectedStudent
 
-    LaunchedEffect(rollNumber) {
-        viewModel.loadStudentDetails(rollNumber)
+    LaunchedEffect(studentId) {
+        viewModel.loadStudentDetails(studentId)
     }
 
     Dialog(onDismissRequest = onDismiss) {
@@ -235,7 +235,7 @@ fun StudentDetailsDialog(
                     }
                 } else {
                     Text(
-                        text = "No details found for $rollNumber",
+                        text = "No details found for $studentId",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = 24.dp)

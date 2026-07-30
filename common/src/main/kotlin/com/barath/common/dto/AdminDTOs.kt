@@ -209,7 +209,7 @@ data class AdminLogEntryDTO(
 
 @Serializable
 data class RegisterNumberMapping(
-    val rollNo: String,
+    val identifier: String,
     val registerNo: String
 )
 

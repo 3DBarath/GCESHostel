@@ -21,6 +21,8 @@ import org.springframework.security.crypto.password.PasswordEncoder
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.util.UUID
+import kotlin.jvm.JvmStatic
 
 @Service
 class StudentManagementService(
@@ -134,24 +136,28 @@ class StudentManagementService(
             throw ValidationException("Registration number cannot be empty")
         }
 
-        if (userRepository.existsById(regno)) {
-            throw ValidationException("User with RegNo $regno already exists")
+        val registerNo = generateRegisterNumber(dept, year, "STANDARD")
+
+        if (userRepository.findByRollNumber(registerNo) != null) {
+            throw ValidationException("Student with register number $registerNo already exists")
         }
 
+        val studentId = UUID.randomUUID().toString()
+
         val skeletonStudent = StudentEntity(
-            id = regno,
-            name = "Student $regno",
+            id = studentId,
+            name = "Student $registerNo",
             password = passwordEncoder.encode(regno),
             dept = dept,
             year = year,
             gender = gender,
             admin_level = "NONE",
             isProfileComplete = false,
-            studentType = StudentEntity.detectStudentType(regno)
-        )
+            studentType = StudentEntity.detectStudentType(registerNo)
+        ).also { it.rollNumber = registerNo }
 
         userRepository.save(skeletonStudent)
-        return "Student $regno added successfully. Default password: $regno"
+        return "Student $registerNo added successfully. Default password: $regno"
     }
 
     @Transactional
@@ -179,24 +185,28 @@ class StudentManagementService(
             throw ValidationException("Registration number cannot be empty")
         }
 
-        if (userRepository.existsById(regno)) {
-            throw ValidationException("User with RegNo $regno already exists")
+        val registerNo = generateRegisterNumber(dept, year, "STANDARD")
+
+        if (userRepository.findByRollNumber(registerNo) != null) {
+            throw ValidationException("Student with register number $registerNo already exists")
         }
 
+        val studentId = UUID.randomUUID().toString()
+
         val student = StudentEntity(
-            id = regno,
-            name = "Student $regno",
+            id = studentId,
+            name = "Student $registerNo",
             password = passwordEncoder.encode(regno),
             dept = dept,
             year = year,
             gender = gender,
             admin_level = "NONE",
             isProfileComplete = false,
-            studentType = StudentEntity.detectStudentType(regno)
-        )
+            studentType = StudentEntity.detectStudentType(registerNo)
+        ).also { it.rollNumber = registerNo }
 
         userRepository.save(student)
-        return "Student $regno added successfully"
+        return "Student $registerNo added successfully"
     }
 
     @Transactional
@@ -219,44 +229,50 @@ class StudentManagementService(
             throw PermissionDeniedException("Cannot add students to different gender block")
         }
 
-        val regex = Regex("([a-zA-Z0-9]*?)([0-9]+)$")
-        val startMatch = regex.find(startRegNo) ?: throw ValidationException("Invalid start")
-        val endMatch = regex.find(endRegNo) ?: throw ValidationException("Invalid end")
+        val startSeq = startRegNo.toIntOrNull() ?: throw ValidationException("Invalid start")
+        val endSeq = endRegNo.toIntOrNull() ?: throw ValidationException("Invalid end")
 
-        val prefix = startMatch.groupValues[1]
-        val startNum = startMatch.groupValues[2].toLong()
-        val endNum = endMatch.groupValues[2].toLong()
+        if (startSeq > endSeq) throw ValidationException("Invalid range")
+        if (startSeq < 1 || endSeq > 999) throw ValidationException("Sequence must be between 1 and 999")
 
-        if (startNum > endNum) throw ValidationException("Invalid range")
-
-        val length = startMatch.groupValues[2].length
-
-        val allIds = (startNum..endNum).map {
-            val numStr = it.toString().padStart(length, '0')
-            "$prefix$numStr"
+        val studentType = when {
+            startSeq in 300..699 -> "LATERAL"
+            startSeq in 700..999 -> "TRANSFER"
+            else -> "STANDARD"
         }
 
-        val existing = userRepository.findAllById(allIds).map { it.id }.toSet()
-        val excluded = excludeRegNos.map { it.trim().uppercase() }.toSet()
+        val toCreate = mutableListOf<StudentEntity>()
+        var skipped = 0
 
-        val toCreate = allIds.filter { it !in existing && it !in excluded }
+        for (seq in startSeq..endSeq) {
+            val seqStr = seq.toString().padStart(3, '0')
+            val registerNoStr = "${COLLEGE_CODE}${(year % 100).toString().padStart(2, '0')}${resolveDeptCode(dept)}$seqStr"
+            val registerNo = registerNoStr.toLong()
 
-        val students = toCreate.map { id ->
-            StudentEntity(
-                id = id,
-                name = "Student $id",
-                password = passwordEncoder.encode(id),
+            if (userRepository.findByRollNumber(registerNo) != null) {
+                skipped++
+                continue
+            }
+
+            val studentId = UUID.randomUUID().toString()
+
+            val student = StudentEntity(
+                id = studentId,
+                name = "Student $registerNo",
+                password = passwordEncoder.encode(studentId.take(8)),
                 dept = dept,
                 year = year,
                 gender = gender,
                 admin_level = "NONE",
                 isProfileComplete = false,
-                studentType = StudentEntity.detectStudentType(id)
-            )
+                studentType = StudentEntity.detectStudentType(registerNo)
+            ).also { it.rollNumber = registerNo }
+
+            toCreate.add(student)
         }
 
-        userRepository.saveAll(students)
-        return "Added ${students.size}, skipped ${existing.size}"
+        userRepository.saveAll(toCreate)
+        return "Added ${toCreate.size} students, skipped $skipped"
     }
 
     @Transactional
@@ -359,7 +375,7 @@ class StudentManagementService(
                 isEnabled = student.isEnabled,
                 attendance = student.attendance,
                 isVerified = student.studentDailyStatus?.isVerified ?: false,
-                registerNumber = student.registerNumber,
+                registerNumber = student.rollNumber?.toString(),
                 email = student.email
             )
         }
@@ -424,6 +440,35 @@ class StudentManagementService(
             totalCount = totalCount,
             scope = scope
         )
+    }
+
+    /** Register number generation helpers */
+    companion object {
+        private const val COLLEGE_CODE = "8301"
+
+        private val DEPT_CODE_MAP = mapOf(
+            "CSE" to "104", "CIVIL" to "103", "MECH" to "114",
+            "ECE" to "106", "EEE" to "105"
+        )
+
+        @JvmStatic
+        fun resolveDeptCode(dept: String): String =
+            DEPT_CODE_MAP[dept.uppercase()] ?: throw ValidationException("Unknown department: $dept")
+
+        @JvmStatic
+        fun generateRegisterNumber(dept: String, year: Int, studentType: String): Long {
+            val batchCode = (year % 100).toString().padStart(2, '0')
+            val deptCode = resolveDeptCode(dept)
+            val seqStart = when (studentType) {
+                "LATERAL" -> 300
+                "TRANSFER" -> 700
+                else -> 1
+            }
+            // Use a reasonable default sequence for single adds
+            val seq = seqStart
+            val seqStr = seq.toString().padStart(3, '0')
+            return "$COLLEGE_CODE$batchCode$deptCode$seqStr".toLong()
+        }
     }
 
     @Transactional

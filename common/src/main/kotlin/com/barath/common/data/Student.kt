@@ -46,9 +46,8 @@ data class Student(
     val isEnabled: Boolean = true,
     val disabledUntil: String? = null,
     val disableReason: String? = null,
-    // Identifier fields
-    val rollNumber: String = id,        // always present; same as id for existing students
-    val registerNumber: String? = null, // populated ~6 months after enrollment
+    // Identifier field — 12-digit register number
+    val registerNumber: Long? = null,
     val studentType: StudentType = StudentType.STANDARD
 ) : User() {
     override val permission: UserPermission = when (admin_level) {

@@ -122,10 +122,12 @@ class StudentDetailService(
         newDept?.let { student.dept = it }
         newGender?.let { student.gender = it }
         newRegisterNumber?.let { regNo ->
-            if (userRepository.findByRegisterNumber(regNo) != null) {
+            val regNoLong = regNo.toLongOrNull()
+                ?: throw ValidationException("Invalid register number format: $regNo")
+            if (userRepository.findByRollNumber(regNoLong) != null) {
                 throw ValidationException("Register number $regNo is already assigned to another student")
             }
-            student.registerNumber = regNo
+            student.rollNumber = regNoLong
         }
 
         newEmail?.let { email ->
@@ -161,25 +163,32 @@ class StudentDetailService(
         val errors = mutableListOf<String>()
 
         for (mapping in mappings) {
-            val roll = mapping.rollNo.trim().uppercase()
+            val studentId = mapping.identifier.trim().uppercase()
             val reg = mapping.registerNo.trim()
-            if (roll.isBlank() || reg.isBlank()) continue
+            if (studentId.isBlank() || reg.isBlank()) continue
 
-            val student = userRepository.findByIdentifier(roll) as? StudentEntity
+            val regNo = reg.toLongOrNull()
+            if (regNo == null) {
+                errors.add("Invalid register number format: $reg")
+                skippedCount++
+                continue
+            }
+
+            val student = userRepository.findByIdentifier(studentId) as? StudentEntity
             if (student == null) {
-                errors.add("Student with RollNo $roll not found")
+                errors.add("Student $studentId not found")
                 skippedCount++
                 continue
             }
 
-            val existing = userRepository.findByRegisterNumber(reg)
+            val existing = userRepository.findByRollNumber(regNo)
             if (existing != null && existing.id != student.id) {
-                errors.add("Register number $reg already in use (for RollNo ${existing.id})")
+                errors.add("Register number $reg already in use (for student ${existing.id})")
                 skippedCount++
                 continue
             }
 
-            student.registerNumber = reg
+            student.rollNumber = regNo
             toUpdate.add(student)
         }
 

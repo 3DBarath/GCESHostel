@@ -224,8 +224,8 @@ fun LoginScreen(
             }
 
             OutlinedTextField(
-                value = formState.rollNo,
-                onValueChange = { onEvent(LoginEvent.OnRollnoChange(if (formState.isStaffMode) it.trim() else it.uppercase().trim())) },
+                value = formState.registerNo,
+                onValueChange = { onEvent(LoginEvent.OnRegisterNoChange(if (formState.isStaffMode) it.trim() else it.uppercase().trim())) },
                 label = { Text(if (formState.isStaffMode) stringResource(R.string.staff_user_id_label) else stringResource(R.string.roll_number_label)) },
                 placeholder = { Text(if (formState.isStaffMode) stringResource(R.string.staff_id_placeholder) else stringResource(R.string.roll_number_placeholder)) },
                 enabled = !isLoading,
@@ -239,9 +239,9 @@ fun LoginScreen(
                         contentType = ContentType.Username
                     },
                 shape = RoundedCornerShape(12.dp),
-                isError = formState.rollNoError != null,
+                isError = formState.registerNoError != null,
                 supportingText = {
-                    formState.rollNoError?.let {
+                    formState.registerNoError?.let {
                         Text(it, color = MaterialTheme.colorScheme.error)
                     }
                 },
@@ -357,7 +357,7 @@ fun LoginPreview() {
     com.barath.gceshostel.ui.theme.GCESHostelTheme {
         Scaffold {
             LoginScreen(
-                formState = LoginFormState(rollNo = "25CS501", password = ""),
+                formState = LoginFormState(registerNo = "830123104001", password = ""),
                 isLoading = false,
                 onEvent = {},
                 onForgotPassword = {}

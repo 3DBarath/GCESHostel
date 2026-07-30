@@ -156,8 +156,8 @@ fun ComplaintScreen(
                                         onUpdateClick = { 
                                             updateComplaintId = complaint.id 
                                         },
-                                        onStudentClick = { rollNo ->
-                                            viewStudentId = rollNo
+                                        onStudentClick = { studentId ->
+                                            viewStudentId = studentId
                                         }
                                     )
                                 }
@@ -241,7 +241,7 @@ fun ComplaintScreen(
         
         viewStudentId?.let { studentId ->
             StudentDetailsDialog(
-                rollNumber = studentId,
+                studentId = studentId,
                 onDismiss = { viewStudentId = null }
             )
         }

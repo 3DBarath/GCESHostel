@@ -83,7 +83,7 @@ data class ResetPasswordRequest(
 @Serializable
 data class VerifyStudentRequest(
     @field:NotBlank
-    val rollNo: String = "",
+    val registerNo: String = "",
     @field:NotBlank
     val password: String = ""
 )

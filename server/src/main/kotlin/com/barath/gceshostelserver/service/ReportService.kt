@@ -18,7 +18,7 @@ class ReportService(
     /**
      * Generates a monthly token consumption report as an Excel (.xlsx) byte array.
      *
-     * Columns: RollNo | Name | [token1] | [token2] | ... | Total
+     * Columns: Register No | Name | [token1] | [token2] | ... | Total
      * Duplicate token names are disambiguated (e.g., "Egg", "Chicken", "Egg2").
      */
     fun generateMonthlyTokenReport(year: Int, month: Int): ByteArrayResource {
@@ -50,17 +50,17 @@ class ReportService(
 
         for (row in consumptionRows) {
             if (row.size < 4) continue
-            val rollNo = (row[0] as? String) ?: continue
+            val regNo = row.getOrNull(0)?.toString() ?: continue
             val studentName = (row[1] as? String) ?: ""
             val tokenName = (row[2] as? String) ?: continue
             val count = (row[3] as? Number)?.toLong() ?: 0L
 
-            val existing = studentData[rollNo]
+            val existing = studentData[regNo]
             if (existing != null) {
                 existing.second[tokenName] = count
             } else {
-                studentOrder.add(rollNo)
-                studentData[rollNo] = studentName to mutableMapOf(tokenName to count)
+                studentOrder.add(regNo)
+                studentData[regNo] = studentName to mutableMapOf(tokenName to count)
             }
         }
 
@@ -82,7 +82,7 @@ class ReportService(
 
         // Header row
         val headerRow = sheet.createRow(0)
-        val headerCells = listOf("RollNo", "Name") + columnHeaders + listOf("Total")
+        val headerCells = listOf("Register No", "Name") + columnHeaders + listOf("Total")
         headerCells.forEachIndexed { index, header ->
             val cell = headerRow.createCell(index)
             cell.setCellValue(header)
@@ -91,11 +91,11 @@ class ReportService(
 
         // Data rows
         var rowNum = 1
-        for (rollNo in studentOrder) {
-            val (studentName, tokenCounts) = studentData[rollNo] ?: continue
+        for (regNo in studentOrder) {
+            val (studentName, tokenCounts) = studentData[regNo] ?: continue
             val row = sheet.createRow(rowNum)
 
-            row.createCell(0).setCellValue(rollNo)
+            row.createCell(0).setCellValue(regNo)
             row.createCell(0).setCellStyle(dataStyle)
 
             row.createCell(1).setCellValue(studentName)

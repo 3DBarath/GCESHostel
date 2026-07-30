@@ -10,7 +10,7 @@ data class MonthlyTokenReportRequest(
 
 @Serializable
 data class MonthlyTokenReportRow(
-    val rollNo: String,
+    val registerNo: String,
     val studentName: String,
     val tokenCounts: Map<String, Long>  // tokenName -> count
 )

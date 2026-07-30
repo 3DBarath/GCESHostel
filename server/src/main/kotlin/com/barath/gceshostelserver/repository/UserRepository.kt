@@ -14,21 +14,13 @@ interface UserRepository : JpaRepository<UserEntity, String> {
     @Query("SELECT u FROM UserEntity u WHERE u.id = :id")
     fun findProfileById(@Param("id") id: String): java.util.Optional<UserEntity>
 
-    // Flexible login lookup — accepts roll number OR register number
-    @Query("SELECT u FROM UserEntity u WHERE u.rollNumber = :identifier OR u.registerNumber = :identifier")
+    // Flexible login lookup — accepts register number (or legacy id)
+    // CONCAT converts Long rollNumber to string for type-safe comparison with String parameter
+    @Query("SELECT u FROM UserEntity u WHERE CONCAT(u.rollNumber, '') = :identifier OR u.id = :identifier")
     fun findByIdentifier(@Param("identifier") identifier: String): UserEntity?
 
-    @Query("""
-        SELECT u FROM UserEntity u 
-        WHERE (u.rollNumber = :rollNo AND :rollNo IS NOT NULL AND :rollNo <> '') 
-           OR (u.registerNumber = :registerNo AND :registerNo IS NOT NULL AND :registerNo <> '')
-    """)
-    fun findByRollNoOrRegisterNo(
-        @Param("rollNo") rollNo: String?,
-        @Param("registerNo") registerNo: String?
-    ): UserEntity?
-
-    fun findByRegisterNumber(registerNumber: String): UserEntity?
+    @Query("SELECT u FROM UserEntity u WHERE u.rollNumber = :rollNumber")
+    fun findByRollNumber(@Param("rollNumber") rollNumber: Long): UserEntity?
 
 
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
@@ -53,7 +45,7 @@ interface UserRepository : JpaRepository<UserEntity, String> {
         s.role,
         s.isEnabled, s.attendance,
         COALESCE(ds.isVerified, false),
-        s.registerNumber,
+        CONCAT(s.rollNumber, ''),
         s.email
     )
     FROM StudentEntity s
@@ -155,11 +147,10 @@ interface UserRepository : JpaRepository<UserEntity, String> {
 
     @Query(
         """
-        SELECT s FROM StudentEntity s 
-        WHERE (LOWER(s.name) LIKE LOWER(CONCAT('%', :query, '%')) 
+        SELECT s FROM StudentEntity s
+        WHERE (LOWER(s.name) LIKE LOWER(CONCAT('%', :query, '%'))
         OR LOWER(s.id) LIKE LOWER(CONCAT('%', :query, '%'))
-        OR LOWER(s.rollNumber) LIKE LOWER(CONCAT('%', :query, '%'))
-        OR LOWER(s.registerNumber) LIKE LOWER(CONCAT('%', :query, '%')))
+        OR CONCAT(s.rollNumber, '') LIKE CONCAT('%', :query, '%'))
     """
     )
     fun searchUsers(@Param("query") query: String): List<StudentEntity>
@@ -169,8 +160,7 @@ interface UserRepository : JpaRepository<UserEntity, String> {
         SELECT s FROM StudentEntity s
         WHERE (LOWER(s.name) LIKE LOWER(CONCAT('%', :query, '%'))
            OR LOWER(s.id) LIKE LOWER(CONCAT('%', :query, '%'))
-           OR LOWER(s.rollNumber) LIKE LOWER(CONCAT('%', :query, '%'))
-           OR LOWER(s.registerNumber) LIKE LOWER(CONCAT('%', :query, '%')))
+           OR CONCAT(s.rollNumber, '') LIKE CONCAT('%', :query, '%'))
         AND (:dept IS NULL OR s.dept = :dept)
         AND (:year IS NULL OR s.year = :year)
         AND (:gender IS NULL OR s.gender = :gender)

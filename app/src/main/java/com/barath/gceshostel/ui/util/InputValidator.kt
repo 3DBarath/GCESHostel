@@ -2,10 +2,7 @@ package com.barath.gceshostel.ui.util
 
 object InputValidator {
 
-    // Standard:  23CS512   → YY + DEPT(2-4) + NUM(3)
-    // Lateral:   23LCS512  → YY + L + DEPT(2-4) + NUM(3)
-    // Transfer:  23TCS512  → YY + T + DEPT(2-4) + NUM(3)
-    private val REGNO_PATTERN = Regex("^[0-9]{2}[LTlt]?[A-Z]{2,4}[0-9]{3}$")
+    private val REGISTER_NO_PATTERN = Regex("^[0-9]{12}$")
     private val DEPT_PATTERN = Regex("^[A-Z]{2,5}$")
     private val YEAR_PATTERN = Regex("^[1-4]$")
 
@@ -21,22 +18,20 @@ object InputValidator {
     fun validateRegNo(regNo: String): ValidationResult {
         if (regNo.isBlank()) return ValidationResult.Invalid("Register number cannot be empty")
         val content = regNo.trim()
-        return if (REGNO_PATTERN.matches(content)) {
+        return if (REGISTER_NO_PATTERN.matches(content)) {
             ValidationResult.Valid
         } else {
-            ValidationResult.Invalid("Please enter a valid Username")
+            ValidationResult.Invalid("Please enter a valid 12-digit Register Number")
         }
     }
 
     fun validateLoginIdentifier(identifier: String): ValidationResult {
-        if (identifier.isBlank()) return ValidationResult.Invalid("Roll or Reg number cannot be empty")
+        if (identifier.isBlank()) return ValidationResult.Invalid("Register number cannot be empty")
         val content = identifier.trim()
-        val isRollNo = REGNO_PATTERN.matches(content)
-        val isRegisterNo = content.matches(Regex("^[0-9]{12}$"))
-        return if (isRollNo || isRegisterNo) {
+        return if (REGISTER_NO_PATTERN.matches(content)) {
             ValidationResult.Valid
         } else {
-            ValidationResult.Invalid("Please enter a valid Roll Number or 12-digit Register Number")
+            ValidationResult.Invalid("Please enter a valid 12-digit Register Number")
         }
     }
 

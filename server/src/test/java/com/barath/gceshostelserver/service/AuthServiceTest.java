@@ -656,35 +656,35 @@ class AuthServiceTest {
     class VerifyStudentDetails {
 
         @Test
-        @DisplayName("Valid rollNo and correct password — returns true")
-        void validRollNo_correctPassword_returnsTrue() {
-            UserEntity user = buildUserEntity("73772121101", "student@gces.edu");
-            when(userRepository.findByIdentifier("73772121101")).thenReturn(user);
+        @DisplayName("Valid registerNo and correct password — returns true")
+        void validRegisterNo_correctPassword_returnsTrue() {
+            UserEntity user = buildUserEntity("830123104001", "student@gces.edu");
+            when(userRepository.findByIdentifier("830123104001")).thenReturn(user);
 
-            VerifyStudentRequest request = new VerifyStudentRequest("73772121101", "default-password");
+            VerifyStudentRequest request = new VerifyStudentRequest("830123104001", "default-password");
             boolean result = authService.verifyStudentDetails(request);
 
-            assertTrue(result, "Should return true for valid rollNo and correct password");
+            assertTrue(result, "Should return true for valid registerNo and correct password");
         }
 
         @Test
-        @DisplayName("Valid rollNo but incorrect password — returns false")
-        void validRollNo_incorrectPassword_returnsFalse() {
-            UserEntity user = buildUserEntity("73772121101", "student@gces.edu");
-            when(userRepository.findByIdentifier("73772121101")).thenReturn(user);
+        @DisplayName("Valid registerNo but incorrect password — returns false")
+        void validRegisterNo_incorrectPassword_returnsFalse() {
+            UserEntity user = buildUserEntity("830123104001", "student@gces.edu");
+            when(userRepository.findByIdentifier("830123104001")).thenReturn(user);
 
-            VerifyStudentRequest request = new VerifyStudentRequest("73772121101", "wrong-password");
+            VerifyStudentRequest request = new VerifyStudentRequest("830123104001", "wrong-password");
             boolean result = authService.verifyStudentDetails(request);
 
             assertFalse(result, "Should return false for wrong password");
         }
 
         @Test
-        @DisplayName("Unknown rollNo — returns false")
-        void unknownRollNo_returnsFalse() {
-            when(userRepository.findByIdentifier("unknown-roll")).thenReturn(null);
+        @DisplayName("Unknown identifier — returns false")
+        void unknownIdentifier_returnsFalse() {
+            when(userRepository.findByIdentifier("unknown-id")).thenReturn(null);
 
-            VerifyStudentRequest request = new VerifyStudentRequest("unknown-roll", "password");
+            VerifyStudentRequest request = new VerifyStudentRequest("unknown-id", "password");
             boolean result = authService.verifyStudentDetails(request);
 
             assertFalse(result, "Should return false if user not found");
@@ -693,11 +693,11 @@ class AuthServiceTest {
         @Test
         @DisplayName("User has null password — returns false")
         void nullUserPassword_returnsFalse() {
-            UserEntity user = buildUserEntity("73772121101", "student@gces.edu");
+            UserEntity user = buildUserEntity("830123104001", "student@gces.edu");
             user.setPassword(null);
-            when(userRepository.findByIdentifier("73772121101")).thenReturn(user);
+            when(userRepository.findByIdentifier("830123104001")).thenReturn(user);
 
-            VerifyStudentRequest request = new VerifyStudentRequest("73772121101", "password");
+            VerifyStudentRequest request = new VerifyStudentRequest("830123104001", "password");
             boolean result = authService.verifyStudentDetails(request);
 
             assertFalse(result, "Should return false if user password is null");
@@ -716,7 +716,7 @@ class AuthServiceTest {
     private UserEntity buildUserEntity(String id, String email) {
         com.barath.gceshostelserver.data.entity.StaffEntity entity =
                 new com.barath.gceshostelserver.data.entity.StaffEntity(
-                        id,                              // id (also used as rollNumber)
+                        id,                              // student identifier (UUID)
                         "Test User",                     // name
                         passwordEncoder.encode("default-password"), // password
                         "STUDENT",                       // role
