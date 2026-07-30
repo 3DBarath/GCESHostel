@@ -24,7 +24,7 @@ class StudentDailyStatusEntity(
     var isVerified: Boolean = false,
 
     @Version
-    var version: Int = 0
+    var version: Long = 0
 ) : Persistable<String> {
 
     @Transient

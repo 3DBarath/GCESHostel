@@ -59,7 +59,7 @@ abstract class UserEntity(
     @Column(name = "is_profile_complete")
     var isProfileComplete: Boolean = true,
     @Column(name = "token_version")
-    var tokenVersion: Int = 0,
+    var tokenVersion: Long = 0,
     @Column(name = "last_login")
     var lastLogin: LocalDateTime? = null,
 
@@ -79,8 +79,7 @@ abstract class UserEntity(
     indexes = [
         Index(name = "idx_student_dept", columnList = "dept"),
         Index(name = "idx_student_year", columnList = "year"),
-        Index(name = "idx_student_gender", columnList = "gender"),
-        Index(name = "idx_student_admin_level", columnList = "admin_level")
+        Index(name = "idx_student_gender", columnList = "gender")
     ]
 )
 @PrimaryKeyJoinColumn(name = "user_id")
