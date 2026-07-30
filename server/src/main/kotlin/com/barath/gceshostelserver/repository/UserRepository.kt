@@ -61,7 +61,7 @@ interface UserRepository : JpaRepository<UserEntity, String> {
     AND (s.id != :headId)
     AND (s.role IS NULL OR s.role != 'DEV_ADMIN')
     AND (s.year > 0)
-    ORDER BY s.id ASC
+    ORDER BY s.rollNumber ASC NULLS LAST, s.id ASC
 """
     )
     fun findManagedStudentDTOs(
@@ -155,6 +155,7 @@ interface UserRepository : JpaRepository<UserEntity, String> {
         WHERE (LOWER(s.name) LIKE LOWER(CONCAT('%', :query, '%'))
         OR LOWER(s.id) LIKE LOWER(CONCAT('%', :query, '%'))
         OR CONCAT(s.rollNumber, '') LIKE CONCAT('%', :query, '%'))
+        ORDER BY s.rollNumber ASC NULLS LAST, s.id ASC
     """
     )
     fun searchUsers(@Param("query") query: String): List<StudentEntity>
@@ -170,6 +171,7 @@ interface UserRepository : JpaRepository<UserEntity, String> {
         AND (:gender IS NULL OR s.gender = :gender)
         AND (s.role IS NULL OR s.role <> 'DEV_ADMIN')
         AND (s.year > 0)
+        ORDER BY s.rollNumber ASC NULLS LAST, s.id ASC
     """
     )
     fun searchUsersScoped(
