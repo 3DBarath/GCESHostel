@@ -49,7 +49,12 @@ class AuthService(
 
     @Transactional
     fun login(identifier: String, password: String, deviceId: String, fcmToken: String?): AuthResponse {
-        val userEntity = userRepository.findByIdentifier(identifier)
+        val userEntity = try {
+            userRepository.findByIdentifier(identifier)
+        } catch (e: Exception) {
+            log.error("Error fetching user for login (identifier: {}): {}", identifier, e.message, e)
+            return AuthResponse(message = "Incorrect username")
+        }
 
         if (userEntity != null) {
             log.debug("User found: {}, type: {}", userEntity.id, userEntity::class.simpleName)

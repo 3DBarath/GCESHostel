@@ -11,11 +11,11 @@ import org.springframework.stereotype.Repository
 interface UserRepository : JpaRepository<UserEntity, String> {
 
     // Profile fetch — uses StudentRepository's entity graph when applicable
-    @Query("SELECT u FROM UserEntity u WHERE u.id = :id")
+    @Query("SELECT u FROM UserEntity u WHERE u.id = :id AND TYPE(u) IN (StudentEntity, StaffEntity)")
     fun findProfileById(@Param("id") id: String): java.util.Optional<UserEntity>
 
     // Flexible login lookup — tries id (UUID) first, then register number
-    @Query("SELECT u FROM UserEntity u WHERE u.id = :identifier")
+    @Query("SELECT u FROM UserEntity u WHERE u.id = :identifier AND TYPE(u) IN (StudentEntity, StaffEntity)")
     fun findByIdentifierById(@Param("identifier") identifier: String): UserEntity?
 
     fun findByIdentifier(identifier: String): UserEntity? {
@@ -23,12 +23,12 @@ interface UserRepository : JpaRepository<UserEntity, String> {
             ?: identifier.toLongOrNull()?.let { findByRollNumber(it) }
     }
 
-    @Query("SELECT u FROM UserEntity u WHERE u.rollNumber = :rollNumber")
+    @Query("SELECT u FROM UserEntity u WHERE u.rollNumber = :rollNumber AND TYPE(u) IN (StudentEntity, StaffEntity)")
     fun findByRollNumber(@Param("rollNumber") rollNumber: Long): UserEntity?
 
 
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT u FROM UserEntity u WHERE u.id = :id")
+    @Query("SELECT u FROM UserEntity u WHERE u.id = :id AND TYPE(u) IN (StudentEntity, StaffEntity)")
     fun findByIdForUpdate(@Param("id") id: String): java.util.Optional<UserEntity>
 
     /** Lightweight — returns only (id, fcmToken) pairs for bulk operations */

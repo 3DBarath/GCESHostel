@@ -34,6 +34,7 @@ class DatabaseSeederTest {
         seedStudent("headdept", "Test HeadDept",      encoded, dept = "CSE", year = 1, gender = "MALE",   adminLevel = "HEAD_DEPT")
         seedStudent("head",     "Test Head",          encoded, dept = "CSE", year = 2, gender = "MALE",   adminLevel = "HEAD")
         seedStudent("devadmin", "Test DevAdmin",      encoded, dept = "CSE", year = 2, gender = "MALE",   adminLevel = "DEV_ADMIN")
+        seedStudent("830120104001", "Dev Admin",      encoded, dept = "CSE", year = 4, gender = "MALE",   adminLevel = "DEV_ADMIN", rollNumber = 830120104001L)
 
         // ── Staff roles ──────────────────────────────────────────────
         seedStaff("staffadmin", "Test StaffAdmin",    encoded, role = "STAFF_ADMIN",       gender = "MALE",   department = "Admin")
@@ -49,12 +50,14 @@ class DatabaseSeederTest {
 
     private fun seedStudent(
         id: String, name: String, encodedPassword: String,
-        dept: String, year: Int, gender: String, adminLevel: String
+        dept: String, year: Int, gender: String, adminLevel: String,
+        rollNumber: Long? = null
     ) {
         val existing = userRepository.findById(id).orElse(null)
         if (existing != null) {
             existing.password = encodedPassword
             existing.isProfileComplete = true
+            if (rollNumber != null) existing.rollNumber = rollNumber
             userRepository.save(existing)
             println("  ↻  Updated existing user: $id (role=$adminLevel)")
         } else {
@@ -69,6 +72,7 @@ class DatabaseSeederTest {
                 isProfileComplete = true
             )
             student.email = "$id@test.gces.edu"
+            student.rollNumber = rollNumber
             userRepository.save(student)
             println("  ✚  Created student: $id (adminLevel=$adminLevel)")
         }

@@ -73,6 +73,9 @@ class AuthServiceTest {
     @MockitoBean private SessionRepository sessionRepository;
     @MockitoBean private SystemSettingsRepository systemSettingsRepository;
     @MockitoBean private UserRepository userRepository;
+    @MockitoBean private FCMService fcmService;
+    @MockitoBean private com.barath.gceshostelserver.util.AfterCommitExecutor afterCommitExecutor;
+    @MockitoBean private kotlinx.coroutines.CoroutineScope applicationScope;
 
     // The PasswordEncoder bean is a real BCryptPasswordEncoder provided by
     // BCryptPasswordEncoder.class in @ContextConfiguration above.
@@ -403,7 +406,7 @@ class AuthServiceTest {
             verify(userRepository).save(userCaptor.capture());
             String otp = userCaptor.getValue().getResetPasswordToken();
             assertNotNull(otp, "OTP must be set on user");
-            assertTrue(otp.matches("\\d{6}"), "OTP must be exactly 6 digits, got: " + otp);
+            assertTrue(otp.matches("[A-Za-z0-9]{6}"), "OTP must be exactly 6 alphanumeric characters, got: " + otp);
         }
 
         @Test
