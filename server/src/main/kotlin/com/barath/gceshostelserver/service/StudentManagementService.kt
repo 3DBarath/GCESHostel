@@ -136,7 +136,7 @@ class StudentManagementService(
             throw ValidationException("Registration number cannot be empty")
         }
 
-        val registerNo = generateRegisterNumber(dept, year, "STANDARD")
+        val registerNo = parseOrGenerateRegisterNumber(regno, dept, year)
 
         if (userRepository.findByRollNumber(registerNo) != null) {
             throw ValidationException("Student with register number $registerNo already exists")
@@ -185,7 +185,7 @@ class StudentManagementService(
             throw ValidationException("Registration number cannot be empty")
         }
 
-        val registerNo = generateRegisterNumber(dept, year, "STANDARD")
+        val registerNo = parseOrGenerateRegisterNumber(regno, dept, year)
 
         if (userRepository.findByRollNumber(registerNo) != null) {
             throw ValidationException("Student with register number $registerNo already exists")
@@ -229,10 +229,10 @@ class StudentManagementService(
             throw PermissionDeniedException("Cannot add students to different gender block")
         }
 
-        val startSeq = startRegNo.toIntOrNull() ?: throw ValidationException("Invalid start")
-        val endSeq = endRegNo.toIntOrNull() ?: throw ValidationException("Invalid end")
+        val startSeq = extractSequenceNumber(startRegNo) ?: throw ValidationException("Invalid start sequence")
+        val endSeq = extractSequenceNumber(endRegNo) ?: throw ValidationException("Invalid end sequence")
 
-        if (startSeq > endSeq) throw ValidationException("Invalid range")
+        if (startSeq > endSeq) throw ValidationException("Invalid range: start sequence ($startSeq) cannot be greater than end sequence ($endSeq)")
         if (startSeq < 1 || endSeq > 999) throw ValidationException("Sequence must be between 1 and 999")
 
         val studentType = when {
@@ -454,6 +454,32 @@ class StudentManagementService(
         @JvmStatic
         fun resolveDeptCode(dept: String): String =
             DEPT_CODE_MAP[dept.uppercase()] ?: throw ValidationException("Unknown department: $dept")
+
+        @JvmStatic
+        fun extractSequenceNumber(input: String): Int? {
+            val clean = input.trim()
+            if (clean.length == 12 && clean.toLongOrNull() != null) {
+                return clean.takeLast(3).toIntOrNull()
+            }
+            return clean.toIntOrNull()
+        }
+
+        @JvmStatic
+        fun parseOrGenerateRegisterNumber(regno: String, dept: String, year: Int): Long {
+            val clean = regno.trim()
+            return when {
+                clean.length == 12 && clean.toLongOrNull() != null -> clean.toLong()
+                clean.toIntOrNull() != null -> {
+                    val seq = clean.toInt()
+                    if (seq !in 1..999) throw ValidationException("Sequence number must be between 1 and 999")
+                    val batchCode = (year % 100).toString().padStart(2, '0')
+                    val deptCode = resolveDeptCode(dept)
+                    val seqStr = seq.toString().padStart(3, '0')
+                    "$COLLEGE_CODE$batchCode$deptCode$seqStr".toLong()
+                }
+                else -> generateRegisterNumber(dept, year, "STANDARD")
+            }
+        }
 
         @JvmStatic
         fun generateRegisterNumber(dept: String, year: Int, studentType: String): Long {

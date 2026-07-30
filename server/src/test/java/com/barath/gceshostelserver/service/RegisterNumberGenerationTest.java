@@ -187,4 +187,30 @@ class RegisterNumberGenerationTest {
             assertEquals(12, String.valueOf(regNo).length());
         }
     }
+
+    @Nested
+    @DisplayName("parseOrGenerateRegisterNumber(regno, dept, year)")
+    class ParseOrGenerateRegisterNumber {
+
+        @Test
+        @DisplayName("Full 12-digit register number is parsed directly")
+        void full12DigitParsedDirectly() {
+            long regNo = StudentManagementService.parseOrGenerateRegisterNumber("830123104015", "CSE", 23);
+            assertEquals(830123104015L, regNo);
+        }
+
+        @Test
+        @DisplayName("Short sequence number formats to 12 digits using dept and batch")
+        void shortSequenceFormatted() {
+            long regNo = StudentManagementService.parseOrGenerateRegisterNumber("15", "CSE", 23);
+            assertEquals(830123104015L, regNo);
+        }
+
+        @Test
+        @DisplayName("Lateral sequence number formatted correctly")
+        void lateralSequenceFormatted() {
+            long regNo = StudentManagementService.parseOrGenerateRegisterNumber("305", "ECE", 23);
+            assertEquals(830123106305L, regNo);
+        }
+    }
 }
