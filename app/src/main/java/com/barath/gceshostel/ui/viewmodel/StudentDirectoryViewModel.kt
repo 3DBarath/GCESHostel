@@ -142,6 +142,7 @@ class StudentDirectoryViewModel @Inject constructor(
                     val matchQuery = if (params.query.isBlank()) true else {
                         student.name.contains(params.query, ignoreCase = true) ||
                                 student.id.contains(params.query, ignoreCase = true) ||
+                                (student.registerNumber?.contains(params.query, ignoreCase = true) == true) ||
                                 student.dept.contains(params.query, ignoreCase = true)
                     }
 
