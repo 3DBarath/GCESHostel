@@ -70,6 +70,7 @@ class LoginViewModel @Inject constructor(
             is LoginEvent.ToggleLoginMode -> _formState.update {
                 it.copy(
                     isStaffMode = event.isStaff,
+                    registerNo = if (event.isStaff) it.registerNo else it.registerNo.filter { char -> char.isDigit() },
                     registerNoError = null,
                     passwordError = null
                 )

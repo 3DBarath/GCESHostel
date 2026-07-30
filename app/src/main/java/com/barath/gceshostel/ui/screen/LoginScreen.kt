@@ -225,7 +225,7 @@ fun LoginScreen(
 
             OutlinedTextField(
                 value = formState.registerNo,
-                onValueChange = { onEvent(LoginEvent.OnRegisterNoChange(if (formState.isStaffMode) it.trim() else it.uppercase().trim())) },
+                onValueChange = { onEvent(LoginEvent.OnRegisterNoChange(if (formState.isStaffMode) it.trim() else it.filter { char -> char.isDigit() })) },
                 label = { Text(if (formState.isStaffMode) stringResource(R.string.staff_user_id_label) else stringResource(R.string.roll_number_label)) },
                 placeholder = { Text(if (formState.isStaffMode) stringResource(R.string.staff_id_placeholder) else stringResource(R.string.roll_number_placeholder)) },
                 enabled = !isLoading,
@@ -234,6 +234,7 @@ fun LoginScreen(
                 },
                 singleLine = true,
                 modifier = Modifier
+                    .fillMaxWidth()
                     .testTag("login_username")
                     .semantics {
                         contentType = ContentType.Username
@@ -247,7 +248,7 @@ fun LoginScreen(
                 },
                 keyboardOptions = KeyboardOptions(
                     imeAction = ImeAction.Next,
-                    keyboardType = KeyboardType.Text
+                    keyboardType = if (formState.isStaffMode) KeyboardType.Text else KeyboardType.Number
                 ),
                 keyboardActions = KeyboardActions(
                     onNext = { focusManager.moveFocus(FocusDirection.Down) }
