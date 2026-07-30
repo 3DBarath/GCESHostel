@@ -359,7 +359,7 @@ private fun StudentItem(
 
                 Column {
                     Text(
-                        student.id,
+                        student.registerNumber ?: student.id,
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant

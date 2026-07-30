@@ -85,7 +85,8 @@ class StudentDetailService(
             planDate = planDate.toString(),
             weeklyPlan = weeklyPlanRequest,
             active_tokens = student.activeTokens.map { it.id.toString() },
-            permanent_tokens = student.permanentTokens.toList()
+            permanent_tokens = student.permanentTokens.toList(),
+            registerNumber = student.rollNumber?.toString()
         )
     }
 

@@ -236,7 +236,7 @@ private fun StudentItemWithCheckbox(
                     fontWeight = FontWeight.Medium
                 )
                 Text(
-                    student.id,
+                    student.registerNumber ?: student.id,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

@@ -101,7 +101,7 @@ fun StudentDetailsDialog(
                             textAlign = TextAlign.Center
                         )
                         Text(
-                            text = student.id,
+                            text = student.registerNumber ?: student.id,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

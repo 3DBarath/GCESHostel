@@ -65,7 +65,7 @@ private fun StudentItemSimple(student: ManagedStudentDTO) {
                     fontWeight = FontWeight.Medium
                 )
                 Text(
-                    student.id,
+                    student.registerNumber ?: student.id,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

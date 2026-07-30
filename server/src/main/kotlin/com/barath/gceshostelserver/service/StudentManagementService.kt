@@ -147,7 +147,7 @@ class StudentManagementService(
         val skeletonStudent = StudentEntity(
             id = studentId,
             name = "Student $registerNo",
-            password = passwordEncoder.encode(regno),
+            password = passwordEncoder.encode(registerNo.toString()),
             dept = dept,
             year = year,
             gender = gender,
@@ -157,7 +157,7 @@ class StudentManagementService(
         ).also { it.rollNumber = registerNo }
 
         userRepository.save(skeletonStudent)
-        return "Student $registerNo added successfully. Default password: $regno"
+        return "Student $registerNo added successfully. Default password: $registerNo"
     }
 
     @Transactional
@@ -196,7 +196,7 @@ class StudentManagementService(
         val student = StudentEntity(
             id = studentId,
             name = "Student $registerNo",
-            password = passwordEncoder.encode(regno),
+            password = passwordEncoder.encode(registerNo.toString()),
             dept = dept,
             year = year,
             gender = gender,
@@ -277,7 +277,7 @@ class StudentManagementService(
             val student = StudentEntity(
                 id = studentId,
                 name = "Student $registerNo",
-                password = passwordEncoder.encode(studentId.take(8)),
+                password = passwordEncoder.encode(registerNo.toString()),
                 dept = dept,
                 year = year,
                 gender = gender,

@@ -142,7 +142,8 @@ data class StudentDetailsDTO(
     val planDate: String? = null,
     val weeklyPlan: WeeklyDietPlanRequest? = null,
     val active_tokens: List<String> = emptyList(),
-    val permanent_tokens: List<String> = emptyList()
+    val permanent_tokens: List<String> = emptyList(),
+    val registerNumber: String? = null
 )
 
 

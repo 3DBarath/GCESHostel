@@ -61,7 +61,7 @@ fun UserRoleItem(
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    text = "${student.id} • ${student.dept}",
+                    text = "${student.registerNumber ?: student.id} • ${student.dept}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
