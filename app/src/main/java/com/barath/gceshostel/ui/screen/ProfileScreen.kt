@@ -315,8 +315,8 @@ fun ProfileDetailsSection(
             Column(Modifier.padding(vertical = 8.dp)) {
                 ProfileItem(
                     icon = Icons.Outlined.AccountCircle,
-                    label = "User ID",
-                    value = user.id
+                    label = if (user is Student) "Register Number" else "User ID",
+                    value = (user as? Student)?.registerNumber?.toString() ?: user.id
                 )
                 if (user is Student) {
                     HorizontalDivider(
