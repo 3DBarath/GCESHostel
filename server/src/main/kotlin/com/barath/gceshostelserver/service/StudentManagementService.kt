@@ -244,9 +244,15 @@ class StudentManagementService(
         val toCreate = mutableListOf<StudentEntity>()
         var skipped = 0
 
+        val batchCode = if (startRegNo.trim().length == 12 && startRegNo.trim().toLongOrNull() != null) {
+            startRegNo.trim().substring(4, 6)
+        } else {
+            (year % 100).toString().padStart(2, '0')
+        }
+
         for (seq in startSeq..endSeq) {
             val seqStr = seq.toString().padStart(3, '0')
-            val registerNoStr = "${COLLEGE_CODE}${(year % 100).toString().padStart(2, '0')}${resolveDeptCode(dept)}$seqStr"
+            val registerNoStr = "$COLLEGE_CODE$batchCode${resolveDeptCode(dept)}$seqStr"
             val registerNo = registerNoStr.toLong()
 
             if (userRepository.findByRollNumber(registerNo) != null) {
