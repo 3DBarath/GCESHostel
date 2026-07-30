@@ -14,10 +14,14 @@ interface UserRepository : JpaRepository<UserEntity, String> {
     @Query("SELECT u FROM UserEntity u WHERE u.id = :id")
     fun findProfileById(@Param("id") id: String): java.util.Optional<UserEntity>
 
-    // Flexible login lookup — accepts register number (or legacy id)
-    // CONCAT converts Long rollNumber to string for type-safe comparison with String parameter
-    @Query("SELECT u FROM UserEntity u WHERE CONCAT(u.rollNumber, '') = :identifier OR u.id = :identifier")
-    fun findByIdentifier(@Param("identifier") identifier: String): UserEntity?
+    // Flexible login lookup — tries id (UUID) first, then register number
+    @Query("SELECT u FROM UserEntity u WHERE u.id = :identifier")
+    fun findByIdentifierById(@Param("identifier") identifier: String): UserEntity?
+
+    fun findByIdentifier(identifier: String): UserEntity? {
+        return findByIdentifierById(identifier)
+            ?: identifier.toLongOrNull()?.let { findByRollNumber(it) }
+    }
 
     @Query("SELECT u FROM UserEntity u WHERE u.rollNumber = :rollNumber")
     fun findByRollNumber(@Param("rollNumber") rollNumber: Long): UserEntity?
