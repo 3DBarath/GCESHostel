@@ -88,6 +88,7 @@ fun HomeRoute(
             stats = stats,
             isLoadingStats = isLoadingStats,
             onNav = onNav,
+            onShowToast = onShowToast,
             snackbarHostState = snackbarHostState
         )
     }
@@ -99,6 +100,7 @@ fun HomeScreen(
     stats: DailyReviewStats?,
     isLoadingStats: Boolean,
     onNav: (List<String>) -> Unit,
+    onShowToast: (String) -> Unit = {},
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
 ) {
     val menuItems = remember(user) { getDashBoardItems(user = user) }
@@ -200,7 +202,7 @@ fun HomeScreen(
             item(span = { GridItemSpan(maxLineSpan) }) {
 
                 StaggeredItem(index = 0) {
-                    AddReviewCard(user, stats, isLoadingStats, onNav)
+                    AddReviewCard(user, stats, isLoadingStats, onNav, onShowToast)
                 }
             }
 
@@ -290,7 +292,13 @@ private fun mealOpenTimeLabel(meal: String): String {
 }
 
 @Composable
-fun AddReviewCard(user: User, stats: DailyReviewStats?, isLoading: Boolean, onNav: (List<String>) -> Unit) {
+fun AddReviewCard(
+    user: User,
+    stats: DailyReviewStats?,
+    isLoading: Boolean,
+    onNav: (List<String>) -> Unit,
+    onShowToast: (String) -> Unit = {}
+) {
     val breakfastRating = stats?.breakfastStats?.averageRating?.toFloat() ?: 0f
     val lunchRating = stats?.lunchStats?.averageRating?.toFloat() ?: 0f
     val dinnerRating = stats?.dinnerStats?.averageRating?.toFloat() ?: 0f
@@ -378,13 +386,21 @@ fun AddReviewCard(user: User, stats: DailyReviewStats?, isLoading: Boolean, onNa
             ) {
                 listOf("Breakfast", "Lunch", "Dinner").forEach { meal ->
                     val isUserAtHome = user is Student && !user.attendance
-                    val isOpen = isMealOpen(meal, currentMinutes) && user.permission.reviewCap.canPost && !isUserAtHome
+                    val isTimeOpen = isMealOpen(meal, currentMinutes)
+                    val hasPermission = user.permission.reviewCap.canPost
+                    val isOpen = isTimeOpen && hasPermission && !isUserAtHome
                     ExpressiveButton(
                         onClick = {
                             if (isOpen) {
                                 onNav(listOf(Screen.AddReview.createRoute(meal.uppercase())))
                             } else {
-                                scope.launch { /* handled by outer snackbar */ }
+                                val reason = when {
+                                    isUserAtHome -> "You are not registered for mess food today"
+                                    !isTimeOpen -> "${meal.lowercase().replaceFirstChar { it.titlecase() }} review ${mealOpenTimeLabel(meal).lowercase()}"
+                                    !hasPermission -> "Review permission is disabled"
+                                    else -> "Review is currently unavailable"
+                                }
+                                onShowToast(reason)
                             }
                         },
                         enabled = true,
