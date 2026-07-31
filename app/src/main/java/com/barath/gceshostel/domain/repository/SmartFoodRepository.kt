@@ -10,5 +10,6 @@ interface SmartFoodRepository {
     suspend fun getNextDayStatus(userId: String): Result<DailyStatusResponse>
     suspend fun updateNextDayStatus(request: DailyStatusRequest): Result<DailyStatusResponse>
     suspend fun getTomorrowStats(): Result<com.barath.common.dto.DailyMessStatsDto>
+    suspend fun getFoodStatsForDate(date: String): Result<com.barath.common.dto.DailyMessStatsDto>
     suspend fun clearCache()
 }

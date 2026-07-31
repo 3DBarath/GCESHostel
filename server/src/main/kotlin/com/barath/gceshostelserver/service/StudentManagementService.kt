@@ -351,8 +351,9 @@ class StudentManagementService(
             log.warn("Failed to send logout notification to {}: {}", regno, e.message)
         }
 
+        val displayIdentifier = student.rollNumber?.toString() ?: student.name
         userRepository.delete(student)
-        return "Student $regno removed successfully"
+        return "Student $displayIdentifier removed successfully"
     }
 
     @Transactional(readOnly = true)

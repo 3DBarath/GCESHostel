@@ -130,6 +130,8 @@ fun ViewStatusRoute(
                         stats = uiState.countStats,
                         isLoading = uiState.countLoading,
                         error = uiState.countError,
+                        selectedDate = uiState.countDate,
+                        onDateSelected = { viewModel.loadCountStats(it) },
                         onRetry = { viewModel.loadCountStats() }
                     )
                     "Token Count" -> TokenCountTabContent(
@@ -524,25 +526,74 @@ fun DepartmentRow(department: String, count: Int, yearTotal: Int) {
 // FOOD COUNT TAB
 // ─────────────────────────────────────────────────────────────
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FoodCountTabContent(
     stats: DailyMessStatsDto?,
     isLoading: Boolean,
     error: String?,
+    selectedDate: String? = null,
+    onDateSelected: (String?) -> Unit = {},
     onRetry: () -> Unit
 ) {
+    var showDatePicker by remember { mutableStateOf(false) }
+
+    if (showDatePicker) {
+        val datePickerState = rememberDatePickerState(
+            initialSelectedDateMillis = selectedDate?.let {
+                try {
+                    SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(it)?.time
+                } catch (e: Exception) {
+                    null
+                }
+            } ?: (System.currentTimeMillis() + 86400000)
+        )
+
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    datePickerState.selectedDateMillis?.let { millis ->
+                        val formattedDate = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(millis))
+                        onDateSelected(formattedDate)
+                    }
+                    showDatePicker = false
+                }) {
+                    Text("OK")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) {
+                    Text("Cancel")
+                }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
+
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         when {
             isLoading -> CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
             error != null -> ErrorState(onRetry)
-            stats != null -> FoodCountContent(stats)
+            stats != null -> FoodCountContent(
+                stats = stats,
+                selectedDate = selectedDate,
+                onDateSelected = onDateSelected,
+                onOpenDatePicker = { showDatePicker = true }
+            )
             else -> EmptyState("No food count data available")
         }
     }
 }
 
 @Composable
-fun FoodCountContent(stats: DailyMessStatsDto) {
+fun FoodCountContent(
+    stats: DailyMessStatsDto,
+    selectedDate: String? = null,
+    onDateSelected: (String?) -> Unit = {},
+    onOpenDatePicker: () -> Unit = {}
+) {
     data class MealData(
         val name: String,
         val icon: ImageVector,
@@ -558,26 +609,96 @@ fun FoodCountContent(stats: DailyMessStatsDto) {
     )
     val grandTotal = stats.total_bf + stats.total_ln + stats.total_dn
 
+    val currentTargetDateStr = when {
+        !selectedDate.isNullOrBlank() -> selectedDate
+        !stats.plan_date.isNullOrBlank() -> stats.plan_date
+        else -> SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(System.currentTimeMillis() + 86400000))
+    }
+
     LazyColumn(
         modifier = Modifier
             .fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Plan label + date
-        if (stats.plan_label.isNotBlank()) {
-            item {
+        // Plan label + date + navigation controls
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
                 ) {
                     Icon(Icons.Filled.Restaurant, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                     Text(
-                        stats.plan_label,
+                        text = if (selectedDate != null) "${stats.plan_label} (${stats.plan_date})" else stats.plan_label,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
                     )
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    // Previous day button
+                    IconButton(
+                        onClick = {
+                            val nextDate = offsetDateString(currentTargetDateStr, -1)
+                            onDateSelected(nextDate)
+                        },
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.ChevronLeft,
+                            contentDescription = "Previous Day",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+
+                    // Next day button
+                    IconButton(
+                        onClick = {
+                            val nextDate = offsetDateString(currentTargetDateStr, 1)
+                            onDateSelected(nextDate)
+                        },
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.ChevronRight,
+                            contentDescription = "Next Day",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+
+                    // Calendar date picker button
+                    IconButton(onClick = onOpenDatePicker, modifier = Modifier.size(36.dp)) {
+                        Icon(
+                            imageVector = Icons.Filled.DateRange,
+                            contentDescription = "Select Date",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
+                    // Clear custom date button
+                    if (selectedDate != null) {
+                        IconButton(onClick = { onDateSelected(null) }, modifier = Modifier.size(36.dp)) {
+                            Icon(
+                                imageVector = Icons.Filled.Close,
+                                contentDescription = "Clear Custom Date",
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -1555,4 +1676,14 @@ private fun classLabel(year: Int, dept: String): String {
         4 -> "4th Yr $dept"
         else -> "Yr $year $dept"
     }
+}
+
+private fun offsetDateString(dateStr: String, days: Int): String {
+    val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+    val time = try {
+        sdf.parse(dateStr)?.time ?: System.currentTimeMillis()
+    } catch (e: Exception) {
+        System.currentTimeMillis()
+    }
+    return sdf.format(Date(time + (days * 86400000L)))
 }

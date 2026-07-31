@@ -40,6 +40,7 @@ data class ViewStatusUiState(
     val countStats: DailyMessStatsDto? = null,
     val countLoading: Boolean = false,
     val countError: String? = null,
+    val countDate: String? = null,
 
     val tokenStats: TokenStatsResponse? = null,
     val tokenLoading: Boolean = false,
@@ -105,11 +106,16 @@ class ViewStatusViewModel @Inject constructor(
         }
     }
 
-    fun loadCountStats() {
+    fun loadCountStats(date: String? = _uiState.value.countDate) {
         viewModelScope.launch {
-            _uiState.update { it.copy(countLoading = true) }
+            _uiState.update { it.copy(countLoading = true, countDate = date) }
 
-            val result = smartFoodRepository.getTomorrowStats()
+            val result = if (date == null) {
+                smartFoodRepository.getTomorrowStats()
+            } else {
+                smartFoodRepository.getFoodStatsForDate(date)
+            }
+
             result.onSuccess { stats ->
                 _uiState.update {
                     it.copy(
@@ -122,7 +128,7 @@ class ViewStatusViewModel @Inject constructor(
                 _uiState.update {
                     it.copy(
                         countLoading = false,
-                        countError = e.message
+                        countError = e.message ?: "No food stats available for selected date"
                     )
                 }
             }

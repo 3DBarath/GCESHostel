@@ -94,6 +94,9 @@ interface ApiService {
     @GET("/api/smart/stats/tomorrow")
     suspend fun getTomorrowStats(): DailyMessStatsDto
 
+    @GET("/api/smart/stats/history")
+    suspend fun getFoodStatsForDate(@Query("date") date: String): DailyMessStatsDto
+
 
     @POST("/api/reviews")
     suspend fun submitReview(@Body request: ReviewRequest): ApiResponse<String>

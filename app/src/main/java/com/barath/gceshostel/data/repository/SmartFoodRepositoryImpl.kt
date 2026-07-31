@@ -76,6 +76,12 @@ class SmartFoodRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun getFoodStatsForDate(date: String): Result<com.barath.common.dto.DailyMessStatsDto> {
+        return com.barath.gceshostel.data.cloud.safeApiCall {
+            apiService.getFoodStatsForDate(date)
+        }
+    }
+
     override suspend fun clearCache() {
         cachedNextDayStatus = null
         cachedTomorrowStats = null
