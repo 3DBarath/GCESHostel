@@ -6,6 +6,8 @@ import com.barath.common.exception.PermissionDeniedException
 import com.barath.common.exception.ValidationException
 import com.barath.gceshostelserver.data.entity.SessionEntity
 import com.barath.gceshostelserver.data.mapper.toDomain
+import com.barath.gceshostelserver.entity.RefreshTokenEntity
+import com.barath.gceshostelserver.repository.RefreshTokenRepository
 import com.barath.gceshostelserver.repository.SessionRepository
 import com.barath.gceshostelserver.repository.UserRepository
 import com.barath.gceshostelserver.repository.getStudentOrThrow
@@ -13,11 +15,14 @@ import com.barath.gceshostelserver.security.JwtUtils
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.time.LocalDateTime
+import java.util.UUID
 
 @Service
 class OnboardingService(
     private val userRepository: UserRepository,
     private val sessionRepository: SessionRepository,
+    private val refreshTokenRepository: RefreshTokenRepository,
     private val passwordEncoder: PasswordEncoder,
     private val jwtUtils: JwtUtils
 ) {
@@ -91,11 +96,20 @@ class OnboardingService(
         savedSession.accessToken = accessToken
         sessionRepository.save(savedSession)
 
+        val refreshToken = UUID.randomUUID().toString()
+        val refreshTokenEntity = RefreshTokenEntity(
+            token = refreshToken,
+            userId = student.id,
+            expiresAt = LocalDateTime.now().plusDays(365)
+        )
+        refreshTokenRepository.save(refreshTokenEntity)
+
         return OnboardingResponse(
             success = true,
             message = "Onboarding completed successfully",
             user = student.toDomain(),
-            token = accessToken
+            token = accessToken,
+            refreshToken = refreshToken
         )
     }
 }

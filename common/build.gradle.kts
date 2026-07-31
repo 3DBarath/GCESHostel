@@ -13,6 +13,7 @@ java {
 
 dependencies {
     api(libs.kotlinx.serialization.json)
+    compileOnly("com.fasterxml.jackson.core:jackson-annotations:2.18.2")
     // Jakarta Validation annotations (used by server's spring-boot-starter-validation at runtime)
     compileOnly("jakarta.validation:jakarta.validation-api:3.1.1")
 }

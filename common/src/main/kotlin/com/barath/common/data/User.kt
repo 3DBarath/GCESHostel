@@ -1,8 +1,18 @@
 package com.barath.common.data
 
+import com.fasterxml.jackson.annotation.JsonSubTypes
+import com.fasterxml.jackson.annotation.JsonTypeInfo
 import kotlinx.serialization.Serializable
 
-
+@JsonTypeInfo(
+    use = JsonTypeInfo.Id.NAME,
+    include = JsonTypeInfo.As.PROPERTY,
+    property = "type"
+)
+@JsonSubTypes(
+    JsonSubTypes.Type(value = Student::class, name = "student"),
+    JsonSubTypes.Type(value = Staff::class, name = "staff")
+)
 @Serializable
 sealed class User {
     abstract val id: String

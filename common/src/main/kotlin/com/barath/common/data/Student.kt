@@ -30,6 +30,7 @@ val baseStudentPermission = UserPermission(
     userCapabilities = UserCapabilities(canView = true)
 )
 
+@com.fasterxml.jackson.annotation.JsonTypeName("student")
 @Serializable
 @SerialName("student")
 data class Student(
@@ -47,7 +48,7 @@ data class Student(
     val disabledUntil: String? = null,
     val disableReason: String? = null,
     // Identifier field — 12-digit register number
-    val registerNumber: Long? = null,
+    val registerNumber: String? = null,
     val studentType: StudentType = StudentType.STANDARD
 ) : User() {
     override val permission: UserPermission = when (admin_level) {

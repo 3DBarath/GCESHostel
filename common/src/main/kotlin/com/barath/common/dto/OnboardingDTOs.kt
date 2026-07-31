@@ -25,5 +25,6 @@ data class OnboardingResponse(
     val success: Boolean = false,
     val message: String = "",
     val user: User? = null,
-    val token: String? = null
+    val token: String? = null,
+    val refreshToken: String? = null
 )

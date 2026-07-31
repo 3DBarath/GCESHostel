@@ -4,6 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 
+@com.fasterxml.jackson.annotation.JsonTypeName("staff")
 @Serializable
 @SerialName("staff")
 data class Staff(

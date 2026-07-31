@@ -20,7 +20,7 @@ interface ApiService {
     suspend fun completeOnboarding(
         @Header("Authorization") token: String,
         @Body request: OnboardingRequest
-    ): AuthResponse
+    ): OnboardingResponse
 
     @POST("/api/auth/forgot-password")
     suspend fun forgotPassword(
