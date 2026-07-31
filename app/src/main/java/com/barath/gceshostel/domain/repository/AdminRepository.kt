@@ -110,5 +110,7 @@ interface AdminRepository {
 
     suspend fun updateAppMinVersion(minVersion: String): Result<String>
 
+    suspend fun getDepartments(): Result<List<com.barath.common.dto.DepartmentDTO>>
+
     suspend fun clearCache()
 }

@@ -60,7 +60,8 @@ data class StudentDirectoryUiState(
     val currentPage: Int = 0,
     val totalCount: Int = 0,
     val pageSize: Int = 100,
-    val isTruncated: Boolean = false
+    val isTruncated: Boolean = false,
+    val availableDepartments: List<String> = listOf("CSE", "CIVIL", "MECH", "ECE", "EEE")
 )
 
 @HiltViewModel
@@ -70,6 +71,7 @@ class StudentDirectoryViewModel @Inject constructor(
     private val manageStudentUseCase: ManageStudentUseCase,
     private val bulkActionUseCase: BulkActionUseCase,
     private val updateStudentUseCase: com.barath.gceshostel.domain.usecase.admin.UpdateStudentUseCase,
+    private val adminRepository: com.barath.gceshostel.domain.repository.AdminRepository,
     private val sessionManager: com.barath.gceshostel.data.local.SessionManager
 ) : ViewModel() {
 
@@ -79,6 +81,15 @@ class StudentDirectoryViewModel @Inject constructor(
     private val _rawStudents = MutableStateFlow<List<ManagedStudentDTO>>(emptyList())
 
     init {
+        viewModelScope.launch {
+            adminRepository.getDepartments().onSuccess { depts ->
+                if (depts.isNotEmpty()) {
+                    val codes = depts.map { it.code }.distinct()
+                    _uiState.update { it.copy(availableDepartments = codes) }
+                }
+            }
+        }
+
         viewModelScope.launch {
             sessionManager.getUser()
                 .distinctUntilChanged()

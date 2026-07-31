@@ -25,6 +25,7 @@ class AdminRepositoryImpl @Inject constructor(
             val response = apiService.updateRole("Bearer $token", request)
 
             if (response.isSuccessful) {
+                invalidateStudentCache()
                 Result.success(Unit)
             } else {
                 val errorBody = response.errorBody()?.string()
@@ -182,10 +183,14 @@ class AdminRepositoryImpl @Inject constructor(
         newDept: String?,
         newGender: String?
     ): Result<String> {
-        return com.barath.gceshostel.data.cloud.safeApiMessage {
+        val result = com.barath.gceshostel.data.cloud.safeApiMessage {
             val request = com.barath.common.dto.UpdateStudentRequest(targetId, newYear, newDept, newGender)
             apiService.updateStudentDetails(request)
         }
+        if (result.isSuccess) {
+            invalidateStudentCache()
+        }
+        return result
     }
 
     override suspend fun getStudentCounts(dept: String?): Result<StudentCountResponse> {
@@ -429,6 +434,22 @@ class AdminRepositoryImpl @Inject constructor(
     override suspend fun updateAppMinVersion(minVersion: String): Result<String> {
         return com.barath.gceshostel.data.cloud.safeApiMessage {
             apiService.updateAppMinVersion(minVersion)
+        }
+    }
+
+    override suspend fun getDepartments(): Result<List<com.barath.common.dto.DepartmentDTO>> {
+        val cached = sessionManager.getCache<List<com.barath.common.dto.DepartmentDTO>>("departments_list").firstOrNull()
+        if (cached != null) {
+            return Result.success(cached)
+        }
+        return com.barath.gceshostel.data.cloud.safeApiCall {
+            val response = apiService.getDepartments()
+            if (response.success && response.data != null) {
+                sessionManager.saveCache("departments_list", response.data!!, ttlMinutes = 1440)
+                response.data!!
+            } else {
+                throw Exception(response.message ?: "Failed to fetch departments")
+            }
         }
     }
 

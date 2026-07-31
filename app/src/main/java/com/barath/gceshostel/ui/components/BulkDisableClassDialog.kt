@@ -1,10 +1,10 @@
 package com.barath.gceshostel.ui.components
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -17,6 +17,7 @@ import com.barath.gceshostel.ui.util.InputValidator
 fun BulkDisableClassDialog(
     initialDept: String? = null,
     initialYear: Int? = null,
+    availableDepartments: List<String> = emptyList(),
     isLoading: Boolean = false,
     onDismiss: () -> Unit,
     onConfirm: (dept: String, year: Int, enabled: Boolean, option: DisableOption?, date: String?, reason: String?) -> Unit
@@ -60,27 +61,33 @@ fun BulkDisableClassDialog(
                     onShowDatePickerChange = { showDatePicker = it }
                 )
 
-                val deptValidation =
-                    if (dept.isNotBlank()) InputValidator.validateDept(dept) else InputValidator.ValidationResult.Valid
-                val isDeptError =
-                    dept.isNotBlank() && deptValidation is InputValidator.ValidationResult.Invalid
-
-                OutlinedTextField(
-                    value = dept,
-                    onValueChange = { dept = it.uppercase() },
-                    label = { Text("Department") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    isError = isDeptError,
-                    supportingText = {
-                        if (isDeptError) {
-                            Text(
-                                deptValidation.reason,
-                                color = MaterialTheme.colorScheme.error
+                var deptExpanded by remember { mutableStateOf(false) }
+                val depts = availableDepartments.ifEmpty { listOf("CSE", "CIVIL", "MECH", "ECE", "EEE") }
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = { deptExpanded = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(4.dp)
+                    ) {
+                        Text(if (dept.isNotEmpty()) "$dept Department" else "Select Department")
+                        Spacer(Modifier.weight(1f))
+                        Icon(Icons.Default.ArrowDropDown, null)
+                    }
+                    DropdownMenu(
+                        expanded = deptExpanded,
+                        onDismissRequest = { deptExpanded = false }
+                    ) {
+                        depts.forEach { d ->
+                            DropdownMenuItem(
+                                text = { Text(d) },
+                                onClick = {
+                                    dept = d
+                                    deptExpanded = false
+                                }
                             )
                         }
                     }
-                )
+                }
 
                 val yearValidation =
                     if (year.isNotBlank()) InputValidator.validateYear(year) else InputValidator.ValidationResult.Valid

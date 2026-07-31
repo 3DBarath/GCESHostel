@@ -25,6 +25,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.barath.common.data.AdminLevel
 import com.barath.common.dto.ManagedStudentDTO
 import com.barath.gceshostel.ui.components.ExpressiveScaffold
 import com.barath.gceshostel.ui.viewmodel.StudentDirectoryViewModel
@@ -308,6 +309,7 @@ fun StudentDirectoryScreen(
     if (uiState.showBulkDisableClassDialog) {
         com.barath.gceshostel.ui.components.BulkDisableClassDialog(
             isLoading = uiState.isLoading,
+            availableDepartments = uiState.availableDepartments,
             onDismiss = { viewModel.showBulkDisableClassDialog(false) },
             onConfirm = { dept, year, enabled, option, date, reason ->
                 viewModel.disableClass(dept, year, enabled, option, date, reason)
@@ -332,6 +334,7 @@ fun StudentDirectoryScreen(
         GlobalFilterDialog(
             initialDept = uiState.filterDept ?: "",
             initialYear = uiState.filterYear,
+            availableDepartments = uiState.availableDepartments,
             onDismiss = { viewModel.closeGlobalFilterDialog() },
             onConfirm = { dept, year ->
                 viewModel.applyGlobalFilter(dept, year)
@@ -1205,24 +1208,32 @@ fun FilterSortSection(
                     ) {
 
 
+                        var deptExpanded by remember { mutableStateOf(false) }
+                        val depts = uiState.availableDepartments.ifEmpty { listOf("CSE", "CIVIL", "MECH", "ECE", "EEE") }
                         Box(modifier = Modifier.weight(1f)) {
-                            val deptValidation = remember(filterDept) {
-                                if (filterDept.isNullOrBlank()) com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Valid
-                                else com.barath.gceshostel.ui.util.InputValidator.validateDept(filterDept!!)
+                            OutlinedButton(
+                                onClick = { deptExpanded = true },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(if (filterDept != null) filterDept!! else "Department")
+                                Spacer(Modifier.weight(1f))
+                                Icon(Icons.Default.ArrowDropDown, null)
                             }
-                            OutlinedTextField(
-                                value = filterDept ?: "",
-                                onValueChange = { filterDept = it.ifBlank { null }?.uppercase() },
-                                label = { Text("Department") },
-                                modifier = Modifier.fillMaxWidth(),
-                                singleLine = true,
-                                isError = deptValidation is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid,
-                                supportingText = {
-                                    if (deptValidation is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid) {
-                                        Text(deptValidation.reason)
-                                    }
+                            DropdownMenu(
+                                expanded = deptExpanded,
+                                onDismissRequest = { deptExpanded = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("All Depts") },
+                                    onClick = { filterDept = null; deptExpanded = false }
+                                )
+                                depts.forEach { d ->
+                                    DropdownMenuItem(
+                                        text = { Text(d) },
+                                        onClick = { filterDept = d; deptExpanded = false }
+                                    )
                                 }
-                            )
+                            }
                         }
 
 
@@ -1259,13 +1270,27 @@ fun FilterSortSection(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         var roleExpanded by remember { mutableStateOf(false) }
-                        val roles = listOf("HEAD", "HEAD_DEPT", "NORMAL", "NONE")
+                        val roles = listOf(
+                            AdminLevel.HEAD,
+                            AdminLevel.HEAD_DEPT,
+                            AdminLevel.NORMAL,
+                            AdminLevel.NONE
+                        )
+                        val selectedRoleDisplay = remember(filterRole) {
+                            if (filterRole != null) {
+                                try {
+                                    AdminLevel.valueOf(filterRole!!).displayName
+                                } catch (e: Exception) {
+                                    filterRole!!
+                                }
+                            } else "Role"
+                        }
                         Box(modifier = Modifier.weight(1f)) {
                             OutlinedButton(
                                 onClick = { roleExpanded = true },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text(if (filterRole != null) filterRole!! else "Role")
+                                Text(selectedRoleDisplay)
                                 Spacer(Modifier.weight(1f))
                                 Icon(Icons.Default.ArrowDropDown, null)
                             }
@@ -1276,10 +1301,10 @@ fun FilterSortSection(
                                     text = { Text("All Roles") },
                                     onClick = { filterRole = null; roleExpanded = false }
                                 )
-                                roles.forEach { roleVal ->
+                                roles.forEach { level ->
                                     DropdownMenuItem(
-                                        text = { Text(roleVal) },
-                                        onClick = { filterRole = roleVal; roleExpanded = false }
+                                        text = { Text(level.displayName) },
+                                        onClick = { filterRole = level.name; roleExpanded = false }
                                     )
                                 }
                             }
@@ -1412,6 +1437,7 @@ private fun BulkDeleteDialog(
 fun GlobalFilterDialog(
     initialDept: String = "",
     initialYear: Int? = null,
+    availableDepartments: List<String> = emptyList(),
     onDismiss: () -> Unit,
     onConfirm: (String, Int) -> Unit
 ) {
@@ -1434,24 +1460,33 @@ fun GlobalFilterDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
-                val deptValidation = remember(dept) {
-                    if (dept.isBlank()) com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Valid
-                    else com.barath.gceshostel.ui.util.InputValidator.validateDept(dept)
-                }
-                
-                OutlinedTextField(
-                    value = dept,
-                    onValueChange = { dept = it.uppercase() },
-                    label = { Text("Department (e.g., CS, IT)") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    isError = deptValidation is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid,
-                    supportingText = {
-                        if (deptValidation is com.barath.gceshostel.ui.util.InputValidator.ValidationResult.Invalid) {
-                            Text(deptValidation.reason)
+                var deptExpanded by remember { mutableStateOf(false) }
+                val depts = availableDepartments.ifEmpty { listOf("CSE", "CIVIL", "MECH", "ECE", "EEE") }
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = { deptExpanded = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(4.dp)
+                    ) {
+                        Text(if (dept.isNotEmpty()) "$dept Dept" else "Select Department")
+                        Spacer(Modifier.weight(1f))
+                        Icon(Icons.Default.ArrowDropDown, null)
+                    }
+                    DropdownMenu(
+                        expanded = deptExpanded,
+                        onDismissRequest = { deptExpanded = false }
+                    ) {
+                        depts.forEach { d ->
+                            DropdownMenuItem(
+                                text = { Text(d) },
+                                onClick = {
+                                    dept = d
+                                    deptExpanded = false
+                                }
+                            )
                         }
                     }
-                )
+                }
 
                 var yearExpanded by remember { mutableStateOf(false) }
                 val years = listOf(1, 2, 3, 4)
