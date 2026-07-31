@@ -282,6 +282,7 @@ fun EditStudentScreen(
                                             isLoading = isMainLoading,
                                             isBadgeLoading = isBadgeLoading,
                                             isHalted = token.isHalted,
+                                            isLocked = token.isLocked,
                                             primaryColor = MaterialTheme.colorScheme.tertiary,
                                             icon = Icons.Default.Fastfood,
                                             onToggleTaken = { take ->

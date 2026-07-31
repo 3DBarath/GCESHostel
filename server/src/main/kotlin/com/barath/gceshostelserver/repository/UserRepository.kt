@@ -49,7 +49,7 @@ interface UserRepository : JpaRepository<UserEntity, String> {
         s.role,
         s.isEnabled, s.attendance,
         COALESCE(ds.isVerified, false),
-        CONCAT(s.rollNumber, ''),
+        CAST(s.rollNumber AS string),
         s.email
     )
     FROM StudentEntity s
@@ -154,7 +154,7 @@ interface UserRepository : JpaRepository<UserEntity, String> {
         SELECT s FROM StudentEntity s
         WHERE (LOWER(s.name) LIKE LOWER(CONCAT('%', :query, '%'))
         OR LOWER(s.id) LIKE LOWER(CONCAT('%', :query, '%'))
-        OR CONCAT(s.rollNumber, '') LIKE CONCAT('%', :query, '%'))
+        OR CAST(s.rollNumber AS string) LIKE CONCAT('%', :query, '%'))
         ORDER BY s.rollNumber ASC NULLS LAST, s.id ASC
     """
     )
@@ -165,7 +165,7 @@ interface UserRepository : JpaRepository<UserEntity, String> {
         SELECT s FROM StudentEntity s
         WHERE (LOWER(s.name) LIKE LOWER(CONCAT('%', :query, '%'))
            OR LOWER(s.id) LIKE LOWER(CONCAT('%', :query, '%'))
-           OR CONCAT(s.rollNumber, '') LIKE CONCAT('%', :query, '%'))
+           OR CAST(s.rollNumber AS string) LIKE CONCAT('%', :query, '%'))
         AND (:dept IS NULL OR s.dept = :dept)
         AND (:year IS NULL OR s.year = :year)
         AND (:gender IS NULL OR s.gender = :gender)

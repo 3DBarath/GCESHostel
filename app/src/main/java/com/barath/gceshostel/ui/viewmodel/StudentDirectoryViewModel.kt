@@ -225,7 +225,7 @@ class StudentDirectoryViewModel @Inject constructor(
 
     fun onSearchQueryChanged(query: String) {
         _uiState.update { it.copy(searchQuery = query) }
-        if (_uiState.value.viewScope == ViewScope.GLOBAL && query.length > 2) {
+        if (query.length > 2) {
             searchStudents(query)
         }
     }
