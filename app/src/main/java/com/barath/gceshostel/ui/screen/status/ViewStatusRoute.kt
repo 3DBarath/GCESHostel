@@ -572,27 +572,128 @@ fun FoodCountTabContent(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        when {
-            isLoading -> CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-            error != null -> ErrorState(onRetry)
-            stats != null -> FoodCountContent(
-                stats = stats,
-                selectedDate = selectedDate,
-                onDateSelected = onDateSelected,
-                onOpenDatePicker = { showDatePicker = true }
-            )
-            else -> EmptyState("No food count data available")
+    val currentTargetDateStr = when {
+        !selectedDate.isNullOrBlank() -> selectedDate
+        !stats?.plan_date.isNullOrBlank() -> stats!!.plan_date
+        else -> SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(System.currentTimeMillis() + 86400000))
+    }
+
+    val maxAllowedDateStr = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(System.currentTimeMillis() + (2 * 86400000L)))
+    val isNextEnabled = currentTargetDateStr < maxAllowedDateStr && error == null
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        // Always render Date Navigation Controls at the top
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(Icons.Filled.Restaurant, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                Text(
+                    text = getDayOfWeekName(currentTargetDateStr),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                // Previous day button
+                IconButton(
+                    onClick = {
+                        val nextDate = offsetDateString(currentTargetDateStr, -1)
+                        onDateSelected(nextDate)
+                    },
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.ChevronLeft,
+                        contentDescription = "Previous Day",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+
+                // Next day button - disabled if beyond maximum available date or if error
+                IconButton(
+                    onClick = {
+                        val nextDate = offsetDateString(currentTargetDateStr, 1)
+                        onDateSelected(nextDate)
+                    },
+                    enabled = isNextEnabled,
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.ChevronRight,
+                        contentDescription = "Next Day",
+                        tint = if (isNextEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+
+                // Calendar date picker button
+                IconButton(onClick = { showDatePicker = true }, modifier = Modifier.size(36.dp)) {
+                    Icon(
+                        imageVector = Icons.Filled.DateRange,
+                        contentDescription = "Select Date",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+
+                // Clear custom date button
+                if (selectedDate != null) {
+                    IconButton(onClick = { onDateSelected(null) }, modifier = Modifier.size(36.dp)) {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = "Clear Custom Date",
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            when {
+                isLoading -> CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                error != null -> {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.padding(24.dp)
+                    ) {
+                        Icon(Icons.Filled.CloudOff, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(48.dp))
+                        Text(
+                            text = "No food count data available for $currentTargetDateStr",
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        FilledTonalButton(onClick = onRetry) { Text("Retry") }
+                    }
+                }
+                stats != null -> FoodCountContent(stats = stats)
+                else -> EmptyState("No food count data available for $currentTargetDateStr")
+            }
         }
     }
 }
 
 @Composable
 fun FoodCountContent(
-    stats: DailyMessStatsDto,
-    selectedDate: String? = null,
-    onDateSelected: (String?) -> Unit = {},
-    onOpenDatePicker: () -> Unit = {}
+    stats: DailyMessStatsDto
 ) {
     data class MealData(
         val name: String,
@@ -609,99 +710,11 @@ fun FoodCountContent(
     )
     val grandTotal = stats.total_bf + stats.total_ln + stats.total_dn
 
-    val currentTargetDateStr = when {
-        !selectedDate.isNullOrBlank() -> selectedDate
-        !stats.plan_date.isNullOrBlank() -> stats.plan_date
-        else -> SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(System.currentTimeMillis() + 86400000))
-    }
-
     LazyColumn(
-        modifier = Modifier
-            .fillMaxSize(),
+        modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Plan label + date + navigation controls
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(Icons.Filled.Restaurant, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                    Text(
-                        text = if (selectedDate != null) "${stats.plan_label} (${stats.plan_date})" else stats.plan_label,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    // Previous day button
-                    IconButton(
-                        onClick = {
-                            val nextDate = offsetDateString(currentTargetDateStr, -1)
-                            onDateSelected(nextDate)
-                        },
-                        modifier = Modifier.size(36.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.ChevronLeft,
-                            contentDescription = "Previous Day",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-
-                    // Next day button
-                    IconButton(
-                        onClick = {
-                            val nextDate = offsetDateString(currentTargetDateStr, 1)
-                            onDateSelected(nextDate)
-                        },
-                        modifier = Modifier.size(36.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.ChevronRight,
-                            contentDescription = "Next Day",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-
-                    // Calendar date picker button
-                    IconButton(onClick = onOpenDatePicker, modifier = Modifier.size(36.dp)) {
-                        Icon(
-                            imageVector = Icons.Filled.DateRange,
-                            contentDescription = "Select Date",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-
-                    // Clear custom date button
-                    if (selectedDate != null) {
-                        IconButton(onClick = { onDateSelected(null) }, modifier = Modifier.size(36.dp)) {
-                            Icon(
-                                imageVector = Icons.Filled.Close,
-                                contentDescription = "Clear Custom Date",
-                                tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-                }
-            }
-        }
 
         // Grand total hero
         item {
@@ -773,13 +786,8 @@ fun FoodHeroCard(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            val labelText = if (planLabel.isNotBlank()) {
-                val day = planLabel.replace("'s Plan", "", ignoreCase = true).uppercase()
-                val dateSuffix = if (planDate.isNotBlank()) " ($planDate)" else ""
-                "TOTAL MEALS FOR $day$dateSuffix"
-            } else {
-                "TOTAL MEALS TODAY"
-            }
+            val dayName = getDayOfWeekName(planDate.ifBlank { planLabel }).uppercase()
+            val labelText = if (dayName.isNotBlank()) "TOTAL MEALS FOR $dayName" else "TOTAL MEALS TODAY"
             Text(
                 labelText,
                 style = MaterialTheme.typography.labelMedium,
@@ -1072,7 +1080,7 @@ fun TokenCountContent(
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
-                        text = if (selectedDate != null) "${stats.dayName} (${stats.date})" else stats.dayName,
+                        text = getDayOfWeekName(if (stats.date.isNotBlank()) stats.date else stats.dayName),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
@@ -1117,9 +1125,9 @@ fun TokenCountContent(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    val dateLabel = if (stats.date.isNotBlank()) " (${stats.date})" else ""
+                    val dayName = getDayOfWeekName(if (stats.date.isNotBlank()) stats.date else stats.dayName).uppercase()
                     Text(
-                        "TOTAL ACTIVE TOKENS$dateLabel".uppercase(),
+                        if (dayName.isNotBlank()) "TOTAL ACTIVE TOKENS FOR $dayName" else "TOTAL ACTIVE TOKENS",
                         style = MaterialTheme.typography.labelMedium,
                         letterSpacing = 1.sp,
                         color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
@@ -1131,7 +1139,7 @@ fun TokenCountContent(
                         color = MaterialTheme.colorScheme.primary
                     )
                     Text(
-                        text = if (selectedDate != null) "subscribed for $dateLabel's menu items" else "subscribed for tomorrow's menu items",
+                        text = if (dayName.isNotBlank()) "subscribed for $dayName's menu items" else "subscribed for menu items",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.6f)
                     )
@@ -1675,6 +1683,23 @@ private fun classLabel(year: Int, dept: String): String {
         3 -> "3rd Yr $dept"
         4 -> "4th Yr $dept"
         else -> "Yr $year $dept"
+    }
+}
+
+private fun getDayOfWeekName(input: String): String {
+    if (input.isBlank()) return ""
+    val cleaned = input.replace("'s Plan", "", ignoreCase = true)
+        .replace("'s Snapshot", "", ignoreCase = true)
+        .replace("'s", "", ignoreCase = true)
+        .trim()
+    return try {
+        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        val date = sdf.parse(cleaned)
+        if (date != null) {
+            SimpleDateFormat("EEEE", Locale.US).format(date)
+        } else cleaned
+    } catch (e: Exception) {
+        cleaned
     }
 }
 
