@@ -38,3 +38,6 @@
 -dontwarn jakarta.validation.constraints.Positive
 -dontwarn jakarta.validation.constraints.Size
 
+# Jackson annotations are used on shared DTOs in :common module for server-side Jackson serialization.
+-dontwarn com.fasterxml.jackson.annotation.**
+
