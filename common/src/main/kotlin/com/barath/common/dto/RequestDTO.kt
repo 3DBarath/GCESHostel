@@ -35,13 +35,13 @@ data class TokenRequest(
 
 @Serializable
 data class ViewTokenRequest(
-    val year: Int,
+    val year: Int = 0,
+    val dept: String = "",
+    val gender: String = "",
     @field:NotBlank
-    val dept: String,
-    @field:NotBlank
-    val gender: String,
-    @field:NotBlank
-    val tokenName: String
+    val tokenName: String = "",
+    val date: String? = null,
+    val day: String? = null
 )
 
 @Serializable

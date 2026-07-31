@@ -173,12 +173,13 @@ class ViewStatusViewModel @Inject constructor(
     }
 
     fun loadSubscribers(tokenName: String, year: Int, dept: String) {
-        val key = "${tokenName}_${year}_${dept}"
+        val date = _uiState.value.tokenDate
+        val key = "${tokenName}_${year}_${dept}_${date ?: ""}"
         if (_uiState.value.subscribers.containsKey(key)) return // already loaded
 
         viewModelScope.launch {
             _uiState.update { it.copy(subscribersLoading = it.subscribersLoading + key) }
-            val result = getTokenUseCase(year = year, dept = dept, gender = "", tokenName = tokenName)
+            val result = getTokenUseCase(year = year, dept = dept, gender = "", tokenName = tokenName, date = date)
             result.onSuccess { response ->
                 val names = response.data?.map { it.name } ?: emptyList()
                 _uiState.update {

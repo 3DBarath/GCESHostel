@@ -71,12 +71,13 @@ fun ViewStatusRoute(
 
     if (uiState.selectedClassForSubscribers != null) {
         val target = uiState.selectedClassForSubscribers!!
-        val cacheKey = "${target.tokenName}_${target.year}_${target.dept}"
+        val cacheKey = "${target.tokenName}_${target.year}_${target.dept}_${uiState.tokenDate ?: ""}"
         val isLoading = uiState.subscribersLoading.contains(cacheKey)
         ClassSubscribersFullScreen(
             target = target,
             subscribers = uiState.subscribers,
             isLoading = isLoading,
+            selectedDate = uiState.tokenDate,
             onBack = { viewModel.selectClassForSubscribers(null) }
         )
     } else if (uiState.selectedTokenForBreakdown != null) {
@@ -1187,8 +1188,7 @@ fun canUserAccessClass(user: com.barath.common.data.User?, year: Int, dept: Stri
     if (user is Student) {
         return when (user.admin_level) {
             AdminLevel.DEV_ADMIN, AdminLevel.HEAD -> true
-            AdminLevel.HEAD_DEPT -> user.dept.equals(dept, ignoreCase = true)
-            AdminLevel.NORMAL, AdminLevel.NONE -> user.year == year && user.dept.equals(dept, ignoreCase = true)
+            else -> user.year == year && user.dept.equals(dept, ignoreCase = true)
         }
     }
     return false
@@ -1374,11 +1374,12 @@ fun ClassSubscribersFullScreen(
     target: ClassSubscribersTarget,
     subscribers: Map<String, List<String>>,
     isLoading: Boolean,
+    selectedDate: String? = null,
     onBack: () -> Unit
 ) {
     BackHandler(onBack = onBack)
 
-    val cacheKey = "${target.tokenName}_${target.year}_${target.dept}"
+    val cacheKey = "${target.tokenName}_${target.year}_${target.dept}_${selectedDate ?: ""}"
     val names = subscribers[cacheKey] ?: emptyList()
     val classTitle = classLabel(target.year, target.dept)
 

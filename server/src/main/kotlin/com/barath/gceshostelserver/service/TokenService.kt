@@ -53,28 +53,44 @@ class TokenService(
 
     @Transactional(readOnly = true)
     fun getTokenSubscribers(request: ViewTokenRequest): ViewTokenResponse {
+        val day = request.date?.let {
+            try { LocalDate.parse(it).dayOfWeek.name } catch (e: Exception) { null }
+        } ?: request.day ?: ""
+
         val names = userRepository.getSubscriberNames(
             request.year,
             request.dept,
             request.gender,
+            day,
             request.tokenName.trim()
         )
-        if (names.isEmpty()) {
-            return ViewTokenResponse(message = "No one wants ${request.tokenName}")
-        }
-        return ViewTokenResponse(message = "Data Loaded", success = true, data = names.map { SQLToken(name = it) })
+        val users = names.map { SQLToken(name = it) }
+        return ViewTokenResponse(
+            message = if (users.isEmpty()) "No one wants ${request.tokenName}" else "Data Loaded",
+            success = true,
+            data = users
+        )
     }
 
     @Transactional(readOnly = true)
     fun getTokenSubscribersByYearDept(request: ViewTokenRequest): ViewTokenResponse {
+        val day = request.date?.let {
+            try { LocalDate.parse(it).dayOfWeek.name } catch (e: Exception) { null }
+        } ?: request.day ?: ""
+
         val names = userRepository.getTokenNameListByYearAndDept(
             request.year,
             request.dept,
             request.gender,
+            day,
             request.tokenName.trim()
         )
-        if (names.isEmpty()) return ViewTokenResponse(message = "No one wants ${request.tokenName}")
-        return ViewTokenResponse(message = "Data Loaded", success = true, data = names.map { SQLToken(name = it) })
+        val users = names.map { SQLToken(name = it) }
+        return ViewTokenResponse(
+            message = if (users.isEmpty()) "No one wants ${request.tokenName}" else "Data Loaded",
+            success = true,
+            data = users
+        )
     }
 
     @Transactional

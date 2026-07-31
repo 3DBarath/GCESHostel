@@ -205,10 +205,12 @@ interface UserRepository : JpaRepository<UserEntity, String> {
         JOIN students s ON u.id = s.user_id
         JOIN student_active_tokens sat ON s.user_id = sat.student_id
         JOIN menu_tokens mt ON sat.token_id = mt.id
-        WHERE s.year = :year 
-          AND s.dept = :dept 
+        WHERE (:year = 0 OR s.year = :year) 
+          AND (:dept = '' OR :dept IS NULL OR s.dept = :dept) 
           AND (:gender = '' OR :gender IS NULL OR s.gender = :gender)
+          AND (:day = '' OR :day IS NULL OR mt.day = :day)
           AND mt.token_name = :tokenName
+        ORDER BY s.roll_number ASC NULLS LAST, u.name ASC
     """,
         nativeQuery = true
     )
@@ -216,6 +218,7 @@ interface UserRepository : JpaRepository<UserEntity, String> {
         @Param("year") year: Int,
         @Param("dept") dept: String,
         @Param("gender") gender: String,
+        @Param("day") day: String,
         @Param("tokenName") tokenName: String
     ): List<String>
 
@@ -226,10 +229,12 @@ interface UserRepository : JpaRepository<UserEntity, String> {
         JOIN students s ON u.id = s.user_id
         JOIN student_active_tokens sat ON s.user_id = sat.student_id
         JOIN menu_tokens mt ON sat.token_id = mt.id
-        WHERE s.year = :year 
-          AND s.dept = :dept 
+        WHERE (:year = 0 OR s.year = :year) 
+          AND (:dept = '' OR :dept IS NULL OR s.dept = :dept) 
           AND (:gender = '' OR :gender IS NULL OR s.gender = :gender)
+          AND (:day = '' OR :day IS NULL OR mt.day = :day)
           AND mt.token_name = :tokenName
+        ORDER BY s.roll_number ASC NULLS LAST, u.name ASC
     """,
         nativeQuery = true
     )
@@ -237,6 +242,7 @@ interface UserRepository : JpaRepository<UserEntity, String> {
         @Param("year") year: Int,
         @Param("dept") dept: String,
         @Param("gender") gender: String,
+        @Param("day") day: String,
         @Param("tokenName") tokenName: String
     ): List<String>
 

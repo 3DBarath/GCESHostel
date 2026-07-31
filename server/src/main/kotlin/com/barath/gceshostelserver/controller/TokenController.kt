@@ -87,33 +87,50 @@ class TokenController(
 
     @PostMapping("/get_token_subscribers")
     fun getTokenSubscribers(@Valid @RequestBody request: ViewTokenRequest): ResponseEntity<ViewTokenResponse> {
+        val day = request.date?.let {
+            try { LocalDate.parse(it).dayOfWeek.name } catch (e: Exception) { null }
+        } ?: request.day ?: ""
+
         val names = userRepository.getSubscriberNames(
             request.year,
             request.dept,
             request.gender,
+            day,
             request.tokenName.trim()
         )
 
-        if (names.isEmpty()) {
-            return ResponseEntity.ok(ViewTokenResponse(message = "No one wants ${request.tokenName}"))
-        }
-
-        val data = names.map { SQLToken(name = it) }
-        return ResponseEntity.ok(ViewTokenResponse(message = "Data Loaded", success = true, data = data))
+        val users = names.map { SQLToken(name = it) }
+        return ResponseEntity.ok(
+            ViewTokenResponse(
+                message = if (users.isEmpty()) "No one wants ${request.tokenName}" else "Data Loaded",
+                success = true,
+                data = users
+            )
+        )
     }
 
     @PostMapping("/get_token_by_year_dept")
     fun getTokenSubscribersByYearDept(@Valid @RequestBody viewTokenRequest: ViewTokenRequest): ResponseEntity<ViewTokenResponse> {
+        val day = viewTokenRequest.date?.let {
+            try { LocalDate.parse(it).dayOfWeek.name } catch (e: Exception) { null }
+        } ?: viewTokenRequest.day ?: ""
+
         val names = userRepository.getTokenNameListByYearAndDept(
             viewTokenRequest.year,
             viewTokenRequest.dept,
             viewTokenRequest.gender,
+            day,
             viewTokenRequest.tokenName.trim()
         )
 
-        if (names.isEmpty()) return ResponseEntity.ok(ViewTokenResponse(message = "No one wants ${viewTokenRequest.tokenName}"))
         val users = names.map { SQLToken(name = it) }
-        return ResponseEntity.ok(ViewTokenResponse(message = "Data Loaded", success = true, data = users))
+        return ResponseEntity.ok(
+            ViewTokenResponse(
+                message = if (users.isEmpty()) "No one wants ${viewTokenRequest.tokenName}" else "Data Loaded",
+                success = true,
+                data = users
+            )
+        )
     }
 
     @GetMapping("/items/debug")
