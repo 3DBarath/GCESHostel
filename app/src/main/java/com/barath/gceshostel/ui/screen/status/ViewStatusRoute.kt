@@ -71,13 +71,20 @@ fun ViewStatusRoute(
 
     if (uiState.selectedClassForSubscribers != null) {
         val target = uiState.selectedClassForSubscribers!!
-        val cacheKey = "${target.tokenName}_${target.year}_${target.dept}_${uiState.tokenDate ?: ""}"
+        val currentUser = user
+        val userGender = if (currentUser is Student && currentUser.admin_level != AdminLevel.DEV_ADMIN) {
+            currentUser.gender.name
+        } else {
+            ""
+        }
+        val cacheKey = "${target.tokenName}_${target.year}_${target.dept}_${userGender}_${uiState.tokenDate ?: ""}"
         val isLoading = uiState.subscribersLoading.contains(cacheKey)
         ClassSubscribersFullScreen(
             target = target,
             subscribers = uiState.subscribers,
             isLoading = isLoading,
             selectedDate = uiState.tokenDate,
+            userGender = userGender,
             onBack = { viewModel.selectClassForSubscribers(null) }
         )
     } else if (uiState.selectedTokenForBreakdown != null) {
@@ -1375,11 +1382,12 @@ fun ClassSubscribersFullScreen(
     subscribers: Map<String, List<String>>,
     isLoading: Boolean,
     selectedDate: String? = null,
+    userGender: String = "",
     onBack: () -> Unit
 ) {
     BackHandler(onBack = onBack)
 
-    val cacheKey = "${target.tokenName}_${target.year}_${target.dept}_${selectedDate ?: ""}"
+    val cacheKey = "${target.tokenName}_${target.year}_${target.dept}_${userGender}_${selectedDate ?: ""}"
     val names = subscribers[cacheKey] ?: emptyList()
     val classTitle = classLabel(target.year, target.dept)
 

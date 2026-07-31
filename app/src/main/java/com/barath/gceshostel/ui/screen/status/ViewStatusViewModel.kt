@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.barath.common.data.Student
+import com.barath.common.data.AdminLevel
 import com.barath.common.dto.TokenStatsItem
 import javax.inject.Inject
 
@@ -173,13 +175,25 @@ class ViewStatusViewModel @Inject constructor(
     }
 
     fun loadSubscribers(tokenName: String, year: Int, dept: String) {
+        val currentUser = user.value
+        val userGender = if (currentUser is Student && currentUser.admin_level != com.barath.common.data.AdminLevel.DEV_ADMIN) {
+            currentUser.gender.name
+        } else {
+            ""
+        }
         val date = _uiState.value.tokenDate
-        val key = "${tokenName}_${year}_${dept}_${date ?: ""}"
+        val key = "${tokenName}_${year}_${dept}_${userGender}_${date ?: ""}"
         if (_uiState.value.subscribers.containsKey(key)) return // already loaded
 
         viewModelScope.launch {
             _uiState.update { it.copy(subscribersLoading = it.subscribersLoading + key) }
-            val result = getTokenUseCase(year = year, dept = dept, gender = "", tokenName = tokenName, date = date)
+            val result = getTokenUseCase(
+                year = year,
+                dept = dept,
+                gender = userGender,
+                tokenName = tokenName,
+                date = date
+            )
             result.onSuccess { response ->
                 val names = response.data?.map { it.name } ?: emptyList()
                 _uiState.update {
