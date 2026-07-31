@@ -389,7 +389,7 @@ class AuthServiceTest {
         }
 
         @Test
-        @DisplayName("OTP is a 6-digit number saved on the user entity")
+        @DisplayName("OTP is a 6-character alphanumeric string saved on the user entity")
         void otpIsSixDigits_savedOnUser() {
             UserEntity user = buildUserEntity("u-1", "student@gces.edu");
             when(dailySystemStatsRepository.findById(any(LocalDate.class)))

@@ -246,7 +246,7 @@ class AuthService(
                     <h2 style="color: #2c3e50; text-align: center;">Reset Your Password</h2>
                     <p>Hello,</p>
                     <p>You requested a password reset for the <strong>$serviceName</strong>.</p>
-                    <p>Use the following 6-digit Secure OTP to reset your password:</p>
+                    <p>Use the following 6-character Secure OTP to reset your password:</p>
                     
                     <div style="background-color: #f8f9fa; padding: 15px; border-radius: 6px; text-align: center; margin: 20px 0;">
                         <span style="font-family: monospace; font-size: 32px; font-weight: bold; letter-spacing: 8px; color: #007bff; padding-left: 8px;">$token</span>

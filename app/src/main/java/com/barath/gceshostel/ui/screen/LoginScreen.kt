@@ -283,6 +283,7 @@ fun LoginScreen(
                 },
                 visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                 modifier = Modifier
+                    .fillMaxWidth()
                     .testTag("login_password")
                     .semantics {
                         contentType = ContentType.Password
