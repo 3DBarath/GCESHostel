@@ -35,6 +35,7 @@ import com.barath.common.dto.DailyMessStatsDto
 import com.barath.common.dto.SQLAttendance
 import com.barath.common.dto.TokenStatsResponse
 import com.barath.common.dto.TokenStatsItem
+import com.barath.common.dto.SQLToken
 import com.barath.gceshostel.ui.components.ExpressiveCard
 import com.barath.gceshostel.ui.screen.LocalOnBack
 import com.barath.gceshostel.ui.screen.NavBackTopBar
@@ -978,7 +979,7 @@ fun TokenCountTabContent(
     stats: TokenStatsResponse?,
     isLoading: Boolean,
     error: String?,
-    subscribers: Map<String, List<String>>,
+    subscribers: Map<String, List<SQLToken>>,
     subscribersLoading: Set<String>,
     user: com.barath.common.data.User?,
     selectedDate: String?,
@@ -1508,7 +1509,7 @@ fun ClassBreakdownFullScreen(
 @Composable
 fun ClassSubscribersFullScreen(
     target: ClassSubscribersTarget,
-    subscribers: Map<String, List<String>>,
+    subscribers: Map<String, List<SQLToken>>,
     isLoading: Boolean,
     selectedDate: String? = null,
     userGender: String = "",
@@ -1517,13 +1518,22 @@ fun ClassSubscribersFullScreen(
     BackHandler(onBack = onBack)
 
     val cacheKey = "${target.tokenName}_${target.year}_${target.dept}_${userGender}_${selectedDate ?: ""}"
-    val names = subscribers[cacheKey] ?: emptyList()
+    val items = subscribers[cacheKey] ?: emptyList()
     val classTitle = classLabel(target.year, target.dept)
 
     var searchQuery by remember { mutableStateOf("") }
-    val filteredNames = remember(names, searchQuery) {
-        if (searchQuery.isBlank()) names
-        else names.filter { it.contains(searchQuery, ignoreCase = true) }
+    val filteredItems = remember(items, searchQuery) {
+        if (searchQuery.isBlank()) items
+        else items.filter {
+            it.name.contains(searchQuery, ignoreCase = true) ||
+                    (!it.registerNumber.isNullOrBlank() && it.registerNumber!!.contains(searchQuery, ignoreCase = true))
+        }
+    }
+
+    val duplicateNames = remember(items) {
+        items.groupBy { it.name.trim().lowercase() }
+            .filterValues { it.size > 1 }
+            .keys
     }
 
     Scaffold(
@@ -1568,7 +1578,7 @@ fun ClassSubscribersFullScreen(
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Text(
-                            text = "${names.size} Subscribers",
+                            text = "${items.size} Subscribers",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -1610,7 +1620,7 @@ fun ClassSubscribersFullScreen(
                     isLoading -> {
                         CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                     }
-                    filteredNames.isEmpty() -> {
+                    filteredItems.isEmpty() -> {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -1634,7 +1644,8 @@ fun ClassSubscribersFullScreen(
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            itemsIndexed(filteredNames, key = { idx, name -> "$name-$idx" }) { idx, name ->
+                            itemsIndexed(filteredItems, key = { idx, item -> "${item.name}-${item.registerNumber ?: idx}-$idx" }) { idx, item ->
+                                val isDuplicate = duplicateNames.contains(item.name.trim().lowercase())
                                 Surface(
                                     modifier = Modifier.fillMaxWidth(),
                                     color = MaterialTheme.colorScheme.surfaceContainer,
@@ -1659,12 +1670,21 @@ fun ClassSubscribersFullScreen(
                                                 color = MaterialTheme.colorScheme.primary
                                             )
                                         }
-                                        Text(
-                                            text = name,
-                                            style = MaterialTheme.typography.bodyLarge,
-                                            fontWeight = FontWeight.Medium,
-                                            modifier = Modifier.weight(1f)
-                                        )
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = item.name,
+                                                style = MaterialTheme.typography.bodyLarge,
+                                                fontWeight = FontWeight.Medium
+                                            )
+                                            if (isDuplicate && !item.registerNumber.isNullOrBlank()) {
+                                                Text(
+                                                    text = item.registerNumber!!,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                                    fontSize = 11.sp
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }

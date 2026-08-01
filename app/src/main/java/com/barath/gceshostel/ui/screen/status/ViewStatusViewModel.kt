@@ -14,6 +14,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -21,6 +22,8 @@ import com.barath.common.data.Student
 import com.barath.common.data.AdminLevel
 import com.barath.common.dto.TokenStatsItem
 import javax.inject.Inject
+
+import com.barath.common.dto.SQLToken
 
 data class ClassSubscribersTarget(
     val tokenName: String,
@@ -47,7 +50,7 @@ data class ViewStatusUiState(
     val tokenError: String? = null,
     val tokenDate: String? = null,
 
-    val subscribers: Map<String, List<String>> = emptyMap(),
+    val subscribers: Map<String, List<SQLToken>> = emptyMap(),
     val subscribersLoading: Set<String> = emptySet(),
 
     val selectedTab: Int = 0,
@@ -181,17 +184,17 @@ class ViewStatusViewModel @Inject constructor(
     }
 
     fun loadSubscribers(tokenName: String, year: Int, dept: String) {
-        val currentUser = user.value
-        val userGender = if (currentUser is Student && currentUser.admin_level != com.barath.common.data.AdminLevel.DEV_ADMIN) {
-            currentUser.gender.name
-        } else {
-            ""
-        }
-        val date = _uiState.value.tokenDate
-        val key = "${tokenName}_${year}_${dept}_${userGender}_${date ?: ""}"
-        if (_uiState.value.subscribers.containsKey(key)) return // already loaded
-
         viewModelScope.launch {
+            val currentUser = user.value ?: sessionManager.getUser().firstOrNull()
+            val userGender = if (currentUser is Student && currentUser.admin_level != com.barath.common.data.AdminLevel.DEV_ADMIN && currentUser.admin_level != com.barath.common.data.AdminLevel.HEAD) {
+                currentUser.gender.name
+            } else {
+                ""
+            }
+            val date = _uiState.value.tokenDate
+            val key = "${tokenName}_${year}_${dept}_${userGender}_${date ?: ""}"
+            if (_uiState.value.subscribers.containsKey(key)) return@launch // already loaded
+
             _uiState.update { it.copy(subscribersLoading = it.subscribersLoading + key) }
             val result = getTokenUseCase(
                 year = year,
@@ -201,10 +204,10 @@ class ViewStatusViewModel @Inject constructor(
                 date = date
             )
             result.onSuccess { response ->
-                val names = response.data?.map { it.name } ?: emptyList()
+                val subscriberList = response.data ?: emptyList()
                 _uiState.update {
                     it.copy(
-                        subscribers = it.subscribers + (key to names),
+                        subscribers = it.subscribers + (key to subscriberList),
                         subscribersLoading = it.subscribersLoading - key
                     )
                 }

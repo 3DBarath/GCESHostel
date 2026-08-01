@@ -63,5 +63,7 @@ data class ViewTokenResponse(
 
 @Serializable
 data class SQLToken(
-    val name: String
+    val name: String,
+    val registerNumber: String? = null
 )
+

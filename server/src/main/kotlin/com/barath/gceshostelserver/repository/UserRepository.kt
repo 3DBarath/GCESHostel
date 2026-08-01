@@ -200,6 +200,30 @@ interface UserRepository : JpaRepository<UserEntity, String> {
 
     @Query(
         value = """
+        SELECT u.name, CAST(u.register_number AS text)
+        FROM users u
+        JOIN students s ON u.id = s.user_id
+        JOIN student_active_tokens sat ON s.user_id = sat.student_id
+        JOIN menu_tokens mt ON sat.token_id = mt.id
+        WHERE (:year = 0 OR s.year = :year) 
+          AND (:dept = '' OR :dept IS NULL OR s.dept = :dept) 
+          AND (:gender = '' OR :gender IS NULL OR UPPER(s.gender) = UPPER(:gender))
+          AND (:day = '' OR :day IS NULL OR mt.day = :day)
+          AND mt.token_name = :tokenName
+        ORDER BY u.register_number ASC NULLS LAST, u.name ASC
+    """,
+        nativeQuery = true
+    )
+    fun getTokenSubscribersWithDetails(
+        @Param("year") year: Int,
+        @Param("dept") dept: String,
+        @Param("gender") gender: String,
+        @Param("day") day: String,
+        @Param("tokenName") tokenName: String
+    ): List<Array<Any?>>
+
+    @Query(
+        value = """
         SELECT u.name
         FROM users u
         JOIN students s ON u.id = s.user_id
@@ -207,7 +231,7 @@ interface UserRepository : JpaRepository<UserEntity, String> {
         JOIN menu_tokens mt ON sat.token_id = mt.id
         WHERE (:year = 0 OR s.year = :year) 
           AND (:dept = '' OR :dept IS NULL OR s.dept = :dept) 
-          AND (:gender = '' OR :gender IS NULL OR s.gender = :gender)
+          AND (:gender = '' OR :gender IS NULL OR UPPER(s.gender) = UPPER(:gender))
           AND (:day = '' OR :day IS NULL OR mt.day = :day)
           AND mt.token_name = :tokenName
         ORDER BY u.register_number ASC NULLS LAST, u.name ASC
@@ -231,7 +255,7 @@ interface UserRepository : JpaRepository<UserEntity, String> {
         JOIN menu_tokens mt ON sat.token_id = mt.id
         WHERE (:year = 0 OR s.year = :year) 
           AND (:dept = '' OR :dept IS NULL OR s.dept = :dept) 
-          AND (:gender = '' OR :gender IS NULL OR s.gender = :gender)
+          AND (:gender = '' OR :gender IS NULL OR UPPER(s.gender) = UPPER(:gender))
           AND (:day = '' OR :day IS NULL OR mt.day = :day)
           AND mt.token_name = :tokenName
         ORDER BY u.register_number ASC NULLS LAST, u.name ASC
@@ -245,6 +269,7 @@ interface UserRepository : JpaRepository<UserEntity, String> {
         @Param("day") day: String,
         @Param("tokenName") tokenName: String
     ): List<String>
+
 
     @Query(
         """

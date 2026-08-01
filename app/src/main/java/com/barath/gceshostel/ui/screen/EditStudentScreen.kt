@@ -262,48 +262,53 @@ fun EditStudentScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         } else {
-                            FlowRow(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                uiState.availableTokens.forEach { token ->
-                                    val isTaken = studentDetails.active_tokens.contains(token.key)
-                                    val isAlways = studentDetails.permanent_tokens.contains(token.key)
-                                    val isMainLoading = uiState.loadingTokens.contains(token.key)
-                                    val isBadgeLoading = uiState.loadingAlwaysTokens.contains(token.key)
+                            uiState.availableTokens.chunked(2).forEach { rowTokens ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    rowTokens.forEach { token ->
+                                        val isTaken = studentDetails.active_tokens.contains(token.key)
+                                        val isAlways = studentDetails.permanent_tokens.contains(token.key)
+                                        val isMainLoading = uiState.loadingTokens.contains(token.key)
+                                        val isBadgeLoading = uiState.loadingAlwaysTokens.contains(token.key)
 
-                                    Box(modifier = Modifier.width(150.dp)) {
-                                        FoodTile(
-                                            label = token.label,
-                                            day = token.day,
-                                            isTaken = isTaken,
-                                            isAlways = isAlways,
-                                            isLoading = isMainLoading,
-                                            isBadgeLoading = isBadgeLoading,
-                                            isHalted = token.isHalted,
-                                            isLocked = token.isLocked,
-                                            primaryColor = MaterialTheme.colorScheme.tertiary,
-                                            icon = Icons.Default.Fastfood,
-                                            onToggleTaken = { take ->
-                                                viewModel.toggleStudentToken(
-                                                    studentId = studentDetails.id,
-                                                    tokenKey = token.key,
-                                                    isTaken = take,
-                                                    isAlways = isAlways,
-                                                    isAlwaysToggle = false
-                                                )
-                                            },
-                                            onToggleAlways = { always ->
-                                                viewModel.toggleStudentToken(
-                                                    studentId = studentDetails.id,
-                                                    tokenKey = token.key,
-                                                    isTaken = isTaken,
-                                                    isAlways = always,
-                                                    isAlwaysToggle = true
-                                                )
-                                            }
-                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(IntrinsicSize.Min)
+                                        ) {
+                                            FoodTile(
+                                                label = token.label,
+                                                day = token.day,
+                                                isTaken = isTaken,
+                                                isAlways = isAlways,
+                                                isLoading = isMainLoading,
+                                                isBadgeLoading = isBadgeLoading,
+                                                isHalted = token.isHalted,
+                                                isLocked = token.isLocked,
+                                                primaryColor = MaterialTheme.colorScheme.tertiary,
+                                                icon = Icons.Default.Fastfood,
+                                                onToggleTaken = { take ->
+                                                    viewModel.toggleStudentToken(
+                                                        studentId = studentDetails.id,
+                                                        tokenKey = token.key,
+                                                        isTaken = take,
+                                                        isAlways = isAlways,
+                                                        isAlwaysToggle = false
+                                                    )
+                                                },
+                                                onToggleAlways = { always ->
+                                                    viewModel.toggleStudentToken(
+                                                        studentId = studentDetails.id,
+                                                        tokenKey = token.key,
+                                                        isTaken = isTaken,
+                                                        isAlways = always,
+                                                        isAlwaysToggle = true
+                                                    )
+                                                }
+                                            )
+                                        }
                                     }
                                 }
                             }

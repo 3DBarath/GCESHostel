@@ -57,14 +57,19 @@ class TokenService(
             try { LocalDate.parse(it).dayOfWeek.name } catch (e: Exception) { null }
         } ?: request.day ?: ""
 
-        val names = userRepository.getSubscriberNames(
+        val rows = userRepository.getTokenSubscribersWithDetails(
             request.year,
             request.dept,
             request.gender,
             day,
             request.tokenName.trim()
         )
-        val users = names.map { SQLToken(name = it) }
+        val users = rows.map { row ->
+            SQLToken(
+                name = row[0]?.toString() ?: "",
+                registerNumber = row[1]?.toString()
+            )
+        }
         return ViewTokenResponse(
             message = if (users.isEmpty()) "No one wants ${request.tokenName}" else "Data Loaded",
             success = true,
@@ -78,14 +83,19 @@ class TokenService(
             try { LocalDate.parse(it).dayOfWeek.name } catch (e: Exception) { null }
         } ?: request.day ?: ""
 
-        val names = userRepository.getTokenNameListByYearAndDept(
+        val rows = userRepository.getTokenSubscribersWithDetails(
             request.year,
             request.dept,
             request.gender,
             day,
             request.tokenName.trim()
         )
-        val users = names.map { SQLToken(name = it) }
+        val users = rows.map { row ->
+            SQLToken(
+                name = row[0]?.toString() ?: "",
+                registerNumber = row[1]?.toString()
+            )
+        }
         return ViewTokenResponse(
             message = if (users.isEmpty()) "No one wants ${request.tokenName}" else "Data Loaded",
             success = true,

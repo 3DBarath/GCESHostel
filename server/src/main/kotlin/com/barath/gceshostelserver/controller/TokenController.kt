@@ -10,6 +10,8 @@ import com.barath.gceshostelserver.repository.findByIdOrNull
 import com.barath.gceshostelserver.repository.getStudentOrThrow
 import com.barath.gceshostelserver.util.TokenLockUtil
 import com.barath.gceshostelserver.util.withLockStatus
+import com.barath.gceshostelserver.data.entity.StudentEntity
+import com.barath.gceshostelserver.security.CurrentUserId
 import org.slf4j.LoggerFactory
 import org.springframework.http.ResponseEntity
 import org.springframework.transaction.annotation.Transactional
@@ -27,6 +29,15 @@ class TokenController(
 ) {
 
     private val log = LoggerFactory.getLogger(TokenController::class.java)
+
+    private fun resolveEffectiveGender(currentUserId: String?, requestedGender: String?): String {
+        if (currentUserId.isNullOrBlank()) return requestedGender ?: ""
+        val user = userRepository.findByIdOrNull(currentUserId)
+        if (user is StudentEntity && user.admin_level != "DEV_ADMIN" && user.admin_level != "HEAD") {
+            return user.gender
+        }
+        return requestedGender ?: ""
+    }
 
     private fun fetchTokenVersion(): Int {
         return systemSettingsRepository.findById("GLOBAL")
@@ -86,20 +97,30 @@ class TokenController(
     }
 
     @PostMapping("/get_token_subscribers")
-    fun getTokenSubscribers(@Valid @RequestBody request: ViewTokenRequest): ResponseEntity<ViewTokenResponse> {
+    fun getTokenSubscribers(
+        @Valid @RequestBody request: ViewTokenRequest,
+        @CurrentUserId currentUserId: String? = null
+    ): ResponseEntity<ViewTokenResponse> {
         val day = request.date?.let {
             try { LocalDate.parse(it).dayOfWeek.name } catch (e: Exception) { null }
         } ?: request.day ?: ""
 
-        val names = userRepository.getSubscriberNames(
+        val effectiveGender = resolveEffectiveGender(currentUserId, request.gender)
+
+        val rows = userRepository.getTokenSubscribersWithDetails(
             request.year,
             request.dept,
-            request.gender,
+            effectiveGender,
             day,
             request.tokenName.trim()
         )
 
-        val users = names.map { SQLToken(name = it) }
+        val users = rows.map { row ->
+            SQLToken(
+                name = row[0]?.toString() ?: "",
+                registerNumber = row[1]?.toString()
+            )
+        }
         return ResponseEntity.ok(
             ViewTokenResponse(
                 message = if (users.isEmpty()) "No one wants ${request.tokenName}" else "Data Loaded",
@@ -110,20 +131,30 @@ class TokenController(
     }
 
     @PostMapping("/get_token_by_year_dept")
-    fun getTokenSubscribersByYearDept(@Valid @RequestBody viewTokenRequest: ViewTokenRequest): ResponseEntity<ViewTokenResponse> {
+    fun getTokenSubscribersByYearDept(
+        @Valid @RequestBody viewTokenRequest: ViewTokenRequest,
+        @CurrentUserId currentUserId: String? = null
+    ): ResponseEntity<ViewTokenResponse> {
         val day = viewTokenRequest.date?.let {
             try { LocalDate.parse(it).dayOfWeek.name } catch (e: Exception) { null }
         } ?: viewTokenRequest.day ?: ""
 
-        val names = userRepository.getTokenNameListByYearAndDept(
+        val effectiveGender = resolveEffectiveGender(currentUserId, viewTokenRequest.gender)
+
+        val rows = userRepository.getTokenSubscribersWithDetails(
             viewTokenRequest.year,
             viewTokenRequest.dept,
-            viewTokenRequest.gender,
+            effectiveGender,
             day,
             viewTokenRequest.tokenName.trim()
         )
 
-        val users = names.map { SQLToken(name = it) }
+        val users = rows.map { row ->
+            SQLToken(
+                name = row[0]?.toString() ?: "",
+                registerNumber = row[1]?.toString()
+            )
+        }
         return ResponseEntity.ok(
             ViewTokenResponse(
                 message = if (users.isEmpty()) "No one wants ${viewTokenRequest.tokenName}" else "Data Loaded",
@@ -218,7 +249,10 @@ class TokenController(
     }
 
     @GetMapping("/tokens/stats")
-    fun getTokenStats(@RequestParam(required = false) date: String?): ResponseEntity<ApiResponse<TokenStatsResponse>> {
+    fun getTokenStats(
+        @RequestParam(required = false) date: String?,
+        @CurrentUserId currentUserId: String? = null
+    ): ResponseEntity<ApiResponse<TokenStatsResponse>> {
         val now = java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Kolkata"))
         val targetDate = if (date != null) LocalDate.parse(date) else {
             val isAfterNoon = now.hour >= 12
@@ -227,7 +261,12 @@ class TokenController(
         val dayOfWeek = targetDate.dayOfWeek.name
 
         val rows = userRepository.findActiveTokenDetailsByDay(dayOfWeek)
-        val validRows = rows.filter { ((it[1] as? Number)?.toInt() ?: 0) > 0 }
+        val effectiveGender = resolveEffectiveGender(currentUserId, null)
+        val validRows = rows.filter { row ->
+            val count = (row[1] as? Number)?.toInt() ?: 0
+            val gender = row[0] as? String ?: ""
+            count > 0 && (effectiveGender.isBlank() || gender.equals(effectiveGender, ignoreCase = true))
+        }
         val groupedByToken = validRows.groupBy { it[3] as? String ?: "" }
         val statsItems = groupedByToken.map { (tokenName, studentRows) ->
             val total = studentRows.size.toLong()
