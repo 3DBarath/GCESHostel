@@ -109,11 +109,13 @@ fun SettingsScreen(
 
                         routes.add(Screen.PassAdminAccess.route)
 
+                        val isFemaleHead = gender == com.barath.common.data.Gender.FEMALE && localUser.admin_level == com.barath.common.data.AdminLevel.HEAD
+
                         if (routes.isNotEmpty()) {
                             SettingsClickItem(
-                                icon = Icons.Default.People,
-                                label = stringResource(R.string.manage_students),
-                                description = stringResource(R.string.manage_students_desc),
+                                icon = if (isFemaleHead) Icons.Default.AdminPanelSettings else Icons.Default.People,
+                                label = stringResource(if (isFemaleHead) R.string.pass_access else R.string.manage_students),
+                                description = stringResource(if (isFemaleHead) R.string.pass_access_desc else R.string.manage_students_desc),
                                 onClick = { onNavigateToManageUsers(routes) }
                             )
                         }

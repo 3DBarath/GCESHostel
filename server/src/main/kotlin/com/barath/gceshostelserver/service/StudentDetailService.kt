@@ -31,8 +31,18 @@ class StudentDetailService(
 ) {
 
     @Transactional(readOnly = true)
-    fun getStudentDetails(studentId: String): StudentDetailsDTO {
+    fun getStudentDetails(requesterId: String, studentId: String): StudentDetailsDTO {
+        val requester = userRepository.getOrThrow(requesterId, "User")
+        val requesterRole = requester.role ?: "NONE"
         val student = userRepository.getStudentOrThrow(studentId)
+
+        if (requesterRole != "DEV_ADMIN" && requesterRole != "STAFF_ADMIN") {
+            val requesterStudent = userRepository.findById(requesterId).orElse(null) as? StudentEntity
+            if (requesterStudent != null && requesterStudent.gender != student.gender) {
+                throw PermissionDeniedException("Cannot view details of a student from another gender block")
+            }
+        }
+
         val dailyStatus = dailyStatusRepository.findByStudent(student).orElse(null)
         val weeklyPlan = weeklyPlanRepository.findById(student.id).orElse(null)
 

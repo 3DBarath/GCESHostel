@@ -40,6 +40,7 @@ data class StudentDirectoryUiState(
     val isFilterExpanded: Boolean = false,
 
     val userRole: String = "NONE",
+    val userGender: String? = null,
     val isAdminMode: Boolean = false,
 
     val isSelectionMode: Boolean = false,
@@ -99,6 +100,10 @@ class StudentDirectoryViewModel @Inject constructor(
                         is com.barath.common.data.Student -> user.admin_level.name
                         is com.barath.common.data.Staff -> "STAFF"
                     }
+                    val gender = when (user) {
+                        is com.barath.common.data.Student -> user.gender.name
+                        is com.barath.common.data.Staff -> user.gender?.name
+                    }
                     val isAdmin = when (user) {
                         is com.barath.common.data.Student -> {
                             val lvl = user.admin_level
@@ -109,6 +114,7 @@ class StudentDirectoryViewModel @Inject constructor(
                     _uiState.update {
                         it.copy(
                             userRole = role,
+                            userGender = gender,
                             isAdminMode = isAdmin
                         )
                     }
@@ -136,6 +142,8 @@ class StudentDirectoryViewModel @Inject constructor(
                 _uiState.map { it.sortOrder }.distinctUntilChanged()
             ) { students, params, sortBy, sortOrder ->
                 val hasIncomplete = students.any { !it.isProfileComplete }
+                val currentUserGender = _uiState.value.userGender
+                val currentUserRole = _uiState.value.userRole
 
                 val filtered = students.filter { student ->
                     val matchDept = params.dept == null || student.dept.equals(params.dept, ignoreCase = true)
@@ -150,6 +158,12 @@ class StudentDirectoryViewModel @Inject constructor(
                     val matchIncomplete = params.incomplete == null || !params.incomplete || !student.isProfileComplete
                     val matchVerified = params.verified == null || student.isVerified == params.verified
 
+                    val matchGender = if (currentUserRole == "DEV_ADMIN" || currentUserRole == "STAFF") {
+                        true
+                    } else {
+                        currentUserGender == null || student.gender.equals(currentUserGender, ignoreCase = true)
+                    }
+
                     val matchQuery = if (params.query.isBlank()) true else {
                         student.name.contains(params.query, ignoreCase = true) ||
                                 student.id.contains(params.query, ignoreCase = true) ||
@@ -157,7 +171,7 @@ class StudentDirectoryViewModel @Inject constructor(
                                 student.dept.contains(params.query, ignoreCase = true)
                     }
 
-                    matchDept && matchYear && matchRole && matchStatus && matchAttendance && matchIncomplete && matchVerified && matchQuery
+                    matchGender && matchDept && matchYear && matchRole && matchStatus && matchAttendance && matchIncomplete && matchVerified && matchQuery
                 }
 
                 filtered.sortedWith(getStudentComparator(sortBy, sortOrder)) to hasIncomplete

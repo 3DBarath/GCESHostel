@@ -54,6 +54,9 @@ class StudentManagementService(
             throw PermissionDeniedException("Insufficient permissions to view managed students")
         }
 
+        val studentEntity = studentRepository.findById(headId).orElse(null)
+        val staffEntity = if (studentEntity == null) userRepository.findById(headId).orElse(null) as? StaffEntity else null
+
         val targetDept: String?
         val targetYear: Int?
         val targetGender: String?
@@ -62,17 +65,17 @@ class StudentManagementService(
             targetGender = null
             targetDept = filterDept
             targetYear = filterYear
-        } else if (head is StudentEntity) {
-            targetGender = head.gender
+        } else if (studentEntity != null) {
+            targetGender = studentEntity.gender
             if (role == "HEAD" && scope != "class") {
                 targetDept = filterDept
                 targetYear = filterYear
             } else {
-                targetDept = head.dept
-                targetYear = head.year
+                targetDept = studentEntity.dept
+                targetYear = studentEntity.year
             }
-        } else if (head is StaffEntity) {
-            targetGender = if (role == "STAFF_WARDEN") head.gender else null
+        } else if (staffEntity != null) {
+            targetGender = if (role == "STAFF_WARDEN") staffEntity.gender else null
             targetDept = filterDept
             targetYear = filterYear
         } else {
@@ -105,7 +108,7 @@ class StudentManagementService(
                 val r = filterRole?.let { "Role $it" } ?: "All Roles"
                 if (role == "DEV_ADMIN") "DEV View: $d - $y - $r" else "Global View: $d - $y - $r"
             }
-            head is StudentEntity -> "${head.dept} - Year ${head.year} - ${head.gender}${filterRole?.let { " - $it" } ?: ""}"
+            studentEntity != null -> "${studentEntity.dept} - Year ${studentEntity.year} - ${studentEntity.gender}${filterRole?.let { " - $it" } ?: ""}"
             else -> "Staff View"
         }
 
@@ -365,6 +368,9 @@ class StudentManagementService(
             throw PermissionDeniedException("Insufficient permissions to search students")
         }
 
+        val studentEntity = studentRepository.findById(headId).orElse(null)
+        val staffEntity = if (studentEntity == null) userRepository.findById(headId).orElse(null) as? StaffEntity else null
+
         val targetDept: String?
         val targetYear: Int?
         val targetGender: String?
@@ -373,14 +379,14 @@ class StudentManagementService(
             targetDept = null
             targetYear = null
             targetGender = null
-        } else if (head is StudentEntity) {
-            targetDept = if (role == "HEAD") null else head.dept
-            targetYear = if (role == "HEAD") null else head.year
-            targetGender = head.gender
-        } else if (head is StaffEntity) {
+        } else if (studentEntity != null) {
+            targetDept = if (role == "HEAD") null else studentEntity.dept
+            targetYear = if (role == "HEAD") null else studentEntity.year
+            targetGender = studentEntity.gender
+        } else if (staffEntity != null) {
             targetDept = null
             targetYear = null
-            targetGender = if (role == "STAFF_WARDEN") head.gender else null
+            targetGender = if (role == "STAFF_WARDEN") staffEntity.gender else null
         } else {
             targetDept = null
             targetYear = null
@@ -421,24 +427,27 @@ class StudentManagementService(
             throw PermissionDeniedException("Insufficient permissions")
         }
 
+        val studentEntity = studentRepository.findById(headId).orElse(null)
+        val staffEntity = if (studentEntity == null) userRepository.findById(headId).orElse(null) as? StaffEntity else null
+
         val targetDept: String?
         val targetGender: String
 
         if (role == "DEV_ADMIN") {
             targetGender = "MALE"
             targetDept = dept
-        } else if (head is StudentEntity) {
-            targetGender = head.gender
+        } else if (studentEntity != null) {
+            targetGender = studentEntity.gender
             if (role == "HEAD") {
                 targetDept = dept
             } else {
-                if (dept != null && dept != head.dept) {
+                if (dept != null && dept != studentEntity.dept) {
                     throw PermissionDeniedException("Cannot view counts for another department")
                 }
-                targetDept = head.dept
+                targetDept = studentEntity.dept
             }
-        } else if (head is StaffEntity) {
-            targetGender = if (role == "STAFF_WARDEN") head.gender ?: "MALE" else "MALE"
+        } else if (staffEntity != null) {
+            targetGender = if (role == "STAFF_WARDEN") staffEntity.gender ?: "MALE" else "MALE"
             targetDept = dept
         } else {
             targetGender = "MALE"
@@ -566,7 +575,8 @@ class StudentManagementService(
             throw ValidationException("Must provide either year/dept filters or specific student IDs")
         }
 
-        val targetGender = if (head is StudentEntity && role != "DEV_ADMIN") head.gender else null
+        val studentHead = studentRepository.findById(headId).orElse(null)
+        val targetGender = if (studentHead != null && role != "DEV_ADMIN") studentHead.gender else null
 
         val studentIds: List<String> = if (!regnos.isNullOrEmpty()) {
             regnos.toSet().mapNotNull { regno ->

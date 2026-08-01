@@ -176,7 +176,7 @@ class AdminController(
     fun getStudentDetails(
         @com.barath.gceshostelserver.security.CurrentUserId requesterId: String,
         @PathVariable id: String
-    ) = ResponseEntity.ok(ApiResponse(success = true, data = studentDetailService.getStudentDetails(id)))
+    ) = ResponseEntity.ok(ApiResponse(success = true, data = studentDetailService.getStudentDetails(requesterId, id)))
 
     @PostMapping("/manage/student/admin-edit")
     fun adminEditStudent(
