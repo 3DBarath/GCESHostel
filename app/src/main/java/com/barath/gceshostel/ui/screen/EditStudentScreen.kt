@@ -273,11 +273,7 @@ fun EditStudentScreen(
                                         val isMainLoading = uiState.loadingTokens.contains(token.key)
                                         val isBadgeLoading = uiState.loadingAlwaysTokens.contains(token.key)
 
-                                        Box(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .height(IntrinsicSize.Min)
-                                        ) {
+                                        Box(modifier = Modifier.weight(1f)) {
                                             FoodTile(
                                                 label = token.label,
                                                 day = token.day,
