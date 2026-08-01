@@ -76,7 +76,11 @@ class MainActivity : ComponentActivity() {
             val systemStatus by viewModel.systemStatus.collectAsStateWithLifecycle()
             val themeOverride by viewModel.themeOverride.collectAsStateWithLifecycle()
             val user by viewModel.user.collectAsStateWithLifecycle()
-            val isFemale = (user as? com.barath.common.data.Student)?.gender == com.barath.common.data.Gender.FEMALE
+            val isFemale = when (val u = user) {
+                is com.barath.common.data.Student -> u.gender == com.barath.common.data.Gender.FEMALE
+                is com.barath.common.data.Staff -> u.gender == com.barath.common.data.Gender.FEMALE
+                else -> false
+            }
             val isDevAdmin =
                 (user as? com.barath.common.data.Student)?.admin_level == com.barath.common.data.AdminLevel.DEV_ADMIN
 
@@ -100,13 +104,17 @@ class MainActivity : ComponentActivity() {
                                 com.barath.gceshostel.ui.theme.ThemeOverride.ForceMaleDark -> false
 
                                 is com.barath.gceshostel.ui.theme.ThemeOverride.CustomTheme -> false
-                                com.barath.gceshostel.ui.theme.ThemeOverride.SystemDefault -> isFemale
+                                com.barath.gceshostel.ui.theme.ThemeOverride.SystemDefault,
+                                com.barath.gceshostel.ui.theme.ThemeOverride.ForceLight,
+                                com.barath.gceshostel.ui.theme.ThemeOverride.ForceDark -> isFemale
                             }
 
                             val finalIsDarkTheme = when (val t = themeOverride) {
+                                com.barath.gceshostel.ui.theme.ThemeOverride.ForceDark,
                                 com.barath.gceshostel.ui.theme.ThemeOverride.ForceFemaleDark,
                                 com.barath.gceshostel.ui.theme.ThemeOverride.ForceMaleDark -> true
 
+                                com.barath.gceshostel.ui.theme.ThemeOverride.ForceLight,
                                 com.barath.gceshostel.ui.theme.ThemeOverride.ForceFemaleLight,
                                 com.barath.gceshostel.ui.theme.ThemeOverride.ForceMaleLight -> false
 

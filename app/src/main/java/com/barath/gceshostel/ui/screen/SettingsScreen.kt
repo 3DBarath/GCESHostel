@@ -68,9 +68,11 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
             // Appearance Section
+            val isDevAdmin = (user as? com.barath.common.data.Student)?.admin_level == com.barath.common.data.AdminLevel.DEV_ADMIN
             SettingsSection(title = stringResource(R.string.appearance_section)) {
                 ThemeSettings(
                     currentTheme = themeOverride,
+                    isDevAdmin = isDevAdmin,
                     onThemeOverride = viewModel::setThemeOverride,
                     onGenerateTheme = viewModel::generateRandomTheme
                 )
@@ -97,8 +99,6 @@ fun SettingsScreen(
                         }
 
                         val gender = localUser.gender
-
-                        val isDevAdmin = localUser.admin_level == com.barath.common.data.AdminLevel.DEV_ADMIN
 
                         if (gender == com.barath.common.data.Gender.MALE || isDevAdmin) {
                             routes.add(Screen.BulkDisable.route)
@@ -211,6 +211,7 @@ private fun SettingsSection(title: String, content: @Composable () -> Unit) {
 @Composable
 private fun ThemeSettings(
     currentTheme: ThemeOverride,
+    isDevAdmin: Boolean,
     onThemeOverride: (ThemeOverride) -> Unit,
     onGenerateTheme: (androidx.compose.ui.graphics.Color, Boolean) -> Unit
 ) {
@@ -225,8 +226,8 @@ private fun ThemeSettings(
         modifier = Modifier.fillMaxWidth()
     ) {
         val isDark = when (currentTheme) {
-            ThemeOverride.ForceMaleDark, ThemeOverride.ForceFemaleDark -> true
-            ThemeOverride.ForceMaleLight, ThemeOverride.ForceFemaleLight -> false
+            ThemeOverride.ForceDark, ThemeOverride.ForceMaleDark, ThemeOverride.ForceFemaleDark -> true
+            ThemeOverride.ForceLight, ThemeOverride.ForceMaleLight, ThemeOverride.ForceFemaleLight -> false
             is ThemeOverride.CustomTheme -> currentTheme.isDark
             ThemeOverride.SystemDefault -> androidx.compose.foundation.isSystemInDarkTheme()
         }
@@ -236,16 +237,13 @@ private fun ThemeSettings(
             label = stringResource(R.string.dark_mode),
             checked = isDark,
             onCheckedChange = { checked ->
-                // Small delay to ensure the switch toggle animation has started/stabilized
-                // and we're not capturing a frame-skip 
                 val bitmap = try { view.drawToBitmap().asImageBitmap() } catch (e: Exception) { null }
                 if (bitmap != null) {
                     val mode = if (checked) RevealMode.CONTRACT else RevealMode.EXPAND
                     ThemeTransitionController.startReveal(bitmap, switchCenter, mode)
                 }
                 
-                // Simplified gender check for demonstration, usually would pass user context
-                val overrideParams = if (checked) ThemeOverride.ForceMaleDark else ThemeOverride.ForceMaleLight
+                val overrideParams = if (checked) ThemeOverride.ForceDark else ThemeOverride.ForceLight
                 onThemeOverride(overrideParams)
             },
             onPositioned = { coords ->
@@ -253,43 +251,45 @@ private fun ThemeSettings(
             }
         )
         
-        HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+        if (isDevAdmin) {
+            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
-        var expanded by remember { mutableStateOf(false) }
-        var showColorPicker by remember { mutableStateOf(false) }
-        var isPickingDarkTheme by remember { mutableStateOf(false) }
+            var expanded by remember { mutableStateOf(false) }
+            var showColorPicker by remember { mutableStateOf(false) }
+            var isPickingDarkTheme by remember { mutableStateOf(false) }
 
-        Box {
-            SettingsClickItem(
-                icon = Icons.Default.Palette,
-                label = stringResource(R.string.theme_palette),
-                description = stringResource(R.string.theme_palette_desc),
-                onClick = { expanded = true }
-            )
-            
-            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                val overrides = listOf(
-                    ThemeOverride.SystemDefault to stringResource(R.string.system_default),
-                    ThemeOverride.ForceMaleLight to "Force Male Light",
-                    ThemeOverride.ForceMaleDark to "Force Male Dark",
-                    ThemeOverride.ForceFemaleLight to "Force Female Light",
-                    ThemeOverride.ForceFemaleDark to "Force Female Dark"
+            Box {
+                SettingsClickItem(
+                    icon = Icons.Default.Palette,
+                    label = stringResource(R.string.theme_palette),
+                    description = stringResource(R.string.theme_palette_desc),
+                    onClick = { expanded = true }
                 )
-                overrides.forEach { (override, label) ->
-                    DropdownMenuItem(text = { Text(label) }, onClick = { onThemeOverride(override); expanded = false })
+                
+                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                    val overrides = listOf(
+                        ThemeOverride.SystemDefault to stringResource(R.string.system_default),
+                        ThemeOverride.ForceMaleLight to "Force Male Light",
+                        ThemeOverride.ForceMaleDark to "Force Male Dark",
+                        ThemeOverride.ForceFemaleLight to "Force Female Light",
+                        ThemeOverride.ForceFemaleDark to "Force Female Dark"
+                    )
+                    overrides.forEach { (override, label) ->
+                        DropdownMenuItem(text = { Text(label) }, onClick = { onThemeOverride(override); expanded = false })
+                    }
+                    HorizontalDivider()
+                    DropdownMenuItem(text = { Text(stringResource(R.string.custom_color_light)) }, onClick = { showColorPicker = true; isPickingDarkTheme = false; expanded = false })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.custom_color_dark)) }, onClick = { showColorPicker = true; isPickingDarkTheme = true; expanded = false })
                 }
-                HorizontalDivider()
-                DropdownMenuItem(text = { Text(stringResource(R.string.custom_color_light)) }, onClick = { showColorPicker = true; isPickingDarkTheme = false; expanded = false })
-                DropdownMenuItem(text = { Text(stringResource(R.string.custom_color_dark)) }, onClick = { showColorPicker = true; isPickingDarkTheme = true; expanded = false })
             }
-        }
 
-        if (showColorPicker) {
-            ColorPickerDialog(
-                isDark = isPickingDarkTheme,
-                onDismiss = { showColorPicker = false },
-                onColorSelected = { color, dark -> onGenerateTheme(color, dark); showColorPicker = false }
-            )
+            if (showColorPicker) {
+                ColorPickerDialog(
+                    isDark = isPickingDarkTheme,
+                    onDismiss = { showColorPicker = false },
+                    onColorSelected = { color, dark -> onGenerateTheme(color, dark); showColorPicker = false }
+                )
+            }
         }
     }
 }

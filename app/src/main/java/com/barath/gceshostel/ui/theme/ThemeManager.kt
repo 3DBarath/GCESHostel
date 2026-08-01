@@ -21,6 +21,8 @@ import javax.inject.Singleton
 
 sealed class ThemeOverride {
     data object SystemDefault : ThemeOverride()
+    data object ForceLight : ThemeOverride()
+    data object ForceDark : ThemeOverride()
     data object ForceMaleLight : ThemeOverride()
     data object ForceMaleDark : ThemeOverride()
     data object ForceFemaleLight : ThemeOverride()
@@ -72,6 +74,8 @@ class ThemeManager @Inject constructor(
     private fun serializeTheme(override: ThemeOverride): String {
         return when (override) {
             ThemeOverride.SystemDefault -> "SYSTEM"
+            ThemeOverride.ForceLight -> "LIGHT"
+            ThemeOverride.ForceDark -> "DARK"
             ThemeOverride.ForceMaleLight -> "MALE_LIGHT"
             ThemeOverride.ForceMaleDark -> "MALE_DARK"
             ThemeOverride.ForceFemaleLight -> "FEMALE_LIGHT"
@@ -85,6 +89,8 @@ class ThemeManager @Inject constructor(
 
     private fun parseThemeString(str: String): ThemeOverride {
         return when {
+            str == "LIGHT" -> ThemeOverride.ForceLight
+            str == "DARK" -> ThemeOverride.ForceDark
             str == "MALE_LIGHT" -> ThemeOverride.ForceMaleLight
             str == "MALE_DARK" -> ThemeOverride.ForceMaleDark
             str == "FEMALE_LIGHT" -> ThemeOverride.ForceFemaleLight
