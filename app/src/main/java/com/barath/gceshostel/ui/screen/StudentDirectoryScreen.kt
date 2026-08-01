@@ -679,8 +679,8 @@ fun RichStudentCard(
     else
         MaterialTheme.colorScheme.surfaceContainer
 
-    val statusColor = if (student.isEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
-    val statusText = if (student.isEnabled) "Active" else "Disabled"
+    val statusColor = if (student.attendance) Color(0xFF10B981) else MaterialTheme.colorScheme.error
+    val statusText = if (student.attendance) "Present" else "Absent"
 
     Card(
         modifier = Modifier
@@ -791,17 +791,25 @@ fun RichStudentCard(
                         textColor = MaterialTheme.colorScheme.onTertiaryContainer
                     )
 
-                    if (!student.isEnabled) {
+                    if (student.attendance) {
                         Badge(
-                            text = "Disabled",
-                            color = MaterialTheme.colorScheme.errorContainer,
-                            textColor = MaterialTheme.colorScheme.onErrorContainer
+                            text = "Present",
+                            color = Color(0xFF10B981).copy(alpha = 0.15f),
+                            textColor = Color(0xFF10B981)
                         )
                     } else {
                         Badge(
-                            text = "Active",
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                            textColor = MaterialTheme.colorScheme.onSecondaryContainer
+                            text = "Absent",
+                            color = MaterialTheme.colorScheme.errorContainer,
+                            textColor = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                    }
+
+                    if (!student.isEnabled) {
+                        Badge(
+                            text = "Disabled",
+                            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            textColor = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
