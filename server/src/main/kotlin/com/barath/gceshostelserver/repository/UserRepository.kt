@@ -210,7 +210,7 @@ interface UserRepository : JpaRepository<UserEntity, String> {
           AND (:gender = '' OR :gender IS NULL OR s.gender = :gender)
           AND (:day = '' OR :day IS NULL OR mt.day = :day)
           AND mt.token_name = :tokenName
-        ORDER BY s.roll_number ASC NULLS LAST, u.name ASC
+        ORDER BY u.register_number ASC NULLS LAST, u.name ASC
     """,
         nativeQuery = true
     )
@@ -234,7 +234,7 @@ interface UserRepository : JpaRepository<UserEntity, String> {
           AND (:gender = '' OR :gender IS NULL OR s.gender = :gender)
           AND (:day = '' OR :day IS NULL OR mt.day = :day)
           AND mt.token_name = :tokenName
-        ORDER BY s.roll_number ASC NULLS LAST, u.name ASC
+        ORDER BY u.register_number ASC NULLS LAST, u.name ASC
     """,
         nativeQuery = true
     )
