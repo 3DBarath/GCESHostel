@@ -24,6 +24,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.gceshostel.R
+import com.barath.gceshostel.BuildConfig
 import com.barath.gceshostel.ui.theme.ThemeOverride
 import com.barath.gceshostel.ui.theme.ThemeTransitionController
 import com.barath.gceshostel.ui.theme.RevealMode
@@ -138,7 +139,7 @@ fun SettingsScreen(
                                 Spacer(Modifier.width(16.dp))
                                 Column {
                                     Text(stringResource(R.string.app_name), fontWeight = FontWeight.Bold)
-                                    Text(stringResource(R.string.app_version), style = MaterialTheme.typography.bodySmall)
+                                    Text(stringResource(R.string.app_version, BuildConfig.VERSION_NAME), style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                         }

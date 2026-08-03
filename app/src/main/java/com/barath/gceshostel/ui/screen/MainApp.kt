@@ -85,8 +85,14 @@ fun MainApp(
         }
     }
 
-    LaunchedEffect(deepLinkDestination, startDestination) {
-        if (deepLinkDestination != null && startDestination != null) {
+    // Deep links (FCM "screen" data / TARGET_SCREEN extra) are routed here. We must wait
+    // until the NavHost has actually attached its graph before navigating — otherwise we
+    // hit "Navigation graph has not been set". currentBackStackEntry only becomes non-null
+    // once the graph is set and the start destination is shown, so keying off it guarantees
+    // the graph is ready.
+    val startShown = currentBackStackEntry != null
+    LaunchedEffect(deepLinkDestination, startShown) {
+        if (deepLinkDestination != null && startShown) {
             navController.navigate(deepLinkDestination)
         }
     }
