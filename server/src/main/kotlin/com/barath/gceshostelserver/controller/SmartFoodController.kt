@@ -112,7 +112,7 @@ class SmartFoodController(
                 next_day_ln = status.next_day_ln,
                 next_day_dn = status.next_day_dn,
                 confirmationCount = 0,
-                hasConfirmedToday = false,
+                hasConfirmedToday = status.isVerified,
                 isVerified = status.isVerified,
                 plan_label = planLabel,
                 plan_date = planDate.toString()

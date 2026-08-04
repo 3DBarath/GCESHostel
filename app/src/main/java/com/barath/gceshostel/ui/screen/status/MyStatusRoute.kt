@@ -162,7 +162,7 @@ fun MyStatusScreen(
 
                                     Spacer(Modifier.height(16.dp))
 
-                                    val hasConfirmed = uiState.isVerified
+                                    val hasConfirmed = uiState.hasConfirmedToday
                                     val canEdit = uiState.canEdit
 
                                     if (!hasConfirmed || isEditing) {

@@ -15,6 +15,7 @@ class SmartFoodRepositoryImpl @Inject constructor(
 
 
     private var cachedNextDayStatus: DailyStatusResponse? = null
+    private var cachedNextDayPlanDate: String? = null
     private var cachedTomorrowStats: com.barath.common.dto.DailyMessStatsDto? = null
 
     override suspend fun updateWeeklyPlan(request: WeeklyDietPlanRequest): Result<String> {
@@ -49,11 +50,17 @@ class SmartFoodRepositoryImpl @Inject constructor(
     }
 
     override suspend fun getNextDayStatus(userId: String): Result<DailyStatusResponse> {
-        if (cachedNextDayStatus != null) return Result.success(cachedNextDayStatus!!)
+        // The plan target advances at noon (same rule the server uses), so a cached
+        // status for yesterday's plan date is stale — never serve it across the boundary.
+        val currentPlanDate = currentPlanDate()
+        if (cachedNextDayStatus != null && cachedNextDayPlanDate == currentPlanDate) {
+            return Result.success(cachedNextDayStatus!!)
+        }
 
         return com.barath.gceshostel.data.cloud.safeApiCall {
             val response = apiService.getNextDayStatus(userId)
             cachedNextDayStatus = response
+            cachedNextDayPlanDate = response.plan_date
             response
         }
     }
@@ -62,8 +69,15 @@ class SmartFoodRepositoryImpl @Inject constructor(
         return com.barath.gceshostel.data.cloud.safeApiCall {
             val response = apiService.updateNextDayStatus(request)
             cachedNextDayStatus = response
+            cachedNextDayPlanDate = response.plan_date
             response
         }
+    }
+
+    private fun currentPlanDate(): String {
+        val now = java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Kolkata"))
+        val isAfterNoon = now.hour >= 12
+        return (if (isAfterNoon) now.toLocalDate().plusDays(2) else now.toLocalDate().plusDays(1)).toString()
     }
 
     override suspend fun getTomorrowStats(): Result<com.barath.common.dto.DailyMessStatsDto> {
@@ -84,6 +98,7 @@ class SmartFoodRepositoryImpl @Inject constructor(
 
     override suspend fun clearCache() {
         cachedNextDayStatus = null
+        cachedNextDayPlanDate = null
         cachedTomorrowStats = null
     }
 }
