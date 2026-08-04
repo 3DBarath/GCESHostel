@@ -1274,8 +1274,12 @@ fun TokenDetailCard(
                 }
             }
 
-            // View Class Breakdown Button (hidden for staff)
-            if (user !is Staff) {
+            // View Class Breakdown Button (visible for HEAD, DEV_ADMIN, HEAD_DEPT, NORMAL)
+            val canAccessBreakdown = if (user is Student) {
+                user.admin_level != AdminLevel.NONE
+            } else false
+
+            if (canAccessBreakdown) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
 
                 Surface(
@@ -1325,7 +1329,8 @@ fun canUserAccessClass(user: com.barath.common.data.User?, year: Int, dept: Stri
     if (user is Student) {
         return when (user.admin_level) {
             AdminLevel.DEV_ADMIN, AdminLevel.HEAD -> true
-            else -> user.year == year && user.dept.equals(dept, ignoreCase = true)
+            AdminLevel.HEAD_DEPT, AdminLevel.NORMAL -> user.year == year && user.dept.equals(dept, ignoreCase = true)
+            else -> false
         }
     }
     return false

@@ -96,11 +96,46 @@ class TokenController(
         )
     }
 
+    private fun validateSubscriberAccess(currentUserId: String?, requestedYear: Int, requestedDept: String): ResponseEntity<ViewTokenResponse>? {
+        if (currentUserId.isNullOrBlank()) return null
+        val user = userRepository.findByIdOrNull(currentUserId) ?: return null
+        if (user is StudentEntity) {
+            when (user.admin_level) {
+                "DEV_ADMIN", "HEAD" -> return null
+                "HEAD_DEPT", "NORMAL" -> {
+                    if (user.year != requestedYear || !user.dept.equals(requestedDept, ignoreCase = true)) {
+                        return ResponseEntity.status(403).body(
+                            ViewTokenResponse(
+                                message = "Access denied. You can only view subscribers for your own class (${user.year} ${user.dept}).",
+                                success = false,
+                                data = emptyList()
+                            )
+                        )
+                    }
+                    return null
+                }
+                else -> {
+                    return ResponseEntity.status(403).body(
+                        ViewTokenResponse(
+                            message = "Access denied. You do not have permission to view subscriber lists.",
+                            success = false,
+                            data = emptyList()
+                        )
+                    )
+                }
+            }
+        }
+        return null
+    }
+
     @PostMapping("/get_token_subscribers")
     fun getTokenSubscribers(
         @Valid @RequestBody request: ViewTokenRequest,
         @CurrentUserId currentUserId: String? = null
     ): ResponseEntity<ViewTokenResponse> {
+        val accessError = validateSubscriberAccess(currentUserId, request.year, request.dept)
+        if (accessError != null) return accessError
+
         val day = request.date?.let {
             try { LocalDate.parse(it).dayOfWeek.name } catch (e: Exception) { null }
         } ?: request.day ?: ""
@@ -135,6 +170,9 @@ class TokenController(
         @Valid @RequestBody viewTokenRequest: ViewTokenRequest,
         @CurrentUserId currentUserId: String? = null
     ): ResponseEntity<ViewTokenResponse> {
+        val accessError = validateSubscriberAccess(currentUserId, viewTokenRequest.year, viewTokenRequest.dept)
+        if (accessError != null) return accessError
+
         val day = viewTokenRequest.date?.let {
             try { LocalDate.parse(it).dayOfWeek.name } catch (e: Exception) { null }
         } ?: viewTokenRequest.day ?: ""
