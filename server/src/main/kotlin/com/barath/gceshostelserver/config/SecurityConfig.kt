@@ -118,10 +118,16 @@ class SecurityConfig(
 
                 auth.requestMatchers(
                     "/api/notifications/send",
-                    "/api/get_token_subscribers",
-                    "/api/get_token_by_year_dept",
                     "/api/admin/**"
                 ).access(headDeptAuthManager)
+
+                // Token subscriber lists are readable by NORMAL and above (Mess Committee
+                // must see their own class's subscribers); the fine-grained role/class
+                // restriction lives in validateSubscriberAccess.
+                auth.requestMatchers(
+                    "/api/get_token_subscribers",
+                    "/api/get_token_by_year_dept"
+                ).access(normalAuthManager)
 
                 auth.anyRequest().authenticated()
             }

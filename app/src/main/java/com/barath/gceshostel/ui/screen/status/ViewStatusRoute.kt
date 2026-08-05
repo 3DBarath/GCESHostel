@@ -73,7 +73,7 @@ fun ViewStatusRoute(
     if (uiState.selectedClassForSubscribers != null) {
         val target = uiState.selectedClassForSubscribers!!
         val currentUser = user
-        val userGender = if (currentUser is Student && currentUser.admin_level != AdminLevel.DEV_ADMIN) {
+        val userGender = if (currentUser is Student && currentUser.admin_level != AdminLevel.DEV_ADMIN && currentUser.admin_level != AdminLevel.HEAD) {
             currentUser.gender.name
         } else {
             ""
