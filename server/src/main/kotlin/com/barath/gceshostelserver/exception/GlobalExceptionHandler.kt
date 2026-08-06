@@ -130,6 +130,19 @@ class GlobalExceptionHandler {
     }
 
 
+    /** A handled exception that surfaced as rollback-only during commit (e.g. a
+     *  duplicate-key insert inside a @Transactional method) reaches here as
+     *  UnexpectedRollbackException instead of a clean response. Report it
+     *  gracefully at WARN (no error-level Telegram alarm) so it doesn't look
+     *  like an unhandled crash on top of an already-handled business error. */
+    @ExceptionHandler(org.springframework.transaction.UnexpectedRollbackException::class)
+    fun handleUnexpectedRollback(ex: org.springframework.transaction.UnexpectedRollbackException): ResponseEntity<ApiResponse<Nothing>> {
+        log.warn("Transaction rolled back after a handled error: {}", ex.message)
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+            .body(ApiResponse(success = false, message = "The request conflicted with an update made concurrently. Please try again."))
+    }
+
+
     @ExceptionHandler(SQLException::class, DataAccessException::class)
     fun handleDatabaseError(ex: Exception): ResponseEntity<ApiResponse<Nothing>> {
 

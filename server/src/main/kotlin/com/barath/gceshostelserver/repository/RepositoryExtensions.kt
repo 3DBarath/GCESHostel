@@ -17,6 +17,17 @@ fun UserRepository.getStudentOrThrow(id: String): StudentEntity {
         ?: throw NotAStudentException(id)
 }
 
+/** Fetches a student with a PESSIMISTIC_WRITE lock so concurrent
+ *  collection updates (e.g. token subscriptions) serialize per student
+ *  instead of racing to insert the same join-table row. */
+fun UserRepository.getStudentForUpdate(id: String): StudentEntity {
+    val user = findByIdForUpdate(id).orElseThrow {
+        ResourceNotFoundException("User", id)
+    }
+    return user as? StudentEntity
+        ?: throw NotAStudentException(id)
+}
+
 
 fun <T, ID : Any> CrudRepository<T, ID>.findByIdOrNull(id: ID): T? {
     return findById(id).orElse(null)

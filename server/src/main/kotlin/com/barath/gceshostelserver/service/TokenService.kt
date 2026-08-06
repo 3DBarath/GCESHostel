@@ -6,7 +6,7 @@ import com.barath.gceshostelserver.repository.MenuTokenRepository
 import com.barath.gceshostelserver.repository.SystemSettingsRepository
 import com.barath.gceshostelserver.repository.UserRepository
 import com.barath.gceshostelserver.repository.findByIdOrNull
-import com.barath.gceshostelserver.repository.getStudentOrThrow
+import com.barath.gceshostelserver.repository.getStudentForUpdate
 import com.barath.gceshostelserver.util.TokenLockUtil
 import com.barath.gceshostelserver.util.withLockStatus
 import org.springframework.stereotype.Service
@@ -105,7 +105,9 @@ class TokenService(
 
     @Transactional
     fun updateToken(request: TokenRequest): MessageResponse {
-        val student = userRepository.getStudentOrThrow(request.id)
+        // PESSIMISTIC_WRITE lock serializes concurrent subscription updates per
+        // student so two requests can't both insert the same join-table row.
+        val student = userRepository.getStudentForUpdate(request.id)
 
         val tokenId = request.tokenId
             ?: return MessageResponse("Update Fail")

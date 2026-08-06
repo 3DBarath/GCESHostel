@@ -7,7 +7,7 @@ import com.barath.gceshostelserver.repository.MenuTokenRepository
 import com.barath.gceshostelserver.repository.SystemSettingsRepository
 import com.barath.gceshostelserver.repository.UserRepository
 import com.barath.gceshostelserver.repository.findByIdOrNull
-import com.barath.gceshostelserver.repository.getStudentOrThrow
+import com.barath.gceshostelserver.repository.getStudentForUpdate
 import com.barath.gceshostelserver.util.TokenLockUtil
 import com.barath.gceshostelserver.util.withLockStatus
 import com.barath.gceshostelserver.data.entity.StudentEntity
@@ -230,7 +230,11 @@ class TokenController(
         var maxRetries = 3
         while (maxRetries > 0) {
             try {
-                val student = userRepository.getStudentOrThrow(request.id)
+                // PESSIMISTIC_WRITE lock serializes concurrent subscription
+                // updates per student so two requests can't both insert the
+                // same join-table row (student_active_tokens /
+                // student_permanent_subscriptions).
+                val student = userRepository.getStudentForUpdate(request.id)
 
                 val active = student.activeTokens.toMutableSet()
                 if (request.isToken) {
