@@ -388,4 +388,15 @@ interface UserRepository : JpaRepository<UserEntity, String> {
     @org.springframework.data.jpa.repository.Modifying
     @Query(value = "DELETE FROM users WHERE id IN :ids", nativeQuery = true)
     fun bulkDeleteUserRecords(@Param("ids") ids: List<String>): Int
+
+    @org.springframework.transaction.annotation.Transactional
+    fun deleteStudentCascade(studentId: String): Int {
+        val ids = listOf(studentId)
+        bulkDeleteActiveTokens(ids)
+        bulkDeletePermanentSubscriptions(ids)
+        bulkDeleteDietPlans(ids)
+        bulkDeleteDailyStatus(ids)
+        bulkDeleteStudentRecords(ids)
+        return bulkDeleteUserRecords(ids)
+    }
 }

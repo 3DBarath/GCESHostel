@@ -331,8 +331,8 @@ class StudentManagementService(
             }
         }
 
-        if (student.admin_level != "NONE") {
-            throw PermissionDeniedException("Cannot remove users with admin privileges")
+        if (student.admin_level == "DEV_ADMIN" || student.admin_level == "HEAD") {
+            throw PermissionDeniedException("Cannot remove users with HEAD or DEV_ADMIN privileges")
         }
 
         try {
@@ -355,7 +355,7 @@ class StudentManagementService(
         }
 
         val displayIdentifier = student.rollNumber?.toString() ?: student.name
-        userRepository.delete(student)
+        userRepository.deleteStudentCascade(student.id)
         return "Student $displayIdentifier removed successfully"
     }
 
