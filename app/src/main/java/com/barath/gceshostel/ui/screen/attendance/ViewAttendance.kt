@@ -56,9 +56,9 @@ fun ViewAttendanceScreen(attendanceData: List<SQLAttendance>, isLoading: Boolean
                     val byYearCapacity = filteredData.groupBy { it.year }
                         .mapValues { it.value.sumOf { d -> d.totalDeptWise } }
                     val byYearAndDeptPresent = filteredData.groupBy { it.year }
-                        .mapValues { ye -> ye.value.associate { it.dept to it.presentCount } }
+                        .mapValues { ye -> ye.value.groupBy { d -> d.dept }.mapValues { dEntry -> dEntry.value.sumOf { d -> d.presentCount } } }
                     val byYearAndDeptCapacity = filteredData.groupBy { it.year }
-                        .mapValues { ye -> ye.value.associate { it.dept to it.totalDeptWise } }
+                        .mapValues { ye -> ye.value.groupBy { d -> d.dept }.mapValues { dEntry -> dEntry.value.sumOf { d -> d.totalDeptWise } } }
                 }
             }
         }

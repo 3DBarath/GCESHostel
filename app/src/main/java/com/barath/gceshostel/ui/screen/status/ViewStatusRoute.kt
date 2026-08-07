@@ -225,13 +225,21 @@ fun AttendanceTabContent(
                         val capacityTotal = filteredData.sumOf { it.totalDeptWise }
                         val byYearPresent = filteredData.groupBy { it.year }
                             .mapValues { entry -> entry.value.sumOf { it.presentCount } }
-                        val byYearAndDeptPresent = filteredData.groupBy { it.year }
-                            .mapValues { entry -> entry.value.associate { it.dept to it.presentCount } }
+                        val byYearAndDept = filteredData.groupBy { it.year }
+                            .mapValues { yearEntry ->
+                                yearEntry.value.groupBy { it.dept }
+                                    .mapValues { deptEntry ->
+                                        DeptAttendanceStats(
+                                            present = deptEntry.value.sumOf { it.presentCount },
+                                            capacity = deptEntry.value.sumOf { it.totalDeptWise }
+                                        )
+                                    }
+                            }
                         object {
                             val present = presentTotal
                             val capacity = capacityTotal
                             val byYear = byYearPresent
-                            val byYearAndDept = byYearAndDeptPresent
+                            val byYearAndDept = byYearAndDept
                         }
                     }
                 }
@@ -412,8 +420,10 @@ fun AttendanceHeroCard(
     }
 }
 
+data class DeptAttendanceStats(val present: Int, val capacity: Int)
+
 @Composable
-fun YearAttendanceCard(year: Int, yearTotal: Int, departments: Map<String, Int>, totalStudents: Int) {
+fun YearAttendanceCard(year: Int, yearTotal: Int, departments: Map<String, DeptAttendanceStats>, totalStudents: Int) {
     val yearLabel = when (year) { 1 -> "1st Year"; 2 -> "2nd Year"; 3 -> "3rd Year"; 4 -> "4th Year"; else -> "Year $year" }
     val yearIcon: ImageVector = when (year) {
         1 -> Icons.Filled.LooksOne; 2 -> Icons.Filled.LooksTwo; 3 -> Icons.Filled.Looks3; 4 -> Icons.Filled.Looks4
@@ -460,16 +470,16 @@ fun YearAttendanceCard(year: Int, yearTotal: Int, departments: Map<String, Int>,
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
 
-            departments.entries.sortedByDescending { it.value }.forEach { (dept, count) ->
-                DepartmentRow(dept, count, yearTotal)
+            departments.entries.sortedByDescending { it.value.present }.forEach { (dept, deptStats) ->
+                DepartmentRow(dept, deptStats.present, deptStats.capacity)
             }
         }
     }
 }
 
 @Composable
-fun DepartmentRow(department: String, count: Int, yearTotal: Int) {
-    val percentage = if (yearTotal > 0) count.toFloat() / yearTotal else 0f
+fun DepartmentRow(department: String, count: Int, capacity: Int) {
+    val percentage = if (capacity > 0) count.toFloat() / capacity else 0f
     val animPct by animateFloatAsState(
         targetValue = percentage,
         animationSpec = tween(800, easing = FastOutSlowInEasing),
