@@ -16,10 +16,13 @@ class AuthRepositoryImpl(
     private val sessionManager: SessionManager
 ) : AuthRepository {
 
-    // Single serialization point for ALL token refreshes (401-triggered, lifecycle observer,
-    // etc.). The server rotates (revokes) the refresh token on every use, so refreshes must
+    // Single serialization point for ALL writes to the token store that must beat any
+    // in-flight refresh: refreshes (401-triggered, lifecycle observer, etc.), plus login and
+    // logout. The server rotates (revokes) the refresh token on every use, so refreshes must
     // be serialized and must read the LATEST stored refresh token under the lock — otherwise
-    // two concurrent refreshes present the same token and one gets a 401 "revoked".
+    // two concurrent refreshes present the same token and one gets a 401 "revoked". And a
+    // login/logout must wait for an in-flight refresh to finish so its write lands last —
+    // otherwise a stale refresh response could overwrite the freshly-logged-in session.
     private val refreshMutex = Mutex()
 
     override suspend fun login(
@@ -45,9 +48,14 @@ class AuthRepositoryImpl(
                     Pair(null, tempToken)
                 }
                 response.success -> {
-                    if (response.token != null) sessionManager.saveToken(response.token!!)
-                    if (response.refreshToken != null) sessionManager.saveRefreshToken(response.refreshToken!!)
-                    sessionManager.saveUser(response.user!!)
+                    // Take the refresh mutex so a login can't interleave with an in-flight
+                    // token refresh — login must always be the last writer of the token store,
+                    // otherwise a stale refresh response could clobber the fresh session.
+                    refreshMutex.withLock {
+                        if (response.token != null) sessionManager.saveToken(response.token!!)
+                        if (response.refreshToken != null) sessionManager.saveRefreshToken(response.refreshToken!!)
+                        sessionManager.saveUser(response.user!!)
+                    }
                     Pair(response.user!!, response.token)
                 }
                 else -> throw Exception(response.message ?: "Login Failed")
@@ -63,11 +71,14 @@ class AuthRepositoryImpl(
         return com.barath.gceshostel.data.cloud.safeApiCall {
             val response = apiService.completeOnboarding(token = "Bearer $token", request = request)
             if (response.success && response.user != null && response.token != null) {
-                sessionManager.saveToken(response.token!!)
-                // Also save the refresh token so the session can be silently renewed
-                // after onboarding (same as normal login does).
-                if (response.refreshToken != null) sessionManager.saveRefreshToken(response.refreshToken!!)
-                sessionManager.saveUser(response.user!!)
+                // Same last-writer guarantee as login: never clobber a fresher session.
+                refreshMutex.withLock {
+                    sessionManager.saveToken(response.token!!)
+                    // Also save the refresh token so the session can be silently renewed
+                    // after onboarding (same as normal login does).
+                    if (response.refreshToken != null) sessionManager.saveRefreshToken(response.refreshToken!!)
+                    sessionManager.saveUser(response.user!!)
+                }
                 Pair(response.user!!, response.token!!)
             } else {
                 throw Exception(response.message ?: "Onboarding failed")
@@ -100,11 +111,20 @@ class AuthRepositoryImpl(
                 val response = apiService.refreshToken(request)
 
                 if (response.success) {
-                    if (response.token != null) {
-                        sessionManager.saveToken(response.token!!)
-                    }
-                    if (response.refreshToken != null) {
-                        sessionManager.saveRefreshToken(response.refreshToken!!)
+                    // Only persist the rotated tokens if the refresh token we used is still
+                    // the stored one. If a login/logout replaced it while the request was in
+                    // flight, that newer value must win — otherwise this stale response would
+                    // clobber the freshly-logged-in session with a token the server has since
+                    // revoked. (Login/onboarding/logout also take this mutex, so this guard is
+                    // defense-in-depth against direct sessionManager.logout() callers, e.g.
+                    // AppLifecycleObserver and performTokenRefresh.)
+                    if (sessionManager.getRefreshToken() == refreshToken) {
+                        if (response.token != null) {
+                            sessionManager.saveToken(response.token!!)
+                        }
+                        if (response.refreshToken != null) {
+                            sessionManager.saveRefreshToken(response.refreshToken!!)
+                        }
                     }
                     response
                 } else {
@@ -152,8 +172,11 @@ class AuthRepositoryImpl(
     override suspend fun logout(): Result<Unit> {
         return com.barath.gceshostel.data.cloud.safeApiCall {
             apiService.logout()
-            sessionManager.clearTokens()
-            sessionManager.logout()
+            // Serialize with any in-flight refresh so the clear is the final token-store write.
+            refreshMutex.withLock {
+                sessionManager.clearTokens()
+                sessionManager.logout()
+            }
         }
     }
 
