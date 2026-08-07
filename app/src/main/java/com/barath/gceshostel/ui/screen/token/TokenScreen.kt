@@ -5,12 +5,14 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -21,6 +23,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -38,6 +41,7 @@ import com.barath.common.data.Student
 import com.barath.gceshostel.ui.screen.LocalInnerPadding
 import com.barath.gceshostel.ui.screen.LocalOnBack
 import com.barath.gceshostel.ui.screen.NavBackTopBar
+import java.time.LocalDate
 
 @Composable
 fun TokenRoute(onShowToast: (String) -> Unit) {
@@ -58,25 +62,30 @@ fun TokenRoute(onShowToast: (String) -> Unit) {
                 },
                 onHaltToggle = { key, halted ->
                     viewModel.onToggleHalt(key, halted) { onShowToast(it) }
+                },
+                onClosingTimeChange = { key, day, time ->
+                    viewModel.onSetClosingTime(key, day, time) { onShowToast(it) }
                 }
             )
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TokenScreen(
     uiState: TokenUiState,
     onDailyToggle: (String, Boolean) -> Unit,
     onSubscriptionToggle: (String, Boolean) -> Unit,
-    onHaltToggle: (String, Boolean) -> Unit
+    onHaltToggle: (String, Boolean) -> Unit,
+    onClosingTimeChange: (String, String?, String?) -> Unit
 ) {
     val user = uiState.user ?: return
     val canBook = user.permission.tokenCap.canPost
     val canEdit = user.permission.menuPermission.canEdit
 
-    // Tab state: 0 = Booking, 1 = Halt control
-    var selectedTab by remember { mutableIntStateOf(0) }
+    // Tab state: 0 = Booking, 1 = Halt control, 2 = Closing time
+    var selectedTab by remember { mutableIntStateOf(if (canBook) 0 else 1) }
 
     Scaffold(
         topBar = {
@@ -94,16 +103,31 @@ fun TokenScreen(
                             onClick = { selectedTab = 1 },
                             text = { Text("Halt Control") }
                         )
+                        Tab(
+                            selected = selectedTab == 2,
+                            onClick = { selectedTab = 2 },
+                            text = { Text("Closing Time") }
+                        )
+                    }
+                } else if (canEdit) {
+                    TabRow(selectedTabIndex = selectedTab - 1) {
+                        Tab(
+                            selected = selectedTab == 1,
+                            onClick = { selectedTab = 1 },
+                            text = { Text("Halt Control") }
+                        )
+                        Tab(
+                            selected = selectedTab == 2,
+                            onClick = { selectedTab = 2 },
+                            text = { Text("Closing Time") }
+                        )
                     }
                 }
             }
         }
     ) { paddingValues ->
-        val showHaltControl = if (canBook && canEdit) {
-            selectedTab == 1
-        } else {
-            !canBook && canEdit
-        }
+        val showHaltControl = canEdit && selectedTab == 1
+        val showClosingTime = canEdit && selectedTab == 2
 
         Box(
             modifier = Modifier
@@ -141,6 +165,35 @@ fun TokenScreen(
                                 token = token,
                                 isLoading = isLoading,
                                 onHaltToggle = { onHaltToggle(token.key, it) }
+                            )
+                        }
+                    }
+                }
+            } else if (showClosingTime) {
+                if (uiState.availableTokens.isEmpty()) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "No tokens available",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                } else {
+                    LazyColumn(
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.fillMaxSize().padding(vertical = 16.dp)
+                    ) {
+                        items(uiState.availableTokens) { token ->
+                            val isLoading = uiState.loadingClosingTokens.contains(token.key)
+                            ClosingTimeRow(
+                                token = token,
+                                isLoading = isLoading,
+                                onClosingTimeChange = { day, time ->
+                                    onClosingTimeChange(token.key, day, time)
+                                }
                             )
                         }
                     }
@@ -254,6 +307,135 @@ fun HaltControlRow(
             }
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ClosingTimeRow(
+    token: TokenItem,
+    isLoading: Boolean,
+    onClosingTimeChange: (String?, String?) -> Unit
+) {
+    var showPicker by remember { mutableStateOf(false) }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+        )
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = token.label,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = token.day,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = if (token.closingDay != null && token.closingTime != null)
+                        "Closes ${token.closingDay} ${token.closingTime}"
+                    else
+                        "No closing time set",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (token.closingDay != null)
+                        MaterialTheme.colorScheme.primary
+                    else
+                        MaterialTheme.colorScheme.outline
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (isLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(24.dp),
+                        strokeWidth = 2.dp
+                    )
+                } else {
+                    TextButton(onClick = { showPicker = true }) { Text("Set") }
+                    if (token.closingDay != null || token.closingTime != null) {
+                        TextButton(
+                            onClick = { onClosingTimeChange(null, null) }
+                        ) { Text("Clear") }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showPicker) {
+        TokenClosingDialog(
+            initialDay = token.closingDay,
+            initialTime = token.closingTime?.substring(0, minOf(5, token.closingTime.length)),
+            onDismiss = { showPicker = false },
+            onConfirm = { day, time -> onClosingTimeChange(day, time); showPicker = false }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TokenClosingDialog(
+    initialDay: String?,
+    initialTime: String?,
+    onDismiss: () -> Unit,
+    onConfirm: (String?, String?) -> Unit
+) {
+    val days = listOf("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY")
+    var selectedDay by remember { mutableStateOf(initialDay ?: days[(LocalDate.now().dayOfWeek.value - 1)]) }
+    var selectedTime by remember { mutableStateOf(initialTime ?: "18:00") }
+
+    val timeState = rememberTimePickerState(
+        initialHour = selectedTime.split(":").firstOrNull()?.toIntOrNull() ?: 18,
+        initialMinute = selectedTime.split(":").getOrNull(1)?.toIntOrNull()?.coerceIn(0, 59) ?: 0,
+        is24Hour = true
+    )
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Set Closing Time") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Closing day", style = MaterialTheme.typography.labelLarge)
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        days.forEach { day ->
+                            FilterChip(
+                                selected = selectedDay == day,
+                                onClick = { selectedDay = day },
+                                label = { Text(day.take(3)) }
+                            )
+                        }
+                    }
+                }
+                Text("Closing time", style = MaterialTheme.typography.labelLarge)
+                TimePicker(state = timeState)
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    selectedTime = String.format("%02d:%02d", timeState.hour, timeState.minute)
+                    onConfirm(selectedDay, selectedTime)
+                }
+            ) { Text("Save") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
 }
 
 @Composable

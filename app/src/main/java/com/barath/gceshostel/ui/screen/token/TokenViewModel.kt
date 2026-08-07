@@ -17,11 +17,20 @@ data class TokenUiState(
     val loadingTokens: Set<String> = emptySet(),
     val loadingAlwaysTokens: Set<String> = emptySet(),
     val loadingHaltTokens: Set<String> = emptySet(),
+    val loadingClosingTokens: Set<String> = emptySet(),
     val availableTokens: List<TokenItem> = emptyList(),
     val isLoadingAvailableTokens: Boolean = true
 )
 
-data class TokenItem(val key: String, val label: String, val day: String = "", val isHalted: Boolean = false, val isLocked: Boolean = false)
+data class TokenItem(
+    val key: String,
+    val label: String,
+    val day: String = "",
+    val isHalted: Boolean = false,
+    val isLocked: Boolean = false,
+    val closingDay: String? = null,
+    val closingTime: String? = null
+)
 
 @HiltViewModel
 class TokenViewModel @Inject constructor(
@@ -35,6 +44,7 @@ class TokenViewModel @Inject constructor(
     private val _loadingTokens = MutableStateFlow<Set<String>>(emptySet())
     private val _loadingAlwaysTokens = MutableStateFlow<Set<String>>(emptySet())
     private val _loadingHaltTokens = MutableStateFlow<Set<String>>(emptySet())
+    private val _loadingClosingTokens = MutableStateFlow<Set<String>>(emptySet())
 
     private val _availableTokens = MutableStateFlow<List<TokenItem>?>(null)
 
@@ -50,9 +60,12 @@ class TokenViewModel @Inject constructor(
             loadingTokens = loadingIds,
             loadingAlwaysTokens = loadingAlwaysId,
             loadingHaltTokens = loadingHaltIds,
+            loadingClosingTokens = _loadingClosingTokens.value,
             availableTokens = available ?: emptyList(),
             isLoadingAvailableTokens = available == null
         )
+    }.combine(_loadingClosingTokens) { state, closing ->
+        state.copy(loadingClosingTokens = closing)
     }.stateIn(viewModelScope, started = SharingStarted.WhileSubscribed(5000), TokenUiState(isLoadingAvailableTokens = true))
 
     init {
@@ -172,6 +185,36 @@ class TokenViewModel @Inject constructor(
                 onResult(it.message ?: "Failed to update token status")
             }
             _loadingHaltTokens.update { it - tokenKey }
+        }
+    }
+
+    fun onSetClosingTime(
+        tokenKey: String,
+        closingDay: String?,
+        closingTime: String?,
+        onResult: (String) -> Unit
+    ) {
+        val tokenId = tokenKey.toLongOrNull() ?: return
+        if (uiState.value.loadingClosingTokens.contains(tokenKey)) return
+
+        _loadingClosingTokens.update { it + tokenKey }
+        viewModelScope.launch {
+            val result = tokenRepository.updateTokenClosingTime(tokenId, closingDay, closingTime)
+            result.onSuccess {
+                _availableTokens.update { list ->
+                    list?.map { item ->
+                        if (item.key == tokenKey) {
+                            item.copy(closingDay = closingDay, closingTime = closingTime)
+                        } else {
+                            item
+                        }
+                    }
+                }
+                onResult(it.message ?: "Closing time updated")
+            }.onFailure {
+                onResult(it.message ?: "Failed to update closing time")
+            }
+            _loadingClosingTokens.update { it - tokenKey }
         }
     }
 }

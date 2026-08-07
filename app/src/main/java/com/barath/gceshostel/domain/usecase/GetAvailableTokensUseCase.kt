@@ -15,7 +15,9 @@ class GetAvailableTokensUseCase @Inject constructor(
                 label = dto.name,
                 day = dto.day,
                 isHalted = dto.isHalted,
-                isLocked = dto.isLocked
+                isLocked = dto.isLocked,
+                closingDay = dto.closingDay,
+                closingTime = dto.closingTime
             )
         } ?: emptyList()
     }

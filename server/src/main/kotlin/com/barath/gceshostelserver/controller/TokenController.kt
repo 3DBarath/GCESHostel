@@ -45,6 +45,15 @@ class TokenController(
             .tokenVersion
     }
 
+    private fun com.barath.gceshostelserver.data.entity.UserEntity.canSetTokenClosingTime(): Boolean {
+        if (this is StudentEntity) {
+            val isDevAdmin = this.admin_level == "DEV_ADMIN"
+            val isHeadMale = this.admin_level == "HEAD" && this.gender.equals("MALE", ignoreCase = true)
+            return isDevAdmin || isHeadMale
+        }
+        return false
+    }
+
     @GetMapping("/tokens/available")
     fun getAvailableTokens(@RequestParam date: String): ResponseEntity<ApiResponse<AvailableTokensResponse>> {
         val localDate = LocalDate.parse(date)
@@ -61,7 +70,7 @@ class TokenController(
                     mealType = token.mealTime.name,
                     day = token.day,
                     isHalted = token.isHalted
-                ).withLockStatus(systemSettingsRepository)
+                ).withLockStatus(token)
             }
         }
         log.debug("Total tokens returning: {}", allTokens.size)
@@ -84,7 +93,7 @@ class TokenController(
                 mealType = token.mealTime.name,
                 day = token.day,
                 isHalted = token.isHalted
-            ).withLockStatus(systemSettingsRepository)
+            ).withLockStatus(token)
         }
 
         return ResponseEntity.ok(
@@ -219,11 +228,11 @@ class TokenController(
             return ResponseEntity.badRequest().body(MessageResponse("This token is currently halted by administration"))
         }
 
-        // Check token lock: prevent updates within the lock period
-        if (TokenLockUtil.isTokenLocked(token.day, systemSettingsRepository)) {
-            val lockDays = TokenLockUtil.getTokenLockDays(systemSettingsRepository)
+        // Check token lock: prevent updates once the closing deadline has passed
+        if (TokenLockUtil.isTokenLocked(token)) {
+            val closing = TokenLockUtil.describeClosing(token)
             return ResponseEntity.badRequest().body(
-                MessageResponse("Token update locked: Cannot modify token within $lockDays days of the meal date")
+                MessageResponse("Token update locked: Booking for this token closed on $closing")
             )
         }
 
@@ -236,9 +245,22 @@ class TokenController(
                 // student_permanent_subscriptions).
                 val student = userRepository.getStudentForUpdate(request.id)
 
+                // Recheck the closing deadline on the latest token state just
+                // before persisting: the HEAD may have set the deadline while
+                // this request was waiting on the student lock or retrying.
+                val latestToken = menuTokenRepository.findByIdForUpdate(tokenId).orElseThrow {
+                    ResourceNotFoundException("Token", tokenId.toString())
+                }
+                if (TokenLockUtil.isTokenLocked(latestToken)) {
+                    val closing = TokenLockUtil.describeClosing(latestToken)
+                    return ResponseEntity.badRequest().body(
+                        MessageResponse("Token update locked: Booking for this token closed on $closing")
+                    )
+                }
+
                 val active = student.activeTokens.toMutableSet()
                 if (request.isToken) {
-                    active.add(token)
+                    active.add(latestToken)
                 } else {
                     active.removeIf { it.id == tokenId }
                 }
@@ -282,6 +304,48 @@ class TokenController(
         systemSettingsRepository.save(settings)
 
         return ResponseEntity.ok(MessageResponse(message = "Token status updated successfully", success = true))
+    }
+
+    @PutMapping("/admin/tokens/{id}/closing-time")
+    fun updateTokenClosingTime(
+        @com.barath.gceshostelserver.security.CurrentUserId requesterId: String,
+        @PathVariable id: Long,
+        @Valid @RequestBody request: UpdateTokenClosingRequest
+    ): ResponseEntity<ApiResponse<String>> {
+        val admin = userRepository.findByIdOrNull(requesterId)
+            ?: throw ResourceNotFoundException("User", requesterId)
+
+        if (!admin.canSetTokenClosingTime()) {
+            throw com.barath.common.exception.PermissionDeniedException(
+                "Permission Denied: Only HEAD male students or DEV_ADMIN can set token closing times"
+            )
+        }
+
+        val token = menuTokenRepository.findByIdOrNull(id)
+            ?: throw ResourceNotFoundException("Token", id.toString())
+
+        if (request.closingDay == null && request.closingTime == null) {
+            token.closingDay = null
+            token.closingTime = null
+        } else {
+            token.closingDay = request.closingDay?.uppercase()
+            token.closingTime = request.closingTime?.let { java.time.LocalTime.parse(it) }
+        }
+        menuTokenRepository.save(token)
+
+        // Bump token version so the client refreshes cached tokens & lock status
+        val settings = systemSettingsRepository.findById("GLOBAL")
+            .orElse(SystemSettingsEntity())
+        settings.tokenVersion = settings.tokenVersion + 1
+        systemSettingsRepository.save(settings)
+
+        return ResponseEntity.ok(
+            ApiResponse(
+                success = true,
+                message = "Token closing time updated",
+                data = TokenLockUtil.describeClosing(token)
+            )
+        )
     }
 
     @GetMapping("/tokens/version")

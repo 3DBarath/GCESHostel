@@ -83,7 +83,8 @@ class MainActivity : ComponentActivity() {
             }
             val isDevAdmin =
                 (user as? com.barath.common.data.Student)?.admin_level == com.barath.common.data.AdminLevel.DEV_ADMIN
-
+            val isAdmin =
+                (user as? com.barath.common.data.Student)?.admin_level in listOf(com.barath.common.data.AdminLevel.DEV_ADMIN, com.barath.common.data.AdminLevel.HEAD,com.barath.common.data.AdminLevel.HEAD_DEPT)
             val isUserEnabled by viewModel.isUserEnabled.collectAsStateWithLifecycle()
             val disabledUntil by viewModel.disabledUntil.collectAsStateWithLifecycle()
             val disableReason by viewModel.disableReason.collectAsStateWithLifecycle()
@@ -127,6 +128,7 @@ class MainActivity : ComponentActivity() {
                                     AppContent(
                                         systemStatus = systemStatus,
                                         isDevAdmin = isDevAdmin,
+                                        isAdmin = isAdmin,
                                         isMaintenanceTime = isMaintenanceTime,
                                         isUserEnabled = isUserEnabled,
                                         disableReason = disableReason,
@@ -237,6 +239,7 @@ fun notificationSubscribe() {
 private fun AppContent(
     systemStatus: com.barath.common.dto.SystemStatusResponse?,
     isDevAdmin: Boolean,
+    isAdmin: Boolean,
     isMaintenanceTime: Boolean,
     isUserEnabled: Boolean,
     disableReason: String?,
@@ -262,7 +265,7 @@ private fun AppContent(
             )
         }
 
-        isMaintenanceTime && !isDevAdmin -> {
+        isMaintenanceTime && !isAdmin -> {
             com.barath.gceshostel.ui.screen.MaintenanceScreen()
         }
 

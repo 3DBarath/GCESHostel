@@ -9,7 +9,9 @@ data class TokenItemDTO(
     val mealType: String,
     val day: String = "",
     val isHalted: Boolean = false,
-    val isLocked: Boolean = false
+    val isLocked: Boolean = false,
+    val closingDay: String? = null,
+    val closingTime: String? = null
 )
 
 @Serializable
@@ -33,4 +35,10 @@ data class TokenStatsResponse(
     val date: String,
     val dayName: String,
     val stats: List<TokenStatsItem>
+)
+
+@Serializable
+data class UpdateTokenClosingRequest(
+    val closingDay: String? = null,
+    val closingTime: String? = null
 )

@@ -40,7 +40,9 @@ class MenuService(
                     mealType = token.mealTime.name,
                     day = token.day,
                     isHalted = token.isHalted,
-                    isLocked = TokenLockUtil.isTokenLocked(token.day, systemSettingsRepository)
+                    isLocked = TokenLockUtil.isTokenLocked(token),
+                    closingDay = token.closingDay,
+                    closingTime = token.closingTime?.toString()
                 )
             }
 
@@ -110,8 +112,7 @@ class MenuService(
         return "Menu Updated Successfully"
     }
 
-    private fun syncTokensForDay(text: String, day: String, mealTime: MealTime) {
-        val regex = Regex("\\$(\\w+)\\$")
+    private fun syncTokensForDay(text: String, day: String, mealTime: MealTime) {        val regex = Regex("\\$(\\w+)\\$")
         val foundTokens = regex.findAll(text).map { it.groupValues[1] }.toList()
 
         // Archive active tokens before updating/deleting them, if the day is today
@@ -162,7 +163,9 @@ class MenuService(
                     com.barath.gceshostelserver.data.entity.MenuTokenEntity(
                         tokenName = tokenName,
                         day = day,
-                        mealTime = mealTime
+                        mealTime = mealTime,
+                        closingDay = defaultClosingDay(day),
+                        closingTime = java.time.LocalTime.of(18, 0)
                     )
                 )
             }
@@ -195,6 +198,16 @@ class MenuService(
                 specialItems = emptyList()
             )
         }
+    }
+
+    private fun defaultClosingDay(mealDay: String): String {
+        val day = try {
+            DayOfWeek.valueOf(mealDay.uppercase())
+        } catch (e: IllegalArgumentException) {
+            return mealDay
+        }
+        // closing day = 2 days before the meal day
+        return day.minus(2).name
     }
 
     private fun archiveActiveTokensIfToday(day: String) {

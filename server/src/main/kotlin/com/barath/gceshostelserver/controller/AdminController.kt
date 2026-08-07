@@ -289,20 +289,4 @@ class AdminController(
         return ResponseEntity.ok(ApiResponse(success = true, message = "App Min Version updated to $minVersion", data = minVersion))
     }
 
-    @PutMapping("/system/token-lock-day")
-    fun updateTokenLockDay(
-        @com.barath.gceshostelserver.security.CurrentUserId requesterId: String,
-        @RequestParam lockDays: Int
-    ): ResponseEntity<ApiResponse<String>> {
-        if (lockDays < 0 || lockDays > 14)
-            return ResponseEntity.badRequest().body(ApiResponse(success = false, message = "Token lock days must be between 0 and 14"))
-
-        val admin = userRepository.findById(requesterId).orElseThrow { ResourceNotFoundException("User", requesterId) }
-        if (admin.role != "DEV_ADMIN") throw PermissionDeniedException("Only DEV_ADMIN can update the token lock days")
-
-        var settings = systemSettingsRepository.findById("GLOBAL").orElse(SystemSettingsEntity())
-        settings.tokenLockDay = lockDays
-        systemSettingsRepository.save(settings)
-        return ResponseEntity.ok(ApiResponse(success = true, message = "Token lock days updated to $lockDays", data = lockDays.toString()))
-    }
 }

@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonSubTypes
 import com.fasterxml.jackson.annotation.JsonTypeInfo
 import jakarta.persistence.*
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.util.UUID
 import kotlin.jvm.JvmStatic
 
@@ -199,7 +200,13 @@ class MenuTokenEntity(
     val mealTime: MealTime,
 
     @Column(name = "is_halted", nullable = false)
-    var isHalted: Boolean = false
+    var isHalted: Boolean = false,
+
+    @Column(name = "closing_day")
+    var closingDay: String? = null,
+
+    @Column(name = "closing_time")
+    var closingTime: LocalTime? = null
 ) {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true

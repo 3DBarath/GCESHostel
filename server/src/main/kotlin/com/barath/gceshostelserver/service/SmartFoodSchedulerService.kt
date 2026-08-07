@@ -315,49 +315,56 @@ class SmartFoodSchedulerService(
         logger.info("Archived $archivedCount active tokens for $date ($dayName)")
     }
 
-    @Scheduled(cron = "0 0 18 * * *", zone = "Asia/Kolkata")
+    @Scheduled(cron = "0 0 * * * *", zone = "Asia/Kolkata")
     @SchedulerLock(name = "sendBeforeTokenLockReminder", lockAtMostFor = "5m", lockAtLeastFor = "30s")
     @Transactional
     fun sendBeforeTokenLockReminder() {
         try {
-            val today = LocalDate.now(ZoneId.of("Asia/Kolkata"))
-            val lockDays = com.barath.gceshostelserver.util.TokenLockUtil.getTokenLockDays(systemSettingsRepository)
-            val targetDate = today.plusDays(lockDays.toLong())
-            val targetDayName = targetDate.dayOfWeek.name
+            // Send the reminder roughly 6 hours before a token's closing deadline.
+            val pending = com.barath.gceshostelserver.util.TokenLockUtil.getClosingDeadlinesWithin(
+                menuTokenRepository.findAll().filter { !it.isHalted },
+                minMinutes = 5 * 60,
+                maxMinutes = 7 * 60
+            )
 
-            val notificationType = "BEFORE_TOKEN_LOCK_REMINDER_${targetDate}"
-            if (notificationLogRepository.existsByNotificationTypeAndReferenceDate(notificationType, today)) {
-                logger.info("Before-token-lock reminder already sent today for $targetDate ($targetDayName), skipping")
+            if (pending.isEmpty()) {
                 return
             }
 
-            val tokensForTargetDay = menuTokenRepository.findByDay(targetDayName)
-                .filter { !it.isHalted }
+            // Group by the closing datetime so we send one reminder per lock event.
+            pending.groupBy { it.first }.forEach { (closingDateTime, pairs) ->
+                val tokenNames = pairs.map { it.second.tokenName }.distinct().joinToString(", ")
+                val mealDays = pairs.map { it.second.day }.distinct().joinToString(", ")
 
-            if (tokensForTargetDay.isEmpty()) {
-                logger.info("No active tokens found for $targetDayName ($targetDate), skipping before-token-lock notification")
-                return
-            }
+                val notificationType = "BEFORE_TOKEN_LOCK_${closingDateTime}"
+                if (notificationLogRepository.existsByNotificationTypeAndReferenceDate(notificationType, closingDateTime.toLocalDate())) {
+                    logger.info("Before-token-lock reminder already sent for ${closingDateTime}, skipping")
+                    return@forEach
+                }
 
-            val tokenNames = tokensForTargetDay.map { it.tokenName }.distinct().joinToString(", ")
-            val formattedDay = targetDayName.lowercase().replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }
+                val fcmTokens = studentRepository.findAllPresentStudentTokens()
+                    .filterNotNull()
+                    .filter { it.isNotBlank() }
 
-            val fcmTokens = studentRepository.findAllPresentStudentTokens()
-                .filterNotNull()
-                .filter { it.isNotBlank() }
-
-            if (fcmTokens.isNotEmpty()) {
-                notificationLogRepository.save(NotificationLogEntity(notificationType = notificationType, referenceDate = today))
-                fcmService.sendMulticastNotification(
-                    tokens = fcmTokens,
-                    title = "Token Locking Soon ⏳",
-                    body = "$tokenNames ($formattedDay) token locking tonight! Make sure to book your token before lock.",
-                    data = mapOf("screen" to "token")
-                )
-                logger.info("Sent before-token-lock reminder for $tokenNames ($formattedDay) to ${fcmTokens.size} students")
+                if (fcmTokens.isNotEmpty()) {
+                    notificationLogRepository.save(
+                        NotificationLogEntity(
+                            notificationType = notificationType,
+                            referenceDate = closingDateTime.toLocalDate()
+                        )
+                    )
+                    fcmService.sendMulticastNotification(
+                        tokens = fcmTokens,
+                        title = "Token Locking Soon",
+                        body = "$tokenNames locks on ${closingDateTime.toLocalDate()} at ${closingDateTime.toLocalTime()}. Make sure to book before then!",
+                        data = mapOf("screen" to "token")
+                    )
+                    logger.info("Sent before-token-lock reminder for $tokenNames ($mealDays) to ${fcmTokens.size} students")
+                }
             }
         } catch (e: Exception) {
             logger.error("Failed to send before-token-lock reminder: ${e.message}", e)
+            throw e
         }
     }
 }

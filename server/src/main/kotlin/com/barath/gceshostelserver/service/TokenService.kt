@@ -3,7 +3,6 @@ package com.barath.gceshostelserver.service
 import com.barath.common.dto.*
 import com.barath.common.exception.ResourceNotFoundException
 import com.barath.gceshostelserver.repository.MenuTokenRepository
-import com.barath.gceshostelserver.repository.SystemSettingsRepository
 import com.barath.gceshostelserver.repository.UserRepository
 import com.barath.gceshostelserver.repository.findByIdOrNull
 import com.barath.gceshostelserver.repository.getStudentForUpdate
@@ -16,8 +15,7 @@ import java.time.LocalDate
 @Service
 class TokenService(
     private val menuTokenRepository: MenuTokenRepository,
-    private val userRepository: UserRepository,
-    private val systemSettingsRepository: SystemSettingsRepository
+    private val userRepository: UserRepository
 ) {
 
     @Transactional(readOnly = true)
@@ -32,7 +30,7 @@ class TokenService(
                 mealType = token.mealTime.name,
                 day = token.day,
                 isHalted = token.isHalted
-            ).withLockStatus(systemSettingsRepository)
+            ).withLockStatus(token)
         }
         return AvailableTokensResponse(date, allTokens)
     }
@@ -46,7 +44,7 @@ class TokenService(
                 mealType = token.mealTime.name,
                 day = token.day,
                 isHalted = token.isHalted
-            ).withLockStatus(systemSettingsRepository)
+            ).withLockStatus(token)
         }
         return AvailableTokensResponse("WEEKLY", allTokens)
     }
@@ -119,10 +117,10 @@ class TokenService(
             return MessageResponse("This token is currently halted by administration")
         }
 
-        // Check token lock: prevent updates within the lock period
-        if (TokenLockUtil.isTokenLocked(token.day, systemSettingsRepository)) {
-            val lockDays = TokenLockUtil.getTokenLockDays(systemSettingsRepository)
-            return MessageResponse("Token update locked: Cannot modify token within $lockDays days of the meal date")
+        // Check token lock: prevent updates once the closing deadline has passed
+        if (TokenLockUtil.isTokenLocked(token)) {
+            val closing = TokenLockUtil.describeClosing(token)
+            return MessageResponse("Token update locked: Booking for this token closed on $closing")
         }
 
         val active = student.activeTokens.toMutableSet()

@@ -144,6 +144,12 @@ interface ApiService {
         @Query("halted") halted: Boolean
     ): MessageResponse
 
+    @PUT("/api/admin/tokens/{id}/closing-time")
+    suspend fun updateTokenClosingTime(
+        @Path("id") tokenId: Long,
+        @Body request: com.barath.common.dto.UpdateTokenClosingRequest
+    ): ApiResponse<String>
+
     @GET("/api/tokens/stats")
     suspend fun getTokenStats(
         @Query("date") date: String?

@@ -15,6 +15,8 @@ import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.Collections;
 import java.util.List;
@@ -251,21 +253,23 @@ class SmartFoodSchedulerServiceTest {
         }
 
         @Test
-        @DisplayName("sendBeforeTokenLockReminder() sends reminder 3 days before lock day at 6 PM")
+        @DisplayName("sendBeforeTokenLockReminder() reminds students ~6 hours before a token's closing deadline")
         void sendBeforeTokenLockReminder_sendsNotification() {
-            LocalDate today = LocalDate.of(2026, 4, 11); // Saturday
-            LocalDate targetDate = today.plusDays(3); // Tuesday (2026-04-14)
-            try (MockedStatic<LocalDate> mockedDate = mockStatic(LocalDate.class, CALLS_REAL_METHODS)) {
-                mockedDate.when(() -> LocalDate.now(any(ZoneId.class))).thenReturn(today);
+            LocalDateTime now = LocalDateTime.of(2026, 4, 11, 12, 0); // Saturday noon (IST)
+            try (MockedStatic<LocalDateTime> mockedDateTime =
+                         mockStatic(LocalDateTime.class, CALLS_REAL_METHODS);
+                 MockedStatic<LocalDate> mockedDate = mockStatic(LocalDate.class, CALLS_REAL_METHODS)) {
 
-                when(systemSettingsRepository.findById("GLOBAL"))
-                        .thenReturn(java.util.Optional.of(new SystemSettingsEntity()));
+                mockedDateTime.when(() -> LocalDateTime.now(any(ZoneId.class))).thenReturn(now);
+                mockedDate.when(() -> LocalDate.now(any(ZoneId.class))).thenReturn(now.toLocalDate());
 
-                MenuTokenEntity chickenToken = new MenuTokenEntity(
-                        1L, "Chicken Special", "TUESDAY", com.barath.common.dto.MealTime.LUNCH, false
+                // Meal on SUNDAY (2026-04-12). Closing day SATURDAY (2026-04-11) at 18:00,
+                // i.e. exactly 6 hours after "now" → inside the [5h, 7h) reminder window.
+                MenuTokenEntity token = new MenuTokenEntity(
+                        1L, "Chicken Special", "SUNDAY", com.barath.common.dto.MealTime.LUNCH,
+                        false, "SATURDAY", LocalTime.of(18, 0)
                 );
-                when(menuTokenRepository.findByDay("TUESDAY"))
-                        .thenReturn(List.of(chickenToken));
+                when(menuTokenRepository.findAll()).thenReturn(List.of(token));
 
                 when(studentRepository.findAllPresentStudentTokens())
                         .thenReturn(List.of("fcm-token-1"));
@@ -277,10 +281,74 @@ class SmartFoodSchedulerServiceTest {
 
                 verify(fcmService).sendMulticastNotification(
                         eq(List.of("fcm-token-1")),
-                        eq("Token Locking Soon ⏳"),
-                        contains("Chicken Special (Tuesday)"),
+                        eq("Token Locking Soon"),
+                        contains("Chicken Special"),
                         argThat(map -> "token".equals(map.get("screen")))
                 );
+            }
+        }
+
+        @Test
+        @DisplayName("reminder body shows the actual closing date when it falls on the next calendar day")
+        void sendBeforeTokenLockReminder_usesActualDateAfterMidnight() {
+            // Saturday 23:30. Closing is 6 hours later → SUNDAY 05:30.
+            LocalDateTime now = LocalDateTime.of(2026, 4, 11, 23, 30);
+            try (MockedStatic<LocalDateTime> mockedDateTime =
+                         mockStatic(LocalDateTime.class, CALLS_REAL_METHODS);
+                 MockedStatic<LocalDate> mockedDate = mockStatic(LocalDate.class, CALLS_REAL_METHODS)) {
+
+                mockedDateTime.when(() -> LocalDateTime.now(any(ZoneId.class))).thenReturn(now);
+                mockedDate.when(() -> LocalDate.now(any(ZoneId.class))).thenReturn(now.toLocalDate());
+
+                // Meal on MONDAY (2026-04-13). Closing day SUNDAY (2026-04-12)
+                // at 05:30 → effectively the next calendar morning after "now".
+                MenuTokenEntity token = new MenuTokenEntity(
+                        1L, "Chicken Special", "MONDAY", com.barath.common.dto.MealTime.LUNCH,
+                        false, "SUNDAY", LocalTime.of(5, 30)
+                );
+                when(menuTokenRepository.findAll()).thenReturn(List.of(token));
+                when(studentRepository.findAllPresentStudentTokens()).thenReturn(List.of("u1"));
+                when(notificationLogRepository.existsByNotificationTypeAndReferenceDate(anyString(), any()))
+                        .thenReturn(false);
+
+                schedulerService.sendBeforeTokenLockReminder();
+
+                verify(fcmService).sendMulticastNotification(
+                        eq(List.of("u1")),
+                        eq("Token Locking Soon"),
+                        contains("2026-04-12"),
+                        anyMap()
+                );
+            }
+        }
+
+        @Test
+        @DisplayName("a failed sendMulticastNotification is rethrown so notification log is not committed")
+        void sendBeforeTokenLockReminder_rethrowsWhenSendFails() {
+            LocalDateTime now = LocalDateTime.of(2026, 4, 11, 12, 0);
+            try (MockedStatic<LocalDateTime> mockedDateTime =
+                         mockStatic(LocalDateTime.class, CALLS_REAL_METHODS);
+                 MockedStatic<LocalDate> mockedDate = mockStatic(LocalDate.class, CALLS_REAL_METHODS)) {
+
+                mockedDateTime.when(() -> LocalDateTime.now(any(ZoneId.class))).thenReturn(now);
+                mockedDate.when(() -> LocalDate.now(any(ZoneId.class))).thenReturn(now.toLocalDate());
+
+                MenuTokenEntity token = new MenuTokenEntity(
+                        1L, "Chicken Special", "SUNDAY", com.barath.common.dto.MealTime.LUNCH,
+                        false, "SATURDAY", LocalTime.of(18, 0)
+                );
+                when(menuTokenRepository.findAll()).thenReturn(List.of(token));
+                when(studentRepository.findAllPresentStudentTokens()).thenReturn(List.of("u1"));
+                when(notificationLogRepository.existsByNotificationTypeAndReferenceDate(anyString(), any()))
+                        .thenReturn(false);
+                doThrow(new RuntimeException("firebase down"))
+                        .when(fcmService).sendMulticastNotification(anyList(), anyString(), anyString(), anyMap());
+
+                assertThrows(RuntimeException.class,
+                        () -> schedulerService.sendBeforeTokenLockReminder());
+
+                verify(fcmService).sendMulticastNotification(
+                        anyList(), anyString(), anyString(), anyMap());
             }
         }
     }

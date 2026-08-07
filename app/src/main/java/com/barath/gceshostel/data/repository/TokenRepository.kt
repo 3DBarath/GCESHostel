@@ -121,5 +121,21 @@ class TokenRepository @Inject constructor(
             apiService.toggleHaltToken(tokenId, halted)
         }
     }
+
+    suspend fun updateTokenClosingTime(
+        tokenId: Long,
+        closingDay: String?,
+        closingTime: String?
+    ): Result<com.barath.common.dto.ApiResponse<String>> {
+        return com.barath.gceshostel.data.cloud.safeApiCall {
+            apiService.updateTokenClosingTime(
+                tokenId,
+                com.barath.common.dto.UpdateTokenClosingRequest(
+                    closingDay = closingDay,
+                    closingTime = closingTime
+                )
+            )
+        }
+    }
 }
 
