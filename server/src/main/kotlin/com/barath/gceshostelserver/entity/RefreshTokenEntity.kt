@@ -23,5 +23,8 @@ data class RefreshTokenEntity(
     val createdAt: LocalDateTime = LocalDateTime.now(),
     
     @Column(nullable = false)
-    val isRevoked: Boolean = false
+    val isRevoked: Boolean = false,
+
+    /** When the token was revoked (set by revokeToken). Used for the rotation grace window. */
+    val revokedAt: LocalDateTime? = null
 )

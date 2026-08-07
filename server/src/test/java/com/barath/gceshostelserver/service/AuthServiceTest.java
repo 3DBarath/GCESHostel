@@ -238,6 +238,36 @@ class AuthServiceTest {
         }
 
         @Test
+        @DisplayName("Revoked refresh token within grace window — accepted and re-issues tokens")
+        void revokedWithinGrace_returnsNewTokens() {
+            String replayedToken = "replayed-token";
+            UserEntity user = buildUserEntity("u-1", "s@gces.edu");
+            user.setRole("STUDENT");
+
+            // Revoked 30 seconds ago — within the 2-minute rotation grace window.
+            RefreshTokenEntity rtEntity = new RefreshTokenEntity(
+                    0L, replayedToken, "u-1", LocalDateTime.now().plusDays(10),
+                    LocalDateTime.now(), true, LocalDateTime.now().minusSeconds(30));
+            SessionEntity session = buildSession("u-1", "sess-grace");
+
+            when(refreshTokenRepository.findByToken(replayedToken)).thenReturn(rtEntity);
+            when(userRepository.findById("u-1")).thenReturn(Optional.of(user));
+            when(sessionRepository.findByUserIdAndIsActive("u-1", true)).thenReturn(List.of(session));
+            when(sessionRepository.save(any(SessionEntity.class))).thenReturn(session);
+            when(refreshTokenRepository.save(any(RefreshTokenEntity.class))).thenReturn(rtEntity);
+
+            AuthResponse response = authService.refreshToken(new RefreshTokenRequest(replayedToken));
+
+            assertTrue(response.getSuccess());
+            assertEquals("Token refreshed successfully", response.getMessage());
+            assertNotNull(response.getToken(), "New access token must not be null");
+            assertNotNull(response.getRefreshToken(), "New refresh token must not be null");
+            assertNotEquals(replayedToken, response.getRefreshToken(),
+                    "New refresh token must differ from the replayed one");
+            verify(refreshTokenRepository).revokeToken(replayedToken);
+        }
+
+        @Test
         @DisplayName("Valid token but no active sessions — returns session expired failure")
         void validToken_noActiveSessions_returnsSessionExpired() {
             RefreshTokenEntity rt = buildRefreshToken("rt-1", "u-1",
@@ -733,7 +763,7 @@ class AuthServiceTest {
 
     private RefreshTokenEntity buildRefreshToken(String token, String userId,
                                                   LocalDateTime expiresAt, boolean revoked) {
-        return new RefreshTokenEntity(0L, token, userId, expiresAt, LocalDateTime.now(), revoked);
+        return new RefreshTokenEntity(0L, token, userId, expiresAt, LocalDateTime.now(), revoked, null);
     }
 
     /**

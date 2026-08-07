@@ -47,6 +47,9 @@ class AuthService(
 
     private val MAX_DAILY_EMAILS = 300
 
+    /** Window during which a just-rotated refresh token is still accepted on replay. */
+    private val REFRESH_GRACE_MINUTES = 2L
+
     @Transactional
     fun login(identifier: String, password: String, deviceId: String, fcmToken: String?): AuthResponse {
         val userEntity = try {
@@ -163,7 +166,7 @@ class AuthService(
             return AuthResponse(success = false, message = "Refresh token expired")
         }
 
-        if (refreshTokenEntity.isRevoked) {
+        if (refreshTokenEntity.isRevoked && !isWithinRevokeGrace(refreshTokenEntity)) {
             return AuthResponse(success = false, message = "Refresh token has been revoked")
         }
 
@@ -198,6 +201,18 @@ class AuthService(
             token = newAccessToken,
             refreshToken = newRefreshToken
         )
+    }
+
+    /**
+     * A revoked refresh token is still acceptable within a short grace window.
+     * The server rotates tokens on every use, so a replayed token (lost response,
+     * concurrent refresh, app killed mid-save) would otherwise get a hard 401 and
+     * the client would log the user out. Tokens revoked outside the window, or
+     * revoked with no timestamp (a hard revoke), are still rejected.
+     */
+    private fun isWithinRevokeGrace(entity: RefreshTokenEntity): Boolean {
+        val revokedAt = entity.revokedAt ?: return false
+        return revokedAt.isAfter(LocalDateTime.now().minusMinutes(REFRESH_GRACE_MINUTES))
     }
 
     @Transactional

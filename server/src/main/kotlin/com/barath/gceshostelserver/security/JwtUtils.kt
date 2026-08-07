@@ -18,7 +18,7 @@ class JwtUtils(
 
     private val secretKey: Key = Keys.hmacShaKeyFor(secretKeyString.toByteArray(StandardCharsets.UTF_8))
 
-    private val jwtExpirationMs = 1000L * 60 * 60 * 24 * 7 // 7 days
+    private val jwtExpirationMs = 1000L * 60 * 60 * 24 * 30 // 30 days
 
     private val tempTokenExpirationMs = 30 * 60 * 1000L
 

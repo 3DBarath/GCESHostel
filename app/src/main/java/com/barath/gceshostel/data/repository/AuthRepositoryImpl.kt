@@ -8,11 +8,19 @@ import com.barath.gceshostel.data.local.SessionManager
 import com.barath.gceshostel.domain.repository.AuthRepository
 import com.google.firebase.crashlytics.FirebaseCrashlytics
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 class AuthRepositoryImpl(
     private val apiService: ApiService,
     private val sessionManager: SessionManager
 ) : AuthRepository {
+
+    // Single serialization point for ALL token refreshes (401-triggered, lifecycle observer,
+    // etc.). The server rotates (revokes) the refresh token on every use, so refreshes must
+    // be serialized and must read the LATEST stored refresh token under the lock — otherwise
+    // two concurrent refreshes present the same token and one gets a 401 "revoked".
+    private val refreshMutex = Mutex()
 
     override suspend fun login(
         identifier: String,
@@ -83,28 +91,32 @@ class AuthRepositoryImpl(
         }
     }
 
-    override suspend fun refreshAccessToken(refreshToken: String): Result<com.barath.common.dto.AuthResponse> {
-        return com.barath.gceshostel.data.cloud.safeApiCall {
-            val request = com.barath.common.dto.RefreshTokenRequest(refreshToken)
-            val response = apiService.refreshToken(request)
+    override suspend fun refreshAccessToken(): Result<com.barath.common.dto.AuthResponse> {
+        return refreshMutex.withLock {
+            val refreshToken = sessionManager.getRefreshToken()
+                ?: return Result.failure(com.barath.gceshostel.data.cloud.ApiException(401, "No refresh token available"))
+            com.barath.gceshostel.data.cloud.safeApiCall {
+                val request = com.barath.common.dto.RefreshTokenRequest(refreshToken)
+                val response = apiService.refreshToken(request)
 
-            if (response.success) {
-                if (response.token != null) {
-                    sessionManager.saveToken(response.token!!)
+                if (response.success) {
+                    if (response.token != null) {
+                        sessionManager.saveToken(response.token!!)
+                    }
+                    if (response.refreshToken != null) {
+                        sessionManager.saveRefreshToken(response.refreshToken!!)
+                    }
+                    response
+                } else {
+                    // The server returned HTTP 401, but even if it somehow returned 200 with
+                    // success=false (invalid/expired/revoked token), we throw an ApiException
+                    // with code 401 so AuthInterceptor correctly classifies it as an auth
+                    // failure and triggers logout — not a silent network-error swallow.
+                    throw com.barath.gceshostel.data.cloud.ApiException(
+                        code = 401,
+                        message = response.message ?: "Token refresh failed"
+                    )
                 }
-                if (response.refreshToken != null) {
-                    sessionManager.saveRefreshToken(response.refreshToken!!)
-                }
-                response
-            } else {
-                // The server returned HTTP 401, but even if it somehow returned 200 with
-                // success=false (invalid/expired/revoked token), we throw an ApiException
-                // with code 401 so AuthInterceptor correctly classifies it as an auth
-                // failure and triggers logout — not a silent network-error swallow.
-                throw com.barath.gceshostel.data.cloud.ApiException(
-                    code = 401,
-                    message = response.message ?: "Token refresh failed"
-                )
             }
         }
     }

@@ -10,7 +10,7 @@ interface AuthRepository {
     ): Result<Pair<User, String>>
 
     suspend fun syncFcmToken(userId: String, fcmToken: String): Result<Unit>
-    suspend fun refreshAccessToken(refreshToken: String): Result<com.barath.common.dto.AuthResponse>
+    suspend fun refreshAccessToken(): Result<com.barath.common.dto.AuthResponse>
     suspend fun getProfile(forceRefresh: Boolean = false): Result<User>
     suspend fun logout(): Result<Unit>
     

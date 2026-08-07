@@ -5,13 +5,10 @@ import com.google.firebase.crashlytics.FirebaseCrashlytics
 import retrofit2.HttpException
 import java.io.IOException
 import kotlinx.coroutines.*
-import kotlinx.coroutines.sync.withLock
 
 
 open class ApiException(val code: Int, override val message: String, cause: Throwable? = null) : Exception(message, cause)
 class NetworkException(override val message: String, cause: Throwable? = null) : java.io.IOException(message, cause)
-
-private val refreshMutex = kotlinx.coroutines.sync.Mutex()
 
 // ── Rate-Limit Cooldown (self-block) ───────────
 // Once the server returns 429, the client blocks ALL API calls for the
@@ -96,7 +93,8 @@ suspend fun <T> safeApiCall(
                 if (refreshResult.isSuccess) {
                     continue // Retry after refresh
                 } else {
-                    return Result.failure(ApiException(code, "Session expired. Please login again.", e))
+                    return Result.failure(refreshResult.exceptionOrNull()
+                        ?: ApiException(code, "Session expired. Please login again.", e))
                 }
             }
 
@@ -150,16 +148,19 @@ private suspend fun performTokenRefresh(
     sessionManager: com.barath.gceshostel.data.local.SessionManager,
     authRepository: com.barath.gceshostel.domain.repository.AuthRepository
 ): Result<Unit> {
-    return refreshMutex.withLock {
-        val refreshToken = sessionManager.getRefreshToken() ?: return Result.failure(Exception("No refresh token"))
-        val result = authRepository.refreshAccessToken(refreshToken)
-        if (result.isSuccess) {
-            Result.success(Unit)
-        } else {
-            sessionManager.logout()
-            Result.failure(Exception("Refresh failed"))
-        }
+    // Serialization and latest-token reads are handled inside AuthRepositoryImpl.refreshAccessToken().
+    val result = authRepository.refreshAccessToken()
+    if (result.isSuccess) return Result.success(Unit)
+
+    val error = result.exceptionOrNull()
+    // Only a definitive auth rejection means the session is dead. A transient failure
+    // (network down, server 5xx) must NOT log the user out — preserve the session and let
+    // the caller surface the underlying error (e.g. "no internet connection").
+    if (error is ApiException && (error.code == 401 || error.code == 403)) {
+        sessionManager.logout()
+        return Result.failure(error)
     }
+    return Result.failure(error ?: Exception("Refresh failed"))
 }
 
 
@@ -197,7 +198,8 @@ suspend fun <T> safeApiRequest(
                 authRetryAttempted = true
                 val refreshResult = performTokenRefresh(sessionManager, authRepository)
                 if (refreshResult.isSuccess) continue
-                else return Result.failure(ApiException(code, "Session expired. Please login again.", e))
+                else return Result.failure(refreshResult.exceptionOrNull()
+                    ?: ApiException(code, "Session expired. Please login again.", e))
             }
             if (code == 401) {
                 return Result.failure(ApiException(code, "Session expired. Please login again.", e))
@@ -264,7 +266,8 @@ suspend fun safeApiMessage(
                 authRetryAttempted = true
                 val refreshResult = performTokenRefresh(sessionManager, authRepository)
                 if (refreshResult.isSuccess) continue
-                else return Result.failure(ApiException(code, "Session expired. Please login again.", e))
+                else return Result.failure(refreshResult.exceptionOrNull()
+                    ?: ApiException(code, "Session expired. Please login again.", e))
             }
             if (code == 401) {
                 return Result.failure(ApiException(code, "Session expired. Please login again.", e))

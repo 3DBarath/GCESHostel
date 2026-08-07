@@ -21,6 +21,6 @@ interface RefreshTokenRepository : JpaRepository<RefreshTokenEntity, Long> {
     fun deleteByExpiresAtBefore(date: LocalDateTime)
     
     @Modifying
-    @Query("UPDATE RefreshTokenEntity r SET r.isRevoked = true WHERE r.token = :token")
+    @Query("UPDATE RefreshTokenEntity r SET r.isRevoked = true, r.revokedAt = CURRENT_TIMESTAMP WHERE r.token = :token")
     fun revokeToken(token: String)
 }

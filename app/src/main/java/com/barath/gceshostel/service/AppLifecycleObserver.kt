@@ -47,10 +47,19 @@ class AppLifecycleObserver @Inject constructor(
         }
     }
 
-    private suspend fun refreshTokenIfNeeded() {
-        val refreshToken = sessionManager.getRefreshToken() ?: return
+    /** Only rotate when the access token is expired or near expiry. */
+    private val REFRESH_THRESHOLD_MS = 12L * 60 * 60 * 1000
 
-        val result = authRepository.refreshAccessToken(refreshToken)
+    private suspend fun refreshTokenIfNeeded() {
+        // The server rotates (revokes) the refresh token on every use, so refreshing on
+        // every resume would churn the token unnecessarily — each rotation is a chance to
+        // lose the session if the app is killed between the server revoking the old token
+        // and the client saving the new one. Refresh only when the access token actually
+        // needs it.
+        val lifetimeMs = accessTokenLifetimeRemainingMillis()
+        if (lifetimeMs != null && lifetimeMs > REFRESH_THRESHOLD_MS) return
+
+        val result = authRepository.refreshAccessToken()
 
         result.onFailure { error ->
             when {
@@ -75,6 +84,25 @@ class AppLifecycleObserver @Inject constructor(
                     Log.w("AppLifecycleObserver", "Token refresh failed (code=$code, msg=${error.message}). Preserving session.")
                 }
             }
+        }
+    }
+
+    /** Milliseconds until the stored access token's `exp` claim, or null if unparseable/missing. */
+    private fun accessTokenLifetimeRemainingMillis(): Long? {
+        val token = sessionManager.getTokenSync() ?: return null
+        return try {
+            val parts = token.split(".")
+            if (parts.size != 3) return null
+            val payload = String(
+                android.util.Base64.decode(
+                    parts[1],
+                    android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP
+                )
+            )
+            val expSeconds = org.json.JSONObject(payload).getLong("exp")
+            expSeconds * 1000L - System.currentTimeMillis()
+        } catch (e: Exception) {
+            null // Unparseable — let the refresh proceed as a safe default.
         }
     }
 }
