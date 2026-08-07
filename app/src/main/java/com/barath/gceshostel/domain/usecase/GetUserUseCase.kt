@@ -7,8 +7,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import javax.inject.Inject
 
 class GetUserUseCase @Inject constructor(private val sessionManager: SessionManager) {
-    operator fun invoke(): Flow<User> {
+    operator fun invoke(): Flow<User?> {
         return sessionManager.getUser()
-            .filterNotNull()
     }
 }
