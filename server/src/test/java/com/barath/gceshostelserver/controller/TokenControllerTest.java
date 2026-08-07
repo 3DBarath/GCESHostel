@@ -1,0 +1,280 @@
+package com.barath.gceshostelserver.controller;
+
+import com.barath.common.dto.ApiResponse;
+import com.barath.common.dto.AvailableTokensResponse;
+import com.barath.common.dto.MessageResponse;
+import com.barath.common.dto.MealTime;
+import com.barath.common.dto.TokenRequest;
+import com.barath.common.dto.UpdateTokenClosingRequest;
+import com.barath.common.dto.ViewTokenRequest;
+import com.barath.common.dto.ViewTokenResponse;
+import com.barath.common.exception.PermissionDeniedException;
+import com.barath.gceshostelserver.data.entity.MenuTokenEntity;
+import com.barath.gceshostelserver.data.entity.StudentEntity;
+import com.barath.gceshostelserver.data.entity.SystemSettingsEntity;
+import com.barath.gceshostelserver.repository.MenuTokenRepository;
+import com.barath.gceshostelserver.repository.StudentTokenHistoryRepository;
+import com.barath.gceshostelserver.repository.SystemSettingsRepository;
+import com.barath.gceshostelserver.repository.UserRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.test.context.ContextConfiguration;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.junit.jupiter.SpringExtension;
+
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.Collections;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.*;
+
+/**
+ * Token workflow tests:
+ * <ul>
+ *   <li>WF-HAPPY-02 — book a meal token before closing</li>
+ *   <li>WF-NEG-02 — booking a closed (locked / time-passed) token is rejected</li>
+ *   <li>WF-ABUSE-04 — booking a halted token is rejected by the server</li>
+ *   <li>WF-BOUND-07 — double-click / concurrent booking is serialized (optimistic lock retry)</li>
+ *   <li>WF-BOUND-08 — empty subscriber list returns a friendly empty response</li>
+ * </ul>
+ */
+@ContextConfiguration(classes = {TokenController.class})
+@ExtendWith(SpringExtension.class)
+@Tag("controller")
+class TokenControllerTest {
+
+    @Autowired
+    private TokenController tokenController;
+
+    @MockitoBean private MenuTokenRepository menuTokenRepository;
+    @MockitoBean private UserRepository userRepository;
+    @MockitoBean private StudentTokenHistoryRepository studentTokenHistoryRepository;
+    @MockitoBean private SystemSettingsRepository systemSettingsRepository;
+
+    private StudentEntity student;
+    private MenuTokenEntity openToken;
+    private MenuTokenEntity haltedToken;
+
+    @BeforeEach
+    void setUp() {
+        student = new StudentEntity(
+                "std-1", "Student", "hash", "CSE", 2, "MALE",
+                false, "NONE", true, "STANDARD", new java.util.HashSet<>(), new java.util.HashSet<>());
+
+        // An open lunch token with no closing deadline configured -> never locks.
+        openToken = new MenuTokenEntity(11L, "Lunch", "MONDAY", MealTime.LUNCH, false, null, null);
+
+        // Halted token -> booking rejected.
+        haltedToken = new MenuTokenEntity(22L, "Dinner", "MONDAY", MealTime.DINNER, true, null, null);
+
+        when(systemSettingsRepository.findById("GLOBAL"))
+                .thenReturn(Optional.of(new SystemSettingsEntity()));
+    }
+
+    // ─────────────────────────────────────────────
+    // WF-HAPPY-02 — booking an available token
+    // ─────────────────────────────────────────────
+
+    @Test
+    @DisplayName("WF-HAPPY-02: booking an open token succeeds and returns success")
+    void bookOpenToken_addsToActiveTokens() {
+        when(menuTokenRepository.findById(11L)).thenReturn(Optional.of(openToken));
+        when(userRepository.findByIdForUpdate("std-1")).thenReturn(Optional.of(student));
+        when(menuTokenRepository.findByIdForUpdate(11L)).thenReturn(Optional.of(openToken));
+        when(userRepository.saveAndFlush(any(StudentEntity.class))).thenReturn(student);
+
+        ResponseEntity<MessageResponse> response = tokenController.updateToken(
+                new TokenRequest("std-1", "Lunch", true, false, 11L));
+
+        assertEquals(200, response.getStatusCode().value());
+        assertTrue(response.getBody().getSuccess());
+        assertTrue(student.getActiveTokens().stream().anyMatch(t -> t.getId() == 11L),
+                "token must be added to the student's active tokens");
+        verify(userRepository).saveAndFlush(student);
+    }
+
+    // ─────────────────────────────────────────────
+    // WF-ABUSE-04 — halted token
+    // ─────────────────────────────────────────────
+
+    @Test
+    @DisplayName("WF-ABUSE-04: booking a halted token returns 400 'halted', no save")
+    void bookHaltedToken_rejectedBadRequest() {
+        when(menuTokenRepository.findById(33L)).thenReturn(Optional.of(haltedToken));
+
+        ResponseEntity<MessageResponse> response = tokenController.updateToken(
+                new TokenRequest("std-1", "Dinner", true, false, 33L));
+
+        assertEquals(400, response.getStatusCode().value());
+        assertFalse(response.getBody().getSuccess());
+        assertTrue(response.getBody().getMessage().toLowerCase().contains("halted"));
+        verify(userRepository, never()).findByIdForUpdate(any());
+    }
+
+    // ─────────────────────────────────────────────
+    // WF-NEG-02 — booking a closed token (closing deadline passed)
+    // ─────────────────────────────────────────────
+
+    @Test
+    @DisplayName("WF-NEG-02: token whose closing deadline has already passed is rejected")
+    void bookClosedToken_rejectedBadRequest() {
+        // Token's meal day == today and its closing day is also today → the computed
+        // closing instant falls in the past → TokenLockUtil reports it locked.
+        String today = LocalDate.now().getDayOfWeek().name();
+        MenuTokenEntity closedToken = new MenuTokenEntity(
+                44L, "Breakfast", today, MealTime.BREAKFAST, false,
+                today, LocalTime.of(0, 0));
+        when(menuTokenRepository.findById(44L)).thenReturn(Optional.of(closedToken));
+
+        ResponseEntity<MessageResponse> response = tokenController.updateToken(
+                new TokenRequest("std-1", "Breakfast", true, false, 44L));
+
+        assertEquals(400, response.getStatusCode().value());
+        assertFalse(response.getBody().getSuccess());
+        assertTrue(response.getBody().getMessage().toLowerCase().contains("locked"));
+        verify(userRepository, never()).findByIdForUpdate(any());
+    }
+
+    // ─────────────────────────────────────────────
+    // WF-BOUND-07 — concurrent / double booking
+    // ─────────────────────────────────────────────
+
+    @Test
+    @DisplayName("WF-BOUND-07: optimistic lock collision is retried asynchronously, one booking wins")
+    void concurrentBookOptimisticLockIsRetried() {
+        when(menuTokenRepository.findById(11L)).thenReturn(Optional.of(openToken));
+        // First attempt throws optimistic lock, second succeeds.
+        when(userRepository.findByIdForUpdate("std-1"))
+                .thenThrow(new ObjectOptimisticLockingFailureException(StudentEntity.class, "std-1"))
+                .thenReturn(Optional.of(student));
+        when(menuTokenRepository.findByIdForUpdate(11L)).thenReturn(Optional.of(openToken));
+        when(userRepository.saveAndFlush(any(StudentEntity.class))).thenReturn(student);
+
+        ResponseEntity<MessageResponse> response = tokenController.updateToken(
+                new TokenRequest("std-1", "Lunch", true, false, 11L));
+
+        assertEquals(200, response.getStatusCode().value());
+        assertTrue(response.getBody().getSuccess());
+        // Exactly one active copy of the token (Set semantics prevents duplicates).
+        assertEquals(1, student.getActiveTokens().stream().filter(t -> t.getId() == 11L).count());
+    }
+
+    // ─────────────────────────────────────────────
+    // WF-HAPPY-02 step 1 — weekly token list
+    // ─────────────────────────────────────────────
+
+    @Test
+    @DisplayName("WF-HAPPY-02: getWeeklyTokens returns the day-token cards")
+    void weeklyTokens_returnsAllTokens() {
+        when(menuTokenRepository.findAll()).thenReturn(Collections.singletonList(openToken));
+
+        ResponseEntity<ApiResponse<AvailableTokensResponse>> response = tokenController.getWeeklyTokens();
+
+        assertEquals(200, response.getStatusCode().value());
+        assertTrue(response.getBody().getSuccess());
+        assertEquals("WEEKLY", response.getBody().getData().getDate());
+        assertEquals(1, response.getBody().getData().getTokens().size());
+        assertEquals("Lunch", response.getBody().getData().getTokens().get(0).getName());
+    }
+
+    @Test
+    @DisplayName("WF-BOUND-08: empty subscriber list returns 'No one wants' + empty data, no error")
+    void getSubscribers_emptyList_friendlyMessage() {
+        ViewTokenRequest req = new ViewTokenRequest(2, "CSE", "MALE", "Lunch", null, "MONDAY");
+        when(userRepository.getTokenSubscribersWithDetails(2, "CSE", "MALE", "MONDAY", "Lunch"))
+                .thenReturn(Collections.emptyList());
+
+        ResponseEntity<ViewTokenResponse> response =
+                tokenController.getTokenSubscribers(req, "head-1");
+
+        assertEquals(200, response.getStatusCode().value());
+        assertTrue(response.getBody().getSuccess());
+        assertTrue(response.getBody().getMessage().contains("No one wants Lunch"));
+        assertNotNull(response.getBody().getData());
+        assertTrue(response.getBody().getData().isEmpty());
+    }
+
+    // ─────────────────────────────────────────────
+    // WF-STATE-04 — token state transitions
+    // ─────────────────────────────────────────────
+
+    @Test
+    @DisplayName("WF-STATE-04: toggle-halt(true) halts a token and bumps the token version")
+    void toggleHalt_halt_enabled() {
+        when(menuTokenRepository.findById(22L)).thenReturn(Optional.of(haltedToken));
+
+        ResponseEntity<MessageResponse> response =
+                tokenController.toggleHaltToken(22L, true);
+
+        assertEquals(200, response.getStatusCode().value());
+        assertTrue(response.getBody().getSuccess());
+        ArgumentCaptor<MenuTokenEntity> captor = ArgumentCaptor.forClass(MenuTokenEntity.class);
+        verify(menuTokenRepository).save(captor.capture());
+        assertTrue(captor.getValue().isHalted(), "token must be halted");
+    }
+
+    @Test
+    @DisplayName("WF-STATE-04: toggle-halt(false) re-enables booking on a halted token")
+    void toggleHalt_unhalt_reenables() {
+        MenuTokenEntity halted = new MenuTokenEntity(22L, "Dinner", "MONDAY", MealTime.DINNER, true, null, null);
+        when(menuTokenRepository.findById(22L)).thenReturn(Optional.of(halted));
+
+        tokenController.toggleHaltToken(22L, false);
+
+        ArgumentCaptor<MenuTokenEntity> captor = ArgumentCaptor.forClass(MenuTokenEntity.class);
+        verify(menuTokenRepository).save(captor.capture());
+        assertFalse(captor.getValue().isHalted(), "token must be un-halted");
+    }
+
+    @Test
+    @DisplayName("WF-STATE-04: a male HEAD can set a token closing time (locks booking after deadline)")
+    void closingTime_maleHead_setsDeadline() {
+        StudentEntity maleHead = new StudentEntity("head-m", "Head", "hash",
+                "CSE", 2, "MALE", false, "HEAD", true,
+                "STANDARD", new java.util.HashSet<>(), new java.util.HashSet<>());
+        when(userRepository.findById("head-m")).thenReturn(Optional.of(maleHead));
+        when(menuTokenRepository.findById(11L)).thenReturn(Optional.of(openToken));
+
+        ResponseEntity<ApiResponse<String>> response = tokenController.updateTokenClosingTime(
+                "head-m", 11L, new UpdateTokenClosingRequest("MONDAY", "18:00"));
+
+        assertEquals(200, response.getStatusCode().value());
+        verify(menuTokenRepository).save(openToken);
+    }
+
+    @Test
+    @DisplayName("WF-STATE-04 (neg): a non-HEAD male student cannot set closing time -> PermissionDenied")
+    void closingTime_nonHead_denied() {
+        StudentEntity normal = new StudentEntity("n-1", "N", "H",
+                "CSE", 2, "MALE", false, "NORMAL", true,
+                "STANDARD", new java.util.HashSet<>(), new java.util.HashSet<>());
+        when(userRepository.findById("n-1")).thenReturn(Optional.of(normal));
+
+        assertThrows(PermissionDeniedException.class,
+                () -> tokenController.updateTokenClosingTime("n-1", 11L,
+                        new UpdateTokenClosingRequest("MONDAY", "18:00")));
+        verify(menuTokenRepository, never()).save(any());
+    }
+
+    // ─────────────────────────────────────────────
+    // WF-BOUND-06 — invalid date parameter
+    // ─────────────────────────────────────────────
+
+    @Test
+    @DisplayName("WF-BOUND-06 (GAP): /tokens/available?date=garbage throws instead of returning 400")
+    void availableTokens_invalidDate_notGraceful() {
+        assertThrows(java.time.format.DateTimeParseException.class,
+                () -> tokenController.getAvailableTokens("garbage"));
+    }
+}

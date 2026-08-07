@@ -198,6 +198,34 @@ class AuthServiceTest {
         }
 
         @Test
+        @DisplayName("WF-BOUND-05: a refresh token nearing expiry (364d left) still refreshes and rotates a fresh 365d token")
+        void nearExpiry_refreshToken_stillWorksAndRotates() {
+            String oldRefreshToken = "near-expiry-uuid";
+            UserEntity user = buildUserEntity("u-1", "s@gces.edu");
+            user.setRole("STUDENT");
+
+            RefreshTokenEntity nearExpiry = buildRefreshToken(oldRefreshToken, "u-1",
+                    LocalDateTime.now().plusDays(364), false);
+            SessionEntity session = buildSession("u-1", "sess-abc");
+
+            when(refreshTokenRepository.findByToken(oldRefreshToken)).thenReturn(nearExpiry);
+            when(userRepository.findById("u-1")).thenReturn(Optional.of(user));
+            when(sessionRepository.findByUserIdAndIsActive("u-1", true)).thenReturn(List.of(session));
+            when(sessionRepository.save(any(SessionEntity.class))).thenReturn(session);
+            when(refreshTokenRepository.save(any(RefreshTokenEntity.class))).thenReturn(nearExpiry);
+
+            AuthResponse response = authService.refreshToken(new RefreshTokenRequest(oldRefreshToken));
+            assertTrue(response.getSuccess(), "Near-expiry refresh token must still be accepted");
+            assertNotNull(response.getRefreshToken());
+
+            ArgumentCaptor<RefreshTokenEntity> captor = ArgumentCaptor.forClass(RefreshTokenEntity.class);
+            verify(refreshTokenRepository).save(captor.capture());
+            RefreshTokenEntity freshlyIssued = captor.getValue();
+            assertTrue(freshlyIssued.getExpiresAt().isAfter(LocalDateTime.now().plusDays(364)),
+                    "Rotated refresh token must get a fresh 365-day window");
+        }
+
+        @Test
         @DisplayName("Unknown refresh token — returns failure, no side effects")
         void unknownToken_returnsFailureResponse() {
             when(refreshTokenRepository.findByToken(any())).thenReturn(null);
@@ -677,6 +705,22 @@ class AuthServiceTest {
 
             assertThrows(RuntimeException.class,
                     () -> authService.resetPassword("any-token", "pass"));
+        }
+
+        @Test
+        @DisplayName("WF-BOUND-03 (GAP): a 5-char weak password is accepted — no min-length check in the service")
+        void weakShortPassword_accepted() {
+            when(userRepository.findByResetPasswordToken("VALID-OTP"))
+                    .thenReturn(Optional.of(userWithValidResetToken));
+            when(userRepository.save(any())).thenReturn(userWithValidResetToken);
+
+            // Requested rule: reject < 6 chars. Actual: ResetPasswordRequest is unconstrained
+            // and AuthService does no length/complexity check, so "12345" passes.
+            assertDoesNotThrow(() -> authService.resetPassword("VALID-OTP", "12345"));
+
+            ArgumentCaptor<UserEntity> captor = ArgumentCaptor.forClass(UserEntity.class);
+            verify(userRepository).save(captor.capture());
+            assertTrue(passwordEncoder.matches("12345", captor.getValue().getPassword()));
         }
     }
 
