@@ -7,8 +7,7 @@ import com.barath.common.dto.ComplaintDTO
 import com.barath.common.dto.CreateComplaintRequest
 import com.barath.common.dto.UpdateComplaintStatusRequest
 import com.barath.gceshostel.data.cloud.ApiService
-import com.barath.gceshostel.data.cloud.SseConnectionManager
-import com.barath.gceshostel.data.local.SessionManager
+import com.barath.gceshostel.data.cloud.SseEventHub
 import com.barath.gceshostel.domain.usecase.GetUserUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,8 +23,7 @@ private const val PAGE_SIZE = 20
 class ComplaintViewModel @Inject constructor(
     private val apiService: ApiService,
     private val getUserUseCase: GetUserUseCase,
-    private val sseConnectionManager: SseConnectionManager,
-    private val sessionManager: SessionManager
+    private val sseEventHub: SseEventHub
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<ComplaintUiState>(ComplaintUiState.Loading)
@@ -50,12 +48,9 @@ class ComplaintViewModel @Inject constructor(
         loadComplaints()
         // Listen for real-time SSE events to auto-refresh
         viewModelScope.launch {
-            val token = sessionManager.getTokenSync() ?: return@launch
-            sseConnectionManager.connect(token).collect { event ->
-                if (event.name == "complaint") {
-                    // New complaint event — refresh the list
-                    loadComplaints(currentFilter)
-                }
+            sseEventHub.events("complaint").collect {
+                // New complaint event — refresh the list
+                loadComplaints(currentFilter)
             }
         }
     }

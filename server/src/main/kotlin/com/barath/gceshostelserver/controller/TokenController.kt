@@ -12,6 +12,7 @@ import com.barath.gceshostelserver.util.TokenLockUtil
 import com.barath.gceshostelserver.util.withLockStatus
 import com.barath.gceshostelserver.data.entity.StudentEntity
 import com.barath.gceshostelserver.security.CurrentUserId
+import com.barath.gceshostelserver.sse.SseEmitterManager
 import org.slf4j.LoggerFactory
 import org.springframework.http.ResponseEntity
 import org.springframework.transaction.annotation.Transactional
@@ -25,7 +26,8 @@ class TokenController(
     private val menuTokenRepository: MenuTokenRepository,
     private val userRepository: UserRepository,
     private val studentTokenHistoryRepository: com.barath.gceshostelserver.repository.StudentTokenHistoryRepository,
-    private val systemSettingsRepository: SystemSettingsRepository
+    private val systemSettingsRepository: SystemSettingsRepository,
+    private val sseEmitterManager: SseEmitterManager
 ) {
 
     private val log = LoggerFactory.getLogger(TokenController::class.java)
@@ -43,6 +45,16 @@ class TokenController(
         return systemSettingsRepository.findById("GLOBAL")
             .orElse(SystemSettingsEntity())
             .tokenVersion
+    }
+
+    /** Push a token_version SSE event so connected clients refetch token/lock state in near real time. */
+    private fun broadcastTokenVersion(tokenId: Long, version: Int, token: com.barath.gceshostelserver.data.entity.MenuTokenEntity) {
+        try {
+            val payload = """{"version":$version,"tokenId":$tokenId,"isLocked":${TokenLockUtil.isTokenLocked(token)}}"""
+            sseEmitterManager.broadcast("token_version", payload)
+        } catch (e: Exception) {
+            log.warn("Failed to broadcast token_version event: ${e.message}")
+        }
     }
 
     private fun com.barath.gceshostelserver.data.entity.UserEntity.canSetTokenClosingTime(): Boolean {
@@ -303,6 +315,8 @@ class TokenController(
         settings.tokenVersion = settings.tokenVersion + 1
         systemSettingsRepository.save(settings)
 
+        broadcastTokenVersion(token.id, settings.tokenVersion, token)
+
         return ResponseEntity.ok(MessageResponse(message = "Token status updated successfully", success = true))
     }
 
@@ -338,6 +352,8 @@ class TokenController(
             .orElse(SystemSettingsEntity())
         settings.tokenVersion = settings.tokenVersion + 1
         systemSettingsRepository.save(settings)
+
+        broadcastTokenVersion(token.id, settings.tokenVersion, token)
 
         return ResponseEntity.ok(
             ApiResponse(

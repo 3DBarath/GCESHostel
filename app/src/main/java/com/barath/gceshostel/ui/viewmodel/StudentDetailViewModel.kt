@@ -8,6 +8,7 @@ import com.barath.common.dto.StudentDetailsDTO
 import com.barath.common.dto.WeeklyDietPlanRequest
 import com.barath.gceshostel.domain.usecase.admin.GetStudentDetailsUseCase
 import com.barath.gceshostel.domain.usecase.admin.UpdateStudentUseCase
+import com.barath.gceshostel.data.cloud.SseEventHub
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -33,7 +34,8 @@ class StudentDetailViewModel @Inject constructor(
     private val updateStudentUseCase: UpdateStudentUseCase,
     private val sessionManager: com.barath.gceshostel.data.local.SessionManager,
     private val getAvailableTokensUseCase: com.barath.gceshostel.domain.usecase.GetAvailableTokensUseCase,
-    private val updateTokenUseCase: com.barath.gceshostel.domain.usecase.UpdateTokenUseCase
+    private val updateTokenUseCase: com.barath.gceshostel.domain.usecase.UpdateTokenUseCase,
+    private val sseEventHub: SseEventHub
 ) : ViewModel() {
 
     init {
@@ -47,6 +49,14 @@ class StudentDetailViewModel @Inject constructor(
         viewModelScope.launch {
             val tokens = getAvailableTokensUseCase()
             _uiState.update { it.copy(availableTokens = tokens) }
+        }
+        // Refresh near real time when the HEAD changes a token's closing time / halt state
+        viewModelScope.launch {
+            sseEventHub.events("token_version").collect {
+                sessionManager.invalidateCachesByPrefix("tokens_")
+                val tokens = getAvailableTokensUseCase()
+                _uiState.update { it.copy(availableTokens = tokens) }
+            }
         }
     }
 

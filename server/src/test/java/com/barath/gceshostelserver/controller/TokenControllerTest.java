@@ -16,6 +16,7 @@ import com.barath.gceshostelserver.repository.MenuTokenRepository;
 import com.barath.gceshostelserver.repository.StudentTokenHistoryRepository;
 import com.barath.gceshostelserver.repository.SystemSettingsRepository;
 import com.barath.gceshostelserver.repository.UserRepository;
+import com.barath.gceshostelserver.sse.SseEmitterManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
@@ -37,6 +38,8 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 /**
@@ -61,6 +64,7 @@ class TokenControllerTest {
     @MockitoBean private UserRepository userRepository;
     @MockitoBean private StudentTokenHistoryRepository studentTokenHistoryRepository;
     @MockitoBean private SystemSettingsRepository systemSettingsRepository;
+    @MockitoBean private SseEmitterManager sseEmitterManager;
 
     private StudentEntity student;
     private MenuTokenEntity openToken;
@@ -222,6 +226,7 @@ class TokenControllerTest {
         ArgumentCaptor<MenuTokenEntity> captor = ArgumentCaptor.forClass(MenuTokenEntity.class);
         verify(menuTokenRepository).save(captor.capture());
         assertTrue(captor.getValue().isHalted(), "token must be halted");
+        verify(sseEmitterManager).broadcast(eq("token_version"), anyString());
     }
 
     @Test
@@ -251,6 +256,7 @@ class TokenControllerTest {
 
         assertEquals(200, response.getStatusCode().value());
         verify(menuTokenRepository).save(openToken);
+        verify(sseEmitterManager).broadcast(eq("token_version"), anyString());
     }
 
     @Test

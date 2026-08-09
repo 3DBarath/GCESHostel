@@ -6,6 +6,8 @@ import com.barath.common.data.Student
 import com.barath.common.data.User
 import com.barath.gceshostel.domain.usecase.GetUserUseCase
 import com.barath.gceshostel.domain.usecase.UpdateTokenUseCase
+import com.barath.gceshostel.data.cloud.SseEventHub
+import com.barath.gceshostel.data.local.SessionManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import jakarta.inject.Inject
 import kotlinx.coroutines.flow.*
@@ -38,7 +40,9 @@ class TokenViewModel @Inject constructor(
     private val updateTokenUseCase: UpdateTokenUseCase,
     private val getAvailableTokensUseCase: com.barath.gceshostel.domain.usecase.GetAvailableTokensUseCase,
     private val authRepository: com.barath.gceshostel.domain.repository.AuthRepository,
-    private val tokenRepository: com.barath.gceshostel.data.repository.TokenRepository
+    private val tokenRepository: com.barath.gceshostel.data.repository.TokenRepository,
+    private val sseEventHub: SseEventHub,
+    private val sessionManager: SessionManager
 ) : ViewModel() {
 
     private val _loadingTokens = MutableStateFlow<Set<String>>(emptySet())
@@ -70,6 +74,13 @@ class TokenViewModel @Inject constructor(
 
     init {
         fetchAvailableTokens()
+        // Refresh near real time when the HEAD changes a token's closing time / halt state
+        viewModelScope.launch {
+            sseEventHub.events("token_version").collect {
+                sessionManager.invalidateCachesByPrefix("tokens_")
+                refreshAvailableTokens()
+            }
+        }
     }
 
     private fun fetchAvailableTokens() {
