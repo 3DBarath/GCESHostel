@@ -147,7 +147,7 @@ fun ViewStatusRoute(
                         user = user,
                         selectedDate = uiState.tokenDate,
                         onDateSelected = { viewModel.loadTokenStats(it) },
-                        onOpenBreakdown = { viewModel.selectTokenForBreakdown(it) },
+                        onOpenBreakdown = { token -> onTokenBreakdown(token, user, viewModel) },
                         onRetry = { viewModel.loadTokenStats() }
                     )
                 }
@@ -1301,14 +1301,7 @@ fun TokenDetailCard(
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary
                             )
-                            if (isExpanded) {
-                                Text(
-                                    "▼",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                            }
+
                         }
                     }
                 }
@@ -1339,7 +1332,7 @@ fun TokenDetailCard(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            "${yearLabelFor(year)} Year — Department Breakdown",
+                            "Department Breakdown",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary
@@ -1428,6 +1421,31 @@ fun TokenDetailCard(
             }
         }
     }
+}
+
+private fun onTokenBreakdown(
+    token: TokenStatsItem,
+    user: com.barath.common.data.User?,
+    viewModel: ViewStatusViewModel
+) {
+    // HEAD_DEPT / NORMAL see only their own class — open their subscriber list directly.
+    if (user is Student && (user.admin_level == AdminLevel.HEAD_DEPT || user.admin_level == AdminLevel.NORMAL)) {
+        val count = token.classBreakdown["${user.year} ${user.dept}"]
+        if (count != null) {
+            viewModel.selectClassForSubscribers(
+                ClassSubscribersTarget(
+                    tokenName = token.tokenName,
+                    classKey = "${user.year} ${user.dept}",
+                    year = user.year,
+                    dept = user.dept,
+                    count = count
+                )
+            )
+            return
+        }
+    }
+    // HEAD / DEV_ADMIN (and any user without a scoped class) get the full class breakdown screen.
+    viewModel.selectTokenForBreakdown(token)
 }
 
 fun canUserAccessClass(user: com.barath.common.data.User?, year: Int, dept: String): Boolean {
@@ -1633,15 +1651,6 @@ fun ClassSubscribersFullScreen(
     val items = subscribers[cacheKey] ?: emptyList()
     val classTitle = classLabel(target.year, target.dept)
 
-    var searchQuery by remember { mutableStateOf("") }
-    val filteredItems = remember(items, searchQuery) {
-        if (searchQuery.isBlank()) items
-        else items.filter {
-            it.name.contains(searchQuery, ignoreCase = true) ||
-                    (!it.registerNumber.isNullOrBlank() && it.registerNumber!!.contains(searchQuery, ignoreCase = true))
-        }
-    }
-
     val duplicateNames = remember(items) {
         items.groupBy { it.name.trim().lowercase() }
             .filterValues { it.size > 1 }
@@ -1660,31 +1669,31 @@ fun ClassSubscribersFullScreen(
                 .padding(padding)
                 .fillMaxSize()
         ) {
-            // Header card
-            Card(
+            // Subscriber count header
+            Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 shape = AppShapes.large
             ) {
                 Row(
-                    modifier = Modifier.padding(16.dp),
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = classTitle,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "Token: ${target.tokenName}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
+                    Icon(
+                        Icons.Filled.People,
+                        null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = "Subscribers",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f)
+                    )
                     Surface(
                         color = MaterialTheme.colorScheme.primaryContainer,
                         shape = RoundedCornerShape(12.dp)
@@ -1700,26 +1709,6 @@ fun ClassSubscribersFullScreen(
                 }
             }
 
-            // Search bar
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                placeholder = { Text("Search student name...") },
-                leadingIcon = { Icon(Icons.Filled.Search, null) },
-                trailingIcon = {
-                    if (searchQuery.isNotEmpty()) {
-                        IconButton(onClick = { searchQuery = "" }) {
-                            Icon(Icons.Filled.Clear, null)
-                        }
-                    }
-                },
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp)
-            )
-
             Spacer(Modifier.height(12.dp))
 
             Box(
@@ -1732,7 +1721,7 @@ fun ClassSubscribersFullScreen(
                     isLoading -> {
                         CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                     }
-                    filteredItems.isEmpty() -> {
+                    items.isEmpty() -> {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -1744,7 +1733,7 @@ fun ClassSubscribersFullScreen(
                                 modifier = Modifier.size(48.dp)
                             )
                             Text(
-                                if (searchQuery.isNotEmpty()) "No matching students found" else "No subscribers found for this class",
+                                "No subscribers found for this class",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1756,7 +1745,7 @@ fun ClassSubscribersFullScreen(
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            itemsIndexed(filteredItems, key = { idx, item -> "${item.name}-${item.registerNumber ?: idx}-$idx" }) { idx, item ->
+                            itemsIndexed(items, key = { idx, item -> "${item.name}-${item.registerNumber ?: idx}-$idx" }) { idx, item ->
                                 val isDuplicate = duplicateNames.contains(item.name.trim().lowercase())
                                 Surface(
                                     modifier = Modifier.fillMaxWidth(),
@@ -1805,16 +1794,6 @@ fun ClassSubscribersFullScreen(
                 }
             }
         }
-    }
-}
-
-private fun yearLabelFor(year: Int): String {
-    return when (year) {
-        1 -> "1st"
-        2 -> "2nd"
-        3 -> "3rd"
-        4 -> "4th"
-        else -> "${year}th"
     }
 }
 
