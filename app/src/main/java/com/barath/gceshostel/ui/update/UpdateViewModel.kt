@@ -26,10 +26,10 @@ class UpdateViewModel @Inject constructor(
                 val targetVersion = response.min_required_minor
                 val currentVersion = BuildConfig.VERSION_NAME
                 
-                val (currentMajor, currentMinor) = parseVersion(currentVersion)
-                val (targetMajor, targetMinor) = parseVersion(targetVersion)
+                val current = parseVersion(currentVersion)
+                val target = parseVersion(targetVersion)
                 
-                if (currentMajor < targetMajor || (currentMajor == targetMajor && currentMinor < targetMinor)) {
+                if (compareVersions(current, target) < 0) {
                     _updateRequired.value = true
                 }
             } catch (e: Exception) {
@@ -39,11 +39,20 @@ class UpdateViewModel @Inject constructor(
         }
     }
 
-    private fun parseVersion(version: String): Pair<Int, Int> {
+    private fun parseVersion(version: String): Triple<Int, Int, Int> {
         val parts = version.split(".")
-        return Pair(
+        return Triple(
             parts.getOrNull(0)?.toIntOrNull() ?: 1,
-            parts.getOrNull(1)?.toIntOrNull() ?: 0
+            parts.getOrNull(1)?.toIntOrNull() ?: 0,
+            parts.getOrNull(2)?.toIntOrNull() ?: 0
         )
+    }
+
+    private fun compareVersions(current: Triple<Int, Int, Int>, target: Triple<Int, Int, Int>): Int {
+        return when {
+            current.first != target.first -> current.first.compareTo(target.first)
+            current.second != target.second -> current.second.compareTo(target.second)
+            else -> current.third.compareTo(target.third)
+        }
     }
 }
