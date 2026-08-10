@@ -49,6 +49,19 @@ class SmartFoodRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun forceRefreshWeeklyPlan(userId: String): Result<WeeklyDietPlanRequest> {
+        return com.barath.gceshostel.data.cloud.safeApiCall {
+            val response = apiService.getWeeklyPlan(userId)
+            sessionManager.saveWeeklyPlan(response)
+            response
+        }.recoverCatching { e ->
+            // If the network call fails, fall back to the local copy so offline users
+            // aren't locked out of reviewing the meal they opted into.
+            val cached = sessionManager.getWeeklyPlan().firstOrNull()
+            cached ?: throw e
+        }
+    }
+
     override suspend fun getNextDayStatus(userId: String): Result<DailyStatusResponse> {
         // The plan target advances at noon (same rule the server uses), so a cached
         // status for yesterday's plan date is stale — never serve it across the boundary.

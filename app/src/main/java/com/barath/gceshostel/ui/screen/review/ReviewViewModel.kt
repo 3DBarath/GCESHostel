@@ -6,10 +6,12 @@ import com.barath.common.dto.ReviewRequest
 import com.barath.common.dto.ReviewSummary
 import com.barath.gceshostel.data.local.SessionManager
 import com.barath.gceshostel.domain.repository.ReviewRepository
+import com.barath.gceshostel.domain.repository.SmartFoodRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.*
@@ -36,6 +38,7 @@ data class ReviewUiState(
 @HiltViewModel
 class ReviewViewModel @Inject constructor(
     private val reviewRepository: ReviewRepository,
+    private val smartFoodRepository: SmartFoodRepository,
     private val sessionManager: SessionManager
 ) : ViewModel() {
 
@@ -90,7 +93,15 @@ class ReviewViewModel @Inject constructor(
 
             val date = sessionManager.getTodayDateIST()
             val dayOfWeek = sessionManager.getTodayDayIST()
-            
+
+            // Refresh the user's weekly meal plan from the server before checking
+            // eligibility so an opted-in meal is never reported as “Review Restricted”
+            // just because the local copy is missing or stale.
+            val userId = sessionManager.getUser().firstOrNull()?.id.orEmpty()
+            if (userId.isNotBlank()) {
+                smartFoodRepository.forceRefreshWeeklyPlan(userId)
+            }
+
             val isEligible = sessionManager.isEligibleToReview(mealTime, date, dayOfWeek)
             if (!isEligible) {
                 _uiState.update { 
