@@ -40,6 +40,7 @@ import com.barath.gceshostel.ui.components.ExpressiveCard
 import com.barath.gceshostel.ui.components.ExpressiveScaffold
 import com.barath.gceshostel.ui.components.StaggeredItem
 import com.barath.gceshostel.ui.screen.LocalInnerPadding
+import com.barath.gceshostel.ui.screen.menu.parseMenuText
 import kotlinx.coroutines.launch
 
 
@@ -623,7 +624,7 @@ fun HighlightCard(item: FoodAnalyticsDTO, title: String, color: Color, modifier:
     ) {
         Column(Modifier.padding(12.dp)) {
             Text(title, style = MaterialTheme.typography.labelMedium, color = color, fontWeight = FontWeight.Bold)
-            Text(item.foodName, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+            Text(parseMenuText(item.foodName), style = MaterialTheme.typography.bodyMedium, maxLines = 1)
             Text(
                 String.format("%.1f ★", item.averageRating),
                 style = MaterialTheme.typography.titleLarge,
@@ -670,7 +671,7 @@ fun AnalyticsCard(item: FoodAnalyticsDTO) {
                 }
 
                 Text(
-                    text = item.foodName,
+                    text = parseMenuText(item.foodName),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -806,7 +807,7 @@ fun ItemPerformanceCard(item: com.barath.common.dto.ItemPerformanceDTO, isPositi
         ) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    item.itemName,
+                    parseMenuText(item.itemName),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface
@@ -944,7 +945,7 @@ fun AlertSection(worstItems: List<com.barath.common.dto.ItemPerformanceDTO>) {
                             .padding(vertical = 6.dp)
                     ) {
                         Text(
-                            text = item.itemName,
+                            text = parseMenuText(item.itemName),
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.onErrorContainer,
@@ -1029,7 +1030,7 @@ fun QuickStatCard(title: String, item: com.barath.common.dto.ItemPerformanceDTO,
             Text(title, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = color)
             Spacer(Modifier.height(4.dp))
             Text(
-                item.itemName,
+                parseMenuText(item.itemName),
                 style = MaterialTheme.typography.bodyMedium,
                 maxLines = 1,
                 fontWeight = FontWeight.SemiBold
@@ -1106,7 +1107,7 @@ fun ItemPerformanceRow(item: com.barath.common.dto.ItemPerformanceDTO) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
-            Text(item.itemName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(parseMenuText(item.itemName), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Text(
                 "${item.mealType} • ${item.totalVotes} votes",
                 style = MaterialTheme.typography.bodySmall,
