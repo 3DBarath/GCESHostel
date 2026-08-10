@@ -1,6 +1,8 @@
 package com.barath.gceshostelserver.config
 
+import com.barath.gceshostelserver.repository.UserRepository
 import com.barath.gceshostelserver.security.JwtAuthenticationFilter
+import org.slf4j.LoggerFactory
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.security.access.hierarchicalroles.RoleHierarchy
@@ -17,8 +19,11 @@ import org.springframework.security.web.access.intercept.RequestAuthorizationCon
 @Configuration
 @EnableWebSecurity
 class SecurityConfig(
-    private val jwtFilter: JwtAuthenticationFilter
+    private val jwtFilter: JwtAuthenticationFilter,
+    private val userRepository: UserRepository
 ) {
+
+    private val log = LoggerFactory.getLogger(SecurityConfig::class.java)
 
 
     @Bean
@@ -141,9 +146,64 @@ class SecurityConfig(
                     response.contentType = "application/json"
                     response.writer.write("""{"code":"UNAUTHORIZED","message":"Authentication required"}""")
                 }
+                // An authenticated user reaching an endpoint their role is not allowed
+                // to hit surfaces here as Spring Security's AuthorizationDeniedException
+                // (the "AUTHORIZATIONDENIEDEXCEPTION" / HTTP 403 case). Log who they are,
+                // where they came from, and what they tried to do.
+                exceptions.accessDeniedHandler { request, response, ex ->
+                    logAuthorizationDenied(request, ex)
+                    response.status = jakarta.servlet.http.HttpServletResponse.SC_FORBIDDEN
+                    response.contentType = "application/json"
+                    response.writer.write("""{"code":"FORBIDDEN","message":"You do not have permission to perform this action"}""")
+                }
             }
 
         return http.build()
+    }
+    private fun logAuthorizationDenied(
+        request: jakarta.servlet.http.HttpServletRequest,
+        ex: org.springframework.security.access.AccessDeniedException
+    ) {
+        try {
+            val uri = request.requestURI
+            val method = request.method
+            val clientIp = extractClientIp(request)
+            val userAgent = request.getHeader("User-Agent")
+
+            // Authenticated principal is set by JwtAuthenticationFilter (userId string);
+            // look the user up so we can log their register number / role / name.
+            val auth = org.springframework.security.core.context.SecurityContextHolder
+                .getContext().authentication
+            val userId = auth?.name
+
+            var regno: String? = null
+            var role: String? = null
+            var name: String? = null
+            if (userId != null) {
+                userRepository.findById(userId).ifPresent { user ->
+                    regno = user.rollNumber?.toString()
+                    role = user.role
+                    name = user.name
+                }
+            }
+
+            log.warn(
+                "AUTHORIZATION DENIED — " +
+                    "ip={} userAgent={} userId={} regno={} role={} name={} " +
+                    "method={} uri={} reason={}",
+                clientIp, userAgent, userId, regno, role, name, method, uri, ex.message
+            )
+        } catch (e: Exception) {
+            // Never let logging break the security response path.
+            log.error("Failed to log authorization-denied detail", e)
+        }
+    }
+
+    private fun extractClientIp(request: jakarta.servlet.http.HttpServletRequest): String {
+        request.getHeader("X-Forwarded-For")?.takeIf { it.isNotBlank() }
+            ?.split(",")?.first()?.trim()?.let { return it }
+        request.getHeader("X-Real-IP")?.takeIf { it.isNotBlank() }?.trim()?.let { return it }
+        return request.remoteAddr ?: "unknown"
     }
 
     @Bean
