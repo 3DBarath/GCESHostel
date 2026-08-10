@@ -12,7 +12,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
 import java.util.*
 import javax.inject.Inject
 
@@ -49,13 +48,6 @@ class ReviewViewModel @Inject constructor(
                 _uiState.update { it.copy(userId = user?.id ?: "") }
             }
         }
-    }
-
-    private fun getTodayDate(): String {
-        val calendar = Calendar.getInstance(IST)
-        return SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
-            timeZone = IST
-        }.format(calendar.time)
     }
 
     private fun checkTimeValidity(mealTime: String): Boolean {
@@ -96,10 +88,8 @@ class ReviewViewModel @Inject constructor(
                 return@launch
             }
 
-            val date = getTodayDate()
-            val dayOfWeek = SimpleDateFormat("EEEE", Locale.US).apply {
-                timeZone = IST
-            }.format(Date())
+            val date = sessionManager.getTodayDateIST()
+            val dayOfWeek = sessionManager.getTodayDayIST()
             
             val isEligible = sessionManager.isEligibleToReview(mealTime, date, dayOfWeek)
             if (!isEligible) {
@@ -162,7 +152,7 @@ class ReviewViewModel @Inject constructor(
 
         _uiState.update { it.copy(isLoading = true, error = null, submitSuccess = false) }
         viewModelScope.launch {
-            val date = getTodayDate()
+            val date = sessionManager.getTodayDateIST()
             val request = ReviewRequest(
                 studentId = _uiState.value.userId,
                 mealTime = mealTime,

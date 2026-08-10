@@ -14,6 +14,10 @@ import kotlinx.coroutines.flow.*
 import kotlinx.serialization.*
 import kotlinx.serialization.json.*
 import java.io.IOException
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
+import java.util.TimeZone
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -48,6 +52,10 @@ class SessionManager @Inject constructor(
     }
 
     private val cachedToken = java.util.concurrent.atomic.AtomicReference<String?>(null)
+
+    companion object {
+        private val IST_TIMEZONE = TimeZone.getTimeZone("Asia/Kolkata")
+    }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     init {
@@ -647,38 +655,60 @@ class SessionManager @Inject constructor(
         }
     }
 
-    suspend fun getConfirmedStatus(date: String, mealTime: String): Boolean? {
-        val suffix = when (mealTime.uppercase()) {
-            "BREAKFAST" -> "bf"
-            "LUNCH" -> "ln"
-            "DINNER" -> "dn"
-            else -> return null
-        }
-        val prefs = dataStore.data.firstOrNull() ?: return null
-        return prefs[booleanPreferencesKey("conf_${suffix}_$date")]
-    }
+    /** Today's date (yyyy-MM-dd) in IST, shared by eligibility checks. */
+    fun getTodayDateIST(): String =
+        SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = IST_TIMEZONE }
+            .format(Calendar.getInstance(IST_TIMEZONE).time)
+
+    /** Today's weekday name (e.g. "MONDAY") in IST, shared by eligibility checks. */
+    fun getTodayDayIST(): String =
+        SimpleDateFormat("EEEE", Locale.US).apply { timeZone = IST_TIMEZONE }
+            .format(Calendar.getInstance(IST_TIMEZONE).time)
 
     suspend fun isEligibleToReview(mealTime: String, date: String, dayOfWeek: String): Boolean {
         val user = getUser().firstOrNull() ?: return false
+        val prefs = dataStore.data.firstOrNull()
+        return isEligibleToReview(user, date, dayOfWeek, mealTime, prefs)
+    }
+
+    /**
+     * Reads the user + preferences once and computes eligibility for all three meals,
+     * avoiding the repeated getUser()/dataStore reads that per-meal calls would incur.
+     */
+    suspend fun getMealEligibility(date: String, dayOfWeek: String): Map<String, Boolean> {
+        val user = getUser().firstOrNull() ?: return emptyMap()
+        val prefs = dataStore.data.firstOrNull()
+        return mapOf(
+            "BREAKFAST" to isEligibleToReview(user, date, dayOfWeek, "BREAKFAST", prefs),
+            "LUNCH" to isEligibleToReview(user, date, dayOfWeek, "LUNCH", prefs),
+            "DINNER" to isEligibleToReview(user, date, dayOfWeek, "DINNER", prefs)
+        )
+    }
+
+    private suspend fun isEligibleToReview(
+        user: User,
+        date: String,
+        dayOfWeek: String,
+        mealTime: String,
+        prefs: Preferences?
+    ): Boolean {
         if (!user.permission.reviewCap.canPost) return false
 
         // 1. Check overall attendance only if user has attendance capability
         val hasAttendanceCap = user.permission.attendanceCap.canPost
         if (hasAttendanceCap) {
-            val prefs = dataStore.data.firstOrNull() ?: return false
-            if (prefs[USER_ATTENDANCE] == false) return false
+            if (prefs == null || prefs[USER_ATTENDANCE] == false) return false
         }
 
         // 2. Check token/meal plan status only if user has token booking capability
         val hasTokenBookingCap = user.permission.tokenCap.canPost
         if (hasTokenBookingCap) {
             // Check if there is a confirmed override for this specific date
-            val confirmed = getConfirmedStatus(date, mealTime)
+            val confirmed = confirmedStatus(prefs, date, mealTime)
             if (confirmed != null) return confirmed
 
             // Fallback to weekly plan
-            val prefs = dataStore.data.firstOrNull() ?: return false
-            val weeklyPlanJson = prefs[WEEKLY_PLAN_DATA] ?: return false
+            val weeklyPlanJson = prefs?.get(WEEKLY_PLAN_DATA) ?: return false
             return try {
                 val plan = json.decodeFromString<com.barath.common.dto.WeeklyDietPlanRequest>(weeklyPlanJson)
                 when (dayOfWeek.uppercase()) {
@@ -711,6 +741,17 @@ class SessionManager @Inject constructor(
         }
 
         return true
+    }
+
+    private fun confirmedStatus(prefs: Preferences?, date: String, mealTime: String): Boolean? {
+        if (prefs == null) return null
+        val suffix = when (mealTime.uppercase()) {
+            "BREAKFAST" -> "bf"
+            "LUNCH" -> "ln"
+            "DINNER" -> "dn"
+            else -> return null
+        }
+        return prefs[booleanPreferencesKey("conf_${suffix}_$date")]
     }
 
     fun clearMenuCacheNonBlocking() {
