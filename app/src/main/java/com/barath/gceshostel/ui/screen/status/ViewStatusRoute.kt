@@ -1,6 +1,9 @@
 package com.barath.gceshostel.ui.screen.status
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.*
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -1175,6 +1178,8 @@ fun TokenDetailCard(
     user: com.barath.common.data.User?,
     onOpenBreakdown: (TokenStatsItem) -> Unit
 ) {
+    var expandedYear by remember { mutableStateOf<Int?>(null) }
+
     ExpressiveCard(
         onClick = {},
         modifier = Modifier.fillMaxWidth(),
@@ -1268,17 +1273,109 @@ fun TokenDetailCard(
                 listOf(1, 2, 3, 4).forEach { year ->
                     val count = stat.yearBreakdown[year] ?: 0L
                     val yearLabel = when (year) { 1 -> "1st"; 2 -> "2nd"; 3 -> "3rd"; 4 -> "4th"; else -> "${year}th" }
+                    val isExpanded = expandedYear == year
                     Card(
-                        modifier = Modifier.weight(1f),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable { expandedYear = if (isExpanded) null else year },
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (isExpanded)
+                                MaterialTheme.colorScheme.primaryContainer
+                            else MaterialTheme.colorScheme.surfaceContainerHigh
+                        )
                     ) {
                         Column(
                             modifier = Modifier.padding(8.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
-                            Text(yearLabel, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
-                            Text(count.toString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                            Text(
+                                yearLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (isExpanded) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                count.toString(),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            if (isExpanded) {
+                                Text(
+                                    "▼",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            AnimatedVisibility(
+                visible = expandedYear != null,
+                enter = expandVertically(),
+                exit = shrinkVertically()
+            ) {
+                val year = expandedYear
+                if (year != null) {
+                    val deptBreakdown = stat.classBreakdown.entries
+                        .mapNotNull { (classKey, count) ->
+                            val parts = classKey.split(" ")
+                            val y = parts.getOrNull(0)?.toIntOrNull() ?: 0
+                            val dept = parts.getOrNull(1) ?: ""
+                            if (y == year && dept.isNotBlank()) dept to count else null
+                        }
+                        .sortedByDescending { it.second }
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            "${yearLabelFor(year)} Year — Department Breakdown",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        if (deptBreakdown.isEmpty()) {
+                            Text(
+                                "No department data for this year",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        } else {
+                            deptBreakdown.forEach { (dept, count) ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        dept,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.primaryContainer,
+                                        shape = RoundedCornerShape(6.dp)
+                                    ) {
+                                        Text(
+                                            count.toString(),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -1708,6 +1805,16 @@ fun ClassSubscribersFullScreen(
                 }
             }
         }
+    }
+}
+
+private fun yearLabelFor(year: Int): String {
+    return when (year) {
+        1 -> "1st"
+        2 -> "2nd"
+        3 -> "3rd"
+        4 -> "4th"
+        else -> "${year}th"
     }
 }
 
