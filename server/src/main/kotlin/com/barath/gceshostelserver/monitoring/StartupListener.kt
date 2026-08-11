@@ -50,16 +50,16 @@ class StartupListener : ApplicationListener<ApplicationReadyEvent> {
             .getProperty("server.port", "8080")
 
         val msg = buildString {
-            appendLine("✅ *Server started*")
+            appendLine("✅ <b>Server started</b>")
             appendLine()
-            appendLine("```")
-            appendLine("Time:     ${timestamp()}")
-            appendLine("Host:     $hostname")
-            appendLine("PID:      $pid")
-            appendLine("Port:     $port")
-            appendLine("Profile:  $env")
-            appendLine("Boot:     $uptime")
-            appendLine("```")
+            appendLine("<pre>")
+            appendLine(TelegramNotifier.escapeHtml("Time:     ${timestamp()}"))
+            appendLine(TelegramNotifier.escapeHtml("Host:     $hostname"))
+            appendLine(TelegramNotifier.escapeHtml("PID:      $pid"))
+            appendLine(TelegramNotifier.escapeHtml("Port:     $port"))
+            appendLine(TelegramNotifier.escapeHtml("Profile:  $env"))
+            appendLine(TelegramNotifier.escapeHtml("Boot:     $uptime"))
+            appendLine("</pre>")
         }
 
         TelegramNotifier.sendBlocking(msg)

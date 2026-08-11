@@ -51,8 +51,15 @@ class TelegramLogbackAppender : AppenderBase<ILoggingEvent>() {
     var ringBufferSize: Int = 50
         set(value) { if (value in 16..500) field = value }
 
-    /** Minimum level that triggers a notification (WARN, ERROR, or FATAL). */
-    var triggerLevel: String = "WARN"
+    /** Minimum level that triggers a notification (ERROR or FATAL). */
+    var triggerLevel: String = "ERROR"
+
+    // Loggers whose events never trigger a Telegram notification (self-amplifying loop:
+    // Telegram sends a notification for an error, whose own failure then errors again).
+    private val ignoreLoggers = setOf(
+        "com.barath.gceshostelserver.monitoring.TelegramNotifier",
+        "com.barath.gceshostelserver.monitoring.TelegramLogbackAppender"
+    )
 
     // ── ring buffer ────────────────────────────────────────────────
     private val buffer = arrayOfNulls<ILoggingEvent?>(ringBufferSize)
@@ -92,7 +99,8 @@ class TelegramLogbackAppender : AppenderBase<ILoggingEvent>() {
         }
 
         // check if this event should trigger a notification
-        if (event.level.isGreaterOrEqual(resolvedTrigger)) {
+        val self = event.loggerName in ignoreLoggers
+        if (!self && event.level.isGreaterOrEqual(resolvedTrigger)) {
             notifyForEvent(event)
         }
     }
@@ -102,27 +110,27 @@ class TelegramLogbackAppender : AppenderBase<ILoggingEvent>() {
         val recent = getRecentLines(20)  // last 20 lines for context
 
         val message = buildString {
-            appendLine("⚠️ *${getLabel(event.level)}* — ${event.loggerName.takeLast(40)}")
+            appendLine("⚠️ <b>${getLabel(event.level)}</b> — ${TelegramNotifier.escapeHtml(event.loggerName.takeLast(40))}")
             appendLine()
-            appendLine("```")
-            appendLine(event.formattedMessage)
+            appendLine("<pre>")
+            appendLine(TelegramNotifier.escapeHtml(event.formattedMessage))
             event.throwableProxy?.let { tp: ch.qos.logback.classic.spi.IThrowableProxy ->
                 appendLine()
-                appendLine(tp.className + ": " + tp.message)
+                appendLine(TelegramNotifier.escapeHtml(tp.className + ": " + (tp.message ?: "")))
                 val frames = tp.stackTraceElementProxyArray
                 if (frames != null) {
                     frames.take(12).forEach { frame: StackTraceElementProxy ->
-                        appendLine("  at " + frame.stackTraceElement.toString())
+                        appendLine(TelegramNotifier.escapeHtml("  at " + frame.stackTraceElement.toString()))
                     }
                 }
             }
-            appendLine("```")
+            appendLine("</pre>")
             if (recent.isNotEmpty()) {
                 appendLine()
-                appendLine("*Recent logs:*")
-                appendLine("```")
-                appendLine(recent)
-                appendLine("```")
+                appendLine("<b>Recent logs:</b>")
+                appendLine("<pre>")
+                appendLine(TelegramNotifier.escapeHtml(recent))
+                appendLine("</pre>")
             }
         }
 

@@ -99,9 +99,9 @@ class FkIntegrityCheck(
         }
 
         val message = buildString {
-            appendLine("🚨 *FK Orphaned Rows Detected*")
+            appendLine("🚨 <b>FK Orphaned Rows Detected</b>")
             appendLine()
-            violations.forEach { appendLine("• $it") }
+            violations.forEach { appendLine("• ${TelegramNotifier.escapeHtml(it)}") }
         }
 
         TelegramNotifier.init()

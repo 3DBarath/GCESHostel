@@ -1,6 +1,7 @@
 package com.barath.gceshostelserver.security
 
 import com.barath.gceshostelserver.repository.SessionRepository
+import com.barath.gceshostelserver.repository.UserRepository
 import io.jsonwebtoken.ExpiredJwtException
 import io.jsonwebtoken.JwtException
 import jakarta.servlet.FilterChain
@@ -16,8 +17,26 @@ import org.springframework.web.filter.OncePerRequestFilter
 @Component
 class JwtAuthenticationFilter(
     private val jwtUtils: JwtUtils,
-    private val sessionRepository: SessionRepository
+    private val sessionRepository: SessionRepository,
+    private val userRepository: UserRepository
 ) : OncePerRequestFilter() {
+
+    // Role hierarchy matching SecurityConfig.roleHierarchy: a role inherits everyone below it.
+    // The filter grants the live role PLUS all inherited roles as authorities, so HEAD_DEPT
+    // always carries NORMAL (and above), regardless of how stale the token's role claim is.
+    private val roleHierarchy =
+        org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl.fromHierarchy(
+            """
+            DEV_ADMIN > HEAD
+            HEAD > STAFF_ADMIN
+            STAFF_ADMIN > HEAD_DEPT
+            STAFF_WARDEN > HEAD_DEPT
+            STAFF_MAINTENANCE > HEAD_DEPT
+            STAFF_MESS > HEAD_DEPT
+            HEAD_DEPT > NORMAL
+            NORMAL > NONE
+            """.trimIndent()
+        )
 
     private val log = LoggerFactory.getLogger(this::class.java)
 
@@ -80,8 +99,13 @@ class JwtAuthenticationFilter(
                         return
                     }
 
-
-                    val authorities = listOf(SimpleGrantedAuthority(role))
+                    // Resolve the role from the LIVE database record (not the possibly
+                    // stale token claim) and expand it through the role hierarchy so a
+                    // HEAD_DEPT user carrying an old token still gets NORMAL (and above)
+                    // authority. Fall back to the token role if the user is gone.
+                    val liveRole = userRepository.findById(userId).map { it.role ?: "NONE" }
+                        .orElseGet { role }
+                    val authorities = reachableAuthorities(liveRole)
                     val authentication = UsernamePasswordAuthenticationToken(userId, null, authorities)
                     SecurityContextHolder.getContext().authentication = authentication
                 } else {
@@ -89,7 +113,9 @@ class JwtAuthenticationFilter(
 
                     log.warn("Token without sessionId detected for user: $userId. This should be refreshed.")
 
-                    val authorities = listOf(SimpleGrantedAuthority(role))
+                    val liveRole2 = userRepository.findById(userId).map { it.role ?: "NONE" }
+                        .orElseGet { role }
+                    val authorities = reachableAuthorities(liveRole2)
                     val authentication = UsernamePasswordAuthenticationToken(userId, null, authorities)
                     SecurityContextHolder.getContext().authentication = authentication
                 }
@@ -119,6 +145,16 @@ class JwtAuthenticationFilter(
         }
 
         filterChain.doFilter(request, response)
+    }
+
+    // Expands a role through the hierarchy to include every inherited role
+    // (e.g. HEAD_DEPT -> HEAD_DEPT + NORMAL), so inherited-role checks pass
+    // even when the granted authority is just the single live role.
+    private fun reachableAuthorities(rawRole: String): List<org.springframework.security.core.GrantedAuthority> {
+        val authorities = roleHierarchy.getReachableGrantedAuthorities(
+            listOf(SimpleGrantedAuthority(rawRole))
+        )
+        return authorities.toList()
     }
 
     private fun sendErrorResponse(response: HttpServletResponse, status: Int, code: String, message: String) {

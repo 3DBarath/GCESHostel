@@ -48,25 +48,25 @@ class StartupCrashListener : ApplicationListener<ApplicationFailedEvent> {
         } catch (_: Exception) { "unknown" }
 
         val msg = buildString {
-            appendLine("🚨 *Application failed to start*")
+            appendLine("🚨 <b>Application failed to start</b>")
             appendLine()
-            appendLine("```")
-            appendLine("Time:  ${timestamp()}")
-            appendLine("Name: ${event.applicationContext?.id ?: "N/A"}")
-            appendLine("Uptime: $uptime")
-            appendLine("```")
+            appendLine("<pre>")
+            appendLine(TelegramNotifier.escapeHtml("Time:   ${timestamp()}"))
+            appendLine(TelegramNotifier.escapeHtml("Name:   ${event.applicationContext?.id ?: "N/A"}"))
+            appendLine(TelegramNotifier.escapeHtml("Uptime: $uptime"))
+            appendLine("</pre>")
             appendLine()
-            appendLine("*Exception:* ${ex?.javaClass?.name ?: "Unknown"}")
-            appendLine("*Message:* ${ex?.message ?: "—"}")
+            appendLine("<b>Exception:</b> ${TelegramNotifier.escapeHtml(ex?.javaClass?.name ?: "Unknown")}")
+            appendLine("<b>Message:</b> ${TelegramNotifier.escapeHtml(ex?.message ?: "—")}")
             ex?.cause?.let { cause ->
                 appendLine()
-                appendLine("*Caused by:*")
-                appendLine("```")
-                appendLine("${cause.javaClass.name}: ${cause.message ?: ""}")
+                appendLine("<b>Caused by:</b>")
+                appendLine("<pre>")
+                appendLine(TelegramNotifier.escapeHtml("${cause.javaClass.name}: ${cause.message ?: ""}"))
                 cause.stackTrace?.take(8)?.forEach { frame ->
-                    appendLine("  at $frame")
+                    appendLine(TelegramNotifier.escapeHtml("  at $frame"))
                 }
-                appendLine("```")
+                appendLine("</pre>")
             }
         }
 

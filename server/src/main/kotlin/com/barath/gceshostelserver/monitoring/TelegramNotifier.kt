@@ -113,7 +113,7 @@ object TelegramNotifier {
         val url = java.net.URI("https://api.telegram.org/bot$token/sendMessage").toURL()
         val body = buildString {
             append("chat_id="); append(urlEncode(cid))
-            append("&parse_mode=Markdown")
+            append("&parse_mode=HTML")
             append("&disable_web_page_preview=true")
             append("&text="); append(urlEncode(text.take(4096)))
         }
@@ -131,39 +131,12 @@ object TelegramNotifier {
         val code = conn.responseCode
         if (code != 200) {
             val resp = conn.errorStream?.bufferedReader()?.readText() ?: ""
-            log.warn("Telegram API responded {}: {}", code, resp.take(200))
-            if (code == 400 && resp.contains("can't parse entities")) {
-                // Fallback to plain text without Markdown formatting
-                sendPlainTextFallback(token, cid, text)
-            }
+            log.debug("Telegram API responded {}: {}", code, resp.take(200))
         }
     }
 
-    private fun sendPlainTextFallback(token: String, cid: String, text: String) {
-        try {
-            val url = java.net.URI("https://api.telegram.org/bot$token/sendMessage").toURL()
-            val body = buildString {
-                append("chat_id="); append(urlEncode(cid))
-                append("&disable_web_page_preview=true")
-                append("&text="); append(urlEncode(text.take(4096)))
-            }
-            val conn = url.openConnection() as HttpURLConnection
-            conn.apply {
-                requestMethod = "POST"
-                setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
-                doOutput = true
-                connectTimeout = 5000
-                readTimeout = 5000
-            }
-            OutputStreamWriter(conn.outputStream).use { it.write(body) }
-            val fallbackCode = conn.responseCode
-            if (fallbackCode == 200) {
-                log.info("Telegram plain text fallback delivered successfully")
-            }
-        } catch (e: Exception) {
-            log.warn("Telegram plain text fallback failed: {}", e.message)
-        }
-    }
+    /** Escapes standard HTML special characters (&, <, >) for Telegram HTML parse mode. */
+    fun escapeHtml(s: String): String = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
     private fun urlEncode(s: String): String = URLEncoder.encode(s, "UTF-8")
 
