@@ -380,17 +380,50 @@ class TokenController(
             val isAfterNoon = now.hour >= 12
             if (isAfterNoon) now.toLocalDate().plusDays(2) else now.toLocalDate().plusDays(1)
         }
-        val dayOfWeek = targetDate.dayOfWeek.name
-
-        val rows = userRepository.findActiveTokenDetailsByDay(dayOfWeek)
         val effectiveGender = resolveEffectiveGender(currentUserId, null)
+
+        val today = now.toLocalDate()
+        val rows = if (targetDate.isBefore(today)) {
+            // Historical date: read the archived per-day snapshot (student_token_history),
+            // which is populated each midnight from the previous day's active selections.
+            studentTokenHistoryRepository.findTokenDetailsByDate(targetDate)
+        } else {
+            // Today or a future (upcoming bookable) date: read the current live subscriptions.
+            val dayOfWeek = targetDate.dayOfWeek.name
+            userRepository.findActiveTokenDetailsByDay(dayOfWeek)
+        }
+
+        val statsItems = buildTokenStatsItems(rows, effectiveGender)
+
+        val dayName = targetDate.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH)
+        val planLabel = "$dayName's Plan"
+
+        return ResponseEntity.ok(
+            ApiResponse(
+                success = true,
+                data = TokenStatsResponse(
+                    date = targetDate.toString(),
+                    dayName = planLabel,
+                    stats = statsItems
+                ),
+                message = "Token statistics fetched successfully"
+            )
+        )
+    }
+
+    /**
+     * Builds the grouped per-token statistics (male/female, year and class breakdown) from
+     * raw rows shaped as [gender, year, dept, tokenName]. This is shared by both the
+     * historical (archived) and the current (live) data paths so the numbers are comparable.
+     */
+    private fun buildTokenStatsItems(rows: List<Array<Any>>, effectiveGender: String): List<TokenStatsItem> {
         val validRows = rows.filter { row ->
             val count = (row[1] as? Number)?.toInt() ?: 0
             val gender = row[0] as? String ?: ""
             count > 0 && (effectiveGender.isBlank() || gender.equals(effectiveGender, ignoreCase = true))
         }
         val groupedByToken = validRows.groupBy { it[3] as? String ?: "" }
-        val statsItems = groupedByToken.map { (tokenName, studentRows) ->
+        return groupedByToken.map { (tokenName, studentRows) ->
             val total = studentRows.size.toLong()
             val male = studentRows.count { (it[0] as? String ?: "").equals("MALE", ignoreCase = true) }.toLong()
             val female = total - male
@@ -410,21 +443,6 @@ class TokenController(
                 classBreakdown = classBreakdown
             )
         }
-
-        val dayName = targetDate.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH)
-        val planLabel = "$dayName's Plan"
-
-        return ResponseEntity.ok(
-            ApiResponse(
-                success = true,
-                data = TokenStatsResponse(
-                    date = targetDate.toString(),
-                    dayName = planLabel,
-                    stats = statsItems
-                ),
-                message = "Token statistics fetched successfully"
-            )
-        )
     }
 
     @GetMapping("/tokens/history")

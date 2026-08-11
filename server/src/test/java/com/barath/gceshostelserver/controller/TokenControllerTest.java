@@ -5,6 +5,8 @@ import com.barath.common.dto.AvailableTokensResponse;
 import com.barath.common.dto.MessageResponse;
 import com.barath.common.dto.MealTime;
 import com.barath.common.dto.TokenRequest;
+import com.barath.common.dto.TokenStatsItem;
+import com.barath.common.dto.TokenStatsResponse;
 import com.barath.common.dto.UpdateTokenClosingRequest;
 import com.barath.common.dto.ViewTokenRequest;
 import com.barath.common.dto.ViewTokenResponse;
@@ -282,5 +284,58 @@ class TokenControllerTest {
     void availableTokens_invalidDate_notGraceful() {
         assertThrows(java.time.format.DateTimeParseException.class,
                 () -> tokenController.getAvailableTokens("garbage"));
+    }
+
+    @Test
+    @DisplayName("Token stats: a past date reads the archived per-day snapshot, not live subscriptions")
+    void getTokenStats_pastDate_usesHistory() {
+        LocalDate pastDate = LocalDate.now(java.time.ZoneId.of("Asia/Kolkata")).minusDays(7);
+
+        Object[] maleRow = new Object[] {"MALE", 2, "CSE", "Chicken Biryani"};
+        Object[] maleRow2 = new Object[] {"MALE", 2, "CSE", "Chicken Biryani"};
+        Object[] femaleRow = new Object[] {"FEMALE", 3, "ECE", "Chicken Biryani"};
+        when(studentTokenHistoryRepository.findTokenDetailsByDate(pastDate))
+                .thenReturn(java.util.List.of(
+                        maleRow, maleRow2, femaleRow
+                ));
+
+        ResponseEntity<ApiResponse<TokenStatsResponse>> response =
+                tokenController.getTokenStats(pastDate.toString(), null);
+
+        assertEquals(200, response.getStatusCode().value());
+        assertTrue(response.getBody().getSuccess());
+        assertEquals(pastDate.toString(), response.getBody().getData().getDate());
+
+        verify(studentTokenHistoryRepository).findTokenDetailsByDate(pastDate);
+        verify(userRepository, never()).findActiveTokenDetailsByDay(anyString());
+
+        assertEquals(1, response.getBody().getData().getStats().size());
+        TokenStatsItem item = response.getBody().getData().getStats().get(0);
+        assertEquals("Chicken Biryani", item.getTokenName());
+        assertEquals(3L, item.getTotalCount());
+        assertEquals(2L, item.getMaleCount());
+        assertEquals(1L, item.getFemaleCount());
+        // 2 male CSE year-2 + 1 female ECE year-3
+        assertEquals(2L, item.getYearBreakdown().get(2));
+        assertEquals(1L, item.getYearBreakdown().get(3));
+        assertEquals(2L, item.getClassBreakdown().get("2 CSE"));
+        assertEquals(1L, item.getClassBreakdown().get("3 ECE"));
+    }
+
+    @Test
+    @DisplayName("Token stats: a past date with no archived data returns empty (zero) stats")
+    void getTokenStats_pastDate_noHistory_returnsEmpty() {
+        LocalDate pastDate = LocalDate.now(java.time.ZoneId.of("Asia/Kolkata")).minusDays(3);
+        when(studentTokenHistoryRepository.findTokenDetailsByDate(pastDate))
+                .thenReturn(Collections.emptyList());
+
+        ResponseEntity<ApiResponse<TokenStatsResponse>> response =
+                tokenController.getTokenStats(pastDate.toString(), null);
+
+        assertEquals(200, response.getStatusCode().value());
+        assertTrue(response.getBody().getSuccess());
+        assertEquals(pastDate.toString(), response.getBody().getData().getDate());
+        assertTrue(response.getBody().getData().getStats().isEmpty());
+        verify(userRepository, never()).findActiveTokenDetailsByDay(anyString());
     }
 }

@@ -12,6 +12,15 @@ interface StudentTokenHistoryRepository : JpaRepository<StudentTokenHistoryEntit
     fun findByDateBetween(startDate: LocalDate, endDate: LocalDate): List<StudentTokenHistoryEntity>
 
     @Query("""
+        SELECT s.gender, s.year, s.dept, sth.tokenName
+        FROM StudentTokenHistoryEntity sth
+        JOIN StudentEntity s ON s.id = sth.studentId
+        WHERE sth.date = :date
+          AND s.year > 0
+    """)
+    fun findTokenDetailsByDate(@Param("date") date: LocalDate): List<Array<Any>>
+
+    @Query("""
         SELECT sth.studentId, u.name, sth.tokenName, COUNT(sth)
         FROM StudentTokenHistoryEntity sth
         JOIN UserEntity u ON u.id = sth.studentId
