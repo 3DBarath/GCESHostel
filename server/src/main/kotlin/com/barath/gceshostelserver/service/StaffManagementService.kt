@@ -60,7 +60,8 @@ class StaffManagementService(
             role = request.role,
             gender = request.gender,
             department = request.department,
-            phoneNumber = request.phoneNumber
+            phoneNumber = request.phoneNumber,
+            isProfileComplete = false
         )
 
         userRepository.save(staff)

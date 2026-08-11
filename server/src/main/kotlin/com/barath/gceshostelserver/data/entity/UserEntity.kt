@@ -158,7 +158,7 @@ open class StudentEntity(
 @Entity
 @Table(name = "staffs")
 @PrimaryKeyJoinColumn(name = "user_id")
-open class StaffEntity(
+open class StaffEntity @JvmOverloads constructor(
     id: String,
     name: String,
     password: String,
@@ -168,11 +168,13 @@ open class StaffEntity(
     @Column(name = "department")
     var department: String? = null,
     @Column(name = "phone_number")
-    var phoneNumber: String? = null
+    var phoneNumber: String? = null,
+    isProfileComplete: Boolean = true
 ) : UserEntity(id, name) {
     init {
         this.password = password
         this.role = role
+        this.isProfileComplete = isProfileComplete
     }
 }
 

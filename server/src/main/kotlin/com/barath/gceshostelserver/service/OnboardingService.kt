@@ -5,12 +5,14 @@ import com.barath.common.dto.OnboardingResponse
 import com.barath.common.exception.PermissionDeniedException
 import com.barath.common.exception.ValidationException
 import com.barath.gceshostelserver.data.entity.SessionEntity
+import com.barath.gceshostelserver.data.entity.StaffEntity
+import com.barath.gceshostelserver.data.entity.StudentEntity
 import com.barath.gceshostelserver.data.mapper.toDomain
 import com.barath.gceshostelserver.entity.RefreshTokenEntity
 import com.barath.gceshostelserver.repository.RefreshTokenRepository
 import com.barath.gceshostelserver.repository.SessionRepository
 import com.barath.gceshostelserver.repository.UserRepository
-import com.barath.gceshostelserver.repository.getStudentOrThrow
+import com.barath.gceshostelserver.repository.getOrThrow
 import com.barath.gceshostelserver.security.JwtUtils
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Service
@@ -35,9 +37,9 @@ class OnboardingService(
         }
 
         val userId = jwtUtils.getUserIdFromToken(tempToken)
-        val student = userRepository.getStudentOrThrow(userId)
+        val user = userRepository.getOrThrow(userId, "User")
 
-        if (student.isProfileComplete) {
+        if (user.isProfileComplete) {
             throw ValidationException("Profile already complete")
         }
 
@@ -49,38 +51,62 @@ class OnboardingService(
             throw ValidationException("Password must be at least 6 characters")
         }
 
-        val normalizedGender = request.gender.uppercase()
-        if (normalizedGender !in listOf("MALE", "FEMALE")) {
-            throw ValidationException("Invalid gender. Must be MALE or FEMALE")
+        if (user is StudentEntity) {
+            val normalizedGender = request.gender.uppercase()
+            if (normalizedGender !in listOf("MALE", "FEMALE")) {
+                throw ValidationException("Invalid gender. Must be MALE or FEMALE")
+            }
+
+            if (request.name.isBlank()) {
+                throw ValidationException("Name cannot be empty")
+            }
+
+            if (request.email.isBlank()) {
+                throw ValidationException("Email cannot be empty")
+            }
+
+            val emailRegex = "^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,6}$".toRegex()
+            if (!emailRegex.matches(request.email)) {
+                throw ValidationException("Invalid email format")
+            }
+
+            val existingUserWithEmail = userRepository.findByEmail(request.email).orElse(null)
+            if (existingUserWithEmail != null && existingUserWithEmail.id != user.id) {
+                throw ValidationException("Email already in use")
+            }
+
+            user.name = request.name
+            user.gender = normalizedGender
+            user.email = request.email
+        } else if (user is StaffEntity) {
+            if (request.name.isNotBlank()) {
+                user.name = request.name
+            }
+            if (request.gender.isNotBlank()) {
+                val normalizedGender = request.gender.uppercase()
+                if (normalizedGender in listOf("MALE", "FEMALE")) {
+                    user.gender = normalizedGender
+                }
+            }
+            if (request.email.isNotBlank()) {
+                val emailRegex = "^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,6}$".toRegex()
+                if (!emailRegex.matches(request.email)) {
+                    throw ValidationException("Invalid email format")
+                }
+                val existingUserWithEmail = userRepository.findByEmail(request.email).orElse(null)
+                if (existingUserWithEmail != null && existingUserWithEmail.id != user.id) {
+                    throw ValidationException("Email already in use")
+                }
+                user.email = request.email
+            }
         }
 
-        if (request.name.isBlank()) {
-            throw ValidationException("Name cannot be empty")
-        }
-
-        if (request.email.isBlank()) {
-            throw ValidationException("Email cannot be empty")
-        }
-
-        val emailRegex = "^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,6}$".toRegex()
-        if (!emailRegex.matches(request.email)) {
-            throw ValidationException("Invalid email format")
-        }
-
-        val existingUserWithEmail = userRepository.findByEmail(request.email).orElse(null)
-        if (existingUserWithEmail != null && existingUserWithEmail.id != student.id) {
-            throw ValidationException("Email already in use")
-        }
-
-        student.name = request.name
-        student.gender = normalizedGender
-        student.email = request.email
-        student.password = passwordEncoder.encode(request.newPassword)
-        student.isProfileComplete = true
-        userRepository.save(student)
+        user.password = passwordEncoder.encode(request.newPassword)
+        user.isProfileComplete = true
+        userRepository.save(user)
 
         val newSession = SessionEntity(
-            userId = student.id,
+            userId = user.id,
             deviceId = "onboarding_device",
             accessToken = "",
             isActive = true
@@ -88,8 +114,8 @@ class OnboardingService(
         val savedSession = sessionRepository.save(newSession)
 
         val accessToken = jwtUtils.generateToken(
-            userId = student.id,
-            role = student.admin_level,
+            userId = user.id,
+            role = user.role ?: "STUDENT",
             sessionId = savedSession.sessionId
         )
 
@@ -99,7 +125,7 @@ class OnboardingService(
         val refreshToken = UUID.randomUUID().toString()
         val refreshTokenEntity = RefreshTokenEntity(
             token = refreshToken,
-            userId = student.id,
+            userId = user.id,
             expiresAt = LocalDateTime.now().plusDays(365)
         )
         refreshTokenRepository.save(refreshTokenEntity)
@@ -107,7 +133,7 @@ class OnboardingService(
         return OnboardingResponse(
             success = true,
             message = "Onboarding completed successfully",
-            user = student.toDomain(),
+            user = user.toDomain(),
             token = accessToken,
             refreshToken = refreshToken
         )

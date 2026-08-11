@@ -142,4 +142,20 @@ class AuthServiceLoginTest {
 
         assertFalse(response.getSuccess());
     }
+
+    @Test
+    @DisplayName("Staff login with incomplete profile (first login default password) -> ONBOARDING_REQUIRED")
+    void staffLogin_incompleteProfile_returnsOnboardingRequired() {
+        com.barath.gceshostelserver.data.entity.StaffEntity staff =
+                new com.barath.gceshostelserver.data.entity.StaffEntity(
+                        "staff-1", "Staff Name", passwordEncoder.encode(RAW_PASSWORD), "STAFF_WARDEN",
+                        "MALE", "ECE", "9876543210", false);
+        when(userRepository.findByIdentifier("staff-1")).thenReturn(staff);
+
+        AuthResponse response = authService.login("staff-1", RAW_PASSWORD, "device-staff", null);
+
+        assertFalse(response.getSuccess());
+        assertEquals("ONBOARDING_REQUIRED", response.getMessage());
+        assertNotNull(response.getToken());
+    }
 }
