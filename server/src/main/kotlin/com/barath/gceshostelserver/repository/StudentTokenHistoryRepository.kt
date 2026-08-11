@@ -43,4 +43,27 @@ interface StudentTokenHistoryRepository : JpaRepository<StudentTokenHistoryEntit
         @Param("start") start: LocalDate,
         @Param("end") end: LocalDate
     ): List<String>
+
+    @Query(
+        value = """
+        SELECT u.name, CAST(u.register_number AS text)
+        FROM users u
+        JOIN student_token_history sth ON u.id = sth.student_id
+        JOIN students s ON u.id = s.user_id
+        WHERE sth.date = :date
+          AND (:year = 0 OR s.year = :year)
+          AND (:dept = '' OR :dept IS NULL OR s.dept = :dept)
+          AND (:gender = '' OR :gender IS NULL OR UPPER(s.gender) = UPPER(:gender))
+          AND sth.token_name = :tokenName
+        ORDER BY u.register_number ASC NULLS LAST, u.name ASC
+    """,
+        nativeQuery = true
+    )
+    fun findHistoricalTokenSubscribers(
+        @Param("date") date: LocalDate,
+        @Param("year") year: Int,
+        @Param("dept") dept: String,
+        @Param("gender") gender: String,
+        @Param("tokenName") tokenName: String
+    ): List<Array<Any?>>
 }

@@ -194,19 +194,32 @@ class TokenController(
         val accessError = validateSubscriberAccess(currentUserId, viewTokenRequest.year, viewTokenRequest.dept)
         if (accessError != null) return accessError
 
-        val day = viewTokenRequest.date?.let {
-            try { LocalDate.parse(it).dayOfWeek.name } catch (e: Exception) { null }
-        } ?: viewTokenRequest.day ?: ""
+        val now = java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Kolkata"))
+        val today = now.toLocalDate()
+        val parsedDate = viewTokenRequest.date?.let {
+            try { LocalDate.parse(it) } catch (e: Exception) { null }
+        }
 
         val effectiveGender = resolveEffectiveGender(currentUserId, viewTokenRequest.gender)
 
-        val rows = userRepository.getTokenSubscribersWithDetails(
-            viewTokenRequest.year,
-            viewTokenRequest.dept,
-            effectiveGender,
-            day,
-            viewTokenRequest.tokenName.trim()
-        )
+        val rows = if (parsedDate != null && parsedDate.isBefore(today)) {
+            studentTokenHistoryRepository.findHistoricalTokenSubscribers(
+                parsedDate,
+                viewTokenRequest.year,
+                viewTokenRequest.dept,
+                effectiveGender,
+                viewTokenRequest.tokenName.trim()
+            )
+        } else {
+            val day = parsedDate?.dayOfWeek?.name ?: viewTokenRequest.day ?: ""
+            userRepository.getTokenSubscribersWithDetails(
+                viewTokenRequest.year,
+                viewTokenRequest.dept,
+                effectiveGender,
+                day,
+                viewTokenRequest.tokenName.trim()
+            )
+        }
 
         val users = rows.map { row ->
             SQLToken(
