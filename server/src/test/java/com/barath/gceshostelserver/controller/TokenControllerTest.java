@@ -233,6 +233,28 @@ class TokenControllerTest {
         verify(userRepository, never()).getTokenSubscribersWithDetails(anyInt(), anyString(), anyString(), anyString(), anyString());
     }
 
+    @Test
+    @DisplayName("getTokenSubscribers: a past date also reads from studentTokenHistoryRepository")
+    void getTokenSubscribers_pastDate_usesHistory() {
+        LocalDate pastDate = LocalDate.now(java.time.ZoneId.of("Asia/Kolkata")).minusDays(5);
+        ViewTokenRequest req = new ViewTokenRequest(2, "CSE", "MALE", "Lunch", pastDate.toString(), null);
+        Object[] row1 = new Object[] {"Student B", "21CSE02"};
+        when(studentTokenHistoryRepository.findHistoricalTokenSubscribers(pastDate, 2, "CSE", "MALE", "Lunch"))
+                .thenReturn(java.util.List.<Object[]>of(row1));
+
+        ResponseEntity<ViewTokenResponse> response =
+                tokenController.getTokenSubscribers(req, "head-1");
+
+        assertEquals(200, response.getStatusCode().value());
+        assertTrue(response.getBody().getSuccess());
+        assertEquals(1, response.getBody().getData().size());
+        assertEquals("Student B", response.getBody().getData().get(0).getName());
+        assertEquals("21CSE02", response.getBody().getData().get(0).getRegisterNumber());
+
+        verify(studentTokenHistoryRepository).findHistoricalTokenSubscribers(pastDate, 2, "CSE", "MALE", "Lunch");
+        verify(userRepository, never()).getTokenSubscribersWithDetails(anyInt(), anyString(), anyString(), anyString(), anyString());
+    }
+
     // ─────────────────────────────────────────────
     // WF-STATE-04 — token state transitions
     // ─────────────────────────────────────────────

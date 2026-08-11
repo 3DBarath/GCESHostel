@@ -12,10 +12,13 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDate
 
+import com.barath.gceshostelserver.repository.StudentTokenHistoryRepository
+
 @Service
 class TokenService(
     private val menuTokenRepository: MenuTokenRepository,
-    private val userRepository: UserRepository
+    private val userRepository: UserRepository,
+    private val studentTokenHistoryRepository: StudentTokenHistoryRepository
 ) {
 
     @Transactional(readOnly = true)
@@ -51,43 +54,40 @@ class TokenService(
 
     @Transactional(readOnly = true)
     fun getTokenSubscribers(request: ViewTokenRequest): ViewTokenResponse {
-        val day = request.date?.let {
-            try { LocalDate.parse(it).dayOfWeek.name } catch (e: Exception) { null }
-        } ?: request.day ?: ""
-
-        val rows = userRepository.getTokenSubscribersWithDetails(
-            request.year,
-            request.dept,
-            request.gender,
-            day,
-            request.tokenName.trim()
-        )
-        val users = rows.map { row ->
-            SQLToken(
-                name = row[0]?.toString() ?: "",
-                registerNumber = row[1]?.toString()
-            )
-        }
-        return ViewTokenResponse(
-            message = if (users.isEmpty()) "No one wants ${request.tokenName}" else "Data Loaded",
-            success = true,
-            data = users
-        )
+        return fetchSubscribers(request)
     }
 
     @Transactional(readOnly = true)
     fun getTokenSubscribersByYearDept(request: ViewTokenRequest): ViewTokenResponse {
-        val day = request.date?.let {
-            try { LocalDate.parse(it).dayOfWeek.name } catch (e: Exception) { null }
-        } ?: request.day ?: ""
+        return fetchSubscribers(request)
+    }
 
-        val rows = userRepository.getTokenSubscribersWithDetails(
-            request.year,
-            request.dept,
-            request.gender,
-            day,
-            request.tokenName.trim()
-        )
+    private fun fetchSubscribers(request: ViewTokenRequest): ViewTokenResponse {
+        val now = java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Kolkata"))
+        val today = now.toLocalDate()
+        val parsedDate = request.date?.let {
+            try { LocalDate.parse(it) } catch (e: Exception) { null }
+        }
+
+        val rows = if (parsedDate != null && parsedDate.isBefore(today)) {
+            studentTokenHistoryRepository.findHistoricalTokenSubscribers(
+                parsedDate,
+                request.year,
+                request.dept,
+                request.gender,
+                request.tokenName.trim()
+            )
+        } else {
+            val day = parsedDate?.dayOfWeek?.name ?: request.day ?: ""
+            userRepository.getTokenSubscribersWithDetails(
+                request.year,
+                request.dept,
+                request.gender,
+                day,
+                request.tokenName.trim()
+            )
+        }
+
         val users = rows.map { row ->
             SQLToken(
                 name = row[0]?.toString() ?: "",
