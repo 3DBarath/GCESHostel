@@ -45,6 +45,7 @@ import com.barath.gceshostel.ui.screen.NavBackTopBar
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.Date
+import java.util.TimeZone
 import com.barath.gceshostel.ui.theme.AppShapes
 import androidx.compose.material3.windowsizeclass.WindowHeightSizeClass
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
@@ -553,10 +554,13 @@ fun FoodCountTabContent(
     var showDatePicker by remember { mutableStateOf(false) }
 
     if (showDatePicker) {
+        val utcFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("UTC")
+        }
         val datePickerState = rememberDatePickerState(
             initialSelectedDateMillis = selectedDate?.let {
                 try {
-                    SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(it)?.time
+                    utcFormat.parse(it)?.time
                 } catch (e: Exception) {
                     null
                 }
@@ -568,7 +572,7 @@ fun FoodCountTabContent(
             confirmButton = {
                 TextButton(onClick = {
                     datePickerState.selectedDateMillis?.let { millis ->
-                        val formattedDate = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(millis))
+                        val formattedDate = utcFormat.format(Date(millis))
                         onDateSelected(formattedDate)
                     }
                     showDatePicker = false
@@ -1003,10 +1007,13 @@ fun TokenCountTabContent(
     var showDatePicker by remember { mutableStateOf(false) }
 
     if (showDatePicker) {
+        val utcFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("UTC")
+        }
         val datePickerState = rememberDatePickerState(
             initialSelectedDateMillis = selectedDate?.let {
                 try {
-                    SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(it)?.time
+                    utcFormat.parse(it)?.time
                 } catch (e: Exception) {
                     null
                 }
@@ -1018,7 +1025,7 @@ fun TokenCountTabContent(
             confirmButton = {
                 TextButton(onClick = {
                     datePickerState.selectedDateMillis?.let { millis ->
-                        val formattedDate = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(millis))
+                        val formattedDate = utcFormat.format(Date(millis))
                         onDateSelected(formattedDate)
                     }
                     showDatePicker = false

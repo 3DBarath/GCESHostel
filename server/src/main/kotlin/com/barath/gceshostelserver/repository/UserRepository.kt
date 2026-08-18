@@ -200,7 +200,7 @@ interface UserRepository : JpaRepository<UserEntity, String> {
 
     @Query(
         value = """
-        SELECT u.name, CAST(u.register_number AS text)
+        SELECT DISTINCT u.name, CAST(u.register_number AS text)
         FROM users u
         JOIN students s ON u.id = s.user_id
         JOIN student_active_tokens sat ON s.user_id = sat.student_id
@@ -224,7 +224,7 @@ interface UserRepository : JpaRepository<UserEntity, String> {
 
     @Query(
         value = """
-        SELECT u.name
+        SELECT DISTINCT u.name
         FROM users u
         JOIN students s ON u.id = s.user_id
         JOIN student_active_tokens sat ON s.user_id = sat.student_id
@@ -248,7 +248,7 @@ interface UserRepository : JpaRepository<UserEntity, String> {
 
     @Query(
         value = """
-        SELECT u.name
+        SELECT DISTINCT u.name
         FROM users u
         JOIN students s ON u.id = s.user_id
         JOIN student_active_tokens sat ON s.user_id = sat.student_id

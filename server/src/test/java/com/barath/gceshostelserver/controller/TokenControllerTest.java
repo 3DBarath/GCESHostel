@@ -255,6 +255,47 @@ class TokenControllerTest {
         verify(userRepository, never()).getTokenSubscribersWithDetails(anyInt(), anyString(), anyString(), anyString(), anyString());
     }
 
+    @Test
+    @DisplayName("Subscribers: two distinct users with the exact same name are both returned with their register numbers")
+    void getSubscribers_sameNameDifferentUsers_bothPreserved() {
+        ViewTokenRequest req = new ViewTokenRequest(4, "CSE", "MALE", "EGG", null, "MONDAY");
+        Object[] user1 = new Object[] {"BARATH B", "830123104011"};
+        Object[] user2 = new Object[] {"BARATH B", "830123104012"};
+        when(userRepository.getTokenSubscribersWithDetails(4, "CSE", "MALE", "MONDAY", "EGG"))
+                .thenReturn(java.util.List.<Object[]>of(user1, user2));
+
+        ResponseEntity<ViewTokenResponse> response =
+                tokenController.getTokenSubscribers(req, "head-1");
+
+        assertEquals(200, response.getStatusCode().value());
+        assertTrue(response.getBody().getSuccess());
+        assertEquals(2, response.getBody().getData().size());
+        assertEquals("BARATH B", response.getBody().getData().get(0).getName());
+        assertEquals("830123104011", response.getBody().getData().get(0).getRegisterNumber());
+        assertEquals("BARATH B", response.getBody().getData().get(1).getName());
+        assertEquals("830123104012", response.getBody().getData().get(1).getRegisterNumber());
+    }
+
+    @Test
+    @DisplayName("Subscribers: when date and day are omitted, resolves default target day and queries live subscribers")
+    void getSubscribers_omittedDateAndDay_resolvesTargetDay() {
+        ViewTokenRequest req = new ViewTokenRequest(4, "CSE", "MALE", "EGG", null, null);
+        Object[] user1 = new Object[] {"ARUN MUTHIAH P", "830123104008"};
+        when(userRepository.getTokenSubscribersWithDetails(eq(4), eq("CSE"), eq("MALE"), anyString(), eq("EGG")))
+                .thenReturn(java.util.List.<Object[]>of(user1));
+
+        ResponseEntity<ViewTokenResponse> response =
+                tokenController.getTokenSubscribers(req, "head-1");
+
+        assertEquals(200, response.getStatusCode().value());
+        assertTrue(response.getBody().getSuccess());
+        assertEquals(1, response.getBody().getData().size());
+        assertEquals("ARUN MUTHIAH P", response.getBody().getData().get(0).getName());
+        assertEquals("830123104008", response.getBody().getData().get(0).getRegisterNumber());
+        // Verifies day is NOT empty string
+        verify(userRepository).getTokenSubscribersWithDetails(eq(4), eq("CSE"), eq("MALE"), argThat(day -> day != null && !day.isBlank()), eq("EGG"));
+    }
+
     // ─────────────────────────────────────────────
     // WF-STATE-04 — token state transitions
     // ─────────────────────────────────────────────

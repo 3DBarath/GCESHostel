@@ -68,17 +68,20 @@ class TokenService(
         val parsedDate = request.date?.let {
             try { LocalDate.parse(it) } catch (e: Exception) { null }
         }
+        val resolvedDate = parsedDate ?: if (request.day.isNullOrBlank()) {
+            if (now.hour >= 12) today.plusDays(2) else today.plusDays(1)
+        } else null
 
-        val rows = if (parsedDate != null && parsedDate.isBefore(today)) {
+        val rows = if (resolvedDate != null && resolvedDate.isBefore(today)) {
             studentTokenHistoryRepository.findHistoricalTokenSubscribers(
-                parsedDate,
+                resolvedDate,
                 request.year,
                 request.dept,
                 request.gender,
                 request.tokenName.trim()
             )
         } else {
-            val day = parsedDate?.dayOfWeek?.name ?: request.day ?: ""
+            val day = resolvedDate?.dayOfWeek?.name ?: request.day ?: ""
             userRepository.getTokenSubscribersWithDetails(
                 request.year,
                 request.dept,

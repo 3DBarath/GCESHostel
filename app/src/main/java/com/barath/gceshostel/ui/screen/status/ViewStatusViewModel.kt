@@ -158,6 +158,7 @@ class ViewStatusViewModel @Inject constructor(
                         tokenStats = stats,
                         tokenLoading = false,
                         tokenError = null,
+                        tokenDate = stats.date ?: current.tokenDate,
                         selectedTokenForBreakdown = updatedSelectedToken
                     )
                 }

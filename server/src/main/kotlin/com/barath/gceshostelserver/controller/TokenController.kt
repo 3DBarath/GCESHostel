@@ -162,19 +162,22 @@ class TokenController(
         val parsedDate = request.date?.let {
             try { LocalDate.parse(it) } catch (e: Exception) { null }
         }
+        val resolvedDate = parsedDate ?: if (request.day.isNullOrBlank()) {
+            if (now.hour >= 12) today.plusDays(2) else today.plusDays(1)
+        } else null
 
         val effectiveGender = resolveEffectiveGender(currentUserId, request.gender)
 
-        val rows = if (parsedDate != null && parsedDate.isBefore(today)) {
+        val rows = if (resolvedDate != null && resolvedDate.isBefore(today)) {
             studentTokenHistoryRepository.findHistoricalTokenSubscribers(
-                parsedDate,
+                resolvedDate,
                 request.year,
                 request.dept,
                 effectiveGender,
                 request.tokenName.trim()
             )
         } else {
-            val day = parsedDate?.dayOfWeek?.name ?: request.day ?: ""
+            val day = resolvedDate?.dayOfWeek?.name ?: request.day ?: ""
             userRepository.getTokenSubscribersWithDetails(
                 request.year,
                 request.dept,
@@ -213,19 +216,22 @@ class TokenController(
         val parsedDate = viewTokenRequest.date?.let {
             try { LocalDate.parse(it) } catch (e: Exception) { null }
         }
+        val resolvedDate = parsedDate ?: if (viewTokenRequest.day.isNullOrBlank()) {
+            if (now.hour >= 12) today.plusDays(2) else today.plusDays(1)
+        } else null
 
         val effectiveGender = resolveEffectiveGender(currentUserId, viewTokenRequest.gender)
 
-        val rows = if (parsedDate != null && parsedDate.isBefore(today)) {
+        val rows = if (resolvedDate != null && resolvedDate.isBefore(today)) {
             studentTokenHistoryRepository.findHistoricalTokenSubscribers(
-                parsedDate,
+                resolvedDate,
                 viewTokenRequest.year,
                 viewTokenRequest.dept,
                 effectiveGender,
                 viewTokenRequest.tokenName.trim()
             )
         } else {
-            val day = parsedDate?.dayOfWeek?.name ?: viewTokenRequest.day ?: ""
+            val day = resolvedDate?.dayOfWeek?.name ?: viewTokenRequest.day ?: ""
             userRepository.getTokenSubscribersWithDetails(
                 viewTokenRequest.year,
                 viewTokenRequest.dept,

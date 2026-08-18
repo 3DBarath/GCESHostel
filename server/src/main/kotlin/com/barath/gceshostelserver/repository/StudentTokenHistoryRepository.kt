@@ -46,7 +46,7 @@ interface StudentTokenHistoryRepository : JpaRepository<StudentTokenHistoryEntit
 
     @Query(
         value = """
-        SELECT u.name, CAST(u.register_number AS text)
+        SELECT DISTINCT u.name, CAST(u.register_number AS text)
         FROM users u
         JOIN student_token_history sth ON u.id = sth.student_id
         JOIN students s ON u.id = s.user_id
