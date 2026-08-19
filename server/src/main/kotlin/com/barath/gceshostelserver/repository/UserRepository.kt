@@ -200,7 +200,7 @@ interface UserRepository : JpaRepository<UserEntity, String> {
 
     @Query(
         value = """
-        SELECT DISTINCT u.name, CAST(u.register_number AS text)
+        SELECT u.name, CAST(u.register_number AS text)
         FROM users u
         JOIN students s ON u.id = s.user_id
         JOIN student_active_tokens sat ON s.user_id = sat.student_id
@@ -210,6 +210,7 @@ interface UserRepository : JpaRepository<UserEntity, String> {
           AND (:gender = '' OR :gender IS NULL OR UPPER(s.gender) = UPPER(:gender))
           AND (:day = '' OR :day IS NULL OR mt.day = :day)
           AND mt.token_name = :tokenName
+        GROUP BY u.name, u.register_number
         ORDER BY u.register_number ASC NULLS LAST, u.name ASC
     """,
         nativeQuery = true
@@ -234,7 +235,7 @@ interface UserRepository : JpaRepository<UserEntity, String> {
           AND (:gender = '' OR :gender IS NULL OR UPPER(s.gender) = UPPER(:gender))
           AND (:day = '' OR :day IS NULL OR mt.day = :day)
           AND mt.token_name = :tokenName
-        ORDER BY u.register_number ASC NULLS LAST, u.name ASC
+        ORDER BY u.name ASC
     """,
         nativeQuery = true
     )
@@ -258,7 +259,7 @@ interface UserRepository : JpaRepository<UserEntity, String> {
           AND (:gender = '' OR :gender IS NULL OR UPPER(s.gender) = UPPER(:gender))
           AND (:day = '' OR :day IS NULL OR mt.day = :day)
           AND mt.token_name = :tokenName
-        ORDER BY u.register_number ASC NULLS LAST, u.name ASC
+        ORDER BY u.name ASC
     """,
         nativeQuery = true
     )

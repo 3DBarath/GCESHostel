@@ -46,7 +46,7 @@ interface StudentTokenHistoryRepository : JpaRepository<StudentTokenHistoryEntit
 
     @Query(
         value = """
-        SELECT DISTINCT u.name, CAST(u.register_number AS text)
+        SELECT u.name, CAST(u.register_number AS text)
         FROM users u
         JOIN student_token_history sth ON u.id = sth.student_id
         JOIN students s ON u.id = s.user_id
@@ -55,6 +55,7 @@ interface StudentTokenHistoryRepository : JpaRepository<StudentTokenHistoryEntit
           AND (:dept = '' OR :dept IS NULL OR s.dept = :dept)
           AND (:gender = '' OR :gender IS NULL OR UPPER(s.gender) = UPPER(:gender))
           AND sth.token_name = :tokenName
+        GROUP BY u.name, u.register_number
         ORDER BY u.register_number ASC NULLS LAST, u.name ASC
     """,
         nativeQuery = true
