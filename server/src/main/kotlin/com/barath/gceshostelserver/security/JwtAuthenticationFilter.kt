@@ -56,7 +56,9 @@ class JwtAuthenticationFilter(
             if (path.contains("/api/auth/refresh") || 
                 path.contains("/api/login") || 
                 path.contains("/api/register") ||
-                path.contains("/api/auth/verify-details")) {
+                path.contains("/api/auth/verify-details") ||
+                path.contains("/api/auth/forgot-password") ||
+                path.contains("/api/auth/reset-password")) {
                 filterChain.doFilter(request, response)
                 return
             }

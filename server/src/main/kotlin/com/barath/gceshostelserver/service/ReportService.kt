@@ -95,11 +95,13 @@ class ReportService(
             val (studentName, tokenCounts) = studentData[regNo] ?: continue
             val row = sheet.createRow(rowNum)
 
-            row.createCell(0).setCellValue(regNo)
-            row.createCell(0).setCellStyle(dataStyle)
+            val regNoCell = row.createCell(0)
+            regNoCell.setCellValue(regNo)
+            regNoCell.setCellStyle(dataStyle)
 
-            row.createCell(1).setCellValue(studentName)
-            row.createCell(1).setCellStyle(dataStyle)
+            val nameCell = row.createCell(1)
+            nameCell.setCellValue(studentName)
+            nameCell.setCellStyle(dataStyle)
 
             var total = 0L
             for ((colIndex, header) in columnHeaders.withIndex()) {

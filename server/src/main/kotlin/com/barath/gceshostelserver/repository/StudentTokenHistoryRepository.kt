@@ -21,12 +21,12 @@ interface StudentTokenHistoryRepository : JpaRepository<StudentTokenHistoryEntit
     fun findTokenDetailsByDate(@Param("date") date: LocalDate): List<Array<Any>>
 
     @Query("""
-        SELECT sth.studentId, u.name, sth.tokenName, COUNT(sth)
+        SELECT u.rollNumber, u.name, sth.tokenName, COUNT(sth)
         FROM StudentTokenHistoryEntity sth
         JOIN UserEntity u ON u.id = sth.studentId
         WHERE sth.date BETWEEN :start AND :end
-        GROUP BY sth.studentId, u.name, sth.tokenName
-        ORDER BY sth.studentId
+        GROUP BY sth.studentId, u.rollNumber, u.name, sth.tokenName
+        ORDER BY u.rollNumber
     """)
     fun findMonthlyTokenConsumption(
         @Param("start") start: LocalDate,
