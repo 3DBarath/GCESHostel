@@ -43,9 +43,6 @@ object ExpressiveTokens {
         stiffness = Spring.StiffnessLow
     )
 
-
-    val SpringEffects = spring<Float>(
-        dampingRatio = Spring.DampingRatioNoBouncy,
-        stiffness = Spring.StiffnessMedium
-    )
+    @Deprecated("Use MotionTokens.SpringStiff", ReplaceWith("MotionTokens.SpringStiff"))
+    val SpringEffects get() = MotionTokens.SpringStiff
 }
