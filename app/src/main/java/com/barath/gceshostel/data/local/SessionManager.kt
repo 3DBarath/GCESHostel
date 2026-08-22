@@ -132,7 +132,27 @@ class SessionManager @Inject constructor(
         encryptedTokenStore.clearAll()
     }
 
-    suspend fun logout() {
+    // ── Session-expired flag (UI hint, not auth source-of-truth) ─────────────
+    // Persisted so cold-start after a 401 still shows SessionExpired instead of bare Login.
+    // True = last logout was due to expiry/revocation; false = manual logout or active session.
+    private val SESSION_EXPIRED = booleanPreferencesKey("session_expired")
+
+    fun isSessionExpired(): Flow<Boolean> = dataStore.data.map {
+        it[SESSION_EXPIRED] ?: false
+    }.distinctUntilChanged()
+
+    suspend fun setSessionExpired(expired: Boolean) {
+        dataStore.edit { it[SESSION_EXPIRED] = expired }
+    }
+
+    suspend fun clearSessionExpired() {
+        dataStore.edit { it.remove(SESSION_EXPIRED) }
+    }
+
+    /** Expired/revoked session — clears creds and marks expiry flag so UI shows SessionExpired. */
+    suspend fun expireSession() = logout(isExpired = true)
+
+    suspend fun logout(isExpired: Boolean = false) {
         dataStore.edit { prefs ->
             prefs[IS_LOGGED] = false
             encryptedTokenStore.removeToken(EncryptedTokenStore.KEY_JWT)
@@ -170,6 +190,8 @@ class SessionManager @Inject constructor(
             keysToRemove.forEach { key ->
                 prefs.remove(key)
             }
+            // Persist expiry reason last — UI hint for next cold start.
+            prefs[SESSION_EXPIRED] = isExpired
         }
     }
 
@@ -216,6 +238,7 @@ class SessionManager @Inject constructor(
         dataStore.edit {
             it[USER_DATA] = jsonString
             it[IS_LOGGED] = true
+            it[SESSION_EXPIRED] = false
             it[USER_ID] = user.id
             if (user is Student) {
                 it[USER_ATTENDANCE] = user.attendance

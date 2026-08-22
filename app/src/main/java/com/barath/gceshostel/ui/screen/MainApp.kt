@@ -102,30 +102,36 @@ fun MainApp(
         }
     }
 
-    // Watch for session expiry: when startDestination flips back to Login after being Home,
-    // the AuthInterceptor has logged the user out. Navigate imperatively so the NavGraph
-    // (which receives startDestination only once) actually reacts.
-    //
-    // Robustness notes:
-    //   - We track `previousDestination` so we only fire when we genuinely transition
-    //     Home → Login, never on the initial null → Login cold-start data-store read.
-    //   - This guards against the race where DataStore briefly emits `isLogged=false`
-    //     before the persisted value loads, or the AppLifecycleObserver refresh
-    //     writes concurrently during startup.
+    // React to session termination: MainViewModel.startDestination is isLogged+isExpired
+    // combined (Login vs SessionExpired vs Home). NavHost's startDestination is
+    // immutable, so we navigate imperatively. The SessionExpired destination is
+    // the _real_ expiry UI — ProfileRoute's null-user fallback is kept only as
+    // a legacy guard and now auto-redirects.
     var previousDestination by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(startDestination) {
         val dest = startDestination ?: return@LaunchedEffect
-
         val prev = previousDestination
-        previousDestination = dest   // always update so we track the current value
-
-        // Only navigate to Login if we were previously on Home (a real logout event),
-        // never on the very first emission (prev == null) which is normal startup.
-        if (prev == Screen.Home.route && dest == Screen.Login.route) {
-            navController.navigate(Screen.Login.route) {
-                popUpTo(0) { inclusive = true }   // clear entire back stack
-                launchSingleTop = true
-            }
+        if (prev == null) {
+            previousDestination = dest
+            return@LaunchedEffect // cold start — NavHost already has correct start
+        }
+        if (prev == dest) return@LaunchedEffect
+        if (dest != Screen.Login.route && dest != Screen.SessionExpired.route) {
+            previousDestination = dest
+            return@LaunchedEffect
+        }
+        val current = navController.currentDestination?.route
+        if (current == dest) {
+            previousDestination = dest
+            return@LaunchedEffect
+        }
+        // Guard: graph must be attached (process recreation race with AppLifecycleObserver).
+        // Don't advance previousDestination so the transition retries next frame.
+        if (navController.currentBackStackEntry == null) return@LaunchedEffect
+        previousDestination = dest
+        navController.navigate(dest) {
+            popUpTo(0) { inclusive = true }
+            launchSingleTop = true
         }
     }
 

@@ -34,8 +34,15 @@ class MainViewModel @Inject constructor(
 
     val themeOverride = themeManager.themeOverride
 
-    val startDestination = sessionManager.isLogged().map { isLoggedIn ->
+    val isSessionExpired = sessionManager.isSessionExpired()
+        .stateIn(viewModelScope, started = SharingStarted.WhileSubscribed(5000), false)
+
+    val startDestination = kotlinx.coroutines.flow.combine(
+        sessionManager.isLogged(),
+        sessionManager.isSessionExpired()
+    ) { isLoggedIn, isExpired ->
         when {
+            isExpired -> Screen.SessionExpired.route
             isLoggedIn -> Screen.Home.route
             else -> Screen.Login.route
         }

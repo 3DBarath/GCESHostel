@@ -170,7 +170,7 @@ class GcesMessagingService : FirebaseMessagingService() {
 
         serviceScope.launch {
             try {
-                sessionManager.logout()
+                sessionManager.expireSession()
                 Log.d("FCM", "Session data cleared successfully")
 
                 com.barath.gceshostel.utils.NotificationHelper.showNotification(

@@ -105,7 +105,7 @@ private suspend fun performTokenRefresh(
     if (result.isSuccess) return Result.success(Unit)
     val error = result.exceptionOrNull()
     if (error is ApiException && (error.code == 401 || error.code == 403)) {
-        sessionManager.logout()
+        sessionManager.expireSession()
         return Result.failure(error)
     }
     return Result.failure(error ?: Exception("Refresh failed"))

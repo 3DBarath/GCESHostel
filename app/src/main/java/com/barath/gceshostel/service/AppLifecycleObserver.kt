@@ -71,10 +71,10 @@ class AppLifecycleObserver @Inject constructor(
                 }
 
                 // Hard auth rejection from the server (token truly invalid / revoked).
-                // Safe to force logout.
+                // Show SessionExpired, not bare Login.
                 error is ApiException && (error.code == 401 || error.code == 403) -> {
                     Log.w("AppLifecycleObserver", "Refresh token rejected by server (${error.code}). Forcing logout.")
-                    sessionManager.logout()
+                    sessionManager.expireSession()
                 }
 
                 // Server error (5xx) or any other unexpected failure.

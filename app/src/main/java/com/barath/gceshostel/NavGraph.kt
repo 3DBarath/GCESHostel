@@ -49,6 +49,8 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
 
     data object Login : Screen("login", "Login")
 
+    data object SessionExpired : Screen("session_expired", "Session Expired")
+
     data object Error : Screen("error", "Error")
     data object Menu : Screen("menu", "Menu", icon = Icons.Default.RestaurantMenu)
 
@@ -116,6 +118,7 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
                 ViewStatus,
                 Menu,
                 Login,
+                SessionExpired,
                 Error,
                 MultiView,
                 Onboarding,
@@ -243,6 +246,17 @@ fun NavGraph(
         }
         composable(Screen.Error.route) {
             ErrorScreen("")
+        }
+
+        composable(Screen.SessionExpired.route) {
+            SessionExpiredScreen(
+                onLogin = {
+                    navController.navigate(Screen.Login.route) {
+                        popUpTo(0) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
+            )
         }
 
         composable(Screen.Profile.route) { backStackEntry ->
