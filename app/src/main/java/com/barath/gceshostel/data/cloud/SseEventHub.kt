@@ -28,7 +28,7 @@ import javax.inject.Singleton
  */
 @Singleton
 class SseEventHub @Inject constructor(
-    private val sseConnectionManager: SseConnectionManager,
+    private val sseClient: SseClient,
     private val sessionManager: SessionManager
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -68,15 +68,13 @@ class SseEventHub @Inject constructor(
         if (connectionJob?.isActive == true) return
         val token = sessionManager.getTokenSync() ?: return
         connectionJob = scope.launch {
-            sseConnectionManager.connect(token).collect { event ->
-                _events.emit(event)
-            }
+            sseClient.connect(token).collect { event -> _events.emit(event) }
         }
     }
 
     private fun stop() {
         connectionJob?.cancel()
         connectionJob = null
-        sseConnectionManager.disconnect()
+        sseClient.disconnect()
     }
 }

@@ -1,8 +1,10 @@
 package com.barath.gceshostel.data.cloud
 
+import android.util.Log
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -13,6 +15,7 @@ import okhttp3.sse.EventSources
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.math.min
 
 /**
  * Server-Sent Events (SSE) client that connects to /api/sse/subscribe
@@ -48,50 +51,26 @@ class SseClient @Inject constructor(
     fun connect(token: String): Flow<SseEvent> = callbackFlow {
         val baseUrl = serverRegistry.getActiveUrl()
         val url = "${baseUrl}api/sse/subscribe"
-        
         val request = Request.Builder()
             .url(url)
             .header("Authorization", "Bearer $token")
             .header("Accept", "text/event-stream")
             .build()
-
         val listener = object : EventSourceListener() {
-            override fun onOpen(eventSource: EventSource, response: Response) {
-                // Connection established
+            override fun onOpen(eventSource: EventSource, response: Response) {}
+            override fun onEvent(eventSource: EventSource, id: String?, type: String?, data: String) {
+                if (type != null && data.isNotBlank()) trySend(SseEvent(name = type, data = data))
             }
-
-            override fun onEvent(
-                eventSource: EventSource,
-                id: String?,
-                type: String?,
-                data: String
-            ) {
-                if (type != null && data.isNotBlank()) {
-                    trySend(SseEvent(name = type, data = data))
-                }
-            }
-
-            override fun onClosed(eventSource: EventSource) {
-                channel.close()
-            }
-
-            override fun onFailure(
-                eventSource: EventSource,
-                t: Throwable?,
-                response: Response?
-            ) {
-                // Channel will close, callbackFlow handles cleanup
-                channel.close(t)
-            }
+            override fun onClosed(eventSource: EventSource) { channel.close() }
+            override fun onFailure(eventSource: EventSource, t: Throwable?, response: Response?) { channel.close(t) }
         }
-
         val factory = EventSources.createFactory(client)
         currentEventSource = factory.newEventSource(request, listener)
-
-        awaitClose {
-            currentEventSource?.cancel()
-            currentEventSource = null
-        }
+        awaitClose { currentEventSource?.cancel(); currentEventSource = null }
+    }.retryWhen { cause, attempt ->
+        Log.w("SseClient", "SSE connection lost (attempt ${attempt + 1}): ${cause.message}")
+        kotlinx.coroutines.delay((1L shl min(attempt.toInt(), 5)) * 1000L)
+        true
     }
 
     /**
