@@ -2,23 +2,20 @@ package com.barath.gceshostel.data.local
 
 import android.content.Context
 import android.provider.Settings
-import com.barath.gceshostel.domain.DeviceInfoProvider
 import java.util.UUID
 import javax.inject.Inject
+import javax.inject.Singleton
+import dagger.hilt.android.qualifiers.ApplicationContext
 
 /**
- * Android implementation of [DeviceInfoProvider].
- *
- * Lives in the data layer where platform dependencies are acceptable.
- * Uses ANDROID_ID when available and stable, falls back to a persisted UUID.
- * The domain layer sees only the [DeviceInfoProvider] interface — it never
- * knows this class or [Context] exist.
+ * Provides stable device ID — ANDROID_ID or persisted UUID fallback.
  */
+@Singleton
 class AndroidDeviceInfoProvider @Inject constructor(
-    private val context: Context
-) : DeviceInfoProvider {
+    @ApplicationContext private val context: Context
+) {
 
-    override fun getDeviceId(): String {
+    fun getDeviceId(): String {
         val sharedPrefs = context.getSharedPreferences("device_prefs", Context.MODE_PRIVATE)
 
         val storedDeviceId = sharedPrefs.getString("device_id", null)

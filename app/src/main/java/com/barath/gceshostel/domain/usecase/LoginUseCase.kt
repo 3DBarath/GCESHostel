@@ -1,6 +1,6 @@
 package com.barath.gceshostel.domain.usecase
 
-import com.barath.gceshostel.domain.DeviceInfoProvider
+import com.barath.gceshostel.data.local.AndroidDeviceInfoProvider
 import com.barath.gceshostel.domain.repository.AuthRepository
 import javax.inject.Inject
 
@@ -22,7 +22,7 @@ sealed class LoginUseCaseResult {
  */
 class LoginUseCase @Inject constructor(
     private val authRepository: AuthRepository,
-    private val deviceInfoProvider: DeviceInfoProvider
+    private val deviceInfoProvider: AndroidDeviceInfoProvider
 ) {
     suspend operator fun invoke(identifier: String, password: String, fcmToken: String?): LoginUseCaseResult {
 
