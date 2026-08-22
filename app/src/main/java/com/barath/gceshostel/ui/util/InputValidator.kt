@@ -15,24 +15,14 @@ object InputValidator {
         data class Invalid(val reason: String) : ValidationResult()
     }
 
-    fun validateRegNo(regNo: String): ValidationResult {
-        if (regNo.isBlank()) return ValidationResult.Invalid("Register number cannot be empty")
-        val content = regNo.trim()
-        return if (REGISTER_NO_PATTERN.matches(content)) {
-            ValidationResult.Valid
-        } else {
-            ValidationResult.Invalid("Please enter a valid 12-digit Register Number")
-        }
-    }
+    fun validateRegNo(regNo: String): ValidationResult = validateRegisterNumber(regNo)
 
-    fun validateLoginIdentifier(identifier: String): ValidationResult {
-        if (identifier.isBlank()) return ValidationResult.Invalid("Register number cannot be empty")
-        val content = identifier.trim()
-        return if (REGISTER_NO_PATTERN.matches(content)) {
-            ValidationResult.Valid
-        } else {
-            ValidationResult.Invalid("Please enter a valid 12-digit Register Number")
-        }
+    fun validateLoginIdentifier(identifier: String): ValidationResult = validateRegisterNumber(identifier)
+
+    private fun validateRegisterNumber(value: String): ValidationResult {
+        if (value.isBlank()) return ValidationResult.Invalid("Register number cannot be empty")
+        return if (REGISTER_NO_PATTERN.matches(value.trim())) ValidationResult.Valid
+        else ValidationResult.Invalid("Please enter a valid 12-digit Register Number")
     }
 
     fun validateDept(dept: String): ValidationResult {
