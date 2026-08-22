@@ -40,14 +40,20 @@ class DataSourceConfig {
         ds.password = dbPass
         ds.driverClassName = "org.postgresql.Driver"
 
-        // Pool settings
-        ds.connectionTimeout = 3000
-        ds.maximumPoolSize = 3
-        ds.minimumIdle = 1
+        // Pool settings for high-throughput local & cloud connections
+        ds.connectionTimeout = 10000
+        ds.maximumPoolSize = 10
+        ds.minimumIdle = 3
         ds.idleTimeout = 300000
         ds.maxLifetime = 600000
         ds.keepaliveTime = 60000
         ds.leakDetectionThreshold = 30000
+
+        // PostgreSQL performance properties
+        ds.addDataSourceProperty("reWriteBatchedInserts", "true")
+        ds.addDataSourceProperty("tcpKeepAlive", "true")
+        ds.addDataSourceProperty("binaryTransfer", "true")
+        ds.addDataSourceProperty("ApplicationName", "gceshostelserver")
 
         log.info("DataSource configured — URL: {}, User: {}", maskPassword(dbUrl), dbUser)
         return ds

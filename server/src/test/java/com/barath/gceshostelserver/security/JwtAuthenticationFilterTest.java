@@ -61,15 +61,24 @@ class JwtAuthenticationFilterTest {
     @MockitoBean
     private SessionRepository sessionRepository;
 
-    /** Cleared before each test to avoid SecurityContext bleed between cases. */
+    @MockitoBean
+    private com.barath.gceshostelserver.repository.UserRepository userRepository;
+
+    /** Cleared before each test to avoid SecurityContext and cache bleed between cases. */
     @BeforeEach
     void clearSecurityContext() {
         SecurityContextHolder.clearContext();
+        if (filter != null) {
+            filter.clearAuthCaches();
+        }
     }
 
     @AfterEach
     void resetSecurityContext() {
         SecurityContextHolder.clearContext();
+        if (filter != null) {
+            filter.clearAuthCaches();
+        }
     }
 
     // ─────────────────────────────────────────────────────────────────────────

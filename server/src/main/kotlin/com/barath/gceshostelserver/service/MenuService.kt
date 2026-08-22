@@ -9,6 +9,8 @@ import com.barath.gceshostelserver.data.entity.WeeklyMenuEntity
 import com.barath.gceshostelserver.repository.WeeklyMenuRepository
 import com.barath.gceshostelserver.util.TokenLockUtil
 import org.slf4j.LoggerFactory
+import org.springframework.cache.annotation.CacheEvict
+import org.springframework.cache.annotation.Cacheable
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.DayOfWeek
@@ -24,6 +26,7 @@ class MenuService(
 ) {
     private val logger = org.slf4j.LoggerFactory.getLogger(MenuService::class.java)
 
+    @Cacheable("menu")
     @Transactional(readOnly = true)
     fun getWeeklyMenu(): List<WeeklyMenuDto> {
         val entities = weeklyMenuRepository.findAll()
@@ -60,6 +63,7 @@ class MenuService(
         }
     }
 
+    @CacheEvict(value = ["menu"], allEntries = true)
     @Transactional
     fun updateWeeklyMenu(request: WeeklyMenuUpdateRequest): String {
         request.updates.forEach { dto ->
