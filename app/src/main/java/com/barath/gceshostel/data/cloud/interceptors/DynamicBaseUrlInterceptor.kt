@@ -12,9 +12,9 @@ import javax.inject.Inject
 /**
  * A stateless, distributed base URL interceptor.
  *
- * For every request, it grabs a fresh snapshot of healthy servers,
- * shuffles them locally, and iterates circularly until a success is achieved 
- * or the pool is exhausted.
+ * For every request, it gets the ordered snapshot of healthy servers
+ * (primary first, followed by fallbacks), and iterates through them
+ * only falling back to secondary nodes if the primary fails.
  */
 class DynamicBaseUrlInterceptor @Inject constructor(
     private val serverRegistry: ServerRegistry
@@ -23,8 +23,8 @@ class DynamicBaseUrlInterceptor @Inject constructor(
     override fun intercept(chain: Interceptor.Chain): Response {
         val originalRequest = chain.request()
         
-        // Get fresh verified servers and shuffle locally for load balancing
-        val healthyServers = serverRegistry.getAvailableServers().shuffled()
+        // Priority order: primary first, fallback nodes only when earlier nodes fail/quarantined
+        val healthyServers = serverRegistry.getAvailableServers()
         var lastException: Exception? = null
 
         for (baseUrlStr in healthyServers) {

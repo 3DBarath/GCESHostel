@@ -16,12 +16,21 @@ class DataSourceConfig {
     @Bean
     @Primary
     fun dataSource(env: Environment): DataSource {
-        val dbUrl = env.getProperty("DB_URL")
+        var dbUrl = env.getProperty("DB_URL")
             ?: throw IllegalStateException("DB_URL is not set. Configure it in server/.env or system environment.")
         val dbUser = env.getProperty("DB_USERNAME")
             ?: throw IllegalStateException("DB_USERNAME is not set. Configure it in server/.env or system environment.")
         val dbPass = env.getProperty("DB_PASSWORD")
             ?: throw IllegalStateException("DB_PASSWORD is not set. Configure it in server/.env or system environment.")
+
+        // Normalize DB_URL if missing "jdbc:" prefix (e.g. from cloud providers)
+        if (!dbUrl.startsWith("jdbc:")) {
+            dbUrl = if (dbUrl.startsWith("postgres://")) {
+                "jdbc:postgresql://" + dbUrl.removePrefix("postgres://")
+            } else {
+                "jdbc:$dbUrl"
+            }
+        }
 
         log.info("Using LOCAL database")
 
