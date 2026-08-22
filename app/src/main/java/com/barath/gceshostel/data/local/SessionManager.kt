@@ -14,10 +14,10 @@ import kotlinx.coroutines.flow.*
 import kotlinx.serialization.*
 import kotlinx.serialization.json.*
 import java.io.IOException
-import java.text.SimpleDateFormat
-import java.util.Calendar
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.TextStyle
 import java.util.Locale
-import java.util.TimeZone
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -54,7 +54,9 @@ class SessionManager @Inject constructor(
     private val cachedToken = java.util.concurrent.atomic.AtomicReference<String?>(null)
 
     companion object {
-        private val IST_TIMEZONE = TimeZone.getTimeZone("Asia/Kolkata")
+        private val IST_ZONE: ZoneId = ZoneId.of("Asia/Kolkata")
+        @Deprecated("Use IST_ZONE", ReplaceWith("IST_ZONE"))
+        private val IST_TIMEZONE = java.util.TimeZone.getTimeZone("Asia/Kolkata")
     }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -656,14 +658,10 @@ class SessionManager @Inject constructor(
     }
 
     /** Today's date (yyyy-MM-dd) in IST, shared by eligibility checks. */
-    fun getTodayDateIST(): String =
-        SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = IST_TIMEZONE }
-            .format(Calendar.getInstance(IST_TIMEZONE).time)
+    fun getTodayDateIST(): String = LocalDate.now(IST_ZONE).toString()
 
     /** Today's weekday name (e.g. "MONDAY") in IST, shared by eligibility checks. */
-    fun getTodayDayIST(): String =
-        SimpleDateFormat("EEEE", Locale.US).apply { timeZone = IST_TIMEZONE }
-            .format(Calendar.getInstance(IST_TIMEZONE).time)
+    fun getTodayDayIST(): String = LocalDate.now(IST_ZONE).dayOfWeek.getDisplayName(TextStyle.FULL, Locale.US).uppercase()
 
     suspend fun isEligibleToReview(mealTime: String, date: String, dayOfWeek: String): Boolean {
         val user = getUser().firstOrNull() ?: return false
@@ -711,30 +709,16 @@ class SessionManager @Inject constructor(
             val weeklyPlanJson = prefs?.get(WEEKLY_PLAN_DATA) ?: return false
             return try {
                 val plan = json.decodeFromString<com.barath.common.dto.WeeklyDietPlanRequest>(weeklyPlanJson)
-                when (dayOfWeek.uppercase()) {
-                    "MONDAY" -> when (mealTime.uppercase()) {
-                        "BREAKFAST" -> plan.mon_bf; "LUNCH" -> plan.mon_ln; "DINNER" -> plan.mon_dn; else -> false
-                    }
-                    "TUESDAY" -> when (mealTime.uppercase()) {
-                        "BREAKFAST" -> plan.tue_bf; "LUNCH" -> plan.tue_ln; "DINNER" -> plan.tue_dn; else -> false
-                    }
-                    "WEDNESDAY" -> when (mealTime.uppercase()) {
-                        "BREAKFAST" -> plan.wed_bf; "LUNCH" -> plan.wed_ln; "DINNER" -> plan.wed_dn; else -> false
-                    }
-                    "THURSDAY" -> when (mealTime.uppercase()) {
-                        "BREAKFAST" -> plan.thu_bf; "LUNCH" -> plan.thu_ln; "DINNER" -> plan.thu_dn; else -> false
-                    }
-                    "FRIDAY" -> when (mealTime.uppercase()) {
-                        "BREAKFAST" -> plan.fri_bf; "LUNCH" -> plan.fri_ln; "DINNER" -> plan.fri_dn; else -> false
-                    }
-                    "SATURDAY" -> when (mealTime.uppercase()) {
-                        "BREAKFAST" -> plan.sat_bf; "LUNCH" -> plan.sat_ln; "DINNER" -> plan.sat_dn; else -> false
-                    }
-                    "SUNDAY" -> when (mealTime.uppercase()) {
-                        "BREAKFAST" -> plan.sun_bf; "LUNCH" -> plan.sun_ln; "DINNER" -> plan.sun_dn; else -> false
-                    }
-                    else -> false
-                }
+                val dayMap = mapOf(
+                    "MONDAY" to mapOf("BREAKFAST" to plan.mon_bf, "LUNCH" to plan.mon_ln, "DINNER" to plan.mon_dn),
+                    "TUESDAY" to mapOf("BREAKFAST" to plan.tue_bf, "LUNCH" to plan.tue_ln, "DINNER" to plan.tue_dn),
+                    "WEDNESDAY" to mapOf("BREAKFAST" to plan.wed_bf, "LUNCH" to plan.wed_ln, "DINNER" to plan.wed_dn),
+                    "THURSDAY" to mapOf("BREAKFAST" to plan.thu_bf, "LUNCH" to plan.thu_ln, "DINNER" to plan.thu_dn),
+                    "FRIDAY" to mapOf("BREAKFAST" to plan.fri_bf, "LUNCH" to plan.fri_ln, "DINNER" to plan.fri_dn),
+                    "SATURDAY" to mapOf("BREAKFAST" to plan.sat_bf, "LUNCH" to plan.sat_ln, "DINNER" to plan.sat_dn),
+                    "SUNDAY" to mapOf("BREAKFAST" to plan.sun_bf, "LUNCH" to plan.sun_ln, "DINNER" to plan.sun_dn)
+                )
+                dayMap[dayOfWeek.uppercase()]?.get(mealTime.uppercase()) ?: false
             } catch (e: Exception) {
                 false
             }
