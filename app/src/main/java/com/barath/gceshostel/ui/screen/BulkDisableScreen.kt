@@ -13,7 +13,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.dto.DisableOption
 import com.barath.gceshostel.ui.common.UiState
-import com.barath.gceshostel.ui.components.ExpressiveScaffold
+import androidx.compose.material3.Scaffold
 import com.barath.gceshostel.ui.components.LoadingButton
 import com.barath.gceshostel.ui.viewmodel.BulkActionViewModel
 import com.barath.gceshostel.ui.viewmodel.MainViewModel
@@ -69,7 +69,7 @@ fun BulkDisableScreen(
         }
     }
 
-    ExpressiveScaffold(
+    Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("Bulk User Management") },

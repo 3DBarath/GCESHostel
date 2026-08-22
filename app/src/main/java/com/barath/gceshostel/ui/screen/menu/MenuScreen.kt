@@ -12,7 +12,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.dto.WeeklyMenuDto
-import com.barath.gceshostel.ui.components.ExpressiveScaffold
+import androidx.compose.material3.Scaffold
 import com.barath.gceshostel.ui.components.StaggeredItem
 import com.barath.gceshostel.ui.screen.LocalOnBack
 import com.barath.gceshostel.ui.screen.NavBackTopBar
@@ -52,7 +52,7 @@ fun MenuScreen(
         }
     }
 
-    ExpressiveScaffold(
+    Scaffold(
         floatingActionButton = {
             if (uiState.canEdit && !isEditing) {
                 FloatingActionButton(onClick = { isEditing = true }) {

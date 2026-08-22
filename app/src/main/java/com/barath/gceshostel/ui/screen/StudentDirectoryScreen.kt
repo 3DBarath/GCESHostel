@@ -27,7 +27,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.data.AdminLevel
 import com.barath.common.dto.ManagedStudentDTO
-import com.barath.gceshostel.ui.components.ExpressiveScaffold
+import androidx.compose.material3.Scaffold
 import com.barath.gceshostel.ui.viewmodel.StudentDirectoryViewModel
 import com.barath.gceshostel.ui.viewmodel.ViewScope
 
@@ -75,7 +75,7 @@ fun StudentDirectoryScreen(
         viewModel.loadStudents()
     }
 
-    ExpressiveScaffold(
+    Scaffold(
         topBar = {
             if (selectionMode) {
                 ContextualTopBar(

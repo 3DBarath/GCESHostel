@@ -212,27 +212,6 @@ fun ExpressiveHeroCard(
 
 
 @Composable
-fun ExpressiveScaffold(
-    modifier: Modifier = Modifier,
-    topBar: @Composable () -> Unit = {},
-    bottomBar: @Composable () -> Unit = {},
-    floatingActionButton: @Composable () -> Unit = {},
-    snackbarHost: @Composable () -> Unit = {},
-    containerColor: Color = MaterialTheme.colorScheme.background,
-    content: @Composable (PaddingValues) -> Unit
-) {
-    androidx.compose.material3.Scaffold(
-        modifier = modifier,
-        topBar = topBar,
-        bottomBar = bottomBar,
-        floatingActionButton = floatingActionButton,
-        snackbarHost = snackbarHost,
-        containerColor = containerColor,
-        content = content
-    )
-}
-
-@Composable
 fun StaggeredItem(
     index: Int,
     content: @Composable () -> Unit

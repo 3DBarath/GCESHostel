@@ -37,7 +37,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.dto.FoodAnalyticsDTO
 import com.barath.gceshostel.ui.components.ExpressiveCard
-import com.barath.gceshostel.ui.components.ExpressiveScaffold
+import androidx.compose.material3.Scaffold
 import com.barath.gceshostel.ui.components.StaggeredItem
 import com.barath.gceshostel.ui.screen.LocalInnerPadding
 import com.barath.gceshostel.ui.screen.menu.parseMenuText
@@ -148,7 +148,7 @@ fun ReviewAnalyticsScreen(
     var selectedTab by remember { mutableIntStateOf(0) }
     val tabs = listOf("Weekly View", "Performance")
 
-    ExpressiveScaffold(
+    Scaffold(
         topBar = {
             Column(
                 modifier = Modifier

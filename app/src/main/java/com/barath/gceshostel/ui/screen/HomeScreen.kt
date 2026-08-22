@@ -44,7 +44,7 @@ import com.barath.gceshostel.ui.common.UiState
 import com.barath.gceshostel.ui.components.ExpressiveButton
 import com.barath.gceshostel.ui.components.ExpressiveCard
 import com.barath.gceshostel.ui.components.ExpressiveHeroCard
-import com.barath.gceshostel.ui.components.ExpressiveScaffold
+import androidx.compose.material3.Scaffold
 import com.barath.gceshostel.ui.theme.ExpressiveTokens
 import com.barath.gceshostel.ui.theme.GCESHostelTheme
 import com.barath.gceshostel.ui.viewmodel.HomeViewModel
@@ -115,7 +115,7 @@ fun HomeScreen(
 
     val scope = rememberCoroutineScope()
 
-    ExpressiveScaffold(
+    Scaffold(
         modifier = Modifier.fillMaxSize(),
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { innerPadding ->

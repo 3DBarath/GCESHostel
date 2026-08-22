@@ -26,7 +26,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.data.ComplaintType
 import com.barath.common.dto.ComplaintDTO
 import com.barath.gceshostel.ui.components.ExpressiveCard
-import com.barath.gceshostel.ui.components.ExpressiveScaffold
+import androidx.compose.material3.Scaffold
 import com.barath.gceshostel.ui.components.LoadingButton
 import com.barath.gceshostel.ui.components.StudentDetailsDialog
 import com.barath.gceshostel.ui.viewmodel.ComplaintUiState
@@ -55,7 +55,7 @@ fun ComplaintScreen(
     var selectedFilter by remember { mutableStateOf("ALL") }
     val filters = listOf("ALL", "PENDING", "IN_PROGRESS", "RESOLVED", "REJECTED")
 
-    ExpressiveScaffold(
+    Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("Complaints", fontWeight = FontWeight.SemiBold) },
