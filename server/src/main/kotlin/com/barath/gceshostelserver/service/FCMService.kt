@@ -87,6 +87,34 @@ class FCMService(
     }
 
 
+    fun sendMulticastDataMessage(tokens: List<String>, data: Map<String, String>) {
+        if (!isFirebaseEnabled()) return
+        if (tokens.isEmpty()) return
+
+        val validTokens = tokens.filter { it.isNotBlank() }
+        if (validTokens.isEmpty()) return
+
+        validTokens.chunked(500).forEach { batchTokens ->
+            val message = MulticastMessage.builder()
+                .addAllTokens(batchTokens)
+                .setAndroidConfig(
+                    AndroidConfig.builder()
+                        .setPriority(AndroidConfig.Priority.HIGH)
+                        .build()
+                )
+                .putAllData(data)
+                .build()
+
+            try {
+                val batchResponse = FirebaseMessaging.getInstance().sendEachForMulticast(message)
+                handleBatchResponse(batchResponse, batchTokens)
+            } catch (e: Exception) {
+                logger.error("Critical error sending multicast data batch", e)
+            }
+        }
+    }
+
+
     fun sendTopicNotification(topic: String, title: String, body: String, data: Map<String, String> = emptyMap()) {
         if (!isFirebaseEnabled()) return
 

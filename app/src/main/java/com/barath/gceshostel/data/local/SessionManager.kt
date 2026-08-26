@@ -98,15 +98,20 @@ class SessionManager @Inject constructor(
     }
 
     suspend fun saveToken(token: String) {
+        cachedToken.set(token)
         encryptedTokenStore.saveToken(EncryptedTokenStore.KEY_JWT, token)
     }
 
     suspend fun getToken(): String? {
-        return encryptedTokenStore.getToken(EncryptedTokenStore.KEY_JWT)
+        return cachedToken.get() ?: encryptedTokenStore.getToken(EncryptedTokenStore.KEY_JWT)?.also {
+            cachedToken.set(it)
+        }
     }
 
     fun getTokenSync(): String? {
-        return encryptedTokenStore.getToken(EncryptedTokenStore.KEY_JWT) ?: cachedToken.get()
+        return cachedToken.get() ?: encryptedTokenStore.getToken(EncryptedTokenStore.KEY_JWT)?.also {
+            cachedToken.set(it)
+        }
     }
 
 
@@ -121,11 +126,13 @@ class SessionManager @Inject constructor(
     }
 
     suspend fun clearTokens() {
+        cachedToken.set(null)
         encryptedTokenStore.removeToken(EncryptedTokenStore.KEY_JWT)
         encryptedTokenStore.removeToken(EncryptedTokenStore.KEY_REFRESH)
     }
 
     suspend fun clear() {
+        cachedToken.set(null)
         dataStore.edit {
             it.clear()
         }
@@ -153,6 +160,7 @@ class SessionManager @Inject constructor(
     suspend fun expireSession() = logout(isExpired = true)
 
     suspend fun logout(isExpired: Boolean = false) {
+        cachedToken.set(null)
         dataStore.edit { prefs ->
             prefs[IS_LOGGED] = false
             encryptedTokenStore.removeToken(EncryptedTokenStore.KEY_JWT)

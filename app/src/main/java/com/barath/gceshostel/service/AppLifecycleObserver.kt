@@ -51,6 +51,12 @@ class AppLifecycleObserver @Inject constructor(
     private val REFRESH_THRESHOLD_MS = 12L * 60 * 60 * 1000
 
     private suspend fun refreshTokenIfNeeded() {
+        // If there is no refresh token (e.g. user logged out or fresh install), do nothing.
+        val refreshToken = sessionManager.getRefreshToken()
+        if (refreshToken.isNullOrBlank()) {
+            return
+        }
+
         // The server rotates (revokes) the refresh token on every use, so refreshing on
         // every resume would churn the token unnecessarily — each rotation is a chance to
         // lose the session if the app is killed between the server revoking the old token
@@ -65,7 +71,7 @@ class AppLifecycleObserver @Inject constructor(
             when {
                 // Network/connectivity issue — server not reachable, timeout, etc.
                 // Keep the session alive; the user will just work with the old token
-                // until it expires and the AuthInterceptor handles it properly.
+                // until it expires and the TokenAuthenticator handles it properly.
                 error is NetworkException -> {
                     Log.w("AppLifecycleObserver", "Network unavailable during token refresh. Keeping session. ${error.message}")
                 }
@@ -73,8 +79,10 @@ class AppLifecycleObserver @Inject constructor(
                 // Hard auth rejection from the server (token truly invalid / revoked).
                 // Show SessionExpired, not bare Login.
                 error is ApiException && (error.code == 401 || error.code == 403) -> {
-                    Log.w("AppLifecycleObserver", "Refresh token rejected by server (${error.code}). Forcing logout.")
-                    sessionManager.expireSession()
+                    if (!sessionManager.getRefreshToken().isNullOrBlank()) {
+                        Log.w("AppLifecycleObserver", "Refresh token rejected by server (${error.code}). Forcing logout.")
+                        sessionManager.expireSession()
+                    }
                 }
 
                 // Server error (5xx) or any other unexpected failure.

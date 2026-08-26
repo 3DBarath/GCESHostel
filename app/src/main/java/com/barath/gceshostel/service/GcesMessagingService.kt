@@ -63,6 +63,15 @@ class GcesMessagingService : FirebaseMessagingService() {
             return
         }
 
+        if (message.data["type"] == "MEAL_REVIEW") {
+            val mealTime = message.data["mealTime"]
+            val date = message.data["date"]
+            if (mealTime != null && date != null) {
+                com.barath.gceshostel.utils.NotificationHelper.showMealReviewNotification(applicationContext, mealTime, date)
+            }
+            return
+        }
+
         val title = message.notification?.title ?: message.data["title"] ?: "New Notification"
         val body = message.notification?.body ?: message.data["body"] ?: ""
 

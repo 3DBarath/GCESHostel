@@ -264,6 +264,47 @@ class SmartFoodSchedulerService(
         }
     }
 
+    @Scheduled(cron = "0 5 10 * * *", zone = "Asia/Kolkata")
+    @SchedulerLock(name = "requestBreakfastReview", lockAtMostFor = "3m", lockAtLeastFor = "30s")
+    fun requestBreakfastReview() = sendMealReviewRequest(com.barath.common.dto.MealTime.BREAKFAST)
+
+    @Scheduled(cron = "0 5 15 * * *", zone = "Asia/Kolkata")
+    @SchedulerLock(name = "requestLunchReview", lockAtMostFor = "3m", lockAtLeastFor = "30s")
+    fun requestLunchReview() = sendMealReviewRequest(com.barath.common.dto.MealTime.LUNCH)
+
+    @Scheduled(cron = "0 10 21 * * *", zone = "Asia/Kolkata")
+    @SchedulerLock(name = "requestDinnerReview", lockAtMostFor = "3m", lockAtLeastFor = "30s")
+    fun requestDinnerReview() = sendMealReviewRequest(com.barath.common.dto.MealTime.DINNER)
+
+    private fun sendMealReviewRequest(meal: com.barath.common.dto.MealTime) {
+        try {
+            val today = LocalDate.now(ZoneId.of("Asia/Kolkata"))
+            val notificationType = "MEAL_REVIEW_${meal.name}"
+            if (notificationLogRepository.existsByNotificationTypeAndReferenceDate(notificationType, today)) {
+                logger.info("Meal review request ($notificationType) already sent today, skipping")
+                return
+            }
+
+            val tokens = studentRepository.findOptedInMealTokens(today.dayOfWeek.name.lowercase(), meal.name.lowercase())
+                .filterNotNull().filter { it.isNotBlank() }
+
+            if (tokens.isEmpty()) return
+
+            notificationLogRepository.save(NotificationLogEntity(notificationType = notificationType, referenceDate = today))
+            fcmService.sendMulticastDataMessage(
+                tokens = tokens,
+                data = mapOf(
+                    "type" to "MEAL_REVIEW",
+                    "mealTime" to meal.name,
+                    "date" to today.toString()
+                )
+            )
+            logger.info("Sent ${meal.name} review request to ${tokens.size} students")
+        } catch (e: Exception) {
+            logger.error("Failed to send ${meal.name} review request: ${e.message}", e)
+        }
+    }
+
     private fun alertAdmins(title: String, body: String) {
         try {
             val adminTokens = studentRepository.findAllAdminTokens()

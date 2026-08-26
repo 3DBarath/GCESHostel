@@ -218,6 +218,7 @@ class AuthService(
     @Transactional
     fun logout(userId: String) {
         refreshTokenRepository.deleteByUserId(userId)
+        sessionRepository.invalidateAllUserSessions(userId)
 
         val user = userRepository.findById(userId).orElse(null)
         if (user != null) {

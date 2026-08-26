@@ -11,6 +11,7 @@ import com.barath.gceshostel.data.cloud.RateLimitManager
 import com.barath.gceshostel.data.cloud.interceptors.CircuitBreakerInterceptor
 import com.barath.gceshostel.data.cloud.interceptors.DynamicBaseUrlInterceptor
 import com.barath.gceshostel.data.cloud.interceptors.NetworkAnalyticsInterceptor
+import com.barath.gceshostel.data.cloud.TokenAuthenticator
 import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
 import dagger.Module
 import dagger.Provides
@@ -45,6 +46,7 @@ object NetworkModule {
     @Provides
     fun provideRetrofit(
         authInterceptor: AuthInterceptor,
+        tokenAuthenticator: TokenAuthenticator,
         rateLimitInterceptor: RateLimitHeaderInterceptor,
         circuitBreakerInterceptor: CircuitBreakerInterceptor,
         dynamicBaseUrlInterceptor: DynamicBaseUrlInterceptor,
@@ -77,6 +79,7 @@ object NetworkModule {
         val client = okhttp3.OkHttpClient.Builder()
             .apply { if (cache != null) cache(cache) }
             .connectionPool(connectionPool)
+            .authenticator(tokenAuthenticator)
             .addInterceptor(circuitBreakerInterceptor)
             .addInterceptor(dynamicBaseUrlInterceptor)
             .addInterceptor(authInterceptor)

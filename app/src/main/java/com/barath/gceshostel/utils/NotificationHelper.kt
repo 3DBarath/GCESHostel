@@ -21,6 +21,55 @@ object NotificationHelper {
 
     const val FCM_TOPIC_ALL = AppConfig.TOPIC_ANNOUNCEMENTS_ALL
 
+    const val EXTRA_MEAL_TIME = "extra_meal_time"
+    const val EXTRA_MEAL_DATE = "extra_meal_date"
+    const val EXTRA_RATING = "extra_rating"
+
+    fun mealReviewNotificationId(date: String, mealTime: String) = "MEAL_REVIEW_$date$mealTime".hashCode()
+
+    fun showMealReviewNotification(context: Context, mealTime: String, date: String) {
+        createNotificationChannel(context)
+        val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+        val tapIntent = Intent(context, MainActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            putExtra("TARGET_SCREEN", "add_review/$mealTime")
+        }
+        val contentIntent = PendingIntent.getActivity(
+            context, mealTime.hashCode(), tapIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle("Rate your ${mealTime.lowercase()}")
+            .setContentText("How was it? Tap a star to rate — no need to open the app.")
+            .setAutoCancel(true)
+            .setContentIntent(contentIntent)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+
+        for (rating in 1..5) {
+            val intent = Intent(context, com.barath.gceshostel.service.MealReviewReceiver::class.java).apply {
+                action = "com.barath.gceshostel.SUBMIT_MEAL_RATING"
+                putExtra(EXTRA_MEAL_TIME, mealTime)
+                putExtra(EXTRA_MEAL_DATE, date)
+                putExtra(EXTRA_RATING, rating)
+            }
+            val actionIntent = PendingIntent.getBroadcast(
+                context, (mealTime + date + rating).hashCode(), intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            builder.addAction(R.drawable.ic_star, "$rating★", actionIntent)
+        }
+
+        notificationManager.notify(mealReviewNotificationId(date, mealTime), builder.build())
+    }
+
+    fun cancelMealReviewNotification(context: Context, date: String, mealTime: String) {
+        val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        notificationManager.cancel(mealReviewNotificationId(date, mealTime))
+    }
+
     fun showNotification(context: Context, title: String, body: String, targetScreen: String? = null) {
         val intent = Intent(context, MainActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
