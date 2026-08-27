@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import android.widget.Toast
 import com.barath.common.dto.ReviewRequest
 import com.barath.gceshostel.data.cloud.ApiService
 import com.barath.gceshostel.data.cloud.safeApiMessage
@@ -14,6 +15,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -33,28 +35,63 @@ class MealReviewReceiver : BroadcastReceiver() {
         val rating = intent.getIntExtra(NotificationHelper.EXTRA_RATING, 0)
         if (rating !in 1..5) return
 
+        val appContext = context.applicationContext
+        val stars = "★".repeat(rating)
+
+        // Instantly dismiss notification so drawer interaction feels snappy and responsive
+        NotificationHelper.cancelMealReviewNotification(appContext, date, mealTime)
+
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val userId = sessionManager.getUserId()
                 if (userId == null) {
                     Log.w("MealReview", "Not logged in, discarding rating request")
-                    NotificationHelper.cancelMealReviewNotification(context, date, mealTime)
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(appContext, "Please log in to submit reviews", Toast.LENGTH_SHORT).show()
+                    }
                 } else {
                     val result = safeApiMessage {
                         apiService.submitReview(ReviewRequest(userId, mealTime, date, rating))
                     }
-                    if (result.isSuccess || result.isFailure && result.exceptionOrNull()?.message?.contains("already", ignoreCase = true) == true) {
-                        NotificationHelper.cancelMealReviewNotification(context, date, mealTime)
+                    if (result.isSuccess) {
+                        withContext(Dispatchers.Main) {
+                            Toast.makeText(
+                                appContext,
+                                "Thanks! Rated $stars ($rating/5) for ${mealTime.lowercase()}",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    } else if (result.exceptionOrNull()?.message?.contains("already", ignoreCase = true) == true) {
+                        withContext(Dispatchers.Main) {
+                            Toast.makeText(
+                                appContext,
+                                "You've already rated this meal!",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
                     } else {
-                        // Network/auth failure — keep the notification so the user can retry.
-                        Log.e("MealReview", "Rating submit failed: ${result.exceptionOrNull()?.message}")
+                        val errMsg = result.exceptionOrNull()?.message ?: "Unknown error"
+                        Log.e("MealReview", "Rating submit failed: $errMsg")
+                        withContext(Dispatchers.Main) {
+                            Toast.makeText(
+                                appContext,
+                                "Failed to submit rating. Tap to retry in app.",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                        // Re-display review notification so the user can retry
+                        NotificationHelper.showMealReviewNotification(appContext, mealTime, date)
                     }
                 }
             } catch (e: Exception) {
                 FirebaseCrashlytics.getInstance().log("MealReview: Failed to submit rating from notification")
                 FirebaseCrashlytics.getInstance().recordException(e)
                 Log.e("MealReview", "Error submitting rating", e)
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(appContext, "Error submitting rating.", Toast.LENGTH_SHORT).show()
+                }
+                NotificationHelper.showMealReviewNotification(appContext, mealTime, date)
             } finally {
                 pending.finish()
             }

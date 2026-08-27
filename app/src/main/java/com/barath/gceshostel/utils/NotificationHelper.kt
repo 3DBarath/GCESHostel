@@ -43,12 +43,13 @@ object NotificationHelper {
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle("Rate your ${mealTime.lowercase()}")
-            .setContentText("How was it? Tap a star to rate — no need to open the app.")
+            .setContentText("How was it? Tap a rating or tap to open review screen (1-5★)")
             .setAutoCancel(true)
             .setContentIntent(contentIntent)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
 
-        for (rating in 1..5) {
+        val ratingOptions = listOf(1 to "1★ Poor", 3 to "3★ OK", 5 to "5★ Great")
+        for ((rating, label) in ratingOptions) {
             val intent = Intent(context, com.barath.gceshostel.service.MealReviewReceiver::class.java).apply {
                 action = "com.barath.gceshostel.SUBMIT_MEAL_RATING"
                 putExtra(EXTRA_MEAL_TIME, mealTime)
@@ -59,7 +60,42 @@ object NotificationHelper {
                 context, (mealTime + date + rating).hashCode(), intent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
-            builder.addAction(R.drawable.ic_star, "$rating★", actionIntent)
+            builder.addAction(R.drawable.ic_star, label, actionIntent)
+        }
+
+        notificationManager.notify(mealReviewNotificationId(date, mealTime), builder.build())
+    }
+
+    fun showMealReviewStatusNotification(
+        context: Context,
+        mealTime: String,
+        date: String,
+        statusMessage: String,
+        autoCancelTimeoutMs: Long? = null
+    ) {
+        createNotificationChannel(context)
+        val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+        val tapIntent = Intent(context, MainActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            putExtra("TARGET_SCREEN", "add_review/$mealTime")
+        }
+        val contentIntent = PendingIntent.getActivity(
+            context, mealTime.hashCode(), tapIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle("Meal Rating: ${mealTime.lowercase().replaceFirstChar { it.uppercase() }}")
+            .setContentText(statusMessage)
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
+            .setContentIntent(contentIntent)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+
+        if (autoCancelTimeoutMs != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            builder.setTimeoutAfter(autoCancelTimeoutMs)
         }
 
         notificationManager.notify(mealReviewNotificationId(date, mealTime), builder.build())
