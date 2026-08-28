@@ -45,8 +45,8 @@ class DynamicBaseUrlInterceptor @Inject constructor(
             try {
                 val response = chain.proceed(request)
                 
-                // If it's a server failure (5xx), report and try next
-                if (response.code in 500..504) {
+                // If it's a server failure (5xx, including Cloudflare/proxy errors like 52x/530), report and try next
+                if (response.code in 500..599) {
                     Log.w("DynamicBaseUrl", "Node $baseUrlStr returned ${response.code}. Reporting failure and moving to next node.")
                     serverRegistry.reportFailure(baseUrlStr)
                     response.close()
