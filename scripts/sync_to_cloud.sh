@@ -101,32 +101,8 @@ fi
 echo "Local Target : $LOCAL_HOST:$LOCAL_PORT/$LOCAL_DB (User: $LOCAL_USER)"
 echo "Cloud Target : $CLOUD_HOST:$CLOUD_PORT/$CLOUD_DB (User: $CLOUD_USER)"
 
-DUMP_FILE="$PROJECT_ROOT/local_sync_backup.sql"
-
-echo "[1/3] Exporting dump from local database..."
-PGPASSWORD="$LOCAL_PASS" pg_dump \
-    -h "$LOCAL_HOST" \
-    -p "$LOCAL_PORT" \
-    -U "$LOCAL_USER" \
-    -d "$LOCAL_DB" \
-    --no-owner \
-    --no-privileges \
-    --clean \
-    --if-exists \
-    -F p \
-    -f "$DUMP_FILE"
-
-echo "[2/3] Restoring backup snapshot into Cloud DB..."
-PGPASSWORD="$CLOUD_PASS" psql \
-    -h "$CLOUD_HOST" \
-    -p "$CLOUD_PORT" \
-    -U "$CLOUD_USER" \
-    -d "$CLOUD_DB" \
-    -f "$DUMP_FILE"
-
-echo "[3/3] Cleaning up temporary dump file..."
-rm -f "$DUMP_FILE"
-
-echo "========================================="
-echo "Cloud Backup Sync Completed Successfully!"
-echo "========================================="
+# DEPRECATED: full-rewrite (--clean) wipes 2 days of cloud data if primary was down
+# Use incremental_sync.sh instead - it copies only rows where updated_at > last_sync
+echo "WARNING: sync_to_cloud.sh full-rewrite is deprecated."
+echo "Redirecting to incremental_sync.sh push (delta only, last-write-wins)..."
+exec "$SCRIPT_DIR/incremental_sync.sh" push

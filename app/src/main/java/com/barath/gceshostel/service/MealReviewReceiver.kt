@@ -55,6 +55,9 @@ class MealReviewReceiver : BroadcastReceiver() {
                         apiService.submitReview(ReviewRequest(userId, mealTime, date, rating))
                     }
                     if (result.isSuccess) {
+                        // Persist locally so in-app Review screen shows "already reviewed" and blocks duplicate submission
+                        try { sessionManager.setReviewed(mealTime, date) } catch (_: Exception) { }
+                        try { sessionManager.invalidateAnalytics() } catch (_: Exception) { }
                         withContext(Dispatchers.Main) {
                             Toast.makeText(
                                 appContext,
@@ -63,6 +66,8 @@ class MealReviewReceiver : BroadcastReceiver() {
                             ).show()
                         }
                     } else if (result.exceptionOrNull()?.message?.contains("already", ignoreCase = true) == true) {
+                        // Sync local flag even when server says duplicate — prevents in-app re-entry
+                        try { sessionManager.setReviewed(mealTime, date) } catch (_: Exception) { }
                         withContext(Dispatchers.Main) {
                             Toast.makeText(
                                 appContext,
