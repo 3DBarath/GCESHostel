@@ -110,6 +110,7 @@ class TelegramLogbackAppender : AppenderBase<ILoggingEvent>() {
         val recent = getRecentLines(20)  // last 20 lines for context
 
         val message = buildString {
+            appendLine("🖥️ <b>Server:</b> ${TelegramNotifier.escapeHtml(TelegramNotifier.serverName)}")
             appendLine("⚠️ <b>${getLabel(event.level)}</b> — ${TelegramNotifier.escapeHtml(event.loggerName.takeLast(40))}")
             appendLine()
             appendLine("<pre>")

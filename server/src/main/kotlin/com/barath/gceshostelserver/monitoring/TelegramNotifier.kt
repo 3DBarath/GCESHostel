@@ -30,6 +30,19 @@ object TelegramNotifier {
     var chatId: String? = null
         private set
 
+    /** Server identifier configured via SERVER_NAME, SERVER_ID, or ENVIRONMENT env vars, defaulting to "SERVER-X". */
+    @Volatile
+    var serverName: String = resolveServerName()
+        private set
+
+    fun resolveServerName(): String {
+        val env = System.getProperty("server.name")
+            ?: System.getenv("SERVER_NAME")
+            ?: System.getenv("SERVER_ID")
+            ?: System.getenv("ENVIRONMENT")
+        return if (!env.isNullOrBlank()) env.trim() else "SERVER-X"
+    }
+
     /** Whether the notifier is configured (has token + chat). */
     val isConfigured: Boolean get() = !botToken.isNullOrBlank() && !chatId.isNullOrBlank()
 
@@ -52,6 +65,7 @@ object TelegramNotifier {
 
         if (!token.isNullOrBlank()) botToken = token
         if (!chat.isNullOrBlank()) chatId = chat
+        serverName = resolveServerName()
     }
 
     /**
@@ -110,12 +124,18 @@ object TelegramNotifier {
         val token = botToken ?: return
         val cid = chatId ?: return
 
+        val messageWithServer = if (text.contains("<b>Server:</b>")) {
+            text
+        } else {
+            "🖥️ <b>Server:</b> ${escapeHtml(serverName)}\n$text"
+        }
+
         val url = java.net.URI("https://api.telegram.org/bot$token/sendMessage").toURL()
         val body = buildString {
             append("chat_id="); append(urlEncode(cid))
             append("&parse_mode=HTML")
             append("&disable_web_page_preview=true")
-            append("&text="); append(urlEncode(text.take(4096)))
+            append("&text="); append(urlEncode(messageWithServer.take(4096)))
         }
 
         val conn = url.openConnection() as HttpURLConnection

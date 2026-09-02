@@ -48,6 +48,7 @@ class StartupCrashListener : ApplicationListener<ApplicationFailedEvent> {
         } catch (_: Exception) { "unknown" }
 
         val msg = buildString {
+            appendLine("🖥️ <b>Server:</b> ${TelegramNotifier.escapeHtml(TelegramNotifier.serverName)}")
             appendLine("🚨 <b>Application failed to start</b>")
             appendLine()
             appendLine("<pre>")

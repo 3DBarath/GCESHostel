@@ -50,6 +50,7 @@ class StartupListener : ApplicationListener<ApplicationReadyEvent> {
             .getProperty("server.port", "8080")
 
         val msg = buildString {
+            appendLine("🖥️ <b>Server:</b> ${TelegramNotifier.escapeHtml(TelegramNotifier.serverName)}")
             appendLine("✅ <b>Server started</b>")
             appendLine()
             appendLine("<pre>")

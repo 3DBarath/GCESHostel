@@ -23,6 +23,7 @@ fun main(args: Array<String>) {
         log.error("Uncaught exception in thread [${thread.name}]: ${ex.message}", ex)
         TelegramNotifier.send(
             buildString {
+                appendLine("🖥️ <b>Server:</b> ${TelegramNotifier.escapeHtml(TelegramNotifier.serverName)}")
                 appendLine("💥 <b>Uncaught Exception</b>")
                 appendLine("Thread: ${TelegramNotifier.escapeHtml(thread.name)}")
                 appendLine("<pre>")
@@ -42,6 +43,7 @@ fun main(args: Array<String>) {
                 .format(Instant.now())
             TelegramNotifier.sendBlocking(
                 buildString {
+                    appendLine("🖥️ <b>Server:</b> ${TelegramNotifier.escapeHtml(TelegramNotifier.serverName)}")
                     appendLine("🛑 <b>Server stopped</b>")
                     appendLine("Time: ${TelegramNotifier.escapeHtml(now)}")
                     appendLine("PID: ${ProcessHandle.current().pid()}")
