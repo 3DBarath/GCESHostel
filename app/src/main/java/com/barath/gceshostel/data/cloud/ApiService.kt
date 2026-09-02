@@ -317,6 +317,16 @@ interface ApiService {
         @Query("topN") topN: Int = 10
     ): ApiResponse<MonitorResponse>
 
+    // --- Sync Dashboard (internal cron) ---
+    @GET("/api/admin/monitor/sync")
+    suspend fun getSyncStatus(): ApiResponse<SyncDashboardResponse>
+
+    @GET("/api/admin/monitor/sync/deep")
+    suspend fun getSyncDeepStatus(): ApiResponse<kotlinx.serialization.json.JsonObject>
+
+    @POST("/api/admin/monitor/sync/trigger")
+    suspend fun triggerSync(): ApiResponse<SyncRunResultDto>
+
     @GET("/api/complaints/student/my-complaints")
     suspend fun getMyComplaints(
         @Query("page") page: Int = 0,

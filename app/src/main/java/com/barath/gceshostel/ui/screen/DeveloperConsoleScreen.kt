@@ -28,6 +28,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.gceshostel.BuildConfig
 import com.barath.gceshostel.domain.usecase.developer.ServerHealthStatus
 import com.barath.gceshostel.ui.components.LoadingButton
+import com.barath.gceshostel.ui.components.SyncStatusCard
 import com.barath.gceshostel.ui.viewmodel.DeveloperConsoleUiState
 import com.barath.gceshostel.ui.viewmodel.DeveloperConsoleViewModel
 
@@ -204,9 +205,13 @@ fun ServerEnvironmentScreen(
     val isCheckingHealth by viewModel.isCheckingHealth.collectAsStateWithLifecycle()
     val allServers = viewModel.allServers
     val scrollState = rememberScrollState()
+    val syncStatus by viewModel.syncStatus.collectAsStateWithLifecycle()
+    val isLoadingSync by viewModel.isLoadingSync.collectAsStateWithLifecycle()
+    val isTriggeringSync by viewModel.isTriggeringSync.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) {
         viewModel.checkAllServers()
+        viewModel.fetchSyncStatus()
     }
 
     Scaffold(
@@ -251,6 +256,15 @@ fun ServerEnvironmentScreen(
         ) {
             // High Level Summary
             HealthSummaryHeader(serverHealthMap, allServers)
+
+            // DB Sync internal cron dashboard
+            SyncStatusCard(
+                syncStatus = syncStatus,
+                isLoading = isLoadingSync,
+                isTriggering = isTriggeringSync,
+                onRefresh = { viewModel.fetchSyncStatus() },
+                onTrigger = { viewModel.triggerSync() }
+            )
 
             // Unified Active Dropdown
             ActiveEnvironmentDropdown(

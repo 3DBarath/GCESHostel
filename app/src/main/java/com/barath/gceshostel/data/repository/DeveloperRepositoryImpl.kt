@@ -1,6 +1,8 @@
 package com.barath.gceshostel.data.repository
 
 import com.barath.common.dto.MonitorResponse
+import com.barath.common.dto.SyncDashboardResponse
+import com.barath.common.dto.SyncRunResultDto
 import com.barath.common.dto.SystemStatusResponse
 import com.barath.gceshostel.data.cloud.ApiService
 import com.barath.gceshostel.data.cloud.safeApiCall
@@ -54,6 +56,30 @@ class DeveloperRepositoryImpl @Inject constructor(
             } else {
                 throw Exception("Failed to fetch system status: ${response.code()}")
             }
+        }
+    }
+
+    override suspend fun getSyncStatus(): Result<SyncDashboardResponse> {
+        return safeApiCall {
+            val response = apiService.getSyncStatus()
+            if (response.success && response.data != null) response.data!!
+            else throw Exception(response.message ?: "Failed to fetch sync status")
+        }
+    }
+
+    override suspend fun getSyncDeepStatus(): Result<kotlinx.serialization.json.JsonObject> {
+        return safeApiCall {
+            val response = apiService.getSyncDeepStatus()
+            if (response.success && response.data != null) response.data!!
+            else throw Exception(response.message ?: "Failed to fetch sync deep status")
+        }
+    }
+
+    override suspend fun triggerSync(): Result<SyncRunResultDto> {
+        return safeApiCall {
+            val response = apiService.triggerSync()
+            if (response.success && response.data != null) response.data!!
+            else throw Exception(response.message ?: "Sync trigger failed: ${response.message}")
         }
     }
 }

@@ -3,6 +3,8 @@ package com.barath.gceshostel.ui.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.barath.common.dto.MonitorResponse
+import com.barath.common.dto.SyncDashboardResponse
+import com.barath.common.dto.SyncRunResultDto
 import com.barath.common.dto.SystemStatusResponse
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -57,6 +59,16 @@ class DeveloperConsoleViewModel @Inject constructor(
 
     private val _isLoadingSystemStatus = MutableStateFlow(false)
     val isLoadingSystemStatus: StateFlow<Boolean> = _isLoadingSystemStatus
+
+    // Sync Dashboard State
+    private val _syncStatus = MutableStateFlow<SyncDashboardResponse?>(null)
+    val syncStatus: StateFlow<SyncDashboardResponse?> = _syncStatus
+
+    private val _isLoadingSync = MutableStateFlow(false)
+    val isLoadingSync: StateFlow<Boolean> = _isLoadingSync
+
+    private val _isTriggeringSync = MutableStateFlow(false)
+    val isTriggeringSync: StateFlow<Boolean> = _isTriggeringSync
 
     init {
         viewModelScope.launch {
@@ -210,5 +222,44 @@ class DeveloperConsoleViewModel @Inject constructor(
 
     fun resetState() {
         _uiState.value = DeveloperConsoleUiState.Idle
+    }
+
+    // -- Sync Dashboard Actions --
+
+    fun fetchSyncStatus() {
+        if (_isLoadingSync.value) return
+        viewModelScope.launch {
+            _isLoadingSync.value = true
+            val result = developerRepository.getSyncStatus()
+            if (result.isSuccess) {
+                _syncStatus.value = result.getOrNull()
+            } else {
+                _uiState.value = DeveloperConsoleUiState.Error(
+                    result.exceptionOrNull()?.message ?: "Failed to fetch sync status"
+                )
+            }
+            _isLoadingSync.value = false
+        }
+    }
+
+    fun triggerSync() {
+        if (_isTriggeringSync.value) return
+        viewModelScope.launch {
+            _isTriggeringSync.value = true
+            _uiState.value = DeveloperConsoleUiState.Loading
+            val result = developerRepository.triggerSync()
+            if (result.isSuccess) {
+                val r = result.getOrNull()
+                _uiState.value = DeveloperConsoleUiState.Success(
+                    "Sync pushed ${r?.pushed ?: 0} rows in ${r?.durationMs ?: 0}ms"
+                )
+                fetchSyncStatus()
+            } else {
+                _uiState.value = DeveloperConsoleUiState.Error(
+                    result.exceptionOrNull()?.message ?: "Failed to trigger sync"
+                )
+            }
+            _isTriggeringSync.value = false
+        }
     }
 }

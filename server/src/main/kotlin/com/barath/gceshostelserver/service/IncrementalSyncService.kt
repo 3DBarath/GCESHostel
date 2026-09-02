@@ -10,9 +10,11 @@ import org.springframework.dao.DataAccessException
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
+import java.time.Duration
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 @Service
 @ConditionalOnProperty(name = ["app.sync.enabled"], havingValue = "true")
@@ -28,6 +30,18 @@ class IncrementalSyncService(
     private val startupDone = AtomicBoolean(false)
     private val startupFailed = AtomicBoolean(false)
 
+    data class SyncRunResult(
+        val startedAt: OffsetDateTime,
+        val finishedAt: OffsetDateTime,
+        val durationMs: Long,
+        val pulled: Int = 0,
+        val pushed: Int = 0,
+        val error: String? = null
+    )
+
+    private val lastStartupResult = AtomicReference<SyncRunResult?>(null)
+    private val lastPeriodicResult = AtomicReference<SyncRunResult?>(null)
+
     private val tables = listOf(
         "departments", "system_settings", "inventory_categories", "inventory_items",
         "users", "students", "staffs",
@@ -42,6 +56,7 @@ class IncrementalSyncService(
     @SchedulerLock(name = "gces-startup-recovery", lockAtMostFor = "5m", lockAtLeastFor = "10s")
     fun onStartup() {
         log.info("SYNC_ENABLED=true -> startup recovery (cloud<->local pull last-write-wins)")
+        val started = OffsetDateTime.now(ZoneOffset.UTC)
         try {
             val lastSync = getLastSync()
             log.info("Last sync: {}", lastSync)
@@ -49,12 +64,23 @@ class IncrementalSyncService(
             val pushed = syncDirection(localJdbc, cloudJdbc, lastSync, "push")
             updateLastSync()
             startupDone.set(true)
+            val finished = OffsetDateTime.now(ZoneOffset.UTC)
+            val result = SyncRunResult(started, finished, Duration.between(started, finished).toMillis(), pulled, pushed, null)
+            lastStartupResult.set(result)
             log.info("Startup sync done: pulled {} + pushed {} rows", pulled, pushed)
         } catch (e: Exception) {
             startupFailed.set(true)
+            val finished = OffsetDateTime.now(ZoneOffset.UTC)
+            lastStartupResult.set(SyncRunResult(started, finished, Duration.between(started, finished).toMillis(), 0, 0, e.message))
             log.error("Startup sync failed (periodic push gated until next successful startup): {}", e.message, e)
         }
     }
+
+    fun isStartupDone(): Boolean = startupDone.get()
+    fun isStartupFailed(): Boolean = startupFailed.get()
+    fun getLastStartupResult(): SyncRunResult? = lastStartupResult.get()
+    fun getLastPeriodicResult(): SyncRunResult? = lastPeriodicResult.get()
+    fun getSyncedTables(): List<String> = tables
 
     @Scheduled(fixedDelayString = "\${app.sync.interval-ms:600000}")
     @SchedulerLock(name = "gces-periodic-push", lockAtMostFor = "5m", lockAtLeastFor = "30s")
@@ -64,6 +90,7 @@ class IncrementalSyncService(
             else log.debug("Skipping periodic push: startup not yet completed")
             return
         }
+        val started = OffsetDateTime.now(ZoneOffset.UTC)
         try {
             val lastSync = getLastSync()
             val count = syncDirection(localJdbc, cloudJdbc, lastSync, "push")
@@ -73,10 +100,41 @@ class IncrementalSyncService(
             } else {
                 log.debug("Periodic push: 0 deltas since {}", lastSync)
             }
+            val finished = OffsetDateTime.now(ZoneOffset.UTC)
+            lastPeriodicResult.set(SyncRunResult(started, finished, Duration.between(started, finished).toMillis(), 0, count, null))
         } catch (e: Exception) {
+            val finished = OffsetDateTime.now(ZoneOffset.UTC)
+            lastPeriodicResult.set(SyncRunResult(started, finished, Duration.between(started, finished).toMillis(), 0, 0, e.message))
             log.error("Periodic push failed: {}", e.message, e)
         }
     }
+
+    /**
+     * Manual trigger for dashboard - runs same logic as periodicPush but returns result.
+     * Caller should ensure DEV_ADMIN auth.
+     */
+    fun triggerManualSync(): SyncRunResult {
+        if (!startupDone.get() && !startupFailed.get()) {
+            throw IllegalStateException("Startup sync not yet completed - try again shortly")
+        }
+        val started = OffsetDateTime.now(ZoneOffset.UTC)
+        return try {
+            val lastSync = getLastSync()
+            val count = syncDirection(localJdbc, cloudJdbc, lastSync, "push")
+            if (count > 0) updateLastSync()
+            val finished = OffsetDateTime.now(ZoneOffset.UTC)
+            val result = SyncRunResult(started, finished, Duration.between(started, finished).toMillis(), 0, count, null)
+            lastPeriodicResult.set(result)
+            result
+        } catch (e: Exception) {
+            val finished = OffsetDateTime.now(ZoneOffset.UTC)
+            val result = SyncRunResult(started, finished, Duration.between(started, finished).toMillis(), 0, 0, e.message)
+            lastPeriodicResult.set(result)
+            throw e
+        }
+    }
+
+    fun getLastSyncForDashboard(): OffsetDateTime = getLastSync()
 
     private fun getLastSync(): OffsetDateTime {
         return try {
