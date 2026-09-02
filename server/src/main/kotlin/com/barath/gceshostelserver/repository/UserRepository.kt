@@ -210,6 +210,7 @@ interface UserRepository : JpaRepository<UserEntity, String> {
           AND (:gender = '' OR :gender IS NULL OR UPPER(s.gender) = UPPER(:gender))
           AND (:day = '' OR :day IS NULL OR mt.day = :day)
           AND mt.token_name = :tokenName
+          AND mt.is_halted = false
         GROUP BY u.name, u.register_number
         ORDER BY u.register_number ASC NULLS LAST, u.name ASC
     """,
@@ -235,6 +236,7 @@ interface UserRepository : JpaRepository<UserEntity, String> {
           AND (:gender = '' OR :gender IS NULL OR UPPER(s.gender) = UPPER(:gender))
           AND (:day = '' OR :day IS NULL OR mt.day = :day)
           AND mt.token_name = :tokenName
+          AND mt.is_halted = false
         ORDER BY u.name ASC
     """,
         nativeQuery = true
@@ -259,6 +261,7 @@ interface UserRepository : JpaRepository<UserEntity, String> {
           AND (:gender = '' OR :gender IS NULL OR UPPER(s.gender) = UPPER(:gender))
           AND (:day = '' OR :day IS NULL OR mt.day = :day)
           AND mt.token_name = :tokenName
+          AND mt.is_halted = false
         ORDER BY u.name ASC
     """,
         nativeQuery = true
@@ -278,6 +281,7 @@ interface UserRepository : JpaRepository<UserEntity, String> {
         FROM StudentEntity s
         JOIN s.activeTokens mt
         WHERE mt.day = :day
+        AND mt.isHalted = false
         AND s.year > 0
     """
     )

@@ -269,7 +269,7 @@ class TokenController(
         val token = menuTokenRepository.findByIdOrNull(tokenId)
             ?: throw ResourceNotFoundException("Token", tokenId.toString())
 
-        if (token.isHalted) {
+        if (token.isHalted && request.isToken) {
             return ResponseEntity.badRequest().body(MessageResponse("This token is currently halted by administration"))
         }
 
@@ -295,6 +295,9 @@ class TokenController(
                 // this request was waiting on the student lock or retrying.
                 val latestToken = menuTokenRepository.findByIdForUpdate(tokenId).orElseThrow {
                     ResourceNotFoundException("Token", tokenId.toString())
+                }
+                if (latestToken.isHalted && request.isToken) {
+                    return ResponseEntity.badRequest().body(MessageResponse("This token is currently halted by administration"))
                 }
                 if (TokenLockUtil.isTokenLocked(latestToken)) {
                     val closing = TokenLockUtil.describeClosing(latestToken)

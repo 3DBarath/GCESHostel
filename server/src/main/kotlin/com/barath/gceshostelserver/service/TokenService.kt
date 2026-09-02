@@ -116,7 +116,7 @@ class TokenService(
         val token = menuTokenRepository.findByIdOrNull(tokenId)
             ?: throw ResourceNotFoundException("Token", tokenId.toString())
 
-        if (token.isHalted) {
+        if (token.isHalted && request.isToken) {
             return MessageResponse("This token is currently halted by administration")
         }
 

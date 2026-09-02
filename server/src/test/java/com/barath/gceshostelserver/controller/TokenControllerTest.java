@@ -128,6 +128,25 @@ class TokenControllerTest {
         verify(userRepository, never()).findByIdForUpdate(any());
     }
 
+    @Test
+    @DisplayName("WF-STATE-05: deselecting an already booked halted token succeeds")
+    void unbookHaltedToken_succeeds() {
+        student.getActiveTokens().add(haltedToken);
+        when(menuTokenRepository.findById(22L)).thenReturn(Optional.of(haltedToken));
+        when(userRepository.findByIdForUpdate("std-1")).thenReturn(Optional.of(student));
+        when(menuTokenRepository.findByIdForUpdate(22L)).thenReturn(Optional.of(haltedToken));
+        when(userRepository.saveAndFlush(any(StudentEntity.class))).thenReturn(student);
+
+        ResponseEntity<MessageResponse> response = tokenController.updateToken(
+                new TokenRequest("std-1", "Dinner", false, false, 22L));
+
+        assertEquals(200, response.getStatusCode().value());
+        assertTrue(response.getBody().getSuccess());
+        assertFalse(student.getActiveTokens().stream().anyMatch(t -> t.getId() == 22L),
+                "halted token must be removed from student's active tokens");
+        verify(userRepository).saveAndFlush(student);
+    }
+
     // ─────────────────────────────────────────────
     // WF-NEG-02 — booking a closed token (closing deadline passed)
     // ─────────────────────────────────────────────
