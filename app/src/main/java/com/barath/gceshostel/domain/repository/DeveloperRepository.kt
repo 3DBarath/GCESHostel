@@ -16,7 +16,10 @@ interface DeveloperRepository {
     suspend fun getSystemStatus(): Result<SystemStatusResponse>
 
     // Sync Dashboard
-    suspend fun getSyncStatus(): Result<SyncDashboardResponse>
+    suspend fun getSyncStatus(full: Boolean = false): Result<SyncDashboardResponse>
     suspend fun getSyncDeepStatus(): Result<kotlinx.serialization.json.JsonObject>
     suspend fun triggerSync(): Result<SyncRunResultDto>
+    suspend fun repairSync(): Result<kotlinx.serialization.json.JsonObject>
+    suspend fun hardSync(direction: String): Result<kotlinx.serialization.json.JsonObject>
+    suspend fun hardStatus(): Result<kotlinx.serialization.json.JsonObject>
 }

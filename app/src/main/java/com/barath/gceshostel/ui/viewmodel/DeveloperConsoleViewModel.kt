@@ -7,10 +7,13 @@ import com.barath.common.dto.SyncDashboardResponse
 import com.barath.common.dto.SyncRunResultDto
 import com.barath.common.dto.SystemStatusResponse
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.jsonPrimitive
 import javax.inject.Inject
 
 sealed class DeveloperConsoleUiState {
@@ -226,11 +229,11 @@ class DeveloperConsoleViewModel @Inject constructor(
 
     // -- Sync Dashboard Actions --
 
-    fun fetchSyncStatus() {
+    fun fetchSyncStatus(full: Boolean = false) {
         if (_isLoadingSync.value) return
         viewModelScope.launch {
             _isLoadingSync.value = true
-            val result = developerRepository.getSyncStatus()
+            val result = developerRepository.getSyncStatus(full)
             if (result.isSuccess) {
                 _syncStatus.value = result.getOrNull()
             } else {
@@ -261,5 +264,107 @@ class DeveloperConsoleViewModel @Inject constructor(
             }
             _isTriggeringSync.value = false
         }
+    }
+
+    fun repairSync() {
+        if (_isTriggeringSync.value) return
+        viewModelScope.launch {
+            _isTriggeringSync.value = true
+            _uiState.value = DeveloperConsoleUiState.Loading
+            val result = developerRepository.repairSync()
+            if (result.isSuccess) {
+                _uiState.value = DeveloperConsoleUiState.Success("Repair completed")
+                fetchSyncStatus()
+            } else if (isTimeoutCause(result.exceptionOrNull())) {
+                // Repair can take minutes and exceed the 30s read timeout while the
+                // server keeps running. Poll hard/status instead of reporting failure.
+                _uiState.value = DeveloperConsoleUiState.Loading
+                if (pollUntilSyncIdle()) {
+                    _uiState.value = DeveloperConsoleUiState.Success("Repair finished")
+                    fetchSyncStatus()
+                } else {
+                    _uiState.value = DeveloperConsoleUiState.Error(
+                        "Repair timed out - still running on server, check status later"
+                    )
+                }
+            } else {
+                _uiState.value = DeveloperConsoleUiState.Error(
+                    result.exceptionOrNull()?.message ?: "Repair failed"
+                )
+            }
+            _isTriggeringSync.value = false
+        }
+    }
+
+    fun hardSync(direction: String) {
+        if (_isTriggeringSync.value) return
+        val dir = direction.lowercase()
+        if (dir != "push" && dir != "pull") {
+            _uiState.value = DeveloperConsoleUiState.Error("direction must be push or pull")
+            return
+        }
+        viewModelScope.launch {
+            _isTriggeringSync.value = true
+            _uiState.value = DeveloperConsoleUiState.Loading
+            val result = developerRepository.hardSync(dir)
+            if (result.isSuccess) {
+                _uiState.value = DeveloperConsoleUiState.Success("Hard $dir done")
+                fetchSyncStatus()
+            } else if (isTimeoutCause(result.exceptionOrNull())) {
+                // Same long-job timeout handling as repair.
+                _uiState.value = DeveloperConsoleUiState.Loading
+                if (pollUntilSyncIdle()) {
+                    _uiState.value = DeveloperConsoleUiState.Success("Hard $dir finished")
+                    fetchSyncStatus()
+                } else {
+                    _uiState.value = DeveloperConsoleUiState.Error(
+                        "Hard $dir timed out - still running on server, check status later"
+                    )
+                }
+            } else {
+                _uiState.value = DeveloperConsoleUiState.Error(
+                    result.exceptionOrNull()?.message ?: "Hard sync failed"
+                )
+            }
+            _isTriggeringSync.value = false
+        }
+    }
+
+    private fun isTimeoutCause(e: Throwable?): Boolean {
+        if (e == null) return false
+        // Walk the causal chain: SafeApiCall wraps raw IOExceptions (e.g. SocketTimeoutException)
+        // into NetworkException("Please check your internet connection.", cause), so only the
+        // chain tells a genuine read timeout apart from offline/DNS errors or server
+        // business-logic rejections ("try again shortly", rate limits).
+        var c: Throwable? = e
+        while (c != null) {
+            if (c is java.net.SocketTimeoutException ||
+                c is kotlinx.coroutines.TimeoutCancellationException ||
+                c is java.util.concurrent.TimeoutException
+            ) return true
+            c = c.cause
+        }
+        return false
+    }
+
+    // Polls GET /sync/hard/status until neither hard sync nor repair is running.
+    // Returns true when idle, false on timeout (~5 min) or when the server becomes
+    // unreachable (aborts fast instead of hanging the UI on offline).
+    private suspend fun pollUntilSyncIdle(maxAttempts: Int = 60, delayMs: Long = 5000): Boolean {
+        var consecutiveFailures = 0
+        repeat(maxAttempts) {
+            delay(delayMs)
+            val status = developerRepository.hardStatus().getOrNull()
+            if (status == null) {
+                consecutiveFailures++
+                if (consecutiveFailures >= 3) return false
+                return@repeat
+            }
+            consecutiveFailures = 0
+            val running = status["running"]?.jsonPrimitive?.booleanOrNull == true
+            val repairing = status["repairRunning"]?.jsonPrimitive?.booleanOrNull == true
+            if (!running && !repairing) return true
+        }
+        return false
     }
 }

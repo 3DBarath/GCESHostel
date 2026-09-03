@@ -319,13 +319,25 @@ interface ApiService {
 
     // --- Sync Dashboard (internal cron) ---
     @GET("/api/admin/monitor/sync")
-    suspend fun getSyncStatus(): ApiResponse<SyncDashboardResponse>
+    suspend fun getSyncStatus(@Query("full") full: Boolean = false): ApiResponse<SyncDashboardResponse>
 
     @GET("/api/admin/monitor/sync/deep")
     suspend fun getSyncDeepStatus(): ApiResponse<kotlinx.serialization.json.JsonObject>
 
     @POST("/api/admin/monitor/sync/trigger")
     suspend fun triggerSync(): ApiResponse<SyncRunResultDto>
+
+    @POST("/api/admin/monitor/sync/repair")
+    suspend fun repairSync(): ApiResponse<kotlinx.serialization.json.JsonObject>
+
+    @POST("/api/admin/monitor/sync/hard")
+    suspend fun hardSync(
+        @Query("direction") direction: String,
+        @Query("confirm") confirm: String
+    ): ApiResponse<kotlinx.serialization.json.JsonObject>
+
+    @GET("/api/admin/monitor/sync/hard/status")
+    suspend fun hardStatus(): ApiResponse<kotlinx.serialization.json.JsonObject>
 
     @GET("/api/complaints/student/my-complaints")
     suspend fun getMyComplaints(

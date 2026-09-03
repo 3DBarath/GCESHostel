@@ -28,8 +28,12 @@ fun SyncStatusCard(
     isTriggering: Boolean,
     onRefresh: () -> Unit,
     onTrigger: () -> Unit,
+    onRepair: () -> Unit = {},
+    onHardSync: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    var showHardConfirm by remember { mutableStateOf<String?>(null) }
+    var showRepairConfirm by remember { mutableStateOf(false) }
     ElevatedCard(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
@@ -144,7 +148,84 @@ fun SyncStatusCard(
                     fontSize = 10.sp
                 )
             }
+
+            // Repair + Hard sync (destructive) - DEV_ADMIN only, same guard as Push Now
+            if (syncStatus.enabled) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = { showRepairConfirm = true },
+                        enabled = !isTriggering && syncStatus.enabled,
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Repair", fontSize = 12.sp)
+                    }
+                    OutlinedButton(
+                        onClick = { showHardConfirm = "push" },
+                        enabled = !isTriggering && syncStatus.enabled,
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Hard Push", fontSize = 12.sp)
+                    }
+                    OutlinedButton(
+                        onClick = { showHardConfirm = "pull" },
+                        enabled = !isTriggering && syncStatus.enabled,
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Hard Pull", fontSize = 12.sp)
+                    }
+                }
+                Text(
+                    "Repair = full upsert fix. Hard Push overwrites cloud with local, Hard Pull overwrites local with cloud (deletes propagate).",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.error.copy(alpha = 0.8f),
+                    fontSize = 10.sp
+                )
+            }
         }
+    }
+
+    if (showHardConfirm != null) {
+        val dir = showHardConfirm!!
+        AlertDialog(
+            onDismissRequest = { showHardConfirm = null },
+            title = { Text("Hard $dir? Destructive") },
+            text = {
+                Text(
+                    if (dir == "push") "Cloud DB will be overwritten to exactly mirror local (extra cloud rows deleted). Continue?"
+                    else "Local DB will be overwritten to exactly mirror cloud (extra local rows deleted). Continue?"
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = { onHardSync(dir); showHardConfirm = null },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) { Text("Overwrite") }
+            },
+            dismissButton = { TextButton(onClick = { showHardConfirm = null }) { Text("Cancel") } }
+        )
+    }
+
+    if (showRepairConfirm) {
+        AlertDialog(
+            onDismissRequest = { showRepairConfirm = false },
+            title = { Text("Run repair?") },
+            text = { Text("Scans all tables (count + max updated_at) and upserts drifted rows. Can take minutes and blocks periodic push. Continue?") },
+            confirmButton = {
+                Button(onClick = { onRepair(); showRepairConfirm = false }) { Text("Repair") }
+            },
+            dismissButton = { TextButton(onClick = { showRepairConfirm = false }) { Text("Cancel") } }
+        )
     }
 }
 

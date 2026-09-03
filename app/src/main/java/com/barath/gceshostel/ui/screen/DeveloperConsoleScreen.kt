@@ -262,8 +262,10 @@ fun ServerEnvironmentScreen(
                 syncStatus = syncStatus,
                 isLoading = isLoadingSync,
                 isTriggering = isTriggeringSync,
-                onRefresh = { viewModel.fetchSyncStatus() },
-                onTrigger = { viewModel.triggerSync() }
+                onRefresh = { viewModel.fetchSyncStatus(full = true) },
+                onTrigger = { viewModel.triggerSync() },
+                onRepair = { viewModel.repairSync() },
+                onHardSync = { dir -> viewModel.hardSync(dir) }
             )
 
             // Unified Active Dropdown

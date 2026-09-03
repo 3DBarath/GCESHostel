@@ -59,9 +59,9 @@ class DeveloperRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun getSyncStatus(): Result<SyncDashboardResponse> {
+    override suspend fun getSyncStatus(full: Boolean): Result<SyncDashboardResponse> {
         return safeApiCall {
-            val response = apiService.getSyncStatus()
+            val response = apiService.getSyncStatus(full)
             if (response.success && response.data != null) response.data!!
             else throw Exception(response.message ?: "Failed to fetch sync status")
         }
@@ -80,6 +80,30 @@ class DeveloperRepositoryImpl @Inject constructor(
             val response = apiService.triggerSync()
             if (response.success && response.data != null) response.data!!
             else throw Exception(response.message ?: "Sync trigger failed: ${response.message}")
+        }
+    }
+
+    override suspend fun repairSync(): Result<kotlinx.serialization.json.JsonObject> {
+        return safeApiCall {
+            val response = apiService.repairSync()
+            if (response.success && response.data != null) response.data!!
+            else throw Exception(response.message ?: "Repair failed: ${response.message}")
+        }
+    }
+
+    override suspend fun hardSync(direction: String): Result<kotlinx.serialization.json.JsonObject> {
+        return safeApiCall {
+            val response = apiService.hardSync(direction, "YES")
+            if (response.success && response.data != null) response.data!!
+            else throw Exception(response.message ?: "Hard sync failed: ${response.message}")
+        }
+    }
+
+    override suspend fun hardStatus(): Result<kotlinx.serialization.json.JsonObject> {
+        return safeApiCall {
+            val response = apiService.hardStatus()
+            if (response.success && response.data != null) response.data!!
+            else throw Exception(response.message ?: "Hard status failed: ${response.message}")
         }
     }
 }
