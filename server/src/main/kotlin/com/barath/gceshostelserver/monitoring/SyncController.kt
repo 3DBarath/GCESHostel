@@ -54,8 +54,8 @@ class SyncController(
         }
     }
 
-    // Hard sync - dest becomes exact mirror of src (overwrite + deletes propagate).
-    // direction=push: local -> cloud (cloud overwritten). direction=pull: cloud -> local.
+    // Hard sync - unconditional full upsert of all tables (additive only, zero deletions).
+    // direction=push: local -> cloud. direction=pull: cloud -> local.
     // Requires confirm=YES. DEV_ADMIN only via /api/admin/monitor/** guard.
     @PostMapping("/hard")
     fun hardSync(
@@ -69,7 +69,7 @@ class SyncController(
             return ApiResponse(success = false, message = "direction must be push or pull")
         }
         if (confirm != "YES") {
-            return ApiResponse(success = false, message = "Hard sync is destructive - retry with confirm=YES. direction=$dir will overwrite ${if (dir == "push") "cloud" else "local"}.")
+            return ApiResponse(success = false, message = "Hard sync runs full upsert - retry with confirm=YES. direction=$dir will sync all tables to ${if (dir == "push") "cloud" else "local"}.")
         }
         if (svc.isHardSyncRunning() || svc.isRepairRunning()) {
             return ApiResponse(success = false, message = "Hard sync or repair already running")
@@ -79,7 +79,7 @@ class SyncController(
             if (result.error != null) {
                 ApiResponse(success = false, message = "Hard $dir partial failure: ${result.error}", data = result)
             } else {
-                ApiResponse(success = true, message = "Hard $dir done: deleted ${result.totalDeleted} + upserted ${result.totalUpserted} rows in ${result.durationMs}ms", data = result)
+                ApiResponse(success = true, message = "Hard $dir done: upserted ${result.totalUpserted} rows in ${result.durationMs}ms (0 deletions)", data = result)
             }
         } catch (e: IllegalArgumentException) {
             ApiResponse(success = false, message = e.message ?: "Invalid request")

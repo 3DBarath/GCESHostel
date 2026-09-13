@@ -7,11 +7,19 @@ COMMIT_MSG="${1:-Deploy: Update split JARs for Render}"
 
 echo "Starting Deployment Script..."
 
-echo "Building JAR with Gradle..."
+echo "Building JAR with Gradle (low-mem mode for 7GB box)..."
+# Free Gradle/Kotlin daemons on exit so bootJar doesn't hold ~2.5GB resident
+trap "./gradlew --stop >/dev/null 2>&1 || true" EXIT
 if [ -z "$MODULE_NAME" ]; then
-    ./gradlew bootJar -x test
+    ./gradlew bootJar -x test --no-daemon --max-workers=1 --no-parallel --no-configuration-cache \
+        -Dorg.gradle.caching=true \
+        -Dorg.gradle.jvmargs="-Xmx1024m -Xms256m -XX:MaxMetaspaceSize=384m -Dfile.encoding=UTF-8" \
+        -Dkotlin.daemon.jvmargs="-Xmx512m -XX:TieredStopAtLevel=1"
 else
-    ./gradlew :$MODULE_NAME:bootJar -x test
+    ./gradlew :$MODULE_NAME:bootJar -x test --no-daemon --max-workers=1 --no-parallel --no-configuration-cache \
+        -Dorg.gradle.caching=true \
+        -Dorg.gradle.jvmargs="-Xmx1024m -Xms256m -XX:MaxMetaspaceSize=384m -Dfile.encoding=UTF-8" \
+        -Dkotlin.daemon.jvmargs="-Xmx512m -XX:TieredStopAtLevel=1"
 fi
 
 if [ $? -ne 0 ]; then

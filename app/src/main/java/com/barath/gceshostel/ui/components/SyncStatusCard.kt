@@ -186,9 +186,9 @@ fun SyncStatusCard(
                     }
                 }
                 Text(
-                    "Repair = full upsert fix. Hard Push overwrites cloud with local, Hard Pull overwrites local with cloud (deletes propagate).",
+                    "Repair = drift-only upsert fix. Hard Push copies all local tables to cloud, Hard Pull copies all cloud tables to local (safe upsert, zero deletions).",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.error.copy(alpha = 0.8f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
                     fontSize = 10.sp
                 )
             }
@@ -199,18 +199,17 @@ fun SyncStatusCard(
         val dir = showHardConfirm!!
         AlertDialog(
             onDismissRequest = { showHardConfirm = null },
-            title = { Text("Hard $dir? Destructive") },
+            title = { Text("Hard $dir") },
             text = {
                 Text(
-                    if (dir == "push") "Cloud DB will be overwritten to exactly mirror local (extra cloud rows deleted). Continue?"
-                    else "Local DB will be overwritten to exactly mirror cloud (extra local rows deleted). Continue?"
+                    if (dir == "push") "All local records across all tables will be upserted into Cloud DB (additive only, zero deletions). Continue?"
+                    else "All Cloud records across all tables will be upserted into Local DB (additive only, zero deletions). Continue?"
                 )
             },
             confirmButton = {
                 Button(
-                    onClick = { onHardSync(dir); showHardConfirm = null },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                ) { Text("Overwrite") }
+                    onClick = { onHardSync(dir); showHardConfirm = null }
+                ) { Text("Sync Now") }
             },
             dismissButton = { TextButton(onClick = { showHardConfirm = null }) { Text("Cancel") } }
         )

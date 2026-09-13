@@ -112,9 +112,9 @@ class IncrementalSyncService(
     )
 
     /**
-     * Hard sync - dest becomes exact mirror of src.
-     * direction=push: local -> cloud (cloud overwritten). direction=pull: cloud -> local.
-     * Deletes extra rows in dest, then unconditional upsert of all src rows (no updated_at filter).
+     * Hard sync - one-direction full unconditional upsert of all src rows
+     * (no updated_at filter). ADDITIVE ONLY: never deletes rows on either side.
+     * direction=push: local -> cloud. direction=pull: cloud -> local.
      * Disables USER triggers on dest per table (keeps set_updated_at from rewriting timestamps),
      * re-enables afterwards, resets SERIAL sequences.
      * DEV_ADMIN only via SyncController confirm guard + ShedLock.
@@ -132,61 +132,43 @@ class IncrementalSyncService(
         val src = if (dir == "push") localJdbc else cloudJdbc
         val dst = if (dir == "push") cloudJdbc else localJdbc
         val started = OffsetDateTime.now(ZoneOffset.UTC)
-        log.warn("HARD SYNC started direction={} - dest will be overwritten to mirror src", dir)
+        log.warn("HARD SYNC started direction={} - full unconditional upsert (additive only, zero deletions)", dir)
         val stats = mutableListOf<TableHardStats>()
         try {
-            // Phase 1: deletes child-first (reverse of parent-first insert order)
-            for (table in tables.reversed()) {
+            // Unconditional upsert parent-first (NEVER delete any rows!)
+            for (table in tables) {
                 try {
                     if (!tableExists(src, table) || !tableExists(dst, table)) {
                         stats.add(TableHardStats(table, error = "missing on one side, skipped"))
                         continue
                     }
-                    val (_, pk, _) = meta(src, table)
                     val srcCount = try {
                         src.queryForObject("SELECT count(*) FROM \"$table\"", Long::class.java) ?: 0
                     } catch (_: Exception) { 0 }
-                    val deleted = deleteExtras(src, dst, table, pk)
-                    // merge later in phase 2; store interim
-                    stats.add(TableHardStats(table, srcCount = srcCount, deleted = deleted))
+                    val upserted = hardUpsertAll(src, dst, table)
+                    stats.add(TableHardStats(table, srcCount = srcCount, deleted = 0, upserted = upserted))
                 } catch (e: Exception) {
-                    log.warn("Hard sync delete phase failed for {}: {}", table, e.message)
+                    log.warn("Hard sync upsert phase failed for {}: {}", table, e.message)
                     stats.add(TableHardStats(table, error = e.message))
                 }
             }
-            // Phase 2: unconditional upsert parent-first
-            val byTable = stats.associateBy { it.table }.toMutableMap()
-            for (table in tables) {
-                try {
-                    if (!tableExists(src, table) || !tableExists(dst, table)) continue
-                    val upserted = hardUpsertAll(src, dst, table)
-                    val prev = byTable[table]
-                    byTable[table] = (prev ?: TableHardStats(table)).copy(upserted = upserted)
-                } catch (e: Exception) {
-                    log.warn("Hard sync upsert phase failed for {}: {}", table, e.message)
-                    val prev = byTable[table]
-                    byTable[table] = (prev ?: TableHardStats(table)).copy(error = e.message)
-                }
-            }
-            val finalStats = tables.mapNotNull { byTable[it] }
-            val failed = finalStats.count { it.error != null }
-            // Don't advance watermark on partial failure - incremental would skip failed rows.
+            val failed = stats.count { it.error != null }
             if (failed == 0) {
                 updateLastSyncHard(dir)
             } else {
-                log.warn("HARD SYNC partial failure: {}/{} tables failed, NOT advancing sync_state watermark", failed, finalStats.size)
+                log.warn("HARD SYNC partial failure: {}/{} tables failed, NOT advancing sync_state watermark", failed, stats.size)
             }
             val finished = OffsetDateTime.now(ZoneOffset.UTC)
             val result = HardSyncResult(
                 direction = dir, startedAt = started, finishedAt = finished,
                 durationMs = Duration.between(started, finished).toMillis(),
-                tables = finalStats,
-                totalDeleted = finalStats.sumOf { it.deleted },
-                totalUpserted = finalStats.sumOf { it.upserted },
-                error = if (failed > 0) "$failed/${finalStats.size} tables failed, watermark NOT advanced" else null
+                tables = stats,
+                totalDeleted = 0,
+                totalUpserted = stats.sumOf { it.upserted },
+                error = if (failed > 0) "$failed/${stats.size} tables failed, watermark NOT advanced" else null
             )
             lastHardResult.set(result)
-            log.warn("HARD SYNC done direction={} deleted={} upserted={} in {}ms", dir, result.totalDeleted, result.totalUpserted, result.durationMs)
+            log.warn("HARD SYNC done direction={} upserted={} in {}ms", dir, result.totalUpserted, result.durationMs)
             return result
         } catch (e: Exception) {
             val finished = OffsetDateTime.now(ZoneOffset.UTC)
@@ -196,55 +178,6 @@ class IncrementalSyncService(
         } finally {
             hardSyncRunning.set(false)
         }
-    }
-
-    private fun deleteExtras(src: JdbcTemplate, dst: JdbcTemplate, table: String, pk: List<String>): Long {
-        if (pk.isEmpty()) {
-            // no PK - cannot diff, wipe dst (will be fully re-inserted)
-            val count = try { dst.queryForObject("SELECT count(*) FROM \"$table\"", Long::class.java) ?: 0 } catch (_: Exception) { 0 }
-            if (count > 0) {
-                disableUserTriggers(dst, table)
-                try { dst.update("DELETE FROM \"$table\"") } finally { enableUserTriggers(dst, table) }
-            }
-            return count
-        }
-        if (pk.size == 1) {
-            val col = pk[0]
-            // ::text avoids driver type-mapping issues for bigint/uuid PKs.
-            val srcKeys = src.queryForList("SELECT \"$col\"::text FROM \"$table\"", String::class.java).toSet()
-            val dstKeys = dst.queryForList("SELECT \"$col\"::text FROM \"$table\"", String::class.java)
-            val extra = dstKeys.filter { it !in srcKeys }
-            if (extra.isEmpty()) return 0
-            disableUserTriggers(dst, table)
-            try {
-                var deleted = 0L
-                for (chunk in extra.chunked(500)) {
-                    val placeholders = chunk.joinToString(",") { "?" }
-                    deleted += dst.update("DELETE FROM \"$table\" WHERE \"$col\"::text IN ($placeholders)", *chunk.toTypedArray())
-                }
-                return deleted
-            } finally { enableUserTriggers(dst, table) }
-        }
-        // composite PK - compare joined key strings, delete in single statement per chunk
-        // via row-value IN instead of one DELETE per row.
-        val colsQ = pk.joinToString(",") { "\"$it\"" }
-        val srcRows = src.queryForList("SELECT ${pk.joinToString(",") { "\"$it\"::text AS \"$it\"" }} FROM \"$table\"")
-        val srcKeys = srcRows.map { r -> pk.joinToString("|") { r[it]?.toString() ?: "null" } }.toSet()
-        val dstRows = dst.queryForList("SELECT ${pk.joinToString(",") { "\"$it\"::text AS \"$it\"" }} FROM \"$table\"")
-        val extraRows = dstRows.filter { r -> pk.joinToString("|") { r[it]?.toString() ?: "null" } !in srcKeys }
-        if (extraRows.isEmpty()) return 0
-        disableUserTriggers(dst, table)
-        try {
-            var deleted = 0L
-            // Cast to text: PKs may be bigint/uuid while args are bound as text.
-            val tupleCols = pk.joinToString(",") { "\"$it\"::text" }
-            for (chunk in extraRows.chunked(200)) {
-                val values = chunk.joinToString(",") { "(" + pk.joinToString(",") { "?" } + ")" }
-                val args = chunk.flatMap { row -> pk.map { row[it]?.toString() } }.toTypedArray()
-                deleted += dst.update("DELETE FROM \"$table\" WHERE ($tupleCols) IN ($values)", *args)
-            }
-            return deleted
-        } finally { enableUserTriggers(dst, table) }
     }
 
     private fun hardUpsertAll(src: JdbcTemplate, dst: JdbcTemplate, table: String): Long {
@@ -421,8 +354,8 @@ class IncrementalSyncService(
 
     @Scheduled(fixedDelayString = "\${app.sync.repair-interval-ms:3600000}")
     @SchedulerLock(name = "gces-repair-check", lockAtMostFor = "10m", lockAtLeastFor = "5m")
-    fun repairCheck(): Int {
-        return repairCheckInternal(manual = false)
+    fun repairCheck() {
+        repairCheckInternal(manual = false)
     }
 
     fun repairCheckManual(): Int {
