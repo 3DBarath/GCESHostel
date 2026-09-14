@@ -14,7 +14,9 @@ import com.barath.gceshostel.domain.repository.SmartFoodRepository
 import com.barath.gceshostel.domain.usecase.GetMenuForDayUseCase
 import com.barath.gceshostel.domain.usecase.GetUserUseCase
 import com.barath.gceshostel.domain.usecase.UpdateAttendanceUseCase
+import android.content.Context
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -61,7 +63,8 @@ class MyStatusViewModel @Inject constructor(
     private val smartFoodRepository: SmartFoodRepository,
     private val menuRepository: MenuRepository,
     private val getMenuForDayUseCase: GetMenuForDayUseCase,
-    private val sessionManager: SessionManager
+    private val sessionManager: SessionManager,
+    @ApplicationContext private val appContext: Context
 ) : ViewModel() {
 
     private val _uiEvent = Channel<MyStatusUiEvent>()
@@ -194,7 +197,12 @@ class MyStatusViewModel @Inject constructor(
             menuRepository.getWeeklyMenu()
 
 
-            statusResult.onSuccess { _dailyStatus.value = it }
+            statusResult.onSuccess {
+                _dailyStatus.value = it
+                if (it.isVerified) {
+                    try { com.barath.gceshostel.utils.NotificationHelper.cancelFoodReminderNotification(appContext) } catch (_: Exception) {}
+                }
+            }
                 .onFailure { _error.value = it.message }
 
             planResult.onSuccess { 
@@ -235,6 +243,7 @@ class MyStatusViewModel @Inject constructor(
                 onShowToast("Update Successfully")
                 sessionManager.incrementDailyConfirmCount()
                 _dailyStatus.value = status
+                try { com.barath.gceshostel.utils.NotificationHelper.cancelFoodReminderNotification(appContext) } catch (_: Exception) {}
                 status.plan_date?.let { date ->
                     viewModelScope.launch {
                         sessionManager.saveConfirmedPlan(date, bf, ln, dn)

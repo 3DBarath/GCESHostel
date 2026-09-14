@@ -64,6 +64,26 @@ class GcesMessagingService : FirebaseMessagingService() {
             return
         }
 
+        if (message.data["type"] == "FOOD_REMINDER") {
+            val title = message.data["title"] ?: message.notification?.title ?: "Action Required"
+            val body = message.data["body"] ?: message.notification?.body ?: "You haven't verified your food status for tomorrow. Please confirm now."
+            com.barath.gceshostel.utils.NotificationHelper.showFoodReminderNotification(applicationContext, title, body)
+            return
+        }
+
+        // Backward compat: legacy server payload still uses notification title "Action Required" without type field
+        val legacyTitle = message.notification?.title ?: message.data["title"] ?: ""
+        val legacyBody = message.notification?.body ?: message.data["body"] ?: ""
+        if (legacyTitle.contains("Action Required", ignoreCase = true) ||
+            legacyBody.contains("haven't verified", ignoreCase = true)) {
+            com.barath.gceshostel.utils.NotificationHelper.showFoodReminderNotification(
+                applicationContext,
+                legacyTitle.ifBlank { "Action Required" },
+                legacyBody.ifBlank { "You haven't verified your food status for tomorrow. Please confirm now." }
+            )
+            return
+        }
+
         if (message.data["type"] == "MEAL_REVIEW") {
             serviceScope.launch {
                 try {
@@ -202,7 +222,12 @@ class GcesMessagingService : FirebaseMessagingService() {
         }
 
         val screen = message.data["screen"]
-        com.barath.gceshostel.utils.NotificationHelper.showNotification(applicationContext, title, body, screen)
+        // Avoid double-showing if we already handled FOOD_REMINDER above; generic path for other notifications
+        if (title.contains("Action Required", ignoreCase = true) && screen == "myStatus") {
+            com.barath.gceshostel.utils.NotificationHelper.showFoodReminderNotification(applicationContext, title, body)
+        } else {
+            com.barath.gceshostel.utils.NotificationHelper.showNotification(applicationContext, title, body, screen)
+        }
     }
 
 

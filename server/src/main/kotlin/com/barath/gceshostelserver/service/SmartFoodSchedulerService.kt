@@ -250,11 +250,14 @@ class SmartFoodSchedulerService(
         if (tokens.isNotEmpty()) {
             try {
                 notificationLogRepository.save(NotificationLogEntity(notificationType = notificationType, referenceDate = today))
-                fcmService.sendMulticastNotification(
+                fcmService.sendMulticastDataMessage(
                     tokens = tokens,
-                    title = "Action Required",
-                    body = "You haven't verified your food status for tomorrow. Please confirm now.",
-                    data = mapOf("screen" to "myStatus")
+                    data = mapOf(
+                        "type" to "FOOD_REMINDER",
+                        "title" to "Action Required",
+                        "body" to "You haven't verified your food status for tomorrow. Please confirm now.",
+                        "screen" to "myStatus"
+                    )
                 )
                 logger.info("Unverified reminder sent to ${tokens.size} students")
             } catch (e: Exception) {

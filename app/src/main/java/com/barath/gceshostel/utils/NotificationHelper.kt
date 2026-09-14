@@ -18,6 +18,9 @@ object NotificationHelper {
     private const val CHANNEL_ID = "gces_hostel_channel"
     private const val CHANNEL_NAME = "GCES Hostel Notifications"
 
+    const val FOOD_REMINDER_NOTIFICATION_ID = 9001
+    const val FOOD_REMINDER_ACTION_CONFIRM = "com.barath.gceshostel.FOOD_REMINDER_CONFIRM"
+    const val FOOD_REMINDER_ACTION_DISMISS = "com.barath.gceshostel.FOOD_REMINDER_DISMISS"
 
     const val FCM_TOPIC_ALL = AppConfig.TOPIC_ANNOUNCEMENTS_ALL
 
@@ -104,6 +107,62 @@ object NotificationHelper {
     fun cancelMealReviewNotification(context: Context, date: String, mealTime: String) {
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         notificationManager.cancel(mealReviewNotificationId(date, mealTime))
+    }
+
+    fun showFoodReminderNotification(context: Context, title: String, body: String) {
+        createNotificationChannel(context)
+        val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+        val tapIntent = Intent(context, MainActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            putExtra("TARGET_SCREEN", "myStatus")
+        }
+        val contentIntent = PendingIntent.getActivity(
+            context, FOOD_REMINDER_NOTIFICATION_ID, tapIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val confirmIntent = Intent(context, com.barath.gceshostel.service.FoodReminderReceiver::class.java).apply {
+            action = FOOD_REMINDER_ACTION_CONFIRM
+        }
+        val confirmPending = PendingIntent.getBroadcast(
+            context, 9002, confirmIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val dismissIntent = Intent(context, com.barath.gceshostel.service.FoodReminderReceiver::class.java).apply {
+            action = FOOD_REMINDER_ACTION_DISMISS
+        }
+        val dismissPending = PendingIntent.getBroadcast(
+            context, 9003, dismissIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setOngoing(true)
+            .setAutoCancel(false)
+            .setOnlyAlertOnce(false)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setContentIntent(contentIntent)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setDefaults(NotificationCompat.DEFAULT_LIGHTS)
+            .addAction(R.mipmap.ic_launcher, "Confirm Now", confirmPending)
+            .addAction(R.mipmap.ic_launcher, "Remind Later", dismissPending)
+
+        // Heads-up + persistent sound/vibration once
+        builder.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION))
+
+        notificationManager.notify(FOOD_REMINDER_NOTIFICATION_ID, builder.build())
+    }
+
+    fun cancelFoodReminderNotification(context: Context) {
+        val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        notificationManager.cancel(FOOD_REMINDER_NOTIFICATION_ID)
     }
 
     fun showNotification(context: Context, title: String, body: String, targetScreen: String? = null) {
