@@ -7,7 +7,7 @@ import org.springframework.data.repository.query.Param
 
 interface StudentRepository : JpaRepository<StudentEntity, String> {
 
-    @Query("SELECT s.fcmToken FROM StudentEntity s WHERE s.fcmToken IS NOT NULL AND s.attendance = true")
+    @Query("SELECT s.fcmToken FROM StudentEntity s WHERE s.fcmToken IS NOT NULL AND s.attendance = true AND s.isEnabled = true AND EXISTS (SELECT se FROM SessionEntity se WHERE se.userId = s.id AND se.isActive = true)")
     fun findAllPresentStudentTokens(): List<String>
 
     @Query(
@@ -16,6 +16,8 @@ interface StudentRepository : JpaRepository<StudentEntity, String> {
         JOIN students s ON u.id = s.user_id
         JOIN weekly_diet_plans w ON s.user_id = w.student_id
         WHERE s.attendance = true AND u.fcm_token IS NOT NULL
+        AND u.is_enabled = true
+        AND EXISTS (SELECT 1 FROM user_sessions us WHERE us.user_id = u.id AND us.is_active = true)
         AND COALESCE((w.meal_preferences -> :day ->> :meal)::boolean, false) = true
         """, nativeQuery = true
     )
@@ -31,7 +33,9 @@ interface StudentRepository : JpaRepository<StudentEntity, String> {
         LEFT JOIN StudentDailyStatusEntity d ON s.id = d.student.id AND d.isVerified = true
         WHERE s.fcmToken IS NOT NULL 
         AND s.attendance = true 
+        AND s.isEnabled = true
         AND d.student.id IS NULL
+        AND EXISTS (SELECT se FROM SessionEntity se WHERE se.userId = s.id AND se.isActive = true)
     """
     )
     fun findUnverifiedPresentTokens(): List<String>

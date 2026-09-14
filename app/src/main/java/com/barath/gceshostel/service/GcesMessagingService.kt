@@ -11,6 +11,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -64,10 +65,41 @@ class GcesMessagingService : FirebaseMessagingService() {
         }
 
         if (message.data["type"] == "MEAL_REVIEW") {
-            val mealTime = message.data["mealTime"]
-            val date = message.data["date"]
-            if (mealTime != null && date != null) {
-                com.barath.gceshostel.utils.NotificationHelper.showMealReviewNotification(applicationContext, mealTime, date)
+            serviceScope.launch {
+                try {
+                    val prefs = try { sessionManager.dataStore.data.firstOrNull() } catch (_: Exception) { null }
+                    val isLoggedKey = androidx.datastore.preferences.core.booleanPreferencesKey("is_logged")
+                    val legacyKey = androidx.datastore.preferences.core.booleanPreferencesKey("islogged")
+                    val attKey = androidx.datastore.preferences.core.booleanPreferencesKey("user_attendance")
+                    val enabledKey = androidx.datastore.preferences.core.booleanPreferencesKey("user_enabled")
+                    val isLogged: Boolean = prefs?.get(isLoggedKey) ?: prefs?.get(legacyKey) ?: false
+                    if (!isLogged) {
+                        Log.d("FCM", "Suppressing MEAL_REVIEW: not logged in")
+                        return@launch
+                    }
+                    val att: Boolean? = prefs?.get(attKey)
+                    if (att == false) {
+                        Log.d("FCM", "Suppressing MEAL_REVIEW: attendance=false")
+                        return@launch
+                    }
+                    val enabled: Boolean? = prefs?.get(enabledKey)
+                    if (enabled == false) {
+                        Log.d("FCM", "Suppressing MEAL_REVIEW: disabled")
+                        return@launch
+                    }
+                    val mealTime = message.data["mealTime"]
+                    val date = message.data["date"]
+                    if (mealTime != null && date != null) {
+                        com.barath.gceshostel.utils.NotificationHelper.showMealReviewNotification(applicationContext, mealTime, date)
+                    }
+                } catch (e: Exception) {
+                    Log.e("FCM", "Guard check failed, showing anyway", e)
+                    val mealTime = message.data["mealTime"]
+                    val date = message.data["date"]
+                    if (mealTime != null && date != null) {
+                        com.barath.gceshostel.utils.NotificationHelper.showMealReviewNotification(applicationContext, mealTime, date)
+                    }
+                }
             }
             return
         }
