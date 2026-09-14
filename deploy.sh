@@ -50,12 +50,38 @@ split -b 60M app.jar chunk_
 echo "Cleaning up..."
 rm app.jar
 
-echo "octocat: Pushing to GitHub..."
+echo "octocat: Pushing to GitHub (low-mem, squash-history mode)..."
 
-git add chunk_* Dockerfile
+# --- low-mem git config for 7GB box: avoid 2GB RSS on binary deltas ---
+git config pack.windowMemory 64m >/dev/null 2>&1 || true
+git config pack.packSizeLimit 64m >/dev/null 2>&1 || true
+git config pack.deltaCacheSize 64m >/dev/null 2>&1 || true
+git config pack.threads 1 >/dev/null 2>&1 || true
+git config core.compression 1 >/dev/null 2>&1 || true
+git config core.bigFileThreshold 10m >/dev/null 2>&1 || true
 
-git commit -m "$COMMIT_MSG"
-git remote set-url origin git@github.com:3DBarath/GCESJAR.git
-git push -u origin main
+git remote set-url origin git@github.com:3DBarath/GCESJAR.git 2>/dev/null || true
+
+# Squash to single commit so remote stays ~150M not 11GB.
+# Previous flow appended 136M per deploy -> 87 commits -> 11GB loose objects -> git pack OOM.
+# Orphan + force push keeps Render working (Dockerfile cats chunk_*) while history stays 1 commit.
+if git rev-parse --verify HEAD >/dev/null 2>&1; then
+  git checkout --orphan _tmp-deploy >/dev/null 2>&1
+  git reset >/dev/null 2>&1 || true
+  git add chunk_* Dockerfile .gitattributes 2>/dev/null || git add chunk_* Dockerfile
+  git commit -m "$COMMIT_MSG"
+  git branch -M main
+else
+  git add chunk_* Dockerfile .gitattributes 2>/dev/null || git add chunk_* Dockerfile
+  git commit -m "$COMMIT_MSG"
+  git branch -M main 2>/dev/null || true
+fi
+
+# --no-thin avoids server-side delta recompute that spikes RAM
+git -c pack.windowMemory=64m -c pack.packSizeLimit=64m -c pack.threads=1 -c pack.deltaCacheSize=64m -c core.compression=1 push -f --no-thin origin main
 
 echo "Deployment pushed! Render should start building soon."
+
+# Best-effort local prune (background-ish, don't fail deploy if OOM)
+git reflog expire --expire=now --all >/dev/null 2>&1 || true
+git -c pack.windowMemory=64m -c pack.threads=1 -c pack.deltaCacheSize=64m gc --prune=now --keep-largest-pack >/dev/null 2>&1 || echo "note: low-mem gc skipped - run manually: git -C /home/barath/IdeaProjects/GCESJAR gc --prune=now"
