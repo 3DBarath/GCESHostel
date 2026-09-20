@@ -30,6 +30,7 @@ import com.barath.common.dto.ManagedStudentDTO
 import androidx.compose.material3.Scaffold
 import com.barath.gceshostel.ui.viewmodel.StudentDirectoryViewModel
 import com.barath.gceshostel.ui.viewmodel.ViewScope
+import com.barath.gceshostel.ui.screen.token.FoodTile
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -283,6 +284,7 @@ fun StudentDirectoryScreen(
                 onEnable = { viewModel.showBulkDisableSelectDialog(true) },
                 onDelete = { viewModel.showBulkDeleteDialog(true) },
                 onClear = { viewModel.clearSelection() },
+                onTokens = { viewModel.openBulkTokenDialog() },
                 showDeleteOption = showDeleteOption
             )
         }
@@ -326,6 +328,20 @@ fun StudentDirectoryScreen(
             onDismiss = { viewModel.showBulkDisableSelectDialog(false) },
             onConfirm = { enabled, option, date, reason ->
                 viewModel.disableSelectedStudents(enabled, option, date, reason)
+            }
+        )
+    }
+
+    if (uiState.showBulkTokenDialog) {
+        BulkTokenDialog(
+            count = selectedCount,
+            tokens = uiState.availableTokens,
+            details = uiState.bulkTokenDetails,
+            isLoading = uiState.bulkTokenLoading,
+            togglingKeys = uiState.bulkTokenToggling,
+            onDismiss = { viewModel.closeBulkTokenDialog() },
+            onToggle = { key, isTaken, isAlways, isAlwaysToggle ->
+                viewModel.toggleBulkToken(key, isTaken, isAlways, isAlwaysToggle)
             }
         )
     }
@@ -853,6 +869,7 @@ fun SelectionBottomBar(
     onEnable: () -> Unit,
     onDelete: () -> Unit,
     onClear: () -> Unit,
+    onTokens: () -> Unit,
     showDeleteOption: Boolean = true
 ) {
     Surface(
@@ -882,6 +899,12 @@ fun SelectionBottomBar(
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = onTokens,
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary)
+                ) {
+                    Text("Tokens")
+                }
                 if (allActive) {
                     Button(
                         onClick = onDisable,
@@ -909,6 +932,71 @@ fun SelectionBottomBar(
             }
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun BulkTokenDialog(
+    count: Int,
+    tokens: List<com.barath.gceshostel.ui.screen.token.TokenItem>,
+    details: Map<String, com.barath.common.dto.StudentDetailsDTO>,
+    isLoading: Boolean,
+    togglingKeys: Set<String>,
+    onDismiss: () -> Unit,
+    onToggle: (key: String, isTaken: Boolean, isAlways: Boolean, isAlwaysToggle: Boolean) -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Tokens ($count selected)") },
+        text = {
+            when {
+                isLoading -> Box(
+                    Modifier.fillMaxWidth().height(120.dp),
+                    contentAlignment = Alignment.Center
+                ) { CircularProgressIndicator() }
+                tokens.isEmpty() -> Text("No tokens available in the system.")
+                else -> Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        "A toggle applies to all $count students. Highlighted = all have it.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    tokens.chunked(2).forEach { rowTokens ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            rowTokens.forEach { token ->
+                                // ponytail: intersection state — highlighted only when every selected student has it
+                                val isTaken = details.values.all { it.active_tokens.contains(token.key) }
+                                val isAlways = details.values.all { it.permanent_tokens.contains(token.key) }
+                                Box(modifier = Modifier.weight(1f)) {
+                                    FoodTile(
+                                        label = token.label,
+                                        day = token.day,
+                                        isTaken = isTaken,
+                                        isAlways = isAlways,
+                                        isLoading = togglingKeys.contains(token.key),
+                                        isBadgeLoading = togglingKeys.contains(token.key),
+                                        isHalted = token.isHalted,
+                                        isLocked = token.isLocked,
+                                        primaryColor = MaterialTheme.colorScheme.tertiary,
+                                        icon = Icons.Default.Fastfood,
+                                        onToggleTaken = { take -> onToggle(token.key, take, isAlways, false) },
+                                        onToggleAlways = { always -> onToggle(token.key, isTaken, always, true) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } }
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.barath.common.data.AdminLevel
 import com.barath.common.dto.ManagedStudentDTO
 import com.barath.gceshostel.domain.usecase.admin.BulkActionUseCase
+import com.barath.gceshostel.domain.usecase.admin.GetStudentDetailsUseCase
 import com.barath.gceshostel.domain.usecase.admin.GetStudentsUseCase
 import com.barath.gceshostel.domain.usecase.admin.ManageStudentUseCase
 import com.barath.gceshostel.domain.usecase.admin.SearchStudentsUseCase
@@ -44,7 +45,7 @@ data class StudentDirectoryUiState(
     val isAdminMode: Boolean = false,
 
     val isSelectionMode: Boolean = false,
-    val isViewingList: Boolean = false, // Maybe deprecated or specific to ViewStudentsScreen
+    val isViewingList: Boolean = true,
 
     val isLoading: Boolean = false,
     val error: String? = null,
@@ -57,6 +58,11 @@ data class StudentDirectoryUiState(
     val showBulkDisableClassDialog: Boolean = false,
     val showBulkDisableSelectDialog: Boolean = false,
     val showGlobalFilterDialog: Boolean = false,
+    val showBulkTokenDialog: Boolean = false,
+    val bulkTokenDetails: Map<String, com.barath.common.dto.StudentDetailsDTO> = emptyMap(),
+    val bulkTokenLoading: Boolean = false,
+    val bulkTokenToggling: Set<String> = emptySet(),
+    val availableTokens: List<com.barath.gceshostel.ui.screen.token.TokenItem> = emptyList(),
 
     val currentPage: Int = 0,
     val totalCount: Int = 0,
@@ -72,6 +78,9 @@ class StudentDirectoryViewModel @Inject constructor(
     private val manageStudentUseCase: ManageStudentUseCase,
     private val bulkActionUseCase: BulkActionUseCase,
     private val updateStudentUseCase: com.barath.gceshostel.domain.usecase.admin.UpdateStudentUseCase,
+    private val getStudentDetailsUseCase: GetStudentDetailsUseCase,
+    private val updateTokenUseCase: com.barath.gceshostel.domain.usecase.UpdateTokenUseCase,
+    private val getAvailableTokensUseCase: com.barath.gceshostel.domain.usecase.GetAvailableTokensUseCase,
     private val adminRepository: com.barath.gceshostel.domain.repository.AdminRepository,
     private val sessionManager: com.barath.gceshostel.data.local.SessionManager
 ) : ViewModel() {
@@ -458,6 +467,74 @@ class StudentDirectoryViewModel @Inject constructor(
 
     fun showBulkDisableSelectDialog(show: Boolean) {
         _uiState.update { it.copy(showBulkDisableSelectDialog = show) }
+    }
+
+    fun openBulkTokenDialog() {
+        val selected = _uiState.value.selectedStudents.toList()
+        if (selected.isEmpty()) return
+        _uiState.update { it.copy(showBulkTokenDialog = true, bulkTokenLoading = true, bulkTokenDetails = emptyMap()) }
+        viewModelScope.launch {
+            if (_uiState.value.availableTokens.isEmpty()) {
+                _uiState.update { it.copy(availableTokens = getAvailableTokensUseCase()) }
+            }
+            val details = kotlinx.coroutines.coroutineScope {
+                selected.map { id -> async { id to getStudentDetailsUseCase(id).getOrNull() } }
+                    .map { it.await() }
+                    .mapNotNull { (id, dto) -> dto?.let { id to it } }
+                    .toMap()
+            }
+            _uiState.update { it.copy(bulkTokenDetails = details, bulkTokenLoading = false) }
+        }
+    }
+
+    fun closeBulkTokenDialog() {
+        _uiState.update { it.copy(showBulkTokenDialog = false) }
+    }
+
+    fun toggleBulkToken(tokenKey: String, isTaken: Boolean, isAlways: Boolean, isAlwaysToggle: Boolean) {
+        val details = _uiState.value.bulkTokenDetails
+        if (details.isEmpty() || _uiState.value.bulkTokenToggling.contains(tokenKey)) return
+        val tokenId = tokenKey.toLongOrNull() ?: return
+        _uiState.update { it.copy(bulkTokenToggling = it.bulkTokenToggling + tokenKey) }
+        viewModelScope.launch {
+            val results = kotlinx.coroutines.coroutineScope {
+                details.values.map { student ->
+                    // ponytail: each student keeps its own other-flag so a bulk daily-toggle never wipes permanent subscriptions
+                    val taken = if (isAlwaysToggle) student.active_tokens.contains(tokenKey) else isTaken
+                    val always = if (isAlwaysToggle) isAlways else student.permanent_tokens.contains(tokenKey)
+                    async {
+                        student.id to updateTokenUseCase(
+                            id = student.id,
+                            tokenName = tokenKey,
+                            tokenId = tokenId,
+                            isToken = taken,
+                            isAlwaysToken = always
+                        )
+                    }
+                }.map { it.await() }
+            }
+            var successCount = 0
+            val errors = mutableListOf<String>()
+            // Refresh details for students that succeeded so tile state stays truthful
+            val refreshed = details.toMutableMap()
+            results.forEach { (id, result) ->
+                result.fold(
+                    onSuccess = {
+                        successCount++
+                        getStudentDetailsUseCase(id).getOrNull()?.let { refreshed[id] = it }
+                    },
+                    onFailure = { errors.add(it.message ?: "Unknown error") }
+                )
+            }
+            _uiState.update {
+                it.copy(
+                    bulkTokenToggling = it.bulkTokenToggling - tokenKey,
+                    bulkTokenDetails = refreshed,
+                    successMessage = if (successCount > 0) "Updated $successCount/${details.size} students" else null,
+                    error = if (errors.isNotEmpty()) "Failed for ${errors.size} students: ${errors.take(2).joinToString(", ")}" else null
+                )
+            }
+        }
     }
 
     fun disableSelectedStudents(
