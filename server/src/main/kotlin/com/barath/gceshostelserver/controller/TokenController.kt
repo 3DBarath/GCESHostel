@@ -76,11 +76,12 @@ class TokenController(
      * Fail-closed when the caller is unauthenticated.
      */
     private fun authorizeTokenEdit(requesterId: String?, targetId: String) {
-        if (requesterId != null && requesterId == targetId) return
+        if (requesterId != null && requesterId.equals(targetId, ignoreCase = true)) return
         val requester = requesterId?.let { userRepository.findByIdOrNull(it) }
             ?: throw PermissionDeniedException("Authentication required to edit tokens")
         val role = requester.role ?: "NONE"
-        if (role == "DEV_ADMIN" || role.startsWith("STAFF_")) return
+        // ponytail: staff cannot edit student tokens at all — self + student-admin chain only
+        if (role == "DEV_ADMIN") return
         if (requester is StudentEntity && (role == "HEAD" || role == "HEAD_DEPT")) {
             if (role == "HEAD_DEPT") {
                 val target = userRepository.getStudentOrThrow(targetId)

@@ -12,6 +12,7 @@ import com.barath.common.dto.ViewTokenRequest;
 import com.barath.common.dto.ViewTokenResponse;
 import com.barath.common.exception.PermissionDeniedException;
 import com.barath.gceshostelserver.data.entity.MenuTokenEntity;
+import com.barath.gceshostelserver.data.entity.StaffEntity;
 import com.barath.gceshostelserver.data.entity.StudentEntity;
 import com.barath.gceshostelserver.data.entity.SystemSettingsEntity;
 import com.barath.gceshostelserver.repository.MenuTokenRepository;
@@ -259,6 +260,37 @@ class TokenControllerTest {
                 tokenController.updateToken(null,
                         new TokenRequest("std-1", "Lunch", true, false, 11L)));
         verify(userRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    @DisplayName("AUTHZ-05: STAFF_ADMIN editing a student's tokens is denied")
+    void staffAdminEditsOther_denied() {
+        StaffEntity warden = new StaffEntity("warden-1", "Warden", "hash", "STAFF_ADMIN");
+        when(userRepository.findById("warden-1")).thenReturn(Optional.of(warden));
+
+        assertThrows(PermissionDeniedException.class, () ->
+                tokenController.updateToken("warden-1",
+                        new TokenRequest("std-1", "Lunch", true, false, 11L)));
+        verify(userRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    @DisplayName("AUTHZ-06: DEV_ADMIN editing another student's tokens is allowed")
+    void devAdminEditsOther_allowed() {
+        StudentEntity devAdmin = new StudentEntity(
+                "dev-1", "Dev", "hash", "CSE", 2, "MALE",
+                false, "DEV_ADMIN", true, "STANDARD", new java.util.HashSet<>(), new java.util.HashSet<>());
+        when(userRepository.findById("dev-1")).thenReturn(Optional.of(devAdmin));
+        when(menuTokenRepository.findById(11L)).thenReturn(Optional.of(openToken));
+        when(userRepository.findByIdForUpdate("std-1")).thenReturn(Optional.of(student));
+        when(menuTokenRepository.findByIdForUpdate(11L)).thenReturn(Optional.of(openToken));
+        when(userRepository.saveAndFlush(any(StudentEntity.class))).thenReturn(student);
+
+        ResponseEntity<MessageResponse> response = tokenController.updateToken("dev-1",
+                new TokenRequest("std-1", "Lunch", true, false, 11L));
+
+        assertEquals(200, response.getStatusCode().value());
+        assertTrue(response.getBody().getSuccess());
     }
 
     // ─────────────────────────────────────────────
