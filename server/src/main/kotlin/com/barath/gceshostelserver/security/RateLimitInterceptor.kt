@@ -118,6 +118,7 @@ class RateLimitInterceptor(
         // Authentication endpoints always take priority regardless of HTTP method
         when {
             requestUri.contains("/api/login", ignoreCase = true) -> return EndpointType.LOGIN
+            requestUri.contains("/api/auth/refresh", ignoreCase = true) -> return EndpointType.REFRESH
             requestUri.contains("/api/auth/forgot-password", ignoreCase = true) ||
             requestUri.contains("/api/auth/reset-password", ignoreCase = true) -> return EndpointType.FORGOT_PASSWORD
         }

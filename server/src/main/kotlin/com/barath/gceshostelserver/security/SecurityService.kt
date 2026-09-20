@@ -17,7 +17,9 @@ enum class EndpointType {
     ADMIN,
     STUDENT,
     WRITE,
-    BULK
+    BULK,
+    /** Token renewal must stay available even when WRITE is throttled/banned. */
+    REFRESH
 }
 
 
@@ -74,6 +76,7 @@ class SecurityService {
             EndpointType.STUDENT -> 10
             EndpointType.WRITE -> 8
             EndpointType.BULK -> 5
+            EndpointType.REFRESH -> 8
         }
 
         if (newCount >= threshold) {
@@ -158,6 +161,15 @@ class SecurityService {
                 Bandwidth.builder()
                     .capacity(10)
                     .refillIntervally(10, Duration.ofMinutes(1))
+                    .build()
+            }
+
+            EndpointType.REFRESH -> {
+                // Token renewal: rare in practice (once per resume near expiry plus
+                // 401-triggered), but must never be starved by WRITE pressure.
+                Bandwidth.builder()
+                    .capacity(30)
+                    .refillIntervally(30, Duration.ofMinutes(1))
                     .build()
             }
         }
