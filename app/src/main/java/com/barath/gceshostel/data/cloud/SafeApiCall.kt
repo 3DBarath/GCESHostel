@@ -21,7 +21,9 @@ private fun isInRateLimitCooldown(): Boolean {
 
 private fun setRateLimitCooldown(retryAfterSeconds: Long) {
     if (retryAfterSeconds <= 0L) return
-    val clampedSeconds = retryAfterSeconds.coerceIn(1, 86400)
+    // ponytail: capped at 5 min, not 24h — a stale/ip-shared ban must never freeze
+    // the whole app (global cooldown blocks ALL endpoints) for hours.
+    val clampedSeconds = retryAfterSeconds.coerceIn(1, 300)
     rateLimitCooldownUntil = System.currentTimeMillis() + (clampedSeconds * 1000L)
     android.util.Log.w("SafeApiCall", "Server requested rate limit cooldown for ${clampedSeconds}s")
 }
