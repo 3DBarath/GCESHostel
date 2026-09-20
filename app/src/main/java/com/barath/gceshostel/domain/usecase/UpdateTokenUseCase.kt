@@ -32,11 +32,15 @@ class UpdateTokenUseCase @Inject constructor(
                     )
                 )
                 if (response.success) {
-                    sessionManager.updateTokenSubscription(
-                        tokenId = tokenId.toString(),
-                        isTaken = isToken,
-                        isAlways = isAlwaysToken
-                    )
+                    // ponytail: session cache holds the *logged-in* user — only touch it on self-edit,
+                    // otherwise an admin bulk-editing others corrupts their own token state
+                    if (sessionManager.getUserId() == id) {
+                        sessionManager.updateTokenSubscription(
+                            tokenId = tokenId.toString(),
+                            isTaken = isToken,
+                            isAlways = isAlwaysToken
+                        )
+                    }
                     Result.success(response.message)
                 } else {
                     Result.failure(Exception(response.message))

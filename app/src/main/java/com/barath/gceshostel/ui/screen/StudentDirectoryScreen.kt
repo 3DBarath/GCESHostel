@@ -88,7 +88,12 @@ fun StudentDirectoryScreen(
                     onTokens = { viewModel.openBulkTokenDialog() },
                     onToggleStatus = { viewModel.showBulkDisableSelectDialog(true) },
                     onDelete = { viewModel.showBulkDeleteDialog(true) },
-                    showDeleteOption = uiState.userRole == "DEV_ADMIN" || uiState.userRole == "STAFF"
+                    showDeleteOption = uiState.userRole == "DEV_ADMIN" || uiState.userRole == "STAFF",
+                    // ponytail: server allows token edits by DEV_ADMIN/HEAD/HEAD_DEPT only —
+                    // don't offer staff a button that 403s on every toggle
+                    showTokensOption = uiState.userRole == "DEV_ADMIN"
+                            || uiState.userRole == "HEAD"
+                            || uiState.userRole == "HEAD_DEPT"
                 )
             } else {
                 DirectoryTopBar(
@@ -1043,7 +1048,8 @@ fun ContextualTopBar(
     onTokens: () -> Unit,
     onToggleStatus: () -> Unit,
     onDelete: () -> Unit,
-    showDeleteOption: Boolean
+    showDeleteOption: Boolean,
+    showTokensOption: Boolean
 ) {
     var showOverflow by remember { mutableStateOf(false) }
 
@@ -1055,8 +1061,10 @@ fun ContextualTopBar(
             }
         },
         actions = {
-            IconButton(onClick = onTokens) {
-                Icon(Icons.Default.Receipt, "Edit tokens")
+            if (showTokensOption) {
+                IconButton(onClick = onTokens) {
+                    Icon(Icons.Default.Receipt, "Edit tokens")
+                }
             }
             Box {
                 IconButton(onClick = { showOverflow = true }) {
