@@ -186,6 +186,8 @@ class AuthService(
         val newRefreshToken = UUID.randomUUID().toString()
 
         activeSession.accessToken = newAccessToken
+        // ponytail: heartbeat for the 7-day idle cleanup; per-request touch if finer granularity matters
+        activeSession.lastActivity = LocalDateTime.now()
         sessionRepository.save(activeSession)
 
         val newRefreshEntity = RefreshTokenEntity(

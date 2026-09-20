@@ -26,7 +26,11 @@ class SessionManager @Inject constructor(
     val dataStore: DataStore<Preferences>,
     @dagger.hilt.android.qualifiers.ApplicationContext context: Context
 ) {
-    private val encryptedTokenStore = EncryptedTokenStore(context)
+    // Keystore corruption wipes tokens unrecoverably: mark expiry (not bare logout)
+    // so a cold start shows SessionExpired. Skipped on fresh installs (no tokens lost).
+    private val encryptedTokenStore = EncryptedTokenStore(context) {
+        scope.launch { expireSession() }
+    }
 
     private val IS_LOGGED = booleanPreferencesKey("is_logged") // Standardize the naming while we are at it.
     private val USER_DATA = stringPreferencesKey("user_data")

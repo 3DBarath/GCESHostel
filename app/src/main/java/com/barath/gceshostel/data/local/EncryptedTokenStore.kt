@@ -15,10 +15,15 @@ import java.security.KeyStore
  * Includes self-healing recovery logic if the Android KeyStore or Tink keyset
  * becomes corrupted (e.g. AEADBadTagException / KeyStoreException).
  */
-class EncryptedTokenStore(context: Context) {
+class EncryptedTokenStore(
+    private val appContext: Context,
+    private val onTokensLost: (() -> Unit)? = null
+) {
+    // ponytail: key deletion is unrecoverable by design (AES-GCM); no backup-restore
+    // possible once the master key is gone — best we do is report it, not silently logout.
 
     private val prefs: SharedPreferences by lazy {
-        createEncryptedPrefs(context)
+        createEncryptedPrefs(appContext)
     }
 
     private fun createEncryptedPrefs(context: Context): SharedPreferences {
@@ -26,12 +31,24 @@ class EncryptedTokenStore(context: Context) {
             buildEncryptedSharedPreferences(context)
         } catch (e: Exception) {
             Log.e(TAG, "Failed to initialize EncryptedSharedPreferences, attempting recovery", e)
+            // Fresh install has no prefs file yet — nothing lost, stay silent.
+            val hadExistingPrefs = prefsFile(context).exists()
+            if (hadExistingPrefs) {
+                try {
+                    com.google.firebase.crashlytics.FirebaseCrashlytics.getInstance().log("EncryptedTokenStore: keystore recovery wiped existing tokens")
+                    com.google.firebase.crashlytics.FirebaseCrashlytics.getInstance().recordException(e)
+                } catch (_: Exception) { /* Crashlytics itself unavailable — don't crash init */ }
+            }
             clearCorruptedKeyAndPrefs(context)
             try {
                 buildEncryptedSharedPreferences(context)
             } catch (retryException: Exception) {
                 Log.e(TAG, "Failed to initialize EncryptedSharedPreferences after recovery, falling back to standard SharedPreferences", retryException)
                 context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            }.also {
+                // Tokens are gone at this point: route through expireSession() so the UI
+                // shows SessionExpired instead of a bare login.
+                if (hadExistingPrefs) onTokensLost?.invoke()
             }
         }
     }
@@ -106,6 +123,9 @@ class EncryptedTokenStore(context: Context) {
         const val KEY_JWT = "jwt_token"
         const val KEY_REFRESH = "refresh_token"
         const val KEY_ONBOARDING = "onboarding_token"
+
+        private fun prefsFile(context: Context): java.io.File =
+            java.io.File(context.applicationInfo.dataDir, "shared_prefs/$PREFS_NAME.xml")
     }
 }
 

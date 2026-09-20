@@ -8,13 +8,13 @@ import com.barath.gceshostel.data.local.SessionManager
 import com.barath.gceshostel.domain.repository.AuthRepository
 import com.google.firebase.crashlytics.FirebaseCrashlytics
 import kotlinx.coroutines.flow.firstOrNull
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 
 class AuthRepositoryImpl @Inject constructor(
     private val apiService: ApiService,
-    private val sessionManager: SessionManager
+    private val sessionManager: SessionManager,
+    private val refreshLock: com.barath.gceshostel.data.cloud.RefreshLock
 ) : AuthRepository {
 
     // Single serialization point for ALL writes to the token store that must beat any
@@ -24,7 +24,9 @@ class AuthRepositoryImpl @Inject constructor(
     // two concurrent refreshes present the same token and one gets a 401 "revoked". And a
     // login/logout must wait for an in-flight refresh to finish so its write lands last —
     // otherwise a stale refresh response could overwrite the freshly-logged-in session.
-    private val refreshMutex = Mutex()
+    // NOTE: the lock lives in RefreshLock (shared with TokenAuthenticator, which refreshes
+    // on OkHttp threads outside this class) — never replace with a local Mutex.
+    private val refreshMutex get() = refreshLock.mutex
 
     override suspend fun login(
         identifier: String,

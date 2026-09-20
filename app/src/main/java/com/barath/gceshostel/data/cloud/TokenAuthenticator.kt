@@ -5,6 +5,7 @@ import com.barath.common.dto.AuthResponse
 import com.barath.common.dto.RefreshTokenRequest
 import com.barath.gceshostel.data.local.SessionManager
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import okhttp3.Authenticator
@@ -27,10 +28,9 @@ import javax.inject.Singleton
 class TokenAuthenticator @Inject constructor(
     private val sessionManager: SessionManager,
     private val serverRegistry: ServerRegistry,
+    private val refreshLock: RefreshLock,
     @param:Named("Bare") private val bareClient: OkHttpClient
 ) : Authenticator {
-
-    private val lock = Any()
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -63,90 +63,97 @@ class TokenAuthenticator @Inject constructor(
         val failedAuthHeader = originalRequest.header("Authorization")
         val failedToken = failedAuthHeader?.removePrefix("Bearer ")?.trim()
 
-        synchronized(lock) {
-            val currentToken = sessionManager.getTokenSync()
+        // Serialize with AuthRepository refreshes (lifecycle observer, etc.): the server
+        // rotates the refresh token on every use, so two concurrent refreshes presenting
+        // the same token would get one side a 401 "revoked" -> logout. runBlocking is
+        // required: OkHttp Authenticator is a blocking API.
+        val result: Request? = runBlocking {
+            // Shared mutex (not synchronized{}: suspend calls are illegal in critical
+            // sections) — serializes authenticator threads AND AuthRepository refreshes.
+            refreshLock.mutex.withLock {
+                    val currentToken = sessionManager.getTokenSync()
 
-            // If another thread already refreshed the token, retry immediately with the fresh token
-            if (!currentToken.isNullOrBlank() && currentToken != failedToken) {
-                Log.d(TAG, "Token already refreshed by concurrent thread. Replaying request.")
-                return originalRequest.newBuilder()
-                    .header("Authorization", "Bearer $currentToken")
-                    .build()
-            }
+                    // If another thread already refreshed the token, retry immediately with the fresh token
+                    if (!currentToken.isNullOrBlank() && currentToken != failedToken) {
+                        Log.d(TAG, "Token already refreshed by concurrent thread. Replaying request.")
+                        return@runBlocking originalRequest.newBuilder()
+                            .header("Authorization", "Bearer $currentToken")
+                            .build()
+                    }
 
-            // Obtain the current refresh token
-            val refreshToken = runBlocking { sessionManager.getRefreshToken() }
-            if (refreshToken.isNullOrBlank()) {
-                Log.w(TAG, "No refresh token available. Cannot refresh session.")
-                return null
-            }
+                    // Obtain the current refresh token
+                    val refreshToken = sessionManager.getRefreshToken()
+                    if (refreshToken.isNullOrBlank()) {
+                        Log.w(TAG, "No refresh token available. Cannot refresh session.")
+                        return@runBlocking null
+                    }
 
-            // Call /api/auth/refresh across available server nodes
-            val healthyServers = serverRegistry.getAvailableServers()
-            var refreshResponse: AuthResponse? = null
-            var isPermanentAuthFailure = false
+                    // Call /api/auth/refresh across available server nodes
+                    val healthyServers = serverRegistry.getAvailableServers()
+                    var refreshResponse: AuthResponse? = null
+                    var isPermanentAuthFailure = false
 
-            for (baseUrlStr in healthyServers) {
-                val refreshUrl = baseUrlStr.trimEnd('/') + "/api/auth/refresh"
-                val requestJson = try {
-                    json.encodeToString(RefreshTokenRequest(refreshToken))
-                } catch (e: Exception) {
-                    Log.e(TAG, "Failed to serialize RefreshTokenRequest", e)
-                    return null
-                }
-                val requestBody = requestJson.toRequestBody("application/json".toMediaType())
-                val refreshHttpRequest = Request.Builder()
-                    .url(refreshUrl)
-                    .post(requestBody)
-                    .build()
+                    for (baseUrlStr in healthyServers) {
+                        val refreshUrl = baseUrlStr.trimEnd('/') + "/api/auth/refresh"
+                        val requestJson = try {
+                            json.encodeToString(RefreshTokenRequest(refreshToken))
+                        } catch (e: Exception) {
+                            Log.e(TAG, "Failed to serialize RefreshTokenRequest", e)
+                            return@runBlocking null
+                        }
+                        val requestBody = requestJson.toRequestBody("application/json".toMediaType())
+                        val refreshHttpRequest = Request.Builder()
+                            .url(refreshUrl)
+                            .post(requestBody)
+                            .build()
 
-                try {
-                    bareClient.newCall(refreshHttpRequest).execute().use { httpRes ->
-                        if (httpRes.isSuccessful) {
-                            val bodyStr = httpRes.body?.string()
-                            if (!bodyStr.isNullOrBlank()) {
-                                val auth = json.decodeFromString<AuthResponse>(bodyStr)
-                                if (auth.success && !auth.token.isNullOrBlank()) {
-                                    refreshResponse = auth
-                                    return@use
+                        try {
+                            bareClient.newCall(refreshHttpRequest).execute().use { httpRes ->
+                                if (httpRes.isSuccessful) {
+                                    val bodyStr = httpRes.body?.string()
+                                    if (!bodyStr.isNullOrBlank()) {
+                                        val auth = json.decodeFromString<AuthResponse>(bodyStr)
+                                        if (auth.success && !auth.token.isNullOrBlank()) {
+                                            refreshResponse = auth
+                                            return@use
+                                        }
+                                    }
+                                } else if (httpRes.code == 401 || httpRes.code == 403) {
+                                    Log.w(TAG, "Server returned ${httpRes.code} for refresh token: ${httpRes.message}")
+                                    isPermanentAuthFailure = true
                                 }
                             }
-                        } else if (httpRes.code == 401 || httpRes.code == 403) {
-                            Log.w(TAG, "Server returned ${httpRes.code} for refresh token: ${httpRes.message}")
-                            isPermanentAuthFailure = true
+                            if (refreshResponse != null || isPermanentAuthFailure) break
+                        } catch (e: Exception) {
+                            Log.w(TAG, "Network error during token refresh against $baseUrlStr: ${e.message}")
                         }
                     }
-                    if (refreshResponse != null || isPermanentAuthFailure) break
-                } catch (e: Exception) {
-                    Log.w(TAG, "Network error during token refresh against $baseUrlStr: ${e.message}")
-                }
-            }
 
-            if (refreshResponse != null && !refreshResponse!!.token.isNullOrBlank()) {
-                val newToken = refreshResponse!!.token!!
-                val newRefreshToken = refreshResponse!!.refreshToken
+                    if (refreshResponse != null && !refreshResponse!!.token.isNullOrBlank()) {
+                        val newToken = refreshResponse!!.token!!
+                        val newRefreshToken = refreshResponse!!.refreshToken
 
-                runBlocking {
-                    sessionManager.saveToken(newToken)
-                    if (!newRefreshToken.isNullOrBlank()) {
-                        sessionManager.saveRefreshToken(newRefreshToken)
+                        sessionManager.saveToken(newToken)
+                        if (!newRefreshToken.isNullOrBlank()) {
+                            sessionManager.saveRefreshToken(newRefreshToken)
+                        }
+                        Log.i(TAG, "Session token renewed successfully. Retrying request.")
+                        return@runBlocking originalRequest.newBuilder()
+                            .header("Authorization", "Bearer $newToken")
+                            .build()
                     }
-                }
-                Log.i(TAG, "Session token renewed successfully. Retrying request.")
-                return originalRequest.newBuilder()
-                    .header("Authorization", "Bearer $newToken")
-                    .build()
-            }
 
-            if (isPermanentAuthFailure) {
-                Log.w(TAG, "Refresh token rejected permanently by backend. Expiring session.")
-                runBlocking { sessionManager.expireSession() }
-            } else {
-                Log.w(TAG, "Token refresh failed due to transient network/server error. Preserving session.")
-            }
+                    if (isPermanentAuthFailure) {
+                        Log.w(TAG, "Refresh token rejected permanently by backend. Expiring session.")
+                        sessionManager.expireSession()
+                    } else {
+                        Log.w(TAG, "Token refresh failed due to transient network/server error. Preserving session.")
+                    }
 
-            return null
+                    return@runBlocking null
+            }
         }
+        return result
     }
 
     private fun responseCount(response: Response): Int {
