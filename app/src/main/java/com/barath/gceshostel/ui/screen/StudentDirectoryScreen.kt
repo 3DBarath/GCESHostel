@@ -81,8 +81,14 @@ fun StudentDirectoryScreen(
             if (selectionMode) {
                 ContextualTopBar(
                     count = selectedCount,
+                    allActive = allActive,
+                    allDisabled = allDisabled,
                     onClear = { viewModel.clearSelection() },
-                    onSelectAll = { viewModel.selectAll() }
+                    onSelectAll = { viewModel.selectAll() },
+                    onTokens = { viewModel.openBulkTokenDialog() },
+                    onToggleStatus = { viewModel.showBulkDisableSelectDialog(true) },
+                    onDelete = { viewModel.showBulkDeleteDialog(true) },
+                    showDeleteOption = uiState.userRole == "DEV_ADMIN" || uiState.userRole == "STAFF"
                 )
             } else {
                 DirectoryTopBar(
@@ -265,31 +271,6 @@ fun StudentDirectoryScreen(
             }
         )
     }
-
-    AnimatedVisibility(
-        visible = selectionMode,
-        enter = androidx.compose.animation.slideInVertically { it },
-        exit = androidx.compose.animation.slideOutVertically { it }
-    ) {
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.BottomCenter
-        ) {
-            val showDeleteOption = uiState.userRole == "DEV_ADMIN" || uiState.userRole == "STAFF"
-            SelectionBottomBar(
-                count = selectedCount,
-                allActive = allActive,
-                allDisabled = allDisabled,
-                onDisable = { viewModel.showBulkDisableSelectDialog(true) },
-                onEnable = { viewModel.showBulkDisableSelectDialog(true) },
-                onDelete = { viewModel.showBulkDeleteDialog(true) },
-                onClear = { viewModel.clearSelection() },
-                onTokens = { viewModel.openBulkTokenDialog() },
-                showDeleteOption = showDeleteOption
-            )
-        }
-    }
-
 
     if (uiState.showBulkDeleteDialog) {
         val deleteCount = if (selectionMode) selectedCount else uiState.students.size
@@ -859,81 +840,6 @@ fun Badge(text: String, color: Color, textColor: Color) {
     }
 }
 
-
-@Composable
-fun SelectionBottomBar(
-    count: Int,
-    allActive: Boolean,
-    allDisabled: Boolean,
-    onDisable: () -> Unit,
-    onEnable: () -> Unit,
-    onDelete: () -> Unit,
-    onClear: () -> Unit,
-    onTokens: () -> Unit,
-    showDeleteOption: Boolean = true
-) {
-    Surface(
-        tonalElevation = 8.dp,
-        shadowElevation = 16.dp,
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHighest
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp)
-                .navigationBarsPadding(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onClear) {
-                    Icon(Icons.Default.Close, "Close")
-                }
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    "$count Selected",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
-                    onClick = onTokens,
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary)
-                ) {
-                    Text("Tokens")
-                }
-                if (allActive) {
-                    Button(
-                        onClick = onDisable,
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)
-                    ) {
-                        Text("Disable")
-                    }
-                } else if (allDisabled) {
-                    Button(
-                        onClick = onEnable,
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
-                    ) {
-                        Text("Enable")
-                    }
-                }
-
-                if (showDeleteOption) {
-                    Button(
-                        onClick = onDelete,
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                    ) {
-                        Text("Delete")
-                    }
-                }
-            }
-        }
-    }
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BulkTokenDialog(
@@ -1125,9 +1031,17 @@ fun ScopeOption(text: String, isSelected: Boolean, onClick: () -> Unit) {
 @Composable
 fun ContextualTopBar(
     count: Int,
+    allActive: Boolean,
+    allDisabled: Boolean,
     onClear: () -> Unit,
-    onSelectAll: () -> Unit
+    onSelectAll: () -> Unit,
+    onTokens: () -> Unit,
+    onToggleStatus: () -> Unit,
+    onDelete: () -> Unit,
+    showDeleteOption: Boolean
 ) {
+    var showOverflow by remember { mutableStateOf(false) }
+
     TopAppBar(
         title = { Text("$count selected", style = MaterialTheme.typography.titleMedium) },
         navigationIcon = {
@@ -1136,8 +1050,48 @@ fun ContextualTopBar(
             }
         },
         actions = {
-            TextButton(onClick = onSelectAll) {
-                Text("Select All")
+            IconButton(onClick = onTokens) {
+                Icon(Icons.Default.Fastfood, "Edit tokens")
+            }
+            Box {
+                IconButton(onClick = { showOverflow = true }) {
+                    Icon(Icons.Default.MoreVert, "More actions")
+                }
+                DropdownMenu(
+                    expanded = showOverflow,
+                    onDismissRequest = { showOverflow = false }
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Select all") },
+                        leadingIcon = { Icon(Icons.Default.SelectAll, null) },
+                        onClick = { showOverflow = false; onSelectAll() }
+                    )
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                when {
+                                    allActive -> "Disable"
+                                    allDisabled -> "Enable"
+                                    else -> "Enable / Disable"
+                                }
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                if (allDisabled) Icons.Default.CheckCircle else Icons.Default.Block,
+                                null
+                            )
+                        },
+                        onClick = { showOverflow = false; onToggleStatus() }
+                    )
+                    if (showDeleteOption) {
+                        DropdownMenuItem(
+                            text = { Text("Delete") },
+                            leadingIcon = { Icon(Icons.Default.Delete, null) },
+                            onClick = { showOverflow = false; onDelete() }
+                        )
+                    }
+                }
             }
         },
         colors = TopAppBarDefaults.topAppBarColors(
