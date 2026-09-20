@@ -102,7 +102,7 @@ class TokenControllerTest {
         when(menuTokenRepository.findByIdForUpdate(11L)).thenReturn(Optional.of(openToken));
         when(userRepository.saveAndFlush(any(StudentEntity.class))).thenReturn(student);
 
-        ResponseEntity<MessageResponse> response = tokenController.updateToken(
+        ResponseEntity<MessageResponse> response = tokenController.updateToken("std-1",
                 new TokenRequest("std-1", "Lunch", true, false, 11L));
 
         assertEquals(200, response.getStatusCode().value());
@@ -121,7 +121,7 @@ class TokenControllerTest {
     void bookHaltedToken_rejectedBadRequest() {
         when(menuTokenRepository.findById(33L)).thenReturn(Optional.of(haltedToken));
 
-        ResponseEntity<MessageResponse> response = tokenController.updateToken(
+        ResponseEntity<MessageResponse> response = tokenController.updateToken("std-1",
                 new TokenRequest("std-1", "Dinner", true, false, 33L));
 
         assertEquals(400, response.getStatusCode().value());
@@ -139,7 +139,7 @@ class TokenControllerTest {
         when(menuTokenRepository.findByIdForUpdate(22L)).thenReturn(Optional.of(haltedToken));
         when(userRepository.saveAndFlush(any(StudentEntity.class))).thenReturn(student);
 
-        ResponseEntity<MessageResponse> response = tokenController.updateToken(
+        ResponseEntity<MessageResponse> response = tokenController.updateToken("std-1",
                 new TokenRequest("std-1", "Dinner", false, false, 22L));
 
         assertEquals(200, response.getStatusCode().value());
@@ -164,7 +164,7 @@ class TokenControllerTest {
                 today, LocalTime.of(0, 0));
         when(menuTokenRepository.findById(44L)).thenReturn(Optional.of(closedToken));
 
-        ResponseEntity<MessageResponse> response = tokenController.updateToken(
+        ResponseEntity<MessageResponse> response = tokenController.updateToken("std-1",
                 new TokenRequest("std-1", "Breakfast", true, false, 44L));
 
         assertEquals(400, response.getStatusCode().value());
@@ -188,13 +188,77 @@ class TokenControllerTest {
         when(menuTokenRepository.findByIdForUpdate(11L)).thenReturn(Optional.of(openToken));
         when(userRepository.saveAndFlush(any(StudentEntity.class))).thenReturn(student);
 
-        ResponseEntity<MessageResponse> response = tokenController.updateToken(
+        ResponseEntity<MessageResponse> response = tokenController.updateToken("std-1",
                 new TokenRequest("std-1", "Lunch", true, false, 11L));
 
         assertEquals(200, response.getStatusCode().value());
         assertTrue(response.getBody().getSuccess());
         // Exactly one active copy of the token (Set semantics prevents duplicates).
         assertEquals(1, student.getActiveTokens().stream().filter(t -> t.getId() == 11L).count());
+    }
+
+    // ─────────────────────────────────────────────
+    // AUTHZ — self-edit vs editing another student
+    // ─────────────────────────────────────────────
+
+    @Test
+    @DisplayName("AUTHZ-01: non-admin editing another student's tokens is denied, no save")
+    void normalStudentEditsOther_denied() {
+        StudentEntity normal = new StudentEntity(
+                "std-2", "Other", "hash", "CSE", 2, "MALE",
+                false, "NONE", true, "STANDARD", new java.util.HashSet<>(), new java.util.HashSet<>());
+        when(userRepository.findById("std-2")).thenReturn(Optional.of(normal));
+
+        assertThrows(PermissionDeniedException.class, () ->
+                tokenController.updateToken("std-2",
+                        new TokenRequest("std-1", "Lunch", true, false, 11L)));
+        verify(userRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    @DisplayName("AUTHZ-02: HEAD_DEPT editing a student from another class is denied")
+    void headDeptEditsOtherClass_denied() {
+        StudentEntity headDept = new StudentEntity(
+                "head-1", "Head", "hash", "CSE", 2, "MALE",
+                false, "HEAD_DEPT", true, "STANDARD", new java.util.HashSet<>(), new java.util.HashSet<>());
+        StudentEntity otherClass = new StudentEntity(
+                "std-9", "Other", "hash", "ECE", 2, "MALE",
+                false, "NONE", true, "STANDARD", new java.util.HashSet<>(), new java.util.HashSet<>());
+        when(userRepository.findById("head-1")).thenReturn(Optional.of(headDept));
+        when(userRepository.findById("std-9")).thenReturn(Optional.of(otherClass));
+
+        assertThrows(PermissionDeniedException.class, () ->
+                tokenController.updateToken("head-1",
+                        new TokenRequest("std-9", "Lunch", true, false, 11L)));
+        verify(userRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    @DisplayName("AUTHZ-03: HEAD editing another student's tokens is allowed")
+    void headEditsOther_allowed() {
+        StudentEntity head = new StudentEntity(
+                "head-1", "Head", "hash", "CSE", 2, "MALE",
+                false, "HEAD", true, "STANDARD", new java.util.HashSet<>(), new java.util.HashSet<>());
+        when(userRepository.findById("head-1")).thenReturn(Optional.of(head));
+        when(menuTokenRepository.findById(11L)).thenReturn(Optional.of(openToken));
+        when(userRepository.findByIdForUpdate("std-1")).thenReturn(Optional.of(student));
+        when(menuTokenRepository.findByIdForUpdate(11L)).thenReturn(Optional.of(openToken));
+        when(userRepository.saveAndFlush(any(StudentEntity.class))).thenReturn(student);
+
+        ResponseEntity<MessageResponse> response = tokenController.updateToken("head-1",
+                new TokenRequest("std-1", "Lunch", true, false, 11L));
+
+        assertEquals(200, response.getStatusCode().value());
+        assertTrue(response.getBody().getSuccess());
+    }
+
+    @Test
+    @DisplayName("AUTHZ-04: unauthenticated edit of another student's tokens is denied")
+    void nullRequesterEditsOther_denied() {
+        assertThrows(PermissionDeniedException.class, () ->
+                tokenController.updateToken(null,
+                        new TokenRequest("std-1", "Lunch", true, false, 11L)));
+        verify(userRepository, never()).saveAndFlush(any());
     }
 
     // ─────────────────────────────────────────────

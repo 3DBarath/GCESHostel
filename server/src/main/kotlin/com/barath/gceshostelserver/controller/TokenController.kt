@@ -1,6 +1,7 @@
 package com.barath.gceshostelserver.controller
 
 import com.barath.common.dto.*
+import com.barath.common.exception.PermissionDeniedException
 import com.barath.common.exception.ResourceNotFoundException
 import com.barath.gceshostelserver.data.entity.SystemSettingsEntity
 import com.barath.gceshostelserver.repository.MenuTokenRepository
@@ -8,6 +9,7 @@ import com.barath.gceshostelserver.repository.SystemSettingsRepository
 import com.barath.gceshostelserver.repository.UserRepository
 import com.barath.gceshostelserver.repository.findByIdOrNull
 import com.barath.gceshostelserver.repository.getStudentForUpdate
+import com.barath.gceshostelserver.repository.getStudentOrThrow
 import com.barath.gceshostelserver.util.TokenLockUtil
 import com.barath.gceshostelserver.util.withLockStatus
 import com.barath.gceshostelserver.data.entity.StudentEntity
@@ -65,6 +67,30 @@ class TokenController(
             return isDevAdmin || isHeadMale
         }
         return false
+    }
+
+    /**
+     * Self-edit is always allowed. Editing *another* student's tokens needs admin
+     * rights, mirroring [StudentDetailService.updateStudentField]: full admins and
+     * HEADs pass, HEAD_DEPT is scoped to its own class, everyone else is denied.
+     * Fail-closed when the caller is unauthenticated.
+     */
+    private fun authorizeTokenEdit(requesterId: String?, targetId: String) {
+        if (requesterId != null && requesterId == targetId) return
+        val requester = requesterId?.let { userRepository.findByIdOrNull(it) }
+            ?: throw PermissionDeniedException("Authentication required to edit tokens")
+        val role = requester.role ?: "NONE"
+        if (role == "DEV_ADMIN" || role.startsWith("STAFF_")) return
+        if (requester is StudentEntity && (role == "HEAD" || role == "HEAD_DEPT")) {
+            if (role == "HEAD_DEPT") {
+                val target = userRepository.getStudentOrThrow(targetId)
+                if (target.dept != requester.dept || target.year != requester.year || target.gender != requester.gender) {
+                    throw PermissionDeniedException("Cannot edit tokens of a student from another class")
+                }
+            }
+            return
+        }
+        throw PermissionDeniedException("Insufficient permissions to edit another student's tokens")
     }
 
     @GetMapping("/tokens/available")
@@ -264,7 +290,12 @@ class TokenController(
 
     @Transactional
     @PostMapping("/update_token")
-    fun updateToken(@Valid @RequestBody request: TokenRequest): ResponseEntity<MessageResponse> {
+    fun updateToken(
+        @CurrentUserId requesterId: String?,
+        @Valid @RequestBody request: TokenRequest
+    ): ResponseEntity<MessageResponse> {
+        authorizeTokenEdit(requesterId, request.id)
+
         val tokenId = request.tokenId ?: return ResponseEntity.ok(MessageResponse("Update Fail"))
 
         val token = menuTokenRepository.findByIdOrNull(tokenId)

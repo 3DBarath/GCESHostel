@@ -1,12 +1,8 @@
 package com.barath.gceshostelserver.service
 
 import com.barath.common.dto.*
-import com.barath.common.exception.ResourceNotFoundException
 import com.barath.gceshostelserver.repository.MenuTokenRepository
 import com.barath.gceshostelserver.repository.UserRepository
-import com.barath.gceshostelserver.repository.findByIdOrNull
-import com.barath.gceshostelserver.repository.getStudentForUpdate
-import com.barath.gceshostelserver.util.TokenLockUtil
 import com.barath.gceshostelserver.util.withLockStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -102,48 +98,5 @@ class TokenService(
             success = true,
             data = users
         )
-    }
-
-    @Transactional
-    fun updateToken(request: TokenRequest): MessageResponse {
-        // PESSIMISTIC_WRITE lock serializes concurrent subscription updates per
-        // student so two requests can't both insert the same join-table row.
-        val student = userRepository.getStudentForUpdate(request.id)
-
-        val tokenId = request.tokenId
-            ?: return MessageResponse("Update Fail")
-
-        val token = menuTokenRepository.findByIdOrNull(tokenId)
-            ?: throw ResourceNotFoundException("Token", tokenId.toString())
-
-        if (token.isHalted && request.isToken) {
-            return MessageResponse("This token is currently halted by administration")
-        }
-
-        // Check token lock: prevent updates once the closing deadline has passed
-        if (TokenLockUtil.isTokenLocked(token)) {
-            val closing = TokenLockUtil.describeClosing(token)
-            return MessageResponse("Token update locked: Booking for this token closed on $closing")
-        }
-
-        val active = student.activeTokens.toMutableSet()
-        if (request.isToken) {
-            active.add(token)
-        } else {
-            active.removeIf { it.id == tokenId }
-        }
-        student.activeTokens = active
-
-        val permanent = student.permanentTokens.toMutableList()
-        val tokenKey = tokenId.toString()
-        if (request.isAlwaysToken) {
-            if (!permanent.contains(tokenKey)) permanent.add(tokenKey)
-        } else {
-            permanent.remove(tokenKey)
-        }
-        student.permanentTokens = permanent.toMutableSet()
-
-        userRepository.save(student)
-        return MessageResponse(message = "Updated token subscription", success = true)
     }
 }
