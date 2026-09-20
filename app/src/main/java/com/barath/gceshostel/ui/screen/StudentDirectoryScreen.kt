@@ -879,8 +879,12 @@ fun BulkTokenDialog(
                                 // ponytail: intersection state — highlighted only when every selected student has it
                                 val isTaken = details.values.all { it.active_tokens.contains(token.key) }
                                 val isAlways = details.values.all { it.permanent_tokens.contains(token.key) }
-                                Box(modifier = Modifier.weight(1f)) {
-                                    FoodTile(
+                                Box(
+                                    modifier = Modifier.weight(1f),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Box(Modifier.fillMaxWidth().widthIn(max = 170.dp)) {
+                                        FoodTile(
                                         label = token.label,
                                         day = token.day,
                                         isTaken = isTaken,
@@ -893,7 +897,8 @@ fun BulkTokenDialog(
                                         icon = Icons.Default.Fastfood,
                                         onToggleTaken = { take -> onToggle(token.key, take, isAlways, false) },
                                         onToggleAlways = { always -> onToggle(token.key, isTaken, always, true) }
-                                    )
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1051,7 +1056,7 @@ fun ContextualTopBar(
         },
         actions = {
             IconButton(onClick = onTokens) {
-                Icon(Icons.Default.Fastfood, "Edit tokens")
+                Icon(Icons.Default.Receipt, "Edit tokens")
             }
             Box {
                 IconButton(onClick = { showOverflow = true }) {
