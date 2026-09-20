@@ -19,6 +19,7 @@ import com.barath.gceshostelserver.repository.StudentTokenHistoryRepository;
 import com.barath.gceshostelserver.repository.SystemSettingsRepository;
 import com.barath.gceshostelserver.repository.UserRepository;
 import com.barath.gceshostelserver.sse.SseEmitterManager;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
@@ -67,6 +68,7 @@ class TokenControllerTest {
     @MockitoBean private StudentTokenHistoryRepository studentTokenHistoryRepository;
     @MockitoBean private SystemSettingsRepository systemSettingsRepository;
     @MockitoBean private SseEmitterManager sseEmitterManager;
+    @MockitoBean private JdbcTemplate jdbcTemplate;
 
     private StudentEntity student;
     private MenuTokenEntity openToken;

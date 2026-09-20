@@ -330,10 +330,11 @@ class SmartFoodSchedulerService(
     private fun syncActiveTokensFromPermanent(dayName: String) {
         logger.info("Syncing active tokens from permanent subscriptions for $dayName")
         
-        // 1. Delete active tokens for this day
+        // 1. Delete active tokens for this day, except halted ones so their
+        // bookings survive the halt window (re-insert below skips halted).
         val deleteSql = """
             DELETE FROM student_active_tokens 
-            WHERE token_id IN (SELECT id FROM menu_tokens WHERE day = ?)
+            WHERE token_id IN (SELECT id FROM menu_tokens WHERE day = ? AND is_halted = false)
         """.trimIndent()
         jdbcTemplate.update(deleteSql, dayName)
         

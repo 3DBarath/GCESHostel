@@ -27,7 +27,8 @@ class TokenController(
     private val userRepository: UserRepository,
     private val studentTokenHistoryRepository: com.barath.gceshostelserver.repository.StudentTokenHistoryRepository,
     private val systemSettingsRepository: SystemSettingsRepository,
-    private val sseEmitterManager: SseEmitterManager
+    private val sseEmitterManager: SseEmitterManager,
+    private val jdbcTemplate: org.springframework.jdbc.core.JdbcTemplate
 ) {
 
     private val log = LoggerFactory.getLogger(TokenController::class.java)
@@ -344,6 +345,16 @@ class TokenController(
             ?: throw ResourceNotFoundException("Token", id.toString())
         token.isHalted = halted
         menuTokenRepository.save(token)
+
+        if (!halted) {
+            // ponytail: restores daily bookings wiped by the midnight sync while halted; one-off (non-permanent) bookings lost during the halt window stay lost
+            jdbcTemplate.update(
+                "INSERT INTO student_active_tokens (student_id, token_id) " +
+                    "SELECT sps.student_id, ? FROM student_permanent_subscriptions sps " +
+                    "WHERE sps.token_key = ?::text ON CONFLICT DO NOTHING",
+                id, id.toString()
+            )
+        }
 
         // Increment token version to trigger client cache refresh
         val settings = systemSettingsRepository.findById("GLOBAL")
