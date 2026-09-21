@@ -29,6 +29,8 @@
 # Keep Jetpack Compose Autofill and Semantics classes to prevent R8 from stripping/obfuscating them in release builds
 -keep class androidx.compose.ui.autofill.** { *; }
 -keep class androidx.compose.ui.semantics.** { *; }
+-keep class androidx.compose.foundation.text.** { *; }
+-keepattributes RuntimeVisibleAnnotations,EnclosingMethod,InnerClasses
 
 # Jakarta Validation annotations are used on DTOs in the :common module (compileOnly dependency).
 # They're compile-time markers for server-side validation and aren't needed at runtime on Android.
