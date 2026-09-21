@@ -26,7 +26,8 @@ class SmartFoodController(
     private val weeklyDietPlanRepository: WeeklyDietPlanRepository,
     private val studentDailyStatusRepository: StudentDailyStatusRepository,
     private val userRepository: UserRepository,
-    private val dailyMessStatsRepository: com.barath.gceshostelserver.repository.DailyMessStatsRepository
+    private val dailyMessStatsRepository: com.barath.gceshostelserver.repository.DailyMessStatsRepository,
+    private val messWastageRepository: com.barath.gceshostelserver.repository.MessWastageRepository
 ) {
 
     @CacheEvict(value = ["tomorrowStats"], allEntries = true)
@@ -229,6 +230,7 @@ class SmartFoodController(
         val isAfterNoon = now.hour >= 12
         val planDate = if (isAfterNoon) now.toLocalDate().plusDays(2) else now.toLocalDate().plusDays(1)
         val dayName = planDate.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH)
+        val wastage = wastageFor(planDate)
 
         return ResponseEntity.ok(
             com.barath.common.dto.DailyMessStatsDto(
@@ -260,7 +262,14 @@ class SmartFoodController(
                 total_unverified = total_unverified,
                 
                 plan_label = "$dayName's Plan",
-                plan_date = planDate.toString()
+                plan_date = planDate.toString(),
+
+                bf_wastage_type = wastage.bfType,
+                bf_wastage_qty = wastage.bfQty,
+                ln_wastage_type = wastage.lnType,
+                ln_wastage_qty = wastage.lnQty,
+                dn_wastage_type = wastage.dnType,
+                dn_wastage_qty = wastage.dnQty
             )
         )
     }
@@ -281,6 +290,7 @@ class SmartFoodController(
         val s = entity.stats
         val m = s.male
         val f = s.female
+        val wastage = wastageFor(localDate)
 
         val dto = com.barath.common.dto.DailyMessStatsDto(
             total_bf = (m.breakfast.total + f.breakfast.total).toLong(),
@@ -314,7 +324,14 @@ class SmartFoodController(
             plan_label = localDate.dayOfWeek.getDisplayName(
                 java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH
             ) + "'s Snapshot",
-            plan_date = localDate.toString()
+            plan_date = localDate.toString(),
+
+            bf_wastage_type = wastage.bfType,
+            bf_wastage_qty = wastage.bfQty,
+            ln_wastage_type = wastage.lnType,
+            ln_wastage_qty = wastage.lnQty,
+            dn_wastage_type = wastage.dnType,
+            dn_wastage_qty = wastage.dnQty
         )
 
         return ResponseEntity.ok(dto)
@@ -325,5 +342,68 @@ class SmartFoodController(
         val dates = dailyMessStatsRepository.findAllDatesOrderedDesc()
             .map { it.toString() }
         return ResponseEntity.ok(dates)
+    }
+
+    @GetMapping("/wastage")
+    fun getWastage(@RequestParam date: String): ResponseEntity<com.barath.common.dto.MessWastageDto> {
+        val localDate = try {
+            LocalDate.parse(date)
+        } catch (e: Exception) {
+            return ResponseEntity.badRequest().build()
+        }
+        val e = messWastageRepository.findById(localDate).orElse(null)
+        return ResponseEntity.ok(
+            com.barath.common.dto.MessWastageDto(
+                date = localDate.toString(),
+                breakfast = com.barath.common.dto.MealWastageEntry(e?.bfType ?: "NONE", e?.bfQty ?: 0),
+                lunch = com.barath.common.dto.MealWastageEntry(e?.lnType ?: "NONE", e?.lnQty ?: 0),
+                dinner = com.barath.common.dto.MealWastageEntry(e?.dnType ?: "NONE", e?.dnQty ?: 0)
+            )
+        )
+    }
+
+    @PutMapping("/wastage")
+    fun saveWastage(
+        @RequestBody request: com.barath.common.dto.MessWastageRequest,
+        authentication: org.springframework.security.core.Authentication?
+    ): ResponseEntity<com.barath.common.dto.MessWastageDto> {
+        val localDate = try {
+            LocalDate.parse(request.date)
+        } catch (e: Exception) {
+            return ResponseEntity.badRequest().build()
+        }
+        fun clean(entry: com.barath.common.dto.MealWastageEntry): com.barath.common.dto.MealWastageEntry {
+            val type = entry.type.uppercase().takeIf { it in setOf("NONE", "WASTAGE", "SHORTAGE") } ?: "NONE"
+            val qty = if (type == "NONE") 0 else entry.qty.coerceIn(0, 100000)
+            return com.barath.common.dto.MealWastageEntry(type, qty)
+        }
+        val bf = clean(request.breakfast)
+        val ln = clean(request.lunch)
+        val dn = clean(request.dinner)
+        val entity = messWastageRepository.findById(localDate).orElse(
+            com.barath.gceshostelserver.data.entity.MessWastageEntity(localDate)
+        ).apply {
+            bfType = bf.type; bfQty = bf.qty
+            lnType = ln.type; lnQty = ln.qty
+            dnType = dn.type; dnQty = dn.qty
+            updatedBy = authentication?.name
+            updatedAt = java.time.OffsetDateTime.now()
+        }
+        messWastageRepository.save(entity)
+        return ResponseEntity.ok(
+            com.barath.common.dto.MessWastageDto(
+                date = localDate.toString(), breakfast = bf, lunch = ln, dinner = dn
+            )
+        )
+    }
+
+    private fun wastageFor(date: LocalDate): com.barath.gceshostelserver.data.entity.MessWastageEntity {
+        return try {
+            messWastageRepository.findById(date).orElse(
+                com.barath.gceshostelserver.data.entity.MessWastageEntity(date)
+            )
+        } catch (e: Exception) {
+            com.barath.gceshostelserver.data.entity.MessWastageEntity(date)
+        }
     }
 }

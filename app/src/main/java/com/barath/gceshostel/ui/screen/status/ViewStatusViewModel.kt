@@ -45,6 +45,10 @@ data class ViewStatusUiState(
     val countError: String? = null,
     val countDate: String? = null,
 
+    val wastage: com.barath.common.dto.MessWastageDto? = null,
+    val wastageLoading: Boolean = false,
+    val wastageSaving: Boolean = false,
+
     val tokenStats: TokenStatsResponse? = null,
     val tokenLoading: Boolean = false,
     val tokenError: String? = null,
@@ -135,6 +139,38 @@ class ViewStatusViewModel @Inject constructor(
                     )
                 }
             }
+        }
+    }
+
+    fun loadWastage(date: String, onToast: (String) -> Unit = {}) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(wastageLoading = true) }
+            smartFoodRepository.getWastage(date)
+                .onSuccess { dto ->
+                    _uiState.update { it.copy(wastage = dto, wastageLoading = false) }
+                }
+                .onFailure { e ->
+                    _uiState.update { it.copy(wastageLoading = false) }
+                    onToast(e.message ?: "Failed to load wastage data")
+                }
+        }
+    }
+
+    fun saveWastage(request: com.barath.common.dto.MessWastageRequest, onToast: (String) -> Unit = {}, onDone: () -> Unit = {}) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(wastageSaving = true) }
+            smartFoodRepository.saveWastage(request)
+                .onSuccess { dto ->
+                    _uiState.update { it.copy(wastage = dto, wastageSaving = false) }
+                    // Refresh count stats so the "all view" chips update.
+                    loadCountStats(request.date)
+                    onToast("Saved for ${request.date}")
+                    onDone()
+                }
+                .onFailure { e ->
+                    _uiState.update { it.copy(wastageSaving = false) }
+                    onToast(e.message ?: "Failed to save")
+                }
         }
     }
 

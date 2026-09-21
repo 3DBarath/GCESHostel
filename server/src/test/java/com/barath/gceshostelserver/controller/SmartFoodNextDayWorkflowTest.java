@@ -6,6 +6,7 @@ import com.barath.common.exception.ValidationException;
 import com.barath.gceshostelserver.data.entity.StudentDailyStatusEntity;
 import com.barath.gceshostelserver.data.entity.StudentEntity;
 import com.barath.gceshostelserver.repository.DailyMessStatsRepository;
+import com.barath.gceshostelserver.repository.MessWastageRepository;
 import com.barath.gceshostelserver.repository.StudentDailyStatusRepository;
 import com.barath.gceshostelserver.repository.UserRepository;
 import com.barath.gceshostelserver.repository.WeeklyDietPlanRepository;
@@ -50,6 +51,7 @@ class SmartFoodNextDayWorkflowTest {
     @MockitoBean private StudentDailyStatusRepository studentDailyStatusRepository;
     @MockitoBean private UserRepository userRepository;
     @MockitoBean private DailyMessStatsRepository dailyMessStatsRepository;
+    @MockitoBean private MessWastageRepository messWastageRepository;
 
     private StudentEntity student;
     private StudentDailyStatusEntity status;

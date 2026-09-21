@@ -109,6 +109,18 @@ class SmartFoodRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun getWastage(date: String): Result<com.barath.common.dto.MessWastageDto> {
+        return com.barath.gceshostel.data.cloud.safeApiCall {
+            apiService.getWastage(date)
+        }
+    }
+
+    override suspend fun saveWastage(request: com.barath.common.dto.MessWastageRequest): Result<com.barath.common.dto.MessWastageDto> {
+        return com.barath.gceshostel.data.cloud.safeApiCall {
+            apiService.saveWastage(request)
+        }
+    }
+
     override suspend fun clearCache() {
         cachedNextDayStatus = null
         cachedNextDayPlanDate = null

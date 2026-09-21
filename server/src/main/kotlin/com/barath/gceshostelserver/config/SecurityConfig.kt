@@ -116,6 +116,16 @@ class SecurityConfig(
                     "/api/smart/stats/available-dates"
                 ).access(normalAuthManager)
 
+                auth.requestMatchers(
+                    org.springframework.http.HttpMethod.GET,
+                    "/api/smart/wastage"
+                ).access(normalAuthManager)
+
+                auth.requestMatchers(
+                    org.springframework.http.HttpMethod.PUT,
+                    "/api/smart/wastage"
+                ).access(headAuthManager)
+
                 // DEV_ADMIN-only — server monitoring & metrics
                 auth.requestMatchers(
                     "/api/admin/monitor/**"

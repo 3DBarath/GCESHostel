@@ -36,6 +36,7 @@ class SmartFoodControllerTest {
     @MockitoBean private StudentDailyStatusRepository studentDailyStatusRepository;
     @MockitoBean private UserRepository userRepository;
     @MockitoBean private DailyMessStatsRepository dailyMessStatsRepository;
+    @MockitoBean private MessWastageRepository messWastageRepository;
     @MockitoBean private StudentTokenHistoryRepository studentTokenHistoryRepository;
 
     @Test

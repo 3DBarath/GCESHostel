@@ -33,5 +33,34 @@ data class DailyMessStatsDto(
     val total_unverified: Long = 0,
 
     val plan_label: String = "",
-    val plan_date: String = ""
+    val plan_date: String = "",
+
+    val bf_wastage_type: String = "NONE",
+    val bf_wastage_qty: Int = 0,
+    val ln_wastage_type: String = "NONE",
+    val ln_wastage_qty: Int = 0,
+    val dn_wastage_type: String = "NONE",
+    val dn_wastage_qty: Int = 0
+)
+
+@Serializable
+data class MealWastageEntry(
+    val type: String = "NONE",
+    val qty: Int = 0
+)
+
+@Serializable
+data class MessWastageDto(
+    val date: String,
+    val breakfast: MealWastageEntry = MealWastageEntry(),
+    val lunch: MealWastageEntry = MealWastageEntry(),
+    val dinner: MealWastageEntry = MealWastageEntry()
+)
+
+@Serializable
+data class MessWastageRequest(
+    val date: String,
+    val breakfast: MealWastageEntry = MealWastageEntry(),
+    val lunch: MealWastageEntry = MealWastageEntry(),
+    val dinner: MealWastageEntry = MealWastageEntry()
 )

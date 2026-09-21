@@ -52,6 +52,10 @@ import androidx.compose.material3.windowsizeclass.WindowSizeClass
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -137,7 +141,16 @@ fun ViewStatusRoute(
                         error = uiState.countError,
                         selectedDate = uiState.countDate,
                         onDateSelected = { viewModel.loadCountStats(it) },
-                        onRetry = { viewModel.loadCountStats() }
+                        onRetry = { viewModel.loadCountStats() },
+                        canEdit = run {
+                            val u = user
+                            u is Student && (u.admin_level == AdminLevel.HEAD || u.admin_level == AdminLevel.DEV_ADMIN)
+                        },
+                        wastage = uiState.wastage,
+                        wastageLoading = uiState.wastageLoading,
+                        wastageSaving = uiState.wastageSaving,
+                        onLoadWastage = { date -> viewModel.loadWastage(date, onShowToast) },
+                        onSaveWastage = { req, onDone -> viewModel.saveWastage(req, onShowToast, onDone) }
                     )
                     "Token Count" -> TokenCountTabContent(
                         stats = uiState.tokenStats,
@@ -549,9 +562,16 @@ fun FoodCountTabContent(
     error: String?,
     selectedDate: String? = null,
     onDateSelected: (String?) -> Unit = {},
-    onRetry: () -> Unit
+    onRetry: () -> Unit,
+    canEdit: Boolean = false,
+    wastage: com.barath.common.dto.MessWastageDto? = null,
+    wastageLoading: Boolean = false,
+    wastageSaving: Boolean = false,
+    onLoadWastage: (String) -> Unit = {},
+    onSaveWastage: (com.barath.common.dto.MessWastageRequest, () -> Unit) -> Unit = { _, _ -> }
 ) {
     var showDatePicker by remember { mutableStateOf(false) }
+    var showWastageDialog by remember { mutableStateOf(false) }
 
     if (showDatePicker) {
         val utcFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
@@ -702,16 +722,30 @@ fun FoodCountTabContent(
                         FilledTonalButton(onClick = onRetry) { Text("Retry") }
                     }
                 }
-                stats != null -> FoodCountContent(stats = stats)
+                stats != null -> FoodCountContent(stats = stats, canEdit = canEdit, onOpenWastage = { showWastageDialog = true })
                 else -> EmptyState("No food count data available for $currentTargetDateStr")
             }
         }
+    }
+
+    if (showWastageDialog) {
+        WastageDialog(
+            initialDate = currentTargetDateStr,
+            wastage = wastage,
+            isLoading = wastageLoading,
+            isSaving = wastageSaving,
+            onDateChanged = onLoadWastage,
+            onSave = onSaveWastage,
+            onDismiss = { showWastageDialog = false }
+        )
     }
 }
 
 @Composable
 fun FoodCountContent(
-    stats: DailyMessStatsDto
+    stats: DailyMessStatsDto,
+    canEdit: Boolean = false,
+    onOpenWastage: () -> Unit = {}
 ) {
     data class MealData(
         val name: String,
@@ -719,12 +753,14 @@ fun FoodCountContent(
         val total: Long,
         val male: Long, val female: Long,
         val maleVerified: Long, val femaleVerified: Long,
-        val maleAuto: Long, val femaleAuto: Long
+        val maleAuto: Long, val femaleAuto: Long,
+        val wastageType: String = "NONE",
+        val wastageQty: Int = 0
     )
     val meals = listOf(
-        MealData("Breakfast", Icons.Filled.FreeBreakfast, stats.total_bf, stats.male_bf, stats.female_bf, stats.male_bf_verified, stats.female_bf_verified, stats.male_bf_auto, stats.female_bf_auto),
-        MealData("Lunch", Icons.Filled.LunchDining, stats.total_ln, stats.male_ln, stats.female_ln, stats.male_ln_verified, stats.female_ln_verified, stats.male_ln_auto, stats.female_ln_auto),
-        MealData("Dinner", Icons.Filled.DinnerDining, stats.total_dn, stats.male_dn, stats.female_dn, stats.male_dn_verified, stats.female_dn_verified, stats.male_dn_auto, stats.female_dn_auto),
+        MealData("Breakfast", Icons.Filled.FreeBreakfast, stats.total_bf, stats.male_bf, stats.female_bf, stats.male_bf_verified, stats.female_bf_verified, stats.male_bf_auto, stats.female_bf_auto, stats.bf_wastage_type, stats.bf_wastage_qty),
+        MealData("Lunch", Icons.Filled.LunchDining, stats.total_ln, stats.male_ln, stats.female_ln, stats.male_ln_verified, stats.female_ln_verified, stats.male_ln_auto, stats.female_ln_auto, stats.ln_wastage_type, stats.ln_wastage_qty),
+        MealData("Dinner", Icons.Filled.DinnerDining, stats.total_dn, stats.male_dn, stats.female_dn, stats.male_dn_verified, stats.female_dn_verified, stats.male_dn_auto, stats.female_dn_auto, stats.dn_wastage_type, stats.dn_wastage_qty),
     )
     val grandTotal = stats.total_bf + stats.total_ln + stats.total_dn
 
@@ -733,6 +769,20 @@ fun FoodCountContent(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+
+        if (canEdit) {
+            item {
+                FilledTonalButton(
+                    onClick = onOpenWastage,
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(vertical = 14.dp)
+                ) {
+                    Icon(Icons.Filled.EditNote, null, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Enter Food Wastage / Shortage", fontWeight = FontWeight.Bold)
+                }
+            }
+        }
 
         // Grand total hero
         item {
@@ -779,11 +829,254 @@ fun FoodCountContent(
                 femaleVerified = meal.femaleVerified,
                 maleAuto = meal.maleAuto,
                 femaleAuto = meal.femaleAuto,
-                grandTotal = grandTotal
+                grandTotal = grandTotal,
+                wastageType = meal.wastageType,
+                wastageQty = meal.wastageQty
             )
         }
 
         item { Spacer(Modifier.height(16.dp)) }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun WastageDialog(
+    initialDate: String,
+    wastage: com.barath.common.dto.MessWastageDto?,
+    isLoading: Boolean,
+    isSaving: Boolean,
+    onDateChanged: (String) -> Unit,
+    onSave: (com.barath.common.dto.MessWastageRequest, () -> Unit) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var dialogDate by remember { mutableStateOf(initialDate) }
+    var showDatePicker by remember { mutableStateOf(false) }
+    var bfType by remember { mutableStateOf("NONE") }
+    var bfQty by remember { mutableStateOf("") }
+    var lnType by remember { mutableStateOf("NONE") }
+    var lnQty by remember { mutableStateOf("") }
+    var dnType by remember { mutableStateOf("NONE") }
+    var dnQty by remember { mutableStateOf("") }
+
+    LaunchedEffect(dialogDate) { onDateChanged(dialogDate) }
+    LaunchedEffect(wastage) {
+        if (wastage != null && wastage.date == dialogDate) {
+            bfType = wastage.breakfast.type; bfQty = wastage.breakfast.qty.takeIf { it > 0 }?.toString() ?: ""
+            lnType = wastage.lunch.type; lnQty = wastage.lunch.qty.takeIf { it > 0 }?.toString() ?: ""
+            dnType = wastage.dinner.type; dnQty = wastage.dinner.qty.takeIf { it > 0 }?.toString() ?: ""
+        }
+    }
+
+    if (showDatePicker) {
+        val utcFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("UTC")
+        }
+        val datePickerState = androidx.compose.material3.rememberDatePickerState(
+            initialSelectedDateMillis = try {
+                utcFormat.parse(dialogDate)?.time
+            } catch (e: Exception) {
+                null
+            } ?: System.currentTimeMillis()
+        )
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    datePickerState.selectedDateMillis?.let { millis ->
+                        dialogDate = utcFormat.format(Date(millis))
+                    }
+                    showDatePicker = false
+                }) { Text("OK") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) { Text("Cancel") }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
+
+    Dialog(
+        onDismissRequest = { if (!isSaving) onDismiss() },
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = { if (!isSaving) onDismiss() }) {
+                        Icon(Icons.Filled.Close, "Close")
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "Wastage / Shortage",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            "$dialogDate • ${getDayOfWeekName(dialogDate)}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    IconButton(onClick = { showDatePicker = true }) {
+                        Icon(
+                            Icons.Filled.DateRange,
+                            "Choose day",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                }
+                HorizontalDivider()
+
+                if (isLoading) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        contentPadding = PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        item {
+                            WastageMealSection(
+                                title = "Breakfast",
+                                icon = Icons.Filled.FreeBreakfast,
+                                type = bfType,
+                                onTypeChange = { bfType = it },
+                                qty = bfQty,
+                                onQtyChange = { bfQty = it.filter(Char::isDigit).take(5) },
+                                enabled = !isSaving
+                            )
+                        }
+                        item {
+                            WastageMealSection(
+                                title = "Lunch",
+                                icon = Icons.Filled.LunchDining,
+                                type = lnType,
+                                onTypeChange = { lnType = it },
+                                qty = lnQty,
+                                onQtyChange = { lnQty = it.filter(Char::isDigit).take(5) },
+                                enabled = !isSaving
+                            )
+                        }
+                        item {
+                            WastageMealSection(
+                                title = "Dinner",
+                                icon = Icons.Filled.DinnerDining,
+                                type = dnType,
+                                onTypeChange = { dnType = it },
+                                qty = dnQty,
+                                onQtyChange = { dnQty = it.filter(Char::isDigit).take(5) },
+                                enabled = !isSaving
+                            )
+                        }
+                    }
+
+                    Button(
+                        onClick = {
+                            onSave(
+                                com.barath.common.dto.MessWastageRequest(
+                                    date = dialogDate,
+                                    breakfast = com.barath.common.dto.MealWastageEntry(bfType, bfQty.toIntOrNull() ?: 0),
+                                    lunch = com.barath.common.dto.MealWastageEntry(lnType, lnQty.toIntOrNull() ?: 0),
+                                    dinner = com.barath.common.dto.MealWastageEntry(dnType, dnQty.toIntOrNull() ?: 0)
+                                ),
+                                onDismiss
+                            )
+                        },
+                        enabled = !isSaving,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp)
+                            .height(52.dp)
+                    ) {
+                        if (isSaving) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Text("Save for $dialogDate", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun WastageMealSection(
+    title: String,
+    icon: ImageVector,
+    type: String,
+    onTypeChange: (String) -> Unit,
+    qty: String,
+    onQtyChange: (String) -> Unit,
+    enabled: Boolean
+) {
+    ExpressiveCard(
+        onClick = {},
+        modifier = Modifier.fillMaxWidth(),
+        containerColor = MaterialTheme.colorScheme.surfaceContainer
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                }
+                Spacer(Modifier.width(12.dp))
+                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("NONE", "WASTAGE", "SHORTAGE").forEach { option ->
+                    FilterChip(
+                        selected = type == option,
+                        onClick = { onTypeChange(option) },
+                        enabled = enabled,
+                        label = {
+                            Text(
+                                option.lowercase().replaceFirstChar { it.uppercase() },
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                        }
+                    )
+                }
+            }
+            if (type == "WASTAGE" || type == "SHORTAGE") {
+                OutlinedTextField(
+                    value = qty,
+                    onValueChange = onQtyChange,
+                    enabled = enabled,
+                    label = { Text(if (type == "WASTAGE") "Wasted plates" else "Short plates") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
     }
 }
 
@@ -835,7 +1128,9 @@ fun MealDetailCard(
     male: Long, female: Long,
     maleVerified: Long, femaleVerified: Long,
     maleAuto: Long, femaleAuto: Long,
-    grandTotal: Long
+    grandTotal: Long,
+    wastageType: String = "NONE",
+    wastageQty: Int = 0
 ) {
     val mealPct = if (grandTotal > 0) total.toFloat() / grandTotal else 0f
     val animMealPct by animateFloatAsState(
@@ -873,6 +1168,36 @@ fun MealDetailCard(
                         color = MaterialTheme.colorScheme.onPrimary,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp)
                     )
+                }
+            }
+
+            if (wastageType == "WASTAGE" || wastageType == "SHORTAGE") {
+                val isWastage = wastageType == "WASTAGE"
+                Surface(
+                    color = if (isWastage) MaterialTheme.colorScheme.errorContainer
+                    else MaterialTheme.colorScheme.tertiaryContainer,
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            if (isWastage) Icons.Filled.DeleteOutline else Icons.Filled.WarningAmber,
+                            null,
+                            modifier = Modifier.size(16.dp),
+                            tint = if (isWastage) MaterialTheme.colorScheme.onErrorContainer
+                            else MaterialTheme.colorScheme.onTertiaryContainer
+                        )
+                        Text(
+                            if (isWastage) "Wastage: $wastageQty" else "Shortage: $wastageQty",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isWastage) MaterialTheme.colorScheme.onErrorContainer
+                            else MaterialTheme.colorScheme.onTertiaryContainer
+                        )
+                    }
                 }
             }
 
