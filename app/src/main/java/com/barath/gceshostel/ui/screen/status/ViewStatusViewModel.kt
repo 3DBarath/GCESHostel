@@ -162,8 +162,10 @@ class ViewStatusViewModel @Inject constructor(
             smartFoodRepository.saveWastage(request)
                 .onSuccess { dto ->
                     _uiState.update { it.copy(wastage = dto, wastageSaving = false) }
-                    // Refresh count stats so the "all view" chips update.
-                    loadCountStats(request.date)
+                    // Refresh the currently-viewed date so its chips update.
+                    // Never jump the tab to the wastage date: it may have no
+                    // snapshot (e.g. today), which would strand the tab on an error.
+                    loadCountStats()
                     onToast("Saved for ${request.date}")
                     onDone()
                 }

@@ -540,4 +540,54 @@ class TokenControllerTest {
         assertTrue(response.getBody().getData().getStats().isEmpty());
         verify(userRepository, never()).findActiveTokenDetailsByDay(anyString());
     }
+
+    // ─────────────────────────────────────────────
+    // Default stats date — nearest day with an active (non-halted) token
+    // ─────────────────────────────────────────────
+
+    @Test
+    @DisplayName("Token stats: default date is today when today has a non-halted token")
+    void getTokenStats_defaultDate_prefersToday() {
+        LocalDate today = LocalDate.now(java.time.ZoneId.of("Asia/Kolkata"));
+        MenuTokenEntity todaysToken =
+                new MenuTokenEntity(11L, "Lunch", today.getDayOfWeek().name(), MealTime.LUNCH, false, null, null);
+
+        when(menuTokenRepository.findAll())
+                .thenReturn(java.util.List.of(todaysToken));
+        when(userRepository.findActiveTokenDetailsByDay(today.getDayOfWeek().name()))
+                .thenReturn(Collections.emptyList());
+
+        ResponseEntity<ApiResponse<TokenStatsResponse>> response =
+                tokenController.getTokenStats(null, null);
+
+        assertEquals(200, response.getStatusCode().value());
+        assertEquals(today.toString(), response.getBody().getData().getDate());
+        // Today is not before today -> live subscriptions, never the archive.
+        verify(userRepository).findActiveTokenDetailsByDay(today.getDayOfWeek().name());
+        verify(studentTokenHistoryRepository, never()).findTokenDetailsByDate(any());
+    }
+
+    @Test
+    @DisplayName("Token stats: default date skips a fully-halted day and picks the next day with an active token")
+    void getTokenStats_defaultDate_skipsHaltedDay() {
+        LocalDate today = LocalDate.now(java.time.ZoneId.of("Asia/Kolkata"));
+        LocalDate nextActive = today.plusDays(3);
+        MenuTokenEntity haltedToday =
+                new MenuTokenEntity(22L, "Dinner", today.getDayOfWeek().name(), MealTime.DINNER, true, null, null);
+        MenuTokenEntity openLater =
+                new MenuTokenEntity(11L, "Lunch", nextActive.getDayOfWeek().name(), MealTime.LUNCH, false, null, null);
+
+        when(menuTokenRepository.findAll())
+                .thenReturn(java.util.List.of(haltedToday, openLater));
+        when(userRepository.findActiveTokenDetailsByDay(nextActive.getDayOfWeek().name()))
+                .thenReturn(Collections.emptyList());
+
+        ResponseEntity<ApiResponse<TokenStatsResponse>> response =
+                tokenController.getTokenStats(null, null);
+
+        assertEquals(200, response.getStatusCode().value());
+        assertEquals(nextActive.toString(), response.getBody().getData().getDate());
+        verify(userRepository).findActiveTokenDetailsByDay(nextActive.getDayOfWeek().name());
+        verify(studentTokenHistoryRepository, never()).findTokenDetailsByDate(any());
+    }
 }

@@ -455,10 +455,7 @@ class TokenController(
         @CurrentUserId currentUserId: String? = null
     ): ResponseEntity<ApiResponse<TokenStatsResponse>> {
         val now = java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Kolkata"))
-        val targetDate = if (date != null) LocalDate.parse(date) else {
-            val isAfterNoon = now.hour >= 12
-            if (isAfterNoon) now.toLocalDate().plusDays(2) else now.toLocalDate().plusDays(1)
-        }
+        val targetDate = if (date != null) LocalDate.parse(date) else defaultStatsDate(now)
         val effectiveGender = resolveEffectiveGender(currentUserId, null)
 
         val today = now.toLocalDate()
@@ -488,6 +485,29 @@ class TokenController(
                 message = "Token statistics fetched successfully"
             )
         )
+    }
+
+    /**
+     * Default target day for token stats when the client sends no date:
+     * today first if it has an active (non-halted) token, otherwise the nearest
+     * upcoming day that does — skipping days whose tokens are all halted.
+     * Falls back to today when no token exists anywhere in the weekly cycle.
+     */
+    private fun defaultStatsDate(now: java.time.LocalDateTime): LocalDate {
+        val today = now.toLocalDate()
+        // Single query: the table holds a handful of rows, so filter in memory
+        // rather than issuing one findByDay per candidate day.
+        val activeDays = menuTokenRepository.findAll()
+            .filter { !it.isHalted }
+            .map { it.day }
+            .toSet()
+        for (offset in 0..6L) {
+            val candidate = today.plusDays(offset)
+            if (candidate.dayOfWeek.name in activeDays) {
+                return candidate
+            }
+        }
+        return today
     }
 
     /**

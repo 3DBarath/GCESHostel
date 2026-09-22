@@ -372,6 +372,10 @@ class SmartFoodController(
         } catch (e: Exception) {
             return ResponseEntity.badRequest().build()
         }
+        // Wastage/shortage is a record of what already happened: reject future days.
+        if (localDate.isAfter(LocalDate.now(java.time.ZoneId.of("Asia/Kolkata")))) {
+            return ResponseEntity.badRequest().build()
+        }
         fun clean(entry: com.barath.common.dto.MealWastageEntry): com.barath.common.dto.MealWastageEntry {
             val type = entry.type.uppercase().takeIf { it in setOf("NONE", "WASTAGE", "SHORTAGE") } ?: "NONE"
             val qty = if (type == "NONE") 0 else entry.qty.coerceIn(0, 100000)

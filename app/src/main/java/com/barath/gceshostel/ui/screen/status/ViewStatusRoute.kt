@@ -729,8 +729,11 @@ fun FoodCountTabContent(
     }
 
     if (showWastageDialog) {
+        // Wastage/shortage is recorded for the current day, so the dialog always
+        // opens on today regardless of which date the Food Count tab is viewing.
+        val todayStr = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(System.currentTimeMillis())) }
         WastageDialog(
-            initialDate = currentTargetDateStr,
+            initialDate = todayStr,
             wastage = wastage,
             isLoading = wastageLoading,
             isSaving = wastageSaving,
@@ -860,6 +863,14 @@ fun WastageDialog(
     var dnQty by remember { mutableStateOf("") }
 
     LaunchedEffect(dialogDate) { onDateChanged(dialogDate) }
+    val utcFormat = remember {
+        SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("UTC")
+        }
+    }
+    // ponytail: wastage is record-only for today/past; yyyy-MM-dd compares lexicographically
+    val todayStr = remember { utcFormat.format(Date(System.currentTimeMillis())) }
+    val isFutureDate = dialogDate > todayStr
     LaunchedEffect(wastage) {
         if (wastage != null && wastage.date == dialogDate) {
             bfType = wastage.breakfast.type; bfQty = wastage.breakfast.qty.takeIf { it > 0 }?.toString() ?: ""
@@ -869,15 +880,17 @@ fun WastageDialog(
     }
 
     if (showDatePicker) {
-        val utcFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
-            timeZone = TimeZone.getTimeZone("UTC")
-        }
+        val todayUtcMidnight = remember { utcFormat.parse(todayStr)?.time ?: System.currentTimeMillis() }
         val datePickerState = androidx.compose.material3.rememberDatePickerState(
             initialSelectedDateMillis = try {
                 utcFormat.parse(dialogDate)?.time
             } catch (e: Exception) {
                 null
-            } ?: System.currentTimeMillis()
+            } ?: System.currentTimeMillis(),
+            selectableDates = object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long): Boolean =
+                    utcTimeMillis <= todayUtcMidnight
+            }
         )
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
@@ -998,7 +1011,7 @@ fun WastageDialog(
                                 onDismiss
                             )
                         },
-                        enabled = !isSaving,
+                        enabled = !isSaving && !isFutureDate,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(16.dp)
@@ -1342,7 +1355,7 @@ fun TokenCountTabContent(
                 } catch (e: Exception) {
                     null
                 }
-            } ?: (System.currentTimeMillis() + 86400000) // Default to tomorrow
+            } ?: System.currentTimeMillis() // Default to today
         )
 
         DatePickerDialog(
