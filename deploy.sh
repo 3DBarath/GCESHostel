@@ -68,11 +68,11 @@ git remote set-url origin git@github.com:3DBarath/GCESJAR.git 2>/dev/null || tru
 if git rev-parse --verify HEAD >/dev/null 2>&1; then
   git checkout --orphan _tmp-deploy >/dev/null 2>&1
   git reset >/dev/null 2>&1 || true
-  git add chunk_* Dockerfile .gitattributes 2>/dev/null || git add chunk_* Dockerfile
+  git add chunk_* Dockerfile .gitattributes .github 2>/dev/null || git add chunk_* Dockerfile .github
   git commit -m "$COMMIT_MSG"
   git branch -M main
 else
-  git add chunk_* Dockerfile .gitattributes 2>/dev/null || git add chunk_* Dockerfile
+  git add chunk_* Dockerfile .gitattributes .github 2>/dev/null || git add chunk_* Dockerfile .github
   git commit -m "$COMMIT_MSG"
   git branch -M main 2>/dev/null || true
 fi
