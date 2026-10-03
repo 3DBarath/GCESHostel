@@ -87,6 +87,8 @@ class TokenControllerTest {
         // Halted token -> booking rejected.
         haltedToken = new MenuTokenEntity(22L, "Dinner", "MONDAY", MealTime.DINNER, true, null, null);
 
+        when(userRepository.findById("std-1")).thenReturn(Optional.of(student));
+
         when(systemSettingsRepository.findById("GLOBAL"))
                 .thenReturn(Optional.of(new SystemSettingsEntity()));
     }
@@ -275,7 +277,21 @@ class TokenControllerTest {
     }
 
     @Test
-    @DisplayName("AUTHZ-06: DEV_ADMIN editing another student's tokens is allowed")
+    @DisplayName("AUTHZ-06: DEV_ADMIN editing their own tokens is denied")
+    void devAdminEditsSelf_denied() {
+        StudentEntity devAdmin = new StudentEntity(
+                "dev-1", "Dev", "hash", "CSE", 2, "MALE",
+                false, "DEV_ADMIN", true, "STANDARD", new java.util.HashSet<>(), new java.util.HashSet<>());
+        when(userRepository.findById("dev-1")).thenReturn(Optional.of(devAdmin));
+
+        assertThrows(PermissionDeniedException.class, () ->
+                tokenController.updateToken("dev-1",
+                        new TokenRequest("dev-1", "Lunch", true, false, 11L)));
+        verify(userRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    @DisplayName("AUTHZ-07: DEV_ADMIN editing another student's tokens is allowed")
     void devAdminEditsOther_allowed() {
         StudentEntity devAdmin = new StudentEntity(
                 "dev-1", "Dev", "hash", "CSE", 2, "MALE",

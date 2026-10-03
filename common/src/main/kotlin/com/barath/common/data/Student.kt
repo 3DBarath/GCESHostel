@@ -66,7 +66,10 @@ data class Student(
             announcementCapabilities = baseStudentPermission.announcementCapabilities.copy(
                 canSend = true,
                 sendAccessControl = AnnouncementLevel.FULL
-            ), tokenCap = baseStudentPermission.tokenCap.copy(canView = true),
+            ), tokenCap = baseStudentPermission.tokenCap.copy(
+                canView = true,
+                canPost = admin_level != AdminLevel.DEV_ADMIN
+            ),
             attendanceCap = baseStudentPermission.attendanceCap.copy(viewLevel = AttendanceLevel.FULL),
             menuPermission = baseStudentPermission.menuPermission.copy(
                 canEdit = (admin_level == AdminLevel.HEAD && gender != Gender.FEMALE) || admin_level == AdminLevel.DEV_ADMIN

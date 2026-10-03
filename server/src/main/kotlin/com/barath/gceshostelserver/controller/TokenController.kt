@@ -70,16 +70,21 @@ class TokenController(
     }
 
     /**
-     * Self-edit is always allowed. Editing *another* student's tokens needs admin
+     * Self-edit is allowed except for DEV_ADMIN. Editing *another* student's tokens needs admin
      * rights, mirroring [StudentDetailService.updateStudentField]: full admins and
      * HEADs pass, HEAD_DEPT is scoped to its own class, everyone else is denied.
      * Fail-closed when the caller is unauthenticated.
      */
     private fun authorizeTokenEdit(requesterId: String?, targetId: String) {
-        if (requesterId != null && requesterId.equals(targetId, ignoreCase = true)) return
         val requester = requesterId?.let { userRepository.findByIdOrNull(it) }
             ?: throw PermissionDeniedException("Authentication required to edit tokens")
         val role = requester.role ?: "NONE"
+        if (requesterId.equals(targetId, ignoreCase = true)) {
+            if (role == "DEV_ADMIN") {
+                throw PermissionDeniedException("DEV_ADMIN cannot edit their own tokens")
+            }
+            return
+        }
         // ponytail: staff cannot edit student tokens at all — self + student-admin chain only
         if (role == "DEV_ADMIN") return
         if (requester is StudentEntity && (role == "HEAD" || role == "HEAD_DEPT")) {
