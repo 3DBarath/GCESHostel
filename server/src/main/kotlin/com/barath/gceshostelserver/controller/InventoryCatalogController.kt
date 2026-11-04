@@ -62,6 +62,15 @@ data class SaveStockRequest(
     val price: Double
 )
 
+data class ConsumeStockRequest(
+    val itemId: String? = null,
+    val name: String? = null,
+    val quantity: Double,
+    val unit: String,
+    val consumeDate: String? = null,
+    val note: String? = null
+)
+
 @RestController
 @RequestMapping("/api/inventory")
 class InventoryCatalogController(
@@ -402,11 +411,33 @@ class InventoryCatalogController(
     ): ResponseEntity<ApiResponse<InventoryStockEntity>> {
         validateMessStaffAccess(requesterId)
 
+        if (request.quantity <= 0.0) {
+            return ResponseEntity.badRequest().body(
+                ApiResponse(success = false, message = "Quantity must be greater than zero")
+            )
+        }
+
+        if (request.price < 0.0) {
+            return ResponseEntity.badRequest().body(
+                ApiResponse(success = false, message = "Price cannot be negative")
+            )
+        }
+
+        val allowedUnits = setOf("kg", "g", "Nos", "Bag", "Ltr")
+        if (request.unit !in allowedUnits) {
+            return ResponseEntity.badRequest().body(
+                ApiResponse(success = false, message = "Invalid unit '${request.unit}'. Allowed units: ${allowedUnits.joinToString()}")
+            )
+        }
+
         if (request.itemId != null && !inventoryItemRepository.existsById(request.itemId)) {
             return ResponseEntity.badRequest().body(
                 ApiResponse(success = false, message = "Item ID '${request.itemId}' does not exist in catalog")
             )
         }
+
+        val roundedQty = Math.round(request.quantity * 100.0) / 100.0
+        val roundedPrice = Math.round(request.price * 100.0) / 100.0
 
         // Try to find existing stock item by itemId and unit, or customName and unit
         val existingStock = if (request.itemId != null) {
@@ -417,8 +448,8 @@ class InventoryCatalogController(
 
         val stockToSave = if (existingStock.isPresent) {
             val stock = existingStock.get()
-            stock.quantity += request.quantity
-            stock.price = request.price
+            stock.quantity = Math.round((stock.quantity + roundedQty) * 100.0) / 100.0
+            stock.price = roundedPrice
             stock.calculateTotalValue()
             stock.updatedAt = LocalDateTime.now()
             stock
@@ -426,16 +457,78 @@ class InventoryCatalogController(
             InventoryStockEntity(
                 itemId = request.itemId,
                 customName = if (request.itemId == null) request.name else null,
-                quantity = request.quantity,
+                quantity = roundedQty,
                 unit = request.unit,
-                price = request.price,
-                totalValue = request.quantity * request.price,
+                price = roundedPrice,
+                totalValue = Math.round(roundedQty * roundedPrice * 100.0) / 100.0,
                 updatedAt = LocalDateTime.now()
             )
         }
 
         val saved = inventoryStockRepository.save(stockToSave)
         return ResponseEntity.ok(ApiResponse(success = true, message = "Stock item updated successfully", data = saved))
+    }
+
+    @PostMapping("/stock/consume")
+    @Transactional
+    fun consumeStock(
+        @CurrentUserId requesterId: String,
+        @Valid @RequestBody request: ConsumeStockRequest
+    ): ResponseEntity<ApiResponse<InventoryStockEntity>> {
+        validateMessStaffAccess(requesterId)
+
+        if (request.quantity <= 0.0) {
+            return ResponseEntity.badRequest().body(
+                ApiResponse(success = false, message = "Quantity must be greater than zero")
+            )
+        }
+
+        val allowedUnits = setOf("kg", "g", "Nos", "Bag", "Ltr")
+        if (request.unit !in allowedUnits) {
+            return ResponseEntity.badRequest().body(
+                ApiResponse(success = false, message = "Invalid unit '${request.unit}'. Allowed units: ${allowedUnits.joinToString()}")
+            )
+        }
+
+        val existingStock = if (request.itemId != null) {
+            inventoryStockRepository.findByItemIdAndUnit(request.itemId, request.unit)
+        } else if (!request.name.isNullOrBlank()) {
+            inventoryStockRepository.findByCustomNameIgnoreCaseAndUnit(request.name, request.unit)
+        } else {
+            java.util.Optional.empty()
+        }
+
+        if (existingStock.isEmpty) {
+            return ResponseEntity.badRequest().body(
+                ApiResponse(success = false, message = "Item not found in stock for unit '${request.unit}'")
+            )
+        }
+
+        val stock = existingStock.get()
+        val consumeQty = Math.round(request.quantity * 100.0) / 100.0
+        if (stock.quantity < consumeQty) {
+            return ResponseEntity.badRequest().body(
+                ApiResponse(
+                    success = false,
+                    message = "Requested quantity ($consumeQty) exceeds available stock (${stock.quantity})"
+                )
+            )
+        }
+
+        stock.quantity = Math.round((stock.quantity - consumeQty) * 100.0) / 100.0
+        stock.calculateTotalValue()
+        stock.updatedAt = LocalDateTime.now()
+
+        val saved = if (stock.quantity <= 0.0) {
+            stock.quantity = 0.0
+            stock.totalValue = 0.0
+            inventoryStockRepository.delete(stock)
+            stock
+        } else {
+            inventoryStockRepository.save(stock)
+        }
+
+        return ResponseEntity.ok(ApiResponse(success = true, message = "Stock consumed successfully", data = saved))
     }
 
     @PutMapping("/stock/{id}")

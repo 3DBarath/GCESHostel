@@ -34,7 +34,7 @@ class InventoryStockEntity(
 ) {
     // Helper to sync total value based on quantity and price
     fun calculateTotalValue() {
-        this.totalValue = this.quantity * this.price
+        this.totalValue = Math.round(this.quantity * this.price * 100.0) / 100.0
     }
 
     override fun equals(other: Any?): Boolean {
