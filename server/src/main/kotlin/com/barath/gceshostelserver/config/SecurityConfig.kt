@@ -90,6 +90,7 @@ class SecurityConfig(
                     "/api/auth/forgot-password",
                     "/api/auth/reset-password",
                     "/api/auth/verify-details",
+                    "/api/auth/messreduction-sso",
                     "/api/update-config",
                     "/api/inventory/**"
 
