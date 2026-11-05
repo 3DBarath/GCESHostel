@@ -97,6 +97,9 @@ class SecurityConfig(
                     "/api/auth/reset-password",
                     "/api/auth/verify-details",
                     "/api/auth/messreduction-sso",
+                    "/api/auth/nodue-portal-sso",
+                    "/api/auth/nodue-portal-available",
+                    "/nodue-portal",
                     "/api/update-config",
                     "/api/inventory/**"
 

@@ -207,6 +207,7 @@ Base URL is injected via `BuildConfig.API_BASE_URL` (release/debug both default 
 | POST | `/api/auth/verify-details` | No | Verify student details during onboarding lookup. |
 | POST | `/api/auth/onboarding/complete` | JWT | Complete onboarding profile (completes partial student record). |
 | GET | `/api/auth/system/status` | No | System status (maintenance window, min version). |
+| GET | `/api/auth/nodue-portal-sso` | JWT (staff) | Render a single-use, signed auto-submit form for the No Due Portal Hostel Office session. |
 | GET | `/api/update-config` | No | App update config — `min-required-version`, force-update flag. |
 
 ### User & Session
@@ -502,6 +503,8 @@ Server loads from `app.env` / `.env` at repo root (via `spring.config.import=opt
 | `CLOUD_DB_PASSWORD` | If sync on | Cloud DB password |
 | `TELEGRAM_BOT_TOKEN` | No | Telegram bot token for crash/lifecycle alerts |
 | `TELEGRAM_CHAT_ID` | No | Telegram chat/channel ID for alerts |
+| `HOSTEL_SSO_SECRET` | For No Due SSO | Shared HMAC secret for the No Due Portal Hostel Office sign-in. Never commit it. |
+| `NODUE_PORTAL_URL` | No | No Due Portal base URL, default `https://nodue.gces.net.in` (no trailing slash) |
 
 Server also exposes `app.sync.interval-ms=600000` and `app.sync.batch-size=500` (code defaults in `application.properties`).
 

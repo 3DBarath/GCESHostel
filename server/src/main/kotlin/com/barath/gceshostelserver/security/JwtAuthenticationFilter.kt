@@ -83,6 +83,9 @@ class JwtAuthenticationFilter(
                 path.contains("/api/register") ||
                 path.contains("/api/auth/verify-details") ||
                 path.contains("/api/auth/messreduction-sso") ||
+                path.contains("/api/auth/nodue-portal-sso") ||
+                path.contains("/api/auth/nodue-portal-available") ||
+                path.contains("/nodue-portal") ||
                 path.contains("/api/auth/forgot-password") ||
                 path.contains("/api/auth/reset-password")) {
                 filterChain.doFilter(request, response)
