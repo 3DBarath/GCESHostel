@@ -80,6 +80,12 @@ class SecurityConfig(
             .sessionManagement { it.sessionCreationPolicy(org.springframework.security.config.http.SessionCreationPolicy.STATELESS) }
             .authorizeHttpRequests { auth ->
 
+                // Boot forwards every unhandled error to /error as ERROR dispatch.
+                // Spring Security 6 authorizes ERROR dispatches by default, so an
+                // error raised for a request without a security context was denied
+                // again, and Tomcat logged the second denial as a raw stack trace.
+                auth.dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
+
                 auth.requestMatchers(
                     "/api/login",
                     "/api/register",
