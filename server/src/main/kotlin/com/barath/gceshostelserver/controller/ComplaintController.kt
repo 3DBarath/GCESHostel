@@ -32,10 +32,12 @@ class ComplaintController(
 
     @GetMapping("/student/my-complaints")
     fun getMyComplaints(
-        @CurrentUserId studentId: String
-    ): ResponseEntity<ComplaintListResponse> {
-        val complaints = complaintService.getStudentComplaints(studentId)
-        return ResponseEntity.ok(ComplaintListResponse(complaints))
+        @CurrentUserId studentId: String,
+        @RequestParam(defaultValue = "0") page: Int,
+        @RequestParam(defaultValue = "20") size: Int
+    ): ResponseEntity<ComplaintPagedResponse> {
+        val result = complaintService.getStudentComplaintsPaged(studentId, page, size.coerceIn(1, 100))
+        return ResponseEntity.ok(result)
     }
 
     // --- Staff Endpoints ---

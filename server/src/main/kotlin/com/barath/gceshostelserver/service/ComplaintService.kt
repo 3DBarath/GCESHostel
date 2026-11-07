@@ -77,6 +77,26 @@ class ComplaintService(
     }
 
     @Transactional(readOnly = true)
+    fun getStudentComplaintsPaged(
+        studentId: String,
+        page: Int,
+        size: Int
+    ): ComplaintPagedResponse {
+        val student = userRepository.getStudentOrThrow(studentId)
+        val pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"))
+        val pageResult = complaintRepository.findByStudentIdPaginated(student.id, pageable)
+        val dtos = pageResult.content.map { it.toDTO() }
+        return ComplaintPagedResponse(
+            complaints = dtos,
+            page = pageResult.number,
+            size = pageResult.size,
+            totalItems = pageResult.totalElements,
+            totalPages = pageResult.totalPages,
+            hasNext = pageResult.hasNext()
+        )
+    }
+
+    @Transactional(readOnly = true)
     fun getAllComplaints(staffId: String): List<ComplaintDTO> {
         val staff = userRepository.getOrThrow(staffId, "Staff")
         val role = staff.role ?: "NONE"
