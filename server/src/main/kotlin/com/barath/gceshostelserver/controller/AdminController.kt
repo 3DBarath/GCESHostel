@@ -252,6 +252,15 @@ class AdminController(
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
     }
 
+    @PostMapping("/manage/staffs/{staffId}/reset-password")
+    fun resetStaffPassword(
+        @com.barath.gceshostelserver.security.CurrentUserId requesterId: String,
+        @PathVariable staffId: String
+    ): ResponseEntity<ApiResponse<String>> {
+        val message = staffManagementService.resetStaffPasswordToDefault(requesterId, staffId)
+        return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
+    }
+
     @PutMapping("/system/lock")
     fun updateSystemLock(
         @com.barath.gceshostelserver.security.CurrentUserId requesterId: String,

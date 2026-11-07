@@ -121,4 +121,29 @@ class StaffManagementService(
         userRepository.delete(targetUser)
         return "Staff ${targetUser.name} removed successfully."
     }
+
+    @Transactional
+    fun resetStaffPasswordToDefault(adminId: String, staffId: String): String {
+        val admin = userRepository.getOrThrow(adminId, "User")
+        val adminRole = admin.role ?: "NONE"
+
+        if (adminRole != "STAFF_ADMIN" && adminRole != "DEV_ADMIN") {
+            throw PermissionDeniedException("Only STAFF_ADMIN can reset staff passwords")
+        }
+
+        val targetUser = userRepository.getOrThrow(staffId, "Staff")
+        if (targetUser !is StaffEntity) {
+            throw ValidationException("Target user is not a staff member")
+        }
+
+        val restrictedRoles = setOf("HEAD", "DEV_ADMIN")
+        if (targetUser.role in restrictedRoles && adminRole != "DEV_ADMIN") {
+            throw PermissionDeniedException("Cannot reset password for ${targetUser.role} staff members")
+        }
+
+        targetUser.password = passwordEncoder.encode(targetUser.id)
+        targetUser.isProfileComplete = false
+        userRepository.save(targetUser)
+        return "Password for ${targetUser.name} (${targetUser.id}) has been reset to default."
+    }
 }
