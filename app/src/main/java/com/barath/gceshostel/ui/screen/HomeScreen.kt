@@ -522,15 +522,15 @@ fun getDashBoardItems(user: User): List<DashboardItem> {
 
 
 
-//    if (user.permission.complaintCapabilities.receiveLevel.isNotEmpty() || user.permission.complaintCapabilities.sendLevel != ComplaintType.NONE) {
-//        items.add(
-//            DashboardItem(
-//                label = "Complaints",
-//                icon = Screen.Complaint.icon,
-//                route = listOf(Screen.Complaint.route)
-//            )
-//        )
-//    }
+    if (user.permission.complaintCapabilities.receiveLevel.isNotEmpty() || user.permission.complaintCapabilities.sendLevel != ComplaintType.NONE) {
+        items.add(
+            DashboardItem(
+                label = "Complaints",
+                icon = Screen.Complaint.icon,
+                route = listOf(Screen.Complaint.route)
+            )
+        )
+    }
     
     if (user.permission.userCapabilities.canEdit && user !is Staff) {
         items.add(
