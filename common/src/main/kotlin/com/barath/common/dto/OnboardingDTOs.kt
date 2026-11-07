@@ -8,9 +8,12 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class OnboardingRequest(
-    val name: String = "",
-    val gender: String = "",
-    val email: String = "",
+    @field:NotBlank(message = "Name is required")
+    val name: String,
+    @field:NotBlank(message = "Gender is required")
+    val gender: String,
+    @field:NotBlank @field:Email(message = "Invalid email format")
+    val email: String,
     @field:NotBlank @field:Size(min = 6, message = "Password must be at least 6 characters")
     val newPassword: String,
     @field:NotBlank(message = "Confirm password is required")

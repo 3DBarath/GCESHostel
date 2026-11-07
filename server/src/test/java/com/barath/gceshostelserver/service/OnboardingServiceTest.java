@@ -82,39 +82,6 @@ class OnboardingServiceTest {
     }
 
     @Test
-    @DisplayName("Complete onboarding for staff with blank optional details preserves existing details and succeeds")
-    void completeOnboarding_staff_blankDetails_success() {
-        String tempToken = "temp-token-staff-blank";
-        StaffEntity staff = new StaffEntity(
-                "staff-103", "Staff Original", "old-pass-hash", "STAFF_MESS",
-                "FEMALE", "MECH", "9876543212", false
-        );
-
-        when(jwtUtils.validateToken(tempToken)).thenReturn(true);
-        when(jwtUtils.isTempToken(tempToken)).thenReturn(true);
-        when(jwtUtils.getUserIdFromToken(tempToken)).thenReturn("staff-103");
-        when(userRepository.findById("staff-103")).thenReturn(Optional.of(staff));
-        when(passwordEncoder.encode("newPassword123")).thenReturn("new-pass-hash");
-
-        SessionEntity mockSession = new SessionEntity("sess-101", "staff-103", "onboarding_device", "", true, java.time.LocalDateTime.now(), java.time.LocalDateTime.now());
-        when(sessionRepository.save(any(SessionEntity.class))).thenReturn(mockSession);
-        when(jwtUtils.generateToken(anyString(), anyString(), anyString())).thenReturn("access-token-123");
-
-        OnboardingRequest request = new OnboardingRequest(
-                "", "", "", "newPassword123", "newPassword123"
-        );
-
-        OnboardingResponse response = onboardingService.completeOnboarding(tempToken, request);
-
-        assertTrue(response.getSuccess());
-        assertEquals("new-pass-hash", staff.getPassword());
-        assertEquals("Staff Original", staff.getName());
-        assertEquals("FEMALE", staff.getGender());
-        assertTrue(staff.isProfileComplete());
-        verify(userRepository).save(staff);
-    }
-
-    @Test
     @DisplayName("Onboarding throws exception if passwords do not match")
     void completeOnboarding_mismatchedPasswords_throwsException() {
         String tempToken = "temp-token";
