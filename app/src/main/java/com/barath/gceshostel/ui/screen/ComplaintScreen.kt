@@ -1,16 +1,16 @@
 package com.barath.gceshostel.ui.screen
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Assignment
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -25,10 +25,11 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.data.ComplaintType
 import com.barath.common.dto.ComplaintDTO
+import com.barath.gceshostel.ui.components.ExpressiveButton
 import com.barath.gceshostel.ui.components.ExpressiveCard
-import androidx.compose.material3.Scaffold
 import com.barath.gceshostel.ui.components.LoadingButton
 import com.barath.gceshostel.ui.components.StudentDetailsDialog
+import com.barath.gceshostel.ui.theme.AppShapes
 import com.barath.gceshostel.ui.viewmodel.ComplaintUiState
 import com.barath.gceshostel.ui.viewmodel.ComplaintViewModel
 import kotlinx.coroutines.launch
@@ -51,36 +52,29 @@ fun ComplaintScreen(
     var showCreateSheet by remember { mutableStateOf(false) }
     var updateComplaintId by remember { mutableStateOf<Long?>(null) }
     var viewStudentId by remember { mutableStateOf<String?>(null) }
-    
+
     var selectedFilter by remember { mutableStateOf("ALL") }
     val filters = listOf("ALL", "PENDING", "IN_PROGRESS", "RESOLVED", "REJECTED")
 
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Complaints", fontWeight = FontWeight.SemiBold) },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface
-                )
-            )
-        },
+        topBar = NavBackTopBar(
+            title = "Complaints",
+            onNavBack = onNavigateBack
+        ),
         floatingActionButton = {
             if (roleData?.canPost == true) {
                 ExtendedFloatingActionButton(
                     onClick = { showCreateSheet = true },
                     containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    shape = AppShapes.large,
                     icon = { Icon(Icons.Default.Add, contentDescription = "New Complaint") },
-                    text = { Text("New") }
+                    text = { Text("New", fontWeight = FontWeight.SemiBold) }
                 )
             }
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
+        containerColor = MaterialTheme.colorScheme.background,
         modifier = Modifier.fillMaxSize()
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
@@ -94,6 +88,7 @@ fun ComplaintScreen(
                         selected = selectedFilter == filter,
                         onClick = { selectedFilter = filter },
                         label = { Text(filter.replace("_", " ")) },
+                        shape = AppShapes.medium,
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                             selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
@@ -105,41 +100,89 @@ fun ComplaintScreen(
             Box(modifier = Modifier.fillMaxSize().weight(1f)) {
                 when (val state = uiState) {
                     is ComplaintUiState.Loading -> {
-                        CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                        CircularProgressIndicator(
+                            modifier = Modifier.align(Alignment.Center),
+                            color = MaterialTheme.colorScheme.primary
+                        )
                     }
                     is ComplaintUiState.Error -> {
                         Column(
-                            modifier = Modifier.align(Alignment.Center),
-                            horizontalAlignment = Alignment.CenterHorizontally
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .padding(32.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
                         ) {
-                            Icon(Icons.Outlined.Warning, contentDescription = null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.error)
-                            Spacer(Modifier.height(8.dp))
-                            Text(text = state.message, color = MaterialTheme.colorScheme.error)
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.4f),
+                                modifier = Modifier.size(72.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        Icons.Outlined.Warning,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(36.dp),
+                                        tint = MaterialTheme.colorScheme.error
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(16.dp))
+                            Text(
+                                text = state.message,
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Spacer(Modifier.height(16.dp))
+                            FilledTonalButton(
+                                onClick = { viewModel.loadComplaints() },
+                                shape = AppShapes.medium
+                            ) {
+                                Text("Retry")
+                            }
                         }
                     }
                     is ComplaintUiState.Success -> {
                         val filteredComplaints = remember(state.complaints, selectedFilter) {
-                            state.complaints.filter { 
-                                selectedFilter == "ALL" || it.status == selectedFilter 
+                            state.complaints.filter {
+                                selectedFilter == "ALL" || it.status == selectedFilter
                             }
                         }
-                        
+
                         if (filteredComplaints.isEmpty()) {
                             Column(
-                                modifier = Modifier.align(Alignment.Center),
+                                modifier = Modifier
+                                    .align(Alignment.Center)
+                                    .padding(32.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center
                             ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.CheckCircle, 
-                                    contentDescription = "No complaints",
-                                    modifier = Modifier.size(64.dp),
-                                    tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
-                                )
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f),
+                                    modifier = Modifier.size(72.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Outlined.Assignment,
+                                            contentDescription = "No complaints",
+                                            modifier = Modifier.size(36.dp),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
                                 Spacer(modifier = Modifier.height(16.dp))
                                 Text(
-                                    text = if (selectedFilter == "ALL") "No complaints found!" else "No $selectedFilter complaints.",
+                                    text = if (selectedFilter == "ALL") "No complaints reported" else "No ${selectedFilter.replace("_", " ").lowercase()} complaints",
                                     style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = if (roleData?.canPost == true) "Tap '+ New' below to lodge a complaint." else "All complaints have been resolved or filtered.",
+                                    style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
@@ -147,30 +190,32 @@ fun ComplaintScreen(
                             val successState = state
                             LazyColumn(
                                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 80.dp),
-                                verticalArrangement = Arrangement.spacedBy(16.dp)
+                                verticalArrangement = Arrangement.spacedBy(14.dp)
                             ) {
                                 items(filteredComplaints, key = { it.id }) { complaint ->
                                     ComplaintCard(
                                         complaint = complaint,
                                         isAdmin = roleData?.isAdminOrMaintenance == true,
-                                        onUpdateClick = { 
-                                            updateComplaintId = complaint.id 
+                                        onUpdateClick = {
+                                            updateComplaintId = complaint.id
                                         },
                                         onStudentClick = { studentId ->
                                             viewStudentId = studentId
                                         }
                                     )
                                 }
-                                
+
                                 if (successState.hasMore) {
                                     item {
                                         Box(
-                                            modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(vertical = 16.dp),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             LoadingButton(
                                                 onClick = { viewModel.loadMore() },
-                                                shape = RoundedCornerShape(12.dp),
+                                                shape = AppShapes.medium,
                                                 loading = successState.isLoadingMore
                                             ) {
                                                 Icon(
@@ -196,7 +241,8 @@ fun ComplaintScreen(
             ModalBottomSheet(
                 onDismissRequest = { showCreateSheet = false },
                 sheetState = sheetState,
-                containerColor = MaterialTheme.colorScheme.surface
+                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                containerColor = MaterialTheme.colorScheme.surfaceContainer
             ) {
                 CreateComplaintForm(
                     isLoading = isSubmitting,
@@ -220,7 +266,8 @@ fun ComplaintScreen(
                 ModalBottomSheet(
                     onDismissRequest = { updateComplaintId = null },
                     sheetState = sheetState,
-                    containerColor = MaterialTheme.colorScheme.surface
+                    shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer
                 ) {
                     UpdateComplaintForm(
                         complaint = complaint,
@@ -238,7 +285,7 @@ fun ComplaintScreen(
                 }
             }
         }
-        
+
         viewStudentId?.let { studentId ->
             StudentDetailsDialog(
                 studentId = studentId,
@@ -259,12 +306,12 @@ fun ComplaintCard(
 
     ExpressiveCard(
         onClick = { expanded = !expanded },
-        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
-        elevation = 0.dp
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        shape = AppShapes.large
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(4.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             // Header: Type and Status Badge
             Row(
@@ -272,74 +319,104 @@ fun ComplaintCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(
-                        imageVector = Icons.Outlined.Info, 
-                        contentDescription = null, 
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp)
-                    )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    val (typeIcon, typeColor) = getComplaintTypeVisuals(complaint.type)
+                    Surface(
+                        shape = CircleShape,
+                        color = typeColor.copy(alpha = 0.15f),
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = typeIcon,
+                                contentDescription = null,
+                                tint = typeColor,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
                     Text(
-                        text = complaint.type.name,
+                        text = formatComplaintTypeName(complaint.type),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
-                
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = getStatusColor(complaint.status).copy(alpha = 0.15f),
-                        contentColor = getStatusColor(complaint.status)
-                    ) {
-                        Text(
-                            text = complaint.status,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    StatusBadge(status = complaint.status)
                     Icon(
                         imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                        contentDescription = "Expand",
+                        contentDescription = if (expanded) "Collapse" else "Expand",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
-            
-            // SubHeader: Date always visible
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Icon(Icons.Outlined.DateRange, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(
-                    text = formatDate(complaint.createdAt),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            
-            AnimatedVisibility(visible = expanded) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                    
-                    if (!complaint.location.isNullOrBlank()) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Icon(Icons.Outlined.LocationOn, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(
-                                text = complaint.location!!,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+
+            // SubHeader: Date & Location preview
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(
+                        Icons.Outlined.Schedule,
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = formatDate(complaint.createdAt),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                if (!complaint.location.isNullOrBlank()) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            Icons.Outlined.LocationOn,
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp),
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = complaint.location!!,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Medium
+                        )
                     }
-                    
+                }
+            }
+
+            AnimatedVisibility(visible = expanded) {
+                Column(
+                    modifier = Modifier.padding(top = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+
                     // Body: Description
                     Text(
-                        text = complaint.description, 
+                        text = complaint.description,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    
+
                     // Footer: Sender & Assigned info
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -348,21 +425,32 @@ fun ComplaintCard(
                     ) {
                         if (isAdmin) {
                             Column(
-                                modifier = Modifier.clickable { onStudentClick(complaint.senderId) },
+                                modifier = Modifier
+                                    .clip(AppShapes.small)
+                                    .clickable { onStudentClick(complaint.senderId) }
+                                    .padding(vertical = 4.dp, horizontal = 2.dp),
                                 verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Icon(Icons.Outlined.Person, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.Person,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
                                     Text(
                                         text = "${complaint.senderName} (${complaint.senderId})",
-                                        style = MaterialTheme.typography.labelSmall,
+                                        style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.primary,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                 }
                                 if (complaint.senderDept != null && complaint.senderYear != null) {
                                     Text(
-                                        text = "${complaint.senderDept} - Year ${complaint.senderYear}",
+                                        text = "${complaint.senderDept} • Year ${complaint.senderYear}",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.padding(start = 20.dp)
@@ -372,45 +460,77 @@ fun ComplaintCard(
                         } else {
                             Spacer(modifier = Modifier.weight(1f))
                         }
-                        
+
                         if (complaint.assignedStaffName != null) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Icon(Icons.Default.Build, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.tertiary)
-                                Text(
-                                    text = complaint.assignedStaffName!!,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.tertiary,
-                                    fontWeight = FontWeight.Medium
-                                )
+                            Surface(
+                                shape = AppShapes.small,
+                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.Build,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(14.dp),
+                                        tint = MaterialTheme.colorScheme.onSecondaryContainer
+                                    )
+                                    Text(
+                                        text = complaint.assignedStaffName!!,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
                             }
                         }
                     }
-                    
+
                     // Admin Remarks
                     if (!complaint.adminRemarks.isNullOrBlank()) {
                         Surface(
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            shape = AppShapes.medium,
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Row(modifier = Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Icon(Icons.Outlined.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                                Text(
-                                    text = "${complaint.adminRemarks}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                            Row(
+                                modifier = Modifier.padding(12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    Icons.Outlined.Info,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
                                 )
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = "Remarks",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = complaint.adminRemarks!!,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
                             }
                         }
                     }
 
                     if (isAdmin) {
-                        Button(
+                        ExpressiveButton(
                             onClick = onUpdateClick,
-                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                            shape = RoundedCornerShape(8.dp)
+                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                            shape = AppShapes.medium,
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
                         ) {
-                            Text("Edit Status")
+                            Text("Update Status", fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -420,16 +540,51 @@ fun ComplaintCard(
 }
 
 @Composable
-fun getStatusColor(status: String): Color = when (status) {
-    "PENDING" -> Color(0xFFF59E0B)
-    "IN_PROGRESS" -> Color(0xFF3B82F6)
-    "RESOLVED" -> Color(0xFF10B981)
-    "REJECTED" -> Color(0xFFEF4444)
-    else -> Color.Gray
+fun StatusBadge(status: String) {
+    val (bgColor, textColor) = when (status) {
+        "PENDING" -> Color(0xFFF59E0B).copy(alpha = 0.15f) to Color(0xFFD97706)
+        "IN_PROGRESS" -> Color(0xFF3B82F6).copy(alpha = 0.15f) to Color(0xFF2563EB)
+        "RESOLVED" -> Color(0xFF10B981).copy(alpha = 0.15f) to Color(0xFF059669)
+        "REJECTED" -> Color(0xFFEF4444).copy(alpha = 0.15f) to Color(0xFFDC2626)
+        else -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+    Surface(
+        shape = AppShapes.medium,
+        color = bgColor,
+        contentColor = textColor
+    ) {
+        Text(
+            text = status.replace("_", " "),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold
+        )
+    }
+}
+
+private fun formatComplaintTypeName(type: ComplaintType): String = when (type) {
+    ComplaintType.ELECTRIC -> "Electrical"
+    ComplaintType.MISSING_ITEM -> "Missing Item"
+    ComplaintType.FLOOR -> "Floor / Washroom"
+    ComplaintType.GENERAL -> "General"
+    ComplaintType.ALL -> "All"
+    ComplaintType.NONE -> "None"
+}
+
+@Composable
+private fun getComplaintTypeVisuals(type: ComplaintType): Pair<androidx.compose.ui.graphics.vector.ImageVector, Color> {
+    return when (type) {
+        ComplaintType.ELECTRIC -> Icons.Default.Bolt to Color(0xFFEAB308)
+        ComplaintType.MISSING_ITEM -> Icons.Outlined.Search to Color(0xFF8B5CF6)
+        ComplaintType.FLOOR -> Icons.Outlined.HomeWork to Color(0xFF06B6D4)
+        ComplaintType.GENERAL -> Icons.Outlined.Info to MaterialTheme.colorScheme.primary
+        else -> Icons.Outlined.Info to MaterialTheme.colorScheme.primary
+    }
 }
 
 private val formatIn = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.getDefault())
-private val formatOut = SimpleDateFormat("MMM dd, yyyy HH:mm", Locale.getDefault())
+private val formatOut = SimpleDateFormat("MMM dd, yyyy • HH:mm", Locale.getDefault())
 
 private fun formatDate(isoString: String): String {
     return try {
@@ -457,53 +612,60 @@ fun CreateComplaintForm(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(24.dp)
+            .padding(horizontal = 24.dp)
             .padding(bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text("New Complaint", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(
+            "New Complaint",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
 
         ExposedDropdownMenuBox(
             expanded = expanded,
             onExpandedChange = { expanded = !expanded }
         ) {
             OutlinedTextField(
-                value = if (selectedType == ComplaintType.GENERAL) "GENERAL / COMMON (Mess, Auditorium, Generic)" else selectedType.name,
+                value = formatComplaintTypeName(selectedType),
                 onValueChange = {},
                 readOnly = true,
                 label = { Text("Category") },
                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                modifier = Modifier.menuAnchor().fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp)
+                colors = OutlinedTextFieldDefaults.colors(),
+                modifier = Modifier
+                    .menuAnchor()
+                    .fillMaxWidth(),
+                shape = AppShapes.medium
             )
             ExposedDropdownMenu(
                 expanded = expanded,
                 onDismissRequest = { expanded = false }
             ) {
-                ComplaintType.values().filter { it != ComplaintType.ALL && it != ComplaintType.NONE }.forEach { type ->
-                    DropdownMenuItem(
-                        text = {
-                            val displayText = if (type == ComplaintType.GENERAL) "GENERAL / COMMON (Mess, Auditorium, Generic)" else type.name
-                            Text(displayText)
-                        },
-                        onClick = {
-                            selectedType = type
-                            expanded = false
-                        }
-                    )
-                }
+                ComplaintType.values()
+                    .filter { it != ComplaintType.ALL && it != ComplaintType.NONE }
+                    .forEach { type ->
+                        DropdownMenuItem(
+                            text = { Text(formatComplaintTypeName(type)) },
+                            onClick = {
+                                selectedType = type
+                                expanded = false
+                            }
+                        )
+                    }
             }
         }
 
         OutlinedTextField(
             value = location,
             onValueChange = { location = it },
-            label = { Text("Location (e.g. Room 101, Washroom C)") },
+            label = { Text("Location (Optional)") },
+            placeholder = { Text("e.g. Room 204, 1st Floor Restroom") },
             leadingIcon = { Icon(Icons.Outlined.LocationOn, contentDescription = null) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            shape = RoundedCornerShape(12.dp)
+            shape = AppShapes.medium
         )
 
         OutlinedTextField(
@@ -512,14 +674,18 @@ fun CreateComplaintForm(
             label = { Text("Description") },
             placeholder = {
                 val placeholderText = when (selectedType) {
-                    ComplaintType.FLOOR -> "Please describe the floor issue (e.g. Restroom, Wifi, Hall)..."
+                    ComplaintType.ELECTRIC -> "Describe the electrical issue (e.g. fan not working, switch damaged)..."
+                    ComplaintType.FLOOR -> "Describe the floor/washroom issue (e.g. water tap leak, cleaning needed)..."
+                    ComplaintType.MISSING_ITEM -> "Describe the lost item and where it was last seen..."
                     else -> "Please describe the issue..."
                 }
                 Text(placeholderText)
             },
-            modifier = Modifier.fillMaxWidth().height(120.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(120.dp),
             maxLines = 5,
-            shape = RoundedCornerShape(12.dp)
+            shape = AppShapes.medium
         )
 
         Row(
@@ -527,7 +693,10 @@ fun CreateComplaintForm(
             horizontalArrangement = Arrangement.End,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TextButton(onClick = onCancel) {
+            TextButton(
+                onClick = onCancel,
+                shape = AppShapes.medium
+            ) {
                 Text("Cancel")
             }
             Spacer(Modifier.width(8.dp))
@@ -535,9 +704,9 @@ fun CreateComplaintForm(
                 onClick = { onSubmit(selectedType, location.takeIf { it.isNotBlank() }, description) },
                 enabled = description.isNotBlank(),
                 loading = isLoading,
-                shape = RoundedCornerShape(12.dp)
+                shape = AppShapes.medium
             ) {
-                Text("Submit Complaint")
+                Text("Submit Complaint", fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -559,25 +728,32 @@ fun UpdateComplaintForm(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(24.dp)
+            .padding(horizontal = 24.dp)
             .padding(bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text("Update Status", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(
+            "Update Complaint Status",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
 
         ExposedDropdownMenuBox(
             expanded = expanded,
             onExpandedChange = { expanded = !expanded }
         ) {
             OutlinedTextField(
-                value = selectedStatus,
+                value = selectedStatus.replace("_", " "),
                 onValueChange = {},
                 readOnly = true,
                 label = { Text("Status") },
                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                modifier = Modifier.menuAnchor().fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp)
+                colors = OutlinedTextFieldDefaults.colors(),
+                modifier = Modifier
+                    .menuAnchor()
+                    .fillMaxWidth(),
+                shape = AppShapes.medium
             )
             ExposedDropdownMenu(
                 expanded = expanded,
@@ -585,7 +761,7 @@ fun UpdateComplaintForm(
             ) {
                 statuses.forEach { status ->
                     DropdownMenuItem(
-                        text = { Text(status) },
+                        text = { Text(status.replace("_", " ")) },
                         onClick = {
                             selectedStatus = status
                             expanded = false
@@ -598,11 +774,13 @@ fun UpdateComplaintForm(
         OutlinedTextField(
             value = remarks,
             onValueChange = { remarks = it },
-            label = { Text("Admin Remarks (Optional)") },
-            placeholder = { Text("Add any notes for the user...") },
-            modifier = Modifier.fillMaxWidth().height(120.dp),
+            label = { Text("Staff / Admin Remarks (Optional)") },
+            placeholder = { Text("Add any notes or resolution details for the student...") },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(120.dp),
             maxLines = 5,
-            shape = RoundedCornerShape(12.dp)
+            shape = AppShapes.medium
         )
 
         Row(
@@ -610,16 +788,19 @@ fun UpdateComplaintForm(
             horizontalArrangement = Arrangement.End,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TextButton(onClick = onCancel) {
+            TextButton(
+                onClick = onCancel,
+                shape = AppShapes.medium
+            ) {
                 Text("Cancel")
             }
             Spacer(Modifier.width(8.dp))
             LoadingButton(
                 onClick = { onSubmit(selectedStatus, remarks.takeIf { it.isNotBlank() }) },
                 loading = isLoading,
-                shape = RoundedCornerShape(12.dp)
+                shape = AppShapes.medium
             ) {
-                Text("Update")
+                Text("Update", fontWeight = FontWeight.SemiBold)
             }
         }
     }
