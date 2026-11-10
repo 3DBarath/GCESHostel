@@ -23,30 +23,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.barath.common.data.AdminLevel
 
+import androidx.compose.ui.unit.sp
+
 @Composable
 fun SectionTitle(title: String) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.padding(start = 4.dp)
-    ) {
-        // Left accent bar — premium pattern used in high-end Material apps
-        Box(
-            modifier = Modifier
-                .width(3.dp)
-                .height(18.dp)
-                .background(
-                    MaterialTheme.colorScheme.primary,
-                    shape = RoundedCornerShape(2.dp)
-                )
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary,
-            fontWeight = FontWeight.Bold
-        )
-    }
+    val tokens = com.barath.gceshostel.ui.theme.LocalHostelTokens.current
+    Text(
+        text = title.uppercase(),
+        style = androidx.compose.ui.text.TextStyle(
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.10.sp,
+            color = tokens.brandPrimary
+        ),
+        modifier = Modifier.padding(start = 12.dp, bottom = 4.dp)
+    )
 }
 
 @Composable
@@ -80,29 +71,33 @@ fun ProfileItem(icon: ImageVector, label: String, value: String) {
 }
 
 @Composable
-fun AdminBadge(level: AdminLevel) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
-        shape = RoundedCornerShape(12.dp),
-        modifier = Modifier.fillMaxWidth()
+fun AdminBadge(level: AdminLevel, modifier: Modifier = Modifier) {
+    val tokens = com.barath.gceshostel.ui.theme.LocalHostelTokens.current
+    Surface(
+        color = tokens.committeeGoldBg,
+        shape = RoundedCornerShape(100.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, tokens.committeeGoldBorder),
+        modifier = modifier
     ) {
         Row(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
             Icon(
                 Icons.Default.VerifiedUser,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onTertiaryContainer,
-                modifier = Modifier.size(20.dp)
+                tint = tokens.committeeGoldInk,
+                modifier = Modifier.size(15.dp)
             )
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(6.dp))
             Text(
                 text = level.displayName,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onTertiaryContainer,
-                fontWeight = FontWeight.Bold
+                style = androidx.compose.ui.text.TextStyle(
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = tokens.committeeGoldInk
+                )
             )
         }
     }

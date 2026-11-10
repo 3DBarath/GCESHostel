@@ -37,6 +37,10 @@ import com.barath.gceshostel.ui.theme.GCESHostelTheme
 import com.barath.gceshostel.ui.theme.RevealMode
 import com.barath.gceshostel.ui.theme.ThemeTransitionController
 import com.barath.gceshostel.ui.viewmodel.ProfileViewmodel
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
 import com.barath.gceshostel.ui.components.AdminBadge
 import com.barath.gceshostel.ui.components.ColorPickerDialog
 import com.barath.gceshostel.ui.components.ProfileItem
@@ -294,6 +298,95 @@ fun ProfileScreen(
     }
 }
 
+/**
+ * ProfileHeader:
+ * - Overlapping Avatar Medallion with B avatar (96dp circle, ActivePillBg fill, 36sp ExtraBold BrandPrimary initial).
+ * - 3dp CommitteeGoldBorder ring and soft halo shadow.
+ * - Compact CapsuleShape Mess Committee badge (CommitteeGoldBg, 1dp CommitteeGoldBorder, shield-check icon + 13sp Bold CommitteeGoldInk) tightly centered below user name.
+ */
+@Composable
+fun ProfileHeader(
+    user: User,
+    modifier: Modifier = Modifier
+) {
+    val tokens = com.barath.gceshostel.ui.theme.LocalHostelTokens.current
+    val adminLevel = (user as? Student)?.admin_level
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        // Overlapping Avatar Medallion (96dp circle, ActivePillBg fill, 3dp CommitteeGoldBorder)
+        Box(
+            modifier = Modifier
+                .size(96.dp)
+                .shadow(
+                    elevation = 12.dp,
+                    shape = CircleShape,
+                    ambientColor = tokens.brandPrimary.copy(alpha = 0.08f),
+                    spotColor = tokens.committeeGoldBorder.copy(alpha = 0.35f)
+                )
+                .border(
+                    width = 3.dp,
+                    color = tokens.committeeGoldBorder,
+                    shape = CircleShape
+                )
+                .clip(CircleShape)
+                .background(tokens.brandContainerActive),
+            contentAlignment = Alignment.Center
+        ) {
+            val initial = user.name.firstOrNull()?.uppercaseChar() ?: 'U'
+            Text(
+                text = initial.toString(),
+                style = androidx.compose.ui.text.TextStyle(
+                    fontSize = 36.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = tokens.brandPrimary
+                )
+            )
+        }
+
+        // User Full Name
+        Text(
+            text = user.name,
+            style = androidx.compose.ui.text.TextStyle(
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.02).sp,
+                color = tokens.headingInk
+            )
+        )
+
+        // Compact Mess Committee / Role Badge
+        if (adminLevel != null && adminLevel != AdminLevel.NONE) {
+            AdminBadge(adminLevel)
+        } else {
+            Surface(
+                shape = RoundedCornerShape(100.dp),
+                color = tokens.tonalWellFill,
+                border = androidx.compose.foundation.BorderStroke(1.dp, tokens.tonalWellFill)
+            ) {
+                Text(
+                    text = if (user is Student) "Student" else (user as? com.barath.common.data.Staff)?.role?.displayName ?: "Staff",
+                    style = androidx.compose.ui.text.TextStyle(
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = tokens.subtitleInk
+                    ),
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp)
+                )
+            }
+        }
+    }
+}
+
+/**
+ * ProfileDetailsSection:
+ * - Replaces "| System" and "| Personal Information" pipe headers with uppercase eyebrow labels (12sp Bold, +0.10em tracking).
+ * - Unified Bento Settings & Metadata Groups in elevated CardPure Bento containers (HeroCardShape 28dp) with 1dp hairline dividers.
+ * - Register Number in tabular monospace and Department grouped neatly.
+ */
 @Composable
 fun ProfileDetailsSection(
     user: User,
@@ -302,143 +395,231 @@ fun ProfileDetailsSection(
     onNavigateToSettings: () -> Unit,
     onShowAuditLogs: () -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    val tokens = com.barath.gceshostel.ui.theme.LocalHostelTokens.current
+
+    // ─── System Section
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionTitle("System")
 
-        Card(
-            onClick = onNavigateToSettings,
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-            ),
-            shape = AppShapes.large,
-            modifier = Modifier.fillMaxWidth()
-        ) {
+        ProfileSectionGroup(tokens = tokens) {
+            // App Settings
             Row(
-                modifier = Modifier.padding(16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        // [TODO: Agent A — wire navigation callback]
+                        onNavigateToSettings()
+                    }
+                    .padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Default.Settings, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.width(16.dp))
-                Column {
-                    Text("App Settings", fontWeight = FontWeight.Bold)
-                    Text("Theme, Notifications, and more", style = MaterialTheme.typography.bodySmall)
-                }
-                Spacer(Modifier.weight(1f))
-                Icon(Icons.AutoMirrored.Filled.ArrowForwardIos, contentDescription = null, modifier = Modifier.size(16.dp))
-            }
-        }
-
-        if (user is Student && auditLogs.isNotEmpty()) {
-            Card(
-                onClick = onShowAuditLogs,
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                ),
-                shape = AppShapes.large,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(tokens.tonalWellFill),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Default.History, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.width(16.dp))
-                    Column {
-                        Text("Profile Edit History", fontWeight = FontWeight.Bold)
-                        Text("View who edited your meal plan or details", style = MaterialTheme.typography.bodySmall)
-                    }
-                    Spacer(Modifier.weight(1f))
-                    Icon(Icons.AutoMirrored.Filled.ArrowForwardIos, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(
+                        imageVector = Icons.Default.Settings,
+                        contentDescription = null,
+                        tint = tokens.brandPrimary,
+                        modifier = Modifier.size(22.dp)
+                    )
                 }
-            }
-        }
-    }
-
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        SectionTitle("Personal Information")
-
-        Card(
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-            ),
-            shape = AppShapes.large
-        ) {
-            Column(Modifier.padding(vertical = 8.dp)) {
-                ProfileItem(
-                    icon = Icons.Outlined.AccountCircle,
-                    label = if (user is Student) "Register Number" else "User ID",
-                    value = com.barath.gceshostel.ui.util.formatDisplayId((user as? Student)?.registerNumber?.toString(), user.id).ifBlank { "N/A" }
+                Spacer(Modifier.width(14.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "App Settings",
+                        style = androidx.compose.ui.text.TextStyle(
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = tokens.headingInk
+                        )
+                    )
+                    Text(
+                        text = "Theme, Notifications, and more",
+                        style = androidx.compose.ui.text.TextStyle(
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Normal,
+                            color = tokens.subtitleInk
+                        )
+                    )
+                }
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowForwardIos,
+                    contentDescription = null,
+                    tint = tokens.subtitleInk.copy(alpha = 0.6f),
+                    modifier = Modifier.size(14.dp)
                 )
-                if (user is Student) {
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                    )
-                    ProfileItem(
-                        icon = Icons.Outlined.School,
-                        label = "Department",
-                        value = user.dept ?: "N/A"
-                    )
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                    )
-                    ProfileItem(
-                        icon = Icons.Default.CalendarToday,
-                        label = "Year",
-                        value = user.year?.toString() ?: "N/A"
-                    )
-                } else if (user is Staff) {
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                    )
-                    ProfileItem(
-                        icon = Icons.Default.Work,
-                        label = "Role",
-                        value = (user as? com.barath.common.data.Staff)?.role?.displayName ?: "Staff"
-                    )
-                }
             }
-        }
-    }
 
-    val u = user as? Student
-    if (u != null && u.admin_level == AdminLevel.DEV_ADMIN) {
-        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            SectionTitle("Admin Console")
-
-            ElevatedCard(
-                onClick = onNavigateToDeveloperConsole,
-                colors = CardDefaults.elevatedCardColors(
-                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer
-                ),
-                modifier = Modifier.fillMaxWidth()
-            ) {
+            // Profile Edit History
+            if (user is Student && auditLogs.isNotEmpty()) {
+                HorizontalDivider(
+                    color = tokens.tonalWellFill,
+                    thickness = 1.dp,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
                 Row(
-                    modifier = Modifier.padding(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            // [TODO: Agent A — wire navigation callback]
+                            onShowAuditLogs()
+                        }
+                        .padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Default.DeveloperMode, contentDescription = null)
-                    Spacer(Modifier.width(16.dp))
-                    Column {
-                        Text(
-                            "Developer Console",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            "Live Configure App Settings",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.8f)
+                    Box(
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(tokens.tonalWellFill),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.History,
+                            contentDescription = null,
+                            tint = tokens.brandPrimary,
+                            modifier = Modifier.size(22.dp)
                         )
                     }
-                    Spacer(Modifier.weight(1f))
+                    Spacer(Modifier.width(14.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Profile Edit History",
+                            style = androidx.compose.ui.text.TextStyle(
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = tokens.headingInk
+                            )
+                        )
+                        Text(
+                            text = "View who edited your meal plan or details",
+                            style = androidx.compose.ui.text.TextStyle(
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Normal,
+                                color = tokens.subtitleInk
+                            )
+                        )
+                    }
                     Icon(
                         Icons.AutoMirrored.Filled.ArrowForwardIos,
                         contentDescription = null,
-                        modifier = Modifier.size(16.dp)
+                        tint = tokens.subtitleInk.copy(alpha = 0.6f),
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
+            }
+        }
+    }
+
+    // ─── Personal Information Section
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionTitle("Personal Information")
+
+        ProfileSectionGroup(tokens = tokens) {
+            // Register Number / User ID in tabular monospace
+            ProfileItemRow(
+                icon = Icons.Outlined.AccountCircle,
+                label = if (user is Student) "Register Number" else "User ID",
+                value = com.barath.gceshostel.ui.util.formatDisplayId((user as? Student)?.registerNumber?.toString(), user.id).ifBlank { "N/A" },
+                tokens = tokens,
+                isMonospace = true
+            )
+
+            if (user is Student) {
+                HorizontalDivider(
+                    color = tokens.tonalWellFill,
+                    thickness = 1.dp,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+                ProfileItemRow(
+                    icon = Icons.Outlined.School,
+                    label = "Department",
+                    value = user.dept ?: "N/A",
+                    tokens = tokens
+                )
+                HorizontalDivider(
+                    color = tokens.tonalWellFill,
+                    thickness = 1.dp,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+                ProfileItemRow(
+                    icon = Icons.Default.CalendarToday,
+                    label = "Year",
+                    value = user.year?.toString() ?: "N/A",
+                    tokens = tokens
+                )
+            } else if (user is Staff) {
+                HorizontalDivider(
+                    color = tokens.tonalWellFill,
+                    thickness = 1.dp,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+                ProfileItemRow(
+                    icon = Icons.Default.Work,
+                    label = "Role",
+                    value = (user as? com.barath.common.data.Staff)?.role?.displayName ?: "Staff",
+                    tokens = tokens
+                )
+            }
+        }
+    }
+
+    // ─── Admin Console (Dev Admin)
+    val u = user as? Student
+    if (u != null && u.admin_level == AdminLevel.DEV_ADMIN) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SectionTitle("Admin Console")
+
+            ProfileSectionGroup(tokens = tokens) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onNavigateToDeveloperConsole() }
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(tokens.brandContainerActive),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.DeveloperMode,
+                            contentDescription = null,
+                            tint = tokens.brandPrimary,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Developer Console",
+                            style = androidx.compose.ui.text.TextStyle(
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = tokens.headingInk
+                            )
+                        )
+                        Text(
+                            text = "Live Configure App Settings",
+                            style = androidx.compose.ui.text.TextStyle(
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Normal,
+                                color = tokens.subtitleInk
+                            )
+                        )
+                    }
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowForwardIos,
+                        contentDescription = null,
+                        tint = tokens.subtitleInk.copy(alpha = 0.6f),
+                        modifier = Modifier.size(14.dp)
                     )
                 }
             }
@@ -447,81 +628,88 @@ fun ProfileDetailsSection(
 }
 
 @Composable
-fun ProfileHeader(
-    user: User
+fun ProfileSectionGroup(
+    tokens: com.barath.gceshostel.ui.theme.HostelPaletteTokens,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
 ) {
-    val adminLevel = (user as? Student)?.admin_level
-    val ringModifier = when (adminLevel) {
-        AdminLevel.DEV_ADMIN -> Modifier.border(
-            width = 3.dp,
-            brush = Brush.linearGradient(
-                listOf(
-                    MaterialTheme.colorScheme.primary,
-                    MaterialTheme.colorScheme.tertiary
-                )
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .shadow(
+                elevation = 8.dp,
+                shape = RoundedCornerShape(28.dp),
+                ambientColor = tokens.brandPrimary.copy(alpha = 0.04f),
+                spotColor = tokens.brandPrimary.copy(alpha = 0.08f)
+            )
+            .border(
+                width = 1.5.dp,
+                color = Color.White.copy(alpha = 0.9f),
+                shape = RoundedCornerShape(28.dp)
             ),
-            shape = CircleShape
+        shape = RoundedCornerShape(28.dp),
+        color = tokens.cardSurface
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            content = content
         )
-
-        AdminLevel.HEAD -> Modifier.border(
-            width = 3.dp,
-            color = MaterialTheme.colorScheme.primary,
-            shape = CircleShape
-        )
-
-        AdminLevel.HEAD_DEPT -> Modifier.border(
-            width = 3.dp,
-            color = MaterialTheme.colorScheme.secondary,
-            shape = CircleShape
-        )
-
-        AdminLevel.NORMAL -> Modifier.border(
-            width = 2.dp,
-            color = MaterialTheme.colorScheme.tertiary,
-            shape = CircleShape
-        )
-
-        else -> Modifier
     }
+}
 
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(contentAlignment = Alignment.BottomEnd) {
-            Box(modifier = ringModifier.padding(if (adminLevel != null && adminLevel != AdminLevel.NONE) 3.dp else 0.dp)) {
-                InitialsAvatar(
-                    name = user.name,
-                    size = 120.dp,
-                    style = MaterialTheme.typography.displayMedium,
-                )
-            }
+@Composable
+fun ProfileItemRow(
+    icon: ImageVector,
+    label: String,
+    value: String,
+    tokens: com.barath.gceshostel.ui.theme.HostelPaletteTokens,
+    modifier: Modifier = Modifier,
+    isMonospace: Boolean = false
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(42.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(tokens.tonalWellFill),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = tokens.brandPrimary,
+                modifier = Modifier.size(22.dp)
+            )
         }
-
-        Text(
-            text = user.name,
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onBackground
-        )
-
-        // Show admin badge directly below name if applicable
-        if (adminLevel != null && adminLevel != AdminLevel.NONE) {
-            AdminBadge(adminLevel)
-        } else {
-            SuggestionChip(
-                onClick = {},
-                label = {
-                    Text(
-                        if (user is Student) "Student" else (user as? com.barath.common.data.Staff)?.role?.displayName ?: "Staff",
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                },
-                colors = SuggestionChipDefaults.suggestionChipColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                ),
-                border = null
+        Spacer(Modifier.width(14.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = label,
+                style = androidx.compose.ui.text.TextStyle(
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = tokens.subtitleInk
+                )
+            )
+            Text(
+                text = value,
+                style = androidx.compose.ui.text.TextStyle(
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = if (isMonospace) androidx.compose.ui.text.font.FontFamily.Monospace else null,
+                    fontFeatureSettings = if (isMonospace) "tnum" else null,
+                    color = tokens.headingInk
+                )
             )
         }
     }
 }
+
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
