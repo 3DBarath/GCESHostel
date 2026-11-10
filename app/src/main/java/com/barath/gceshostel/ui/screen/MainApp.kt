@@ -2,8 +2,14 @@ package com.barath.gceshostel.ui.screen
 
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.rounded.Home
@@ -13,11 +19,17 @@ import androidx.compose.material3.*
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
@@ -28,6 +40,7 @@ import com.barath.common.data.User
 import com.barath.gceshostel.NavGraph
 import com.barath.gceshostel.Screen
 import com.barath.gceshostel.ui.components.RateLimitIndicator
+import com.barath.gceshostel.ui.theme.LocalHostelTokens
 import com.barath.gceshostel.ui.viewmodel.MainViewModel
 
 val LocalInnerPadding = compositionLocalOf { PaddingValues(0.dp) }
@@ -184,43 +197,146 @@ fun MainApp(
     }
 }
 
+private val DockCapsuleShape = RoundedCornerShape(100.dp)
 
 @Composable
 fun AppBottomBar(isVisible: Boolean, currentRoute: String, user: User?, onNav: (String) -> Unit) {
-    AnimatedVisibility(visible = isVisible) {
-        Column {
-            // Thin separator clearly lifts nav bar above content
-            HorizontalDivider(
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                thickness = 1.dp
+    FloatingHostelDock(
+        isVisible = isVisible,
+        currentRoute = currentRoute,
+        user = user,
+        onNav = onNav
+    )
+}
+
+/**
+ * Shared Floating Capsule Navigation Dock.
+ * - Floating CardPure container (CapsuleShape, 68dp height, 20dp horizontal margin, 12dp bottom offset, 1.5dp white border, soft ambient shadow).
+ * - Sliding ActivePillBg capsule behind the active destination driven by spring physics (dampingRatio = 0.72f, stiffness = 480f).
+ * - Spring translation offset evaluated strictly in graphicsLayer to eliminate relayouts.
+ */
+@Composable
+fun FloatingHostelDock(
+    isVisible: Boolean,
+    currentRoute: String,
+    user: User?,
+    onNav: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val tokens = LocalHostelTokens.current
+
+    val items = remember(user) {
+        listOf(
+            Triple(Screen.Home.route, "Home", Icons.Rounded.Home),
+            Triple(Screen.Analytics.route, "Review", Icons.Rounded.Reviews),
+            Triple(Screen.Profile.route, "Profile", Icons.Rounded.Person)
+        )
+    }
+
+    val activeIndex = items.indexOfFirst { it.first == currentRoute }.coerceAtLeast(0)
+    val animatedIndex = remember { Animatable(activeIndex.toFloat()) }
+
+    LaunchedEffect(activeIndex) {
+        animatedIndex.animateTo(
+            targetValue = activeIndex.toFloat(),
+            animationSpec = spring(
+                dampingRatio = 0.72f,
+                stiffness = 480f
             )
-            NavigationBar(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer
+        )
+    }
+
+    AnimatedVisibility(visible = isVisible) {
+        Box(
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 12.dp)
+                .navigationBarsPadding(),
+            contentAlignment = Alignment.Center
+        ) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(68.dp)
+                    .shadow(
+                        elevation = 16.dp,
+                        shape = DockCapsuleShape,
+                        ambientColor = tokens.brandPrimary.copy(alpha = 0.08f),
+                        spotColor = tokens.brandPrimary.copy(alpha = 0.12f)
+                    )
+                    .border(
+                        width = 1.5.dp,
+                        color = Color.White.copy(alpha = 0.9f),
+                        shape = DockCapsuleShape
+                    ),
+                shape = DockCapsuleShape,
+                color = tokens.cardSurface
             ) {
-                val items = remember(user) {
-                    listOf(
-                        Triple(Screen.Home.route, "Home", Icons.Rounded.Home),
-                        Triple(Screen.Analytics.route, "Review", Icons.Rounded.Reviews),
-                        Triple(Screen.Profile.route, "Profile", Icons.Rounded.Person)
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(6.dp)
+                ) {
+                    // Sliding Active Pill Capsule
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .fillMaxWidth(1f / items.size)
+                            .graphicsLayer {
+                                translationX = animatedIndex.value * size.width
+                            }
+                            .clip(DockCapsuleShape)
+                            .background(tokens.brandContainerActive)
                     )
-                }
-                items.forEach { (screen, name, icon) ->
-                    NavigationBarItem(
-                        selected = screen == currentRoute,
-                        onClick = { onNav(screen) },
-                        icon = { Icon(icon, name) },
-                        label = { Text(name, style = MaterialTheme.typography.labelMedium) },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = MaterialTheme.colorScheme.primary,
-                            selectedTextColor = MaterialTheme.colorScheme.primary,
-                            indicatorColor = Color.Transparent
-                        )
-                    )
+
+                    // Navigation Destinations Row
+                    Row(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        items.forEachIndexed { index, (screen, name, icon) ->
+                            val isSelected = activeIndex == index
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .clip(DockCapsuleShape)
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null
+                                    ) { onNav(screen) },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    Icon(
+                                        imageVector = icon,
+                                        contentDescription = name,
+                                        tint = if (isSelected) tokens.brandPrimary else tokens.subtitleInk,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = name,
+                                        style = androidx.compose.ui.text.TextStyle(
+                                            fontSize = 13.sp,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (isSelected) tokens.brandPrimary else tokens.subtitleInk
+                                        )
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
     }
 }
+
 
 @Composable
 fun AppNavRail(isVisible: Boolean, currentRoute: String, user: User?, onNav: (String) -> Unit) {
