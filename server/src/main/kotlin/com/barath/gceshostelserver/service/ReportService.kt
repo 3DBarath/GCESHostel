@@ -3,17 +3,27 @@ package com.barath.gceshostelserver.service
 import com.barath.gceshostelserver.repository.DailyMessStatsRepository
 import com.barath.gceshostelserver.repository.StudentTokenHistoryRepository
 import org.apache.poi.ss.usermodel.*
+import org.apache.poi.ss.util.CellRangeAddress
 import org.apache.poi.xssf.usermodel.XSSFWorkbook
 import org.springframework.core.io.ByteArrayResource
 import org.springframework.stereotype.Service
 import java.io.ByteArrayOutputStream
+import java.time.LocalDateTime
 import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+private const val HEADER_ROW = 3
 
 @Service
 class ReportService(
     private val studentTokenHistoryRepository: StudentTokenHistoryRepository,
     private val dailyMessStatsRepository: DailyMessStatsRepository
 ) {
+
+    private val dateFormat = DateTimeFormatter.ofPattern("dd-MM-yyyy", Locale.ENGLISH)
+    private val monthFormat = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)
+    private val stampFormat = DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm", Locale.ENGLISH)
 
     /**
      * Generates a monthly token consumption report as an Excel (.xlsx) byte array.
@@ -80,8 +90,7 @@ class ReportService(
         totalStyle.setVerticalAlignment(VerticalAlignment.CENTER)
         totalStyle.setFont(totalFont)
 
-        // Header row
-        val headerRow = sheet.createRow(0)
+        val headerRow = sheet.createRow(HEADER_ROW)
         val headerCells = listOf("Register No", "Name") + columnHeaders + listOf("Total")
         headerCells.forEachIndexed { index, header ->
             val cell = headerRow.createCell(index)
@@ -89,8 +98,7 @@ class ReportService(
             cell.setCellStyle(headerStyle)
         }
 
-        // Data rows
-        var rowNum = 1
+        var rowNum = HEADER_ROW + 1
         for (regNo in studentOrder) {
             val (studentName, tokenCounts) = studentData[regNo] ?: continue
             val row = sheet.createRow(rowNum)
@@ -121,6 +129,13 @@ class ReportService(
         }
 
         autoSizeColumns(sheet, headerCells.size)
+        writeTitleBlock(
+            workbook, sheet, headerCells.size,
+            "GCES Hostel - Monthly Token Consumption Report",
+            "Month: ${yearMonth.format(monthFormat)}    Period: ${startDate.format(dateFormat)} to ${endDate.format(dateFormat)}",
+            "Generated: ${LocalDateTime.now().format(stampFormat)}    Students: ${studentOrder.size}    Token types: ${columnHeaders.size}"
+        )
+        pinRowsAndHeader(sheet)
 
         val outputStream = ByteArrayOutputStream()
         workbook.use { it.write(outputStream) }
@@ -159,7 +174,7 @@ class ReportService(
             "Dnr(M)", "Dnr(F)", "Dnr(Total)",
             "Unverified"
         )
-        val headerRow = sheet.createRow(0)
+        val headerRow = sheet.createRow(HEADER_ROW)
         headers.forEachIndexed { index, header ->
             val cell = headerRow.createCell(index)
             cell.setCellValue(header)
@@ -168,7 +183,7 @@ class ReportService(
 
         val totals = LongArray(headers.size - 1) // exclude Date column
 
-        var rowNum = 1
+        var rowNum = HEADER_ROW + 1
         for (entity in statsEntities) {
             val row = sheet.createRow(rowNum)
             val s = entity.stats
@@ -212,10 +227,59 @@ class ReportService(
         }
 
         autoSizeColumns(sheet, headers.size)
+        writeTitleBlock(
+            workbook, sheet, headers.size,
+            "GCES Hostel - Monthly Food Statistics Report",
+            "Month: ${yearMonth.format(monthFormat)}    Period: ${startDate.format(dateFormat)} to ${endDate.format(dateFormat)}",
+            "Generated: ${LocalDateTime.now().format(stampFormat)}    Days recorded: ${statsEntities.size}"
+        )
+        pinRowsAndHeader(sheet)
 
         val outputStream = ByteArrayOutputStream()
         workbook.use { it.write(outputStream) }
         return ByteArrayResource(outputStream.toByteArray())
+    }
+
+    private fun writeTitleBlock(
+        workbook: XSSFWorkbook,
+        sheet: Sheet,
+        columnCount: Int,
+        title: String,
+        monthLine: String,
+        metaLine: String
+    ) {
+        val titleFont = workbook.createFont().apply {
+            bold = true
+            fontHeightInPoints = 14
+        }
+        val titleStyle = workbook.createCellStyle().apply {
+            setFont(titleFont)
+            verticalAlignment = VerticalAlignment.CENTER
+        }
+        val metaFont = workbook.createFont().apply {
+            fontHeightInPoints = 10
+            color = IndexedColors.GREY_50_PERCENT.index
+        }
+        val metaStyle = workbook.createCellStyle().apply {
+            setFont(metaFont)
+            verticalAlignment = VerticalAlignment.CENTER
+        }
+
+        listOf(title to titleStyle, monthLine to metaStyle, metaLine to metaStyle).forEachIndexed { index, (text, style) ->
+            val row = sheet.createRow(index)
+            val cell = row.createCell(0)
+            cell.setCellValue(text)
+            cell.setCellStyle(style)
+            if (columnCount > 1) {
+                sheet.addMergedRegion(CellRangeAddress(index, index, 0, columnCount - 1))
+            }
+        }
+        sheet.getRow(0).heightInPoints = 22f
+    }
+
+    private fun pinRowsAndHeader(sheet: Sheet) {
+        sheet.createFreezePane(0, HEADER_ROW + 1)
+        sheet.repeatingRows = CellRangeAddress(0, HEADER_ROW, -1, -1)
     }
 
     private fun createHeaderStyle(workbook: XSSFWorkbook): CellStyle {

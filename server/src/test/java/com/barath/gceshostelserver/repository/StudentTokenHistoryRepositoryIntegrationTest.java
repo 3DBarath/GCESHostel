@@ -101,12 +101,18 @@ class StudentTokenHistoryRepositoryIntegrationTest {
 
         XSSFWorkbook wb = new XSSFWorkbook(new ByteArrayInputStream(resource.getByteArray()));
         Sheet sheet = wb.getSheet("Token Consumption");
-        Row header = sheet.getRow(0);
+        assertThat(sheet.getRow(0).getCell(0).getStringCellValue())
+                .isEqualTo("GCES Hostel - Monthly Token Consumption Report");
+        assertThat(sheet.getRow(1).getCell(0).getStringCellValue()).contains(String.valueOf(now.getYear()));
+        assertThat(sheet.getPaneInformation().isFreezePane()).isTrue();
+        assertThat(sheet.getPaneInformation().getHorizontalSplitPosition()).isEqualTo((short) 4);
+
+        Row header = sheet.getRow(3);
         assertThat(header.getCell(0).getStringCellValue()).isEqualTo("Register No");
         assertThat(header.getCell(1).getStringCellValue()).isEqualTo("Name");
 
-        assertThat(sheet.getLastRowNum()).isEqualTo(1);
-        Row data = sheet.getRow(1);
+        assertThat(sheet.getLastRowNum()).isEqualTo(4);
+        Row data = sheet.getRow(4);
         assertThat(data.getCell(0).getStringCellValue()).isEqualTo("123456789");
         assertThat(data.getCell(1).getStringCellValue()).isEqualTo("Alice");
         assertThat(data.getCell(0).getStringCellValue()).isNotEqualTo(withReg);
