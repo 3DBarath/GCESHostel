@@ -2,10 +2,13 @@ package com.barath.gceshostel.ui.screen.token
 
 import android.util.Log
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -20,18 +23,16 @@ import androidx.compose.material.icons.filled.AllInclusive
 import androidx.compose.material.icons.filled.Fastfood
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -41,6 +42,7 @@ import com.barath.common.data.Student
 import com.barath.gceshostel.ui.screen.LocalInnerPadding
 import com.barath.gceshostel.ui.screen.LocalOnBack
 import com.barath.gceshostel.ui.screen.NavBackTopBar
+import com.barath.gceshostel.ui.theme.LocalHostelTokens
 import java.time.LocalDate
 
 @Composable
@@ -80,67 +82,111 @@ fun TokenScreen(
     onHaltToggle: (String, Boolean) -> Unit,
     onClosingTimeChange: (String, String?, String?) -> Unit
 ) {
+    val tokens = LocalHostelTokens.current
     val user = uiState.user ?: return
     val canBook = user.permission.tokenCap.canPost
     val canEdit = user.permission.menuPermission.canEdit
 
-    // Tab state: 0 = Booking, 1 = Halt control, 2 = Closing time
-    var selectedTab by remember { mutableIntStateOf(if (canBook) 0 else 1) }
+    val tabs = remember(canBook, canEdit) {
+        val list = mutableListOf<String>()
+        if (canBook) list.add("Book Tokens")
+        if (canEdit) {
+            list.add("Halt Control")
+            list.add("Closing Time")
+        }
+        list
+    }
+
+    var selectedTabIndex by remember { mutableIntStateOf(0) }
+    val activeTabTitle = tabs.getOrNull(selectedTabIndex) ?: "Book Tokens"
+
+    val showHaltControl = activeTabTitle == "Halt Control"
+    val showClosingTime = activeTabTitle == "Closing Time"
 
     Scaffold(
         topBar = {
-            Column {
+            Column(
+                modifier = Modifier
+                    .background(tokens.canvasBg)
+                    .padding(horizontal = 20.dp, vertical = 12.dp)
+            ) {
                 NavBackTopBar("Tokens", onNavBack = LocalOnBack.current)()
-                if (canBook && canEdit) {
-                    TabRow(selectedTabIndex = selectedTab) {
-                        Tab(
-                            selected = selectedTab == 0,
-                            onClick = { selectedTab = 0 },
-                            text = { Text("Book Tokens") }
-                        )
-                        Tab(
-                            selected = selectedTab == 1,
-                            onClick = { selectedTab = 1 },
-                            text = { Text("Halt Control") }
-                        )
-                        Tab(
-                            selected = selectedTab == 2,
-                            onClick = { selectedTab = 2 },
-                            text = { Text("Closing Time") }
+
+                if (tabs.size > 1) {
+                    Spacer(Modifier.height(14.dp))
+                    val tabProgress = remember { Animatable(selectedTabIndex.toFloat()) }
+                    LaunchedEffect(selectedTabIndex) {
+                        tabProgress.animateTo(
+                            targetValue = selectedTabIndex.toFloat(),
+                            animationSpec = spring(
+                                dampingRatio = 0.72f,
+                                stiffness = 480f
+                            )
                         )
                     }
-                } else if (canEdit) {
-                    TabRow(selectedTabIndex = selectedTab - 1) {
-                        Tab(
-                            selected = selectedTab == 1,
-                            onClick = { selectedTab = 1 },
-                            text = { Text("Halt Control") }
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .clip(RoundedCornerShape(100.dp))
+                            .background(tokens.tonalWellFill)
+                            .padding(4.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .fillMaxWidth(1f / tabs.size)
+                                .graphicsLayer {
+                                    translationX = tabProgress.value * size.width
+                                }
+                                .clip(RoundedCornerShape(100.dp))
+                                .background(tokens.brandPrimary)
                         )
-                        Tab(
-                            selected = selectedTab == 2,
-                            onClick = { selectedTab = 2 },
-                            text = { Text("Closing Time") }
-                        )
+
+                        Row(modifier = Modifier.fillMaxSize()) {
+                            tabs.forEachIndexed { index, title ->
+                                val isSelected = selectedTabIndex == index
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                        .clip(RoundedCornerShape(100.dp))
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null
+                                        ) { selectedTabIndex = index },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = title,
+                                        style = TextStyle(
+                                            fontSize = 13.sp,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (isSelected) Color.White else tokens.subtitleInk
+                                        )
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
-        }
+        },
+        containerColor = tokens.canvasBg
     ) { paddingValues ->
-        val showHaltControl = canEdit && selectedTab == 1
-        val showClosingTime = canEdit && selectedTab == 2
-
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(top = LocalInnerPadding.current.calculateTopPadding() + paddingValues.calculateTopPadding())
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = 20.dp)
         ) {
             if (uiState.isLoadingAvailableTokens) {
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
                 ) {
-                    CircularProgressIndicator()
+                    CircularProgressIndicator(color = tokens.brandPrimary)
                 }
             } else if (showHaltControl) {
                 if (uiState.availableTokens.isEmpty()) {
@@ -151,13 +197,15 @@ fun TokenScreen(
                         Text(
                             text = "No tokens available",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = tokens.subtitleInk
                         )
                     }
                 } else {
                     LazyColumn(
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.fillMaxSize().padding(vertical = 16.dp)
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(vertical = 16.dp)
                     ) {
                         items(uiState.availableTokens) { token ->
                             val isLoading = uiState.loadingHaltTokens.contains(token.key)
@@ -178,13 +226,15 @@ fun TokenScreen(
                         Text(
                             text = "No tokens available",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = tokens.subtitleInk
                         )
                     }
                 } else {
                     LazyColumn(
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.fillMaxSize().padding(vertical = 16.dp)
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(vertical = 16.dp)
                     ) {
                         items(uiState.availableTokens) { token ->
                             val isLoading = uiState.loadingClosingTokens.contains(token.key)
@@ -207,7 +257,7 @@ fun TokenScreen(
                         Text(
                             text = "No tokens available",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = tokens.subtitleInk
                         )
                     }
                 } else {
@@ -216,11 +266,12 @@ fun TokenScreen(
                         columns = GridCells.Fixed(2),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        modifier = Modifier.fillMaxSize().padding(vertical = 16.dp)
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(vertical = 16.dp)
                     ) {
                         items(uiState.availableTokens) { token ->
                             val isTaken = student.active_tokens.contains(token.key)
-                            Log.d("Token key", token.key)
                             val isAlways = student.permanent_tokens.contains(token.key)
                             val isMainLoading = uiState.loadingTokens.contains(token.key)
                             val isBadgeLoading = uiState.loadingAlwaysTokens.contains(token.key)
@@ -234,7 +285,7 @@ fun TokenScreen(
                                 isBadgeLoading = isBadgeLoading,
                                 isHalted = token.isHalted,
                                 isLocked = token.isLocked,
-                                primaryColor = MaterialTheme.colorScheme.tertiary,
+                                primaryColor = tokens.brandPrimary,
                                 icon = Icons.Default.Fastfood,
                                 onToggleTaken = { onDailyToggle(token.key, it) },
                                 onToggleAlways = { onSubscriptionToggle(token.key, it) }
@@ -453,14 +504,15 @@ fun FoodTile(
     onToggleTaken: (Boolean) -> Unit,
     onToggleAlways: (Boolean) -> Unit
 ) {
+    val tokens = LocalHostelTokens.current
     val containerColor by animateColorAsState(
-        if (isTaken) Color.White.copy(0.15f) else MaterialTheme.colorScheme.surfaceContainerHigh
+        if (isTaken) tokens.brandContainerActive else tokens.cardSurface
     )
     val contentColor by animateColorAsState(
-        if (isTaken) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant
+        if (isTaken) tokens.brandPrimary else tokens.headingInk
     )
     val borderColor by animateColorAsState(
-        if (isTaken) primaryColor.copy(0.5f) else Color.Transparent
+        if (isTaken) tokens.brandPrimary else tokens.tonalWellFill
     )
 
     val isDisabled = isHalted || isLocked
@@ -470,23 +522,30 @@ fun FoodTile(
         else -> 1f
     }
 
-    Card(
+    Surface(
         modifier = Modifier
             .aspectRatio(0.85f)
-            .clip(RoundedCornerShape(24.dp))
+            .shadow(
+                elevation = if (isTaken) 8.dp else 4.dp,
+                shape = RoundedCornerShape(24.dp),
+                ambientColor = tokens.brandPrimary.copy(alpha = 0.05f),
+                spotColor = tokens.brandPrimary.copy(alpha = 0.08f)
+            )
             .border(
-                2.dp,
+                1.5.dp,
                 color = when {
-                    isHalted -> MaterialTheme.colorScheme.error.copy(0.4f)
-                    isTaken -> primaryColor.copy(0.5f)
-                    isLocked -> MaterialTheme.colorScheme.onSurfaceVariant.copy(0.2f)
+                    isHalted -> tokens.scoreCoralInk.copy(0.4f)
+                    isTaken -> tokens.brandPrimary
+                    isLocked -> tokens.subtitleInk.copy(0.2f)
                     else -> borderColor
                 },
                 shape = RoundedCornerShape(24.dp)
             )
+            .clip(RoundedCornerShape(24.dp))
             .clickable(enabled = !isLoading && !isDisabled) { onToggleTaken(!isTaken) }
             .alpha(cardAlpha),
-        colors = CardDefaults.cardColors(containerColor = containerColor)
+        shape = RoundedCornerShape(24.dp),
+        color = containerColor
     ) {
         Box(Modifier.fillMaxSize()) {
             if (!isDisabled || isAlways) {
@@ -513,9 +572,9 @@ fun FoodTile(
                         contentDescription = null,
                         modifier = Modifier.size(48.dp),
                         tint = when {
-                            isHalted -> MaterialTheme.colorScheme.error
-                            isTaken -> primaryColor
-                            isLocked -> MaterialTheme.colorScheme.onSurfaceVariant.copy(0.4f)
+                            isHalted -> tokens.scoreCoralInk
+                            isTaken -> tokens.brandPrimary
+                            isLocked -> tokens.subtitleInk.copy(0.4f)
                             else -> contentColor
                         }
                     )
@@ -526,9 +585,9 @@ fun FoodTile(
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = when {
-                        isHalted -> MaterialTheme.colorScheme.error
-                        isTaken -> primaryColor
-                        isLocked -> MaterialTheme.colorScheme.onSurfaceVariant.copy(0.5f)
+                        isHalted -> tokens.scoreCoralInk
+                        isTaken -> tokens.brandPrimary
+                        isLocked -> tokens.subtitleInk.copy(0.5f)
                         else -> contentColor
                     }
                 )
@@ -537,10 +596,10 @@ fun FoodTile(
                     text = day,
                     style = MaterialTheme.typography.bodySmall,
                     color = when {
-                        isHalted -> MaterialTheme.colorScheme.error.copy(alpha = 0.6f)
-                        isTaken -> primaryColor.copy(alpha = 0.8f)
-                        isLocked -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
-                        else -> contentColor.copy(alpha = 0.8f)
+                        isHalted -> tokens.scoreCoralInk.copy(alpha = 0.6f)
+                        isTaken -> tokens.brandPrimary.copy(alpha = 0.8f)
+                        isLocked -> tokens.subtitleInk.copy(alpha = 0.4f)
+                        else -> tokens.subtitleInk
                     }
                 )
                 Spacer(Modifier.height(4.dp))
@@ -554,8 +613,8 @@ fun FoodTile(
                             contentDescription = "Locked",
                             modifier = Modifier.size(12.dp),
                             tint = when {
-                                isTaken -> primaryColor
-                                else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(0.5f)
+                                isTaken -> tokens.brandPrimary
+                                else -> tokens.subtitleInk.copy(0.5f)
                             }
                         )
                         Spacer(Modifier.width(3.dp))
@@ -569,10 +628,10 @@ fun FoodTile(
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = when {
-                            isHalted -> MaterialTheme.colorScheme.error
-                            isTaken -> primaryColor
-                            isLocked -> MaterialTheme.colorScheme.onSurfaceVariant.copy(0.5f)
-                            else -> contentColor.copy(0.6f)
+                            isHalted -> tokens.scoreCoralInk
+                            isTaken -> tokens.brandPrimary
+                            isLocked -> tokens.subtitleInk.copy(0.5f)
+                            else -> tokens.subtitleInk.copy(0.7f)
                         },
                         letterSpacing = 1.sp
                     )

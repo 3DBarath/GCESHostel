@@ -29,12 +29,18 @@ import com.barath.gceshostel.ui.components.LoadingButton
 import java.text.SimpleDateFormat
 import java.util.*
 
+import androidx.compose.ui.unit.sp
+import com.barath.gceshostel.ui.theme.LocalHostelTokens
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Color
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AnnouncementScreen(
     viewModel: AnnouncementViewModel = hiltViewModel(),
     onShowToast: (String) -> Unit
 ) {
+    val tokens = LocalHostelTokens.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var showCreateDialog by remember { mutableStateOf(false) }
@@ -49,19 +55,29 @@ fun AnnouncementScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Announcements") },
+                title = {
+                    Text(
+                        "Announcements",
+                        style = androidx.compose.ui.text.TextStyle(
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = tokens.headingInk
+                        )
+                    )
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    containerColor = tokens.canvasBg
                 )
             )
         },
+        containerColor = tokens.canvasBg,
         floatingActionButton = {
             if (uiState.userCapabilities?.canSend == true) {
                 FloatingActionButton(
                     onClick = { showCreateDialog = true },
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
+                    containerColor = tokens.brandPrimary,
+                    contentColor = Color.White,
+                    shape = RoundedCornerShape(18.dp)
                 ) {
                     Icon(Icons.Default.Add, contentDescription = "Create Announcement")
                 }
@@ -89,13 +105,13 @@ fun AnnouncementScreen(
                         Icons.Default.Notifications,
                         contentDescription = "No Announcements",
                         modifier = Modifier.size(64.dp),
-                        tint = MaterialTheme.colorScheme.secondary
+                        tint = tokens.subtitleInk
                     )
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
                         "No announcements yet",
                         style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.secondary
+                        color = tokens.subtitleInk
                     )
                 }
             } else {

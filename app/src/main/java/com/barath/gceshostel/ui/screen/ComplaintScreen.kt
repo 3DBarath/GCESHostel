@@ -36,12 +36,18 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*
 
+import androidx.compose.ui.unit.sp
+import com.barath.gceshostel.ui.theme.LocalHostelTokens
+import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.border
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ComplaintScreen(
     onNavigateBack: () -> Unit,
     viewModel: ComplaintViewModel = hiltViewModel()
 ) {
+    val tokens = LocalHostelTokens.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val roleData by viewModel.userRoleData.collectAsStateWithLifecycle()
     val isSubmitting by viewModel.isSubmitting.collectAsStateWithLifecycle()
@@ -65,35 +71,44 @@ fun ComplaintScreen(
             if (roleData?.canPost == true) {
                 ExtendedFloatingActionButton(
                     onClick = { showCreateSheet = true },
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    shape = AppShapes.large,
+                    containerColor = tokens.brandPrimary,
+                    contentColor = Color.White,
+                    shape = RoundedCornerShape(100.dp),
                     icon = { Icon(Icons.Default.Add, contentDescription = "New Complaint") },
-                    text = { Text("New", fontWeight = FontWeight.SemiBold) }
+                    text = { Text("New", fontWeight = FontWeight.Bold) }
                 )
             }
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = tokens.canvasBg,
         modifier = Modifier.fillMaxSize()
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
             // Filter Chips
             LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(filters) { filter ->
-                    FilterChip(
-                        selected = selectedFilter == filter,
+                    val isSelected = selectedFilter == filter
+                    Surface(
                         onClick = { selectedFilter = filter },
-                        label = { Text(filter.replace("_", " ")) },
-                        shape = AppShapes.medium,
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                    )
+                        shape = RoundedCornerShape(100.dp),
+                        color = if (isSelected) tokens.brandPrimary else tokens.cardSurface,
+                        border = if (!isSelected) androidx.compose.foundation.BorderStroke(1.dp, tokens.tonalWellFill) else null,
+                        modifier = Modifier.height(36.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 14.dp)) {
+                            Text(
+                                text = filter.replace("_", " "),
+                                style = androidx.compose.ui.text.TextStyle(
+                                    fontSize = 12.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isSelected) Color.White else tokens.subtitleInk
+                                )
+                            )
+                        }
+                    }
                 }
             }
 

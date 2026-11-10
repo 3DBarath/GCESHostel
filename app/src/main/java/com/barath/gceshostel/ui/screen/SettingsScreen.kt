@@ -1,5 +1,7 @@
 package com.barath.gceshostel.ui.screen
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -12,10 +14,15 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.view.drawToBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -28,11 +35,14 @@ import com.barath.gceshostel.BuildConfig
 import com.barath.gceshostel.ui.theme.ThemeOverride
 import com.barath.gceshostel.ui.theme.ThemeTransitionController
 import com.barath.gceshostel.ui.theme.RevealMode
+import com.barath.gceshostel.ui.theme.LocalHostelTokens
 import com.barath.gceshostel.ui.viewmodel.SettingsViewModel
 import com.barath.gceshostel.ui.theme.AppShapes
 import com.barath.gceshostel.Screen
 import com.barath.gceshostel.ui.components.SectionTitle
 import com.barath.gceshostel.ui.components.ColorPickerDialog
+
+private val BentoCardShape = RoundedCornerShape(28.dp)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -42,30 +52,45 @@ fun SettingsScreen(
     onNavigateToManageUsers: (List<String>) -> Unit,
     onNavigateToPortfolio: () -> Unit
 ) {
+    val tokens = LocalHostelTokens.current
     val themeOverride by viewModel.themeOverride.collectAsStateWithLifecycle()
     val user by viewModel.userState.collectAsStateWithLifecycle()
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.settings_title), fontWeight = FontWeight.Bold) },
+                title = {
+                    Text(
+                        stringResource(R.string.settings_title),
+                        style = TextStyle(
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = tokens.headingInk
+                        )
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back_button))
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.back_button),
+                            tint = tokens.brandPrimary
+                        )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
+                    containerColor = tokens.canvasBg
                 )
             )
-        }
+        },
+        containerColor = tokens.canvasBg
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
+                .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
             // Appearance Section
@@ -86,11 +111,22 @@ fun SettingsScreen(
 
             if (isStudentAdmin) {
                 SettingsSection(title = stringResource(R.string.management_section)) {
-                    Card(
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                        ),
-                        shape = AppShapes.large, modifier = Modifier.fillMaxWidth()
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .shadow(
+                                elevation = 8.dp,
+                                shape = BentoCardShape,
+                                ambientColor = tokens.brandPrimary.copy(alpha = 0.04f),
+                                spotColor = tokens.brandPrimary.copy(alpha = 0.08f)
+                            )
+                            .border(
+                                width = 1.5.dp,
+                                color = Color.White.copy(alpha = 0.9f),
+                                shape = BentoCardShape
+                            ),
+                        shape = BentoCardShape,
+                        color = tokens.cardSurface
                     ) {
                         val routes = mutableListOf<String>()
                         val canAddRemove = localUser.admin_level == com.barath.common.data.AdminLevel.DEV_ADMIN
@@ -126,76 +162,141 @@ fun SettingsScreen(
 
             // About Section
             SettingsSection(title = stringResource(R.string.about_section)) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Card(
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                        ),
-                        shape = AppShapes.large, modifier = Modifier.fillMaxWidth()
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .shadow(
+                                elevation = 8.dp,
+                                shape = BentoCardShape,
+                                ambientColor = tokens.brandPrimary.copy(alpha = 0.04f),
+                                spotColor = tokens.brandPrimary.copy(alpha = 0.08f)
+                            )
+                            .border(
+                                width = 1.5.dp,
+                                color = Color.White.copy(alpha = 0.9f),
+                                shape = BentoCardShape
+                            ),
+                        shape = BentoCardShape,
+                        color = tokens.cardSurface
                     ) {
-                        Column(Modifier.padding(16.dp)) {
+                        Column(Modifier.padding(18.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                                Spacer(Modifier.width(16.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .size(42.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(tokens.tonalWellFill),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        Icons.Default.Info,
+                                        contentDescription = null,
+                                        tint = tokens.brandPrimary,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+                                Spacer(Modifier.width(14.dp))
                                 Column {
-                                    Text(stringResource(R.string.app_name), fontWeight = FontWeight.Bold)
-                                    Text(stringResource(R.string.app_version, BuildConfig.VERSION_NAME), style = MaterialTheme.typography.bodySmall)
+                                    Text(
+                                        stringResource(R.string.app_name),
+                                        style = TextStyle(
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = tokens.headingInk
+                                        )
+                                    )
+                                    Text(
+                                        stringResource(R.string.app_version, BuildConfig.VERSION_NAME),
+                                        style = TextStyle(
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Normal,
+                                            color = tokens.subtitleInk
+                                        )
+                                    )
                                 }
                             }
                         }
                     }
 
-                    /*
-                    // Ads Info
-                    Card(
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                        ),
-                        shape = AppShapes.large, modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Default.Favorite, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                            Spacer(Modifier.width(16.dp))
-                            Column {
-                                Text("Why ads are shown?", fontWeight = FontWeight.Bold)
-                                Text("Ads support us to maintain the server.", style = MaterialTheme.typography.bodySmall)
-                            }
-                        }
-                    }
-                    */
-
                     // Developer Section
-                    Card(
+                    Surface(
                         onClick = onNavigateToPortfolio,
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
-                        ),
-                        shape = AppShapes.large,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .shadow(
+                                elevation = 8.dp,
+                                shape = BentoCardShape,
+                                ambientColor = tokens.brandPrimary.copy(alpha = 0.04f),
+                                spotColor = tokens.brandPrimary.copy(alpha = 0.08f)
+                            )
+                            .border(
+                                width = 1.5.dp,
+                                color = Color.White.copy(alpha = 0.9f),
+                                shape = BentoCardShape
+                            ),
+                        shape = BentoCardShape,
+                        color = tokens.cardSurface
                     ) {
                         Row(
-                            modifier = Modifier.padding(16.dp),
+                            modifier = Modifier.padding(18.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Default.Code, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                            Spacer(Modifier.width(16.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(42.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(tokens.brandContainerActive),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Default.Code,
+                                    contentDescription = null,
+                                    tint = tokens.brandPrimary,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                            Spacer(Modifier.width(14.dp))
                             Column {
-                                Text(stringResource(R.string.about_developer), fontWeight = FontWeight.Bold)
-                                Text(stringResource(R.string.developer_credit), style = MaterialTheme.typography.bodySmall)
+                                Text(
+                                    stringResource(R.string.about_developer),
+                                    style = TextStyle(
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = tokens.headingInk
+                                    )
+                                )
+                                Text(
+                                    stringResource(R.string.developer_credit),
+                                    style = TextStyle(
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Normal,
+                                        color = tokens.subtitleInk
+                                    )
+                                )
                             }
                             Spacer(Modifier.weight(1f))
-                            Icon(Icons.AutoMirrored.Filled.ArrowForwardIos, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowForwardIos,
+                                contentDescription = null,
+                                tint = tokens.subtitleInk.copy(alpha = 0.6f),
+                                modifier = Modifier.size(14.dp)
+                            )
                         }
                     }
                 }
             }
 
-            Spacer(Modifier.height(48.dp))
+            Spacer(Modifier.height(32.dp))
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Text(stringResource(R.string.footer_credit), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.outline)
+                Text(
+                    stringResource(R.string.footer_credit),
+                    style = TextStyle(
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = tokens.subtitleInk.copy(alpha = 0.7f)
+                    )
+                )
             }
         }
     }
