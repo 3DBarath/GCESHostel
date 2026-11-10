@@ -72,3 +72,4 @@ gradle.properties.bak
 app.env
 *.env
 docs/
+.superpowers/
