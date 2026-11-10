@@ -24,6 +24,10 @@ fun UserEntity.toDomain(): User {
                 id = this.id,
                 name = this.name,
                 role = staffRole,
+                gender = this.gender
+                    ?.uppercase()
+                    ?.takeIf { it == Gender.MALE.name || it == Gender.FEMALE.name }
+                    ?.let { Gender.valueOf(it) },
                 department = this.department,
                 phoneNumber = this.phoneNumber
             )
