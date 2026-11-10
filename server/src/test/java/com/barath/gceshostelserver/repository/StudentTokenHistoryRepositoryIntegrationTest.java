@@ -71,7 +71,7 @@ class StudentTokenHistoryRepositoryIntegrationTest {
         saveHistory(withoutReg, "Pongal");
 
         List<Object[]> rows = studentTokenHistoryRepository.findMonthlyTokenConsumption(
-                now.withDayOfMonth(1), now.withDayOfMonth(now.lengthOfMonth()));
+                now.withDayOfMonth(1), now.withDayOfMonth(now.lengthOfMonth()), "");
 
         assertThat(rows).hasSize(2);
         for (Object[] row : rows) {
@@ -97,22 +97,22 @@ class StudentTokenHistoryRepositoryIntegrationTest {
         ReportService reportService =
                 new ReportService(studentTokenHistoryRepository, dailyMessStatsRepository);
         ByteArrayResource resource =
-                reportService.generateMonthlyTokenReport(now.getYear(), now.getMonthValue());
+                reportService.generateMonthlyTokenReport(now.getYear(), now.getMonthValue(), "ALL");
 
         XSSFWorkbook wb = new XSSFWorkbook(new ByteArrayInputStream(resource.getByteArray()));
         Sheet sheet = wb.getSheet("Token Consumption");
         assertThat(sheet.getRow(0).getCell(0).getStringCellValue())
-                .isEqualTo("GCES Hostel - Monthly Token Consumption Report");
-        assertThat(sheet.getRow(1).getCell(0).getStringCellValue()).contains(String.valueOf(now.getYear()));
+                .isEqualTo("Government College of Engineering, Srirangam - Trichy");
+        assertThat(sheet.getRow(2).getCell(0).getStringCellValue()).contains(String.valueOf(now.getYear()));
         assertThat(sheet.getPaneInformation().isFreezePane()).isTrue();
-        assertThat(sheet.getPaneInformation().getHorizontalSplitPosition()).isEqualTo((short) 4);
+        assertThat(sheet.getPaneInformation().getHorizontalSplitPosition()).isEqualTo((short) 5);
 
-        Row header = sheet.getRow(3);
+        Row header = sheet.getRow(4);
         assertThat(header.getCell(0).getStringCellValue()).isEqualTo("Register No");
         assertThat(header.getCell(1).getStringCellValue()).isEqualTo("Name");
 
-        assertThat(sheet.getLastRowNum()).isEqualTo(4);
-        Row data = sheet.getRow(4);
+        assertThat(sheet.getLastRowNum()).isEqualTo(5);
+        Row data = sheet.getRow(5);
         assertThat(data.getCell(0).getStringCellValue()).isEqualTo("123456789");
         assertThat(data.getCell(1).getStringCellValue()).isEqualTo("Alice");
         assertThat(data.getCell(0).getStringCellValue()).isNotEqualTo(withReg);

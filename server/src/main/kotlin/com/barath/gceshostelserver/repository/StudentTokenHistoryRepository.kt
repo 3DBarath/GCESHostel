@@ -24,24 +24,30 @@ interface StudentTokenHistoryRepository : JpaRepository<StudentTokenHistoryEntit
         SELECT u.rollNumber, u.name, sth.tokenName, COUNT(sth)
         FROM StudentTokenHistoryEntity sth
         JOIN UserEntity u ON u.id = sth.studentId
+        JOIN StudentEntity s ON s.id = sth.studentId
         WHERE sth.date BETWEEN :start AND :end
+          AND (:gender = '' OR UPPER(s.gender) = UPPER(:gender))
         GROUP BY sth.studentId, u.rollNumber, u.name, sth.tokenName
         ORDER BY u.rollNumber
     """)
     fun findMonthlyTokenConsumption(
         @Param("start") start: LocalDate,
-        @Param("end") end: LocalDate
+        @Param("end") end: LocalDate,
+        @Param("gender") gender: String
     ): List<Array<Any>>
 
     @Query("""
         SELECT DISTINCT sth.tokenName
         FROM StudentTokenHistoryEntity sth
+        JOIN StudentEntity s ON s.id = sth.studentId
         WHERE sth.date BETWEEN :start AND :end
+          AND (:gender = '' OR UPPER(s.gender) = UPPER(:gender))
         ORDER BY sth.tokenName
     """)
     fun findDistinctTokenNamesInRange(
         @Param("start") start: LocalDate,
-        @Param("end") end: LocalDate
+        @Param("end") end: LocalDate,
+        @Param("gender") gender: String
     ): List<String>
 
     @Query(

@@ -13,7 +13,17 @@ import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private const val HEADER_ROW = 3
+private const val HEADER_ROW = 4
+private const val COLLEGE_NAME = "Government College of Engineering, Srirangam - Trichy"
+private const val ALL = "ALL"
+private const val MALE = "MALE"
+private const val FEMALE = "FEMALE"
+
+private val HOSTEL_NAMES = mapOf(
+    MALE to "Pothigai (Boys)",
+    FEMALE to "Kaveri (Girls)",
+    ALL to "Pothigai (Boys) and Kaveri (Girls)"
+)
 
 @Service
 class ReportService(
@@ -30,14 +40,16 @@ class ReportService(
      *
      * Columns: Register No | Name | [token1] | [token2] | ... | Total
      * Duplicate token names are disambiguated (e.g., "Egg", "Chicken", "Egg2").
+     *
+     * @param gender ALL, MALE or FEMALE. ALL reports every student.
      */
-    fun generateMonthlyTokenReport(year: Int, month: Int): ByteArrayResource {
+    fun generateMonthlyTokenReport(year: Int, month: Int, gender: String = ALL): ByteArrayResource {
         val yearMonth = YearMonth.of(year, month)
         val startDate = yearMonth.atDay(1)
         val endDate = yearMonth.atEndOfMonth()
 
-        val consumptionRows = studentTokenHistoryRepository.findMonthlyTokenConsumption(startDate, endDate)
-        val rawTokenNames = studentTokenHistoryRepository.findDistinctTokenNamesInRange(startDate, endDate)
+        val consumptionRows = studentTokenHistoryRepository.findMonthlyTokenConsumption(startDate, endDate, genderFilter(gender))
+        val rawTokenNames = studentTokenHistoryRepository.findDistinctTokenNamesInRange(startDate, endDate, genderFilter(gender))
 
         // Handle duplicate token names: first occurrence keeps original, duplicates get numbered
         val seenCount = mutableMapOf<String, Int>()
@@ -129,12 +141,12 @@ class ReportService(
         }
 
         autoSizeColumns(sheet, headerCells.size)
-        writeTitleBlock(
-            workbook, sheet, headerCells.size,
-            "GCES Hostel - Monthly Token Consumption Report",
+        writeTitleBlock(workbook, sheet, headerCells.size, titleLines(
+            "Monthly Token Consumption Report",
+            gender,
             "Month: ${yearMonth.format(monthFormat)}    Period: ${startDate.format(dateFormat)} to ${endDate.format(dateFormat)}",
-            "Generated: ${LocalDateTime.now().format(stampFormat)}    Students: ${studentOrder.size}    Token types: ${columnHeaders.size}"
-        )
+            "Students: ${studentOrder.size}    Token types: ${columnHeaders.size}"
+        ))
         pinRowsAndHeader(sheet)
 
         val outputStream = ByteArrayOutputStream()
@@ -144,13 +156,17 @@ class ReportService(
 
     /**
      * Generates a monthly food statistics report as an Excel (.xlsx) byte array.
+     *
+     * @param gender ALL, MALE or FEMALE. A single gender drops the other gender
+     * columns and the per-meal totals.
      */
-    fun generateMonthlyFoodReport(year: Int, month: Int): ByteArrayResource {
+    fun generateMonthlyFoodReport(year: Int, month: Int, gender: String = ALL): ByteArrayResource {
         val yearMonth = YearMonth.of(year, month)
         val startDate = yearMonth.atDay(1)
         val endDate = yearMonth.atEndOfMonth()
 
         val statsEntities = dailyMessStatsRepository.findByDateRange(startDate, endDate)
+        val singleGender = genderFilter(gender).isNotEmpty()
 
         val workbook = XSSFWorkbook()
         val sheet = workbook.createSheet("Food Stats")
@@ -168,12 +184,16 @@ class ReportService(
         totalStyle.setFont(totalFont)
 
         // Header row
-        val headers = listOf(
-            "Date", "Bkf(M)", "Bkf(F)", "Bkf(Total)",
-            "Ln(M)", "Ln(F)", "Ln(Total)",
-            "Dnr(M)", "Dnr(F)", "Dnr(Total)",
-            "Unverified"
-        )
+        val headers = if (singleGender) {
+            listOf("Date", "Bkf", "Ln", "Dnr", "Unverified")
+        } else {
+            listOf(
+                "Date", "Bkf(M)", "Bkf(F)", "Bkf(Total)",
+                "Ln(M)", "Ln(F)", "Ln(Total)",
+                "Dnr(M)", "Dnr(F)", "Dnr(Total)",
+                "Unverified"
+            )
+        }
         val headerRow = sheet.createRow(HEADER_ROW)
         headers.forEachIndexed { index, header ->
             val cell = headerRow.createCell(index)
@@ -193,15 +213,25 @@ class ReportService(
             row.createCell(0).setCellValue(entity.date.toString())
             row.createCell(0).setCellStyle(dataStyle)
 
-            val values = longArrayOf(
-                m.breakfast.total.toLong(), f.breakfast.total.toLong(),
-                (m.breakfast.total + f.breakfast.total).toLong(),
-                m.lunch.total.toLong(), f.lunch.total.toLong(),
-                (m.lunch.total + f.lunch.total).toLong(),
-                m.dinner.total.toLong(), f.dinner.total.toLong(),
-                (m.dinner.total + f.dinner.total).toLong(),
-                s.unverified.toLong()
-            )
+            val values = if (singleGender) {
+                val genderStats = if (genderFilter(gender) == MALE) m else f
+                longArrayOf(
+                    genderStats.breakfast.total.toLong(),
+                    genderStats.lunch.total.toLong(),
+                    genderStats.dinner.total.toLong(),
+                    s.unverified.toLong()
+                )
+            } else {
+                longArrayOf(
+                    m.breakfast.total.toLong(), f.breakfast.total.toLong(),
+                    (m.breakfast.total + f.breakfast.total).toLong(),
+                    m.lunch.total.toLong(), f.lunch.total.toLong(),
+                    (m.lunch.total + f.lunch.total).toLong(),
+                    m.dinner.total.toLong(), f.dinner.total.toLong(),
+                    (m.dinner.total + f.dinner.total).toLong(),
+                    s.unverified.toLong()
+                )
+            }
 
             values.forEachIndexed { index, value ->
                 totals[index] += value
@@ -227,12 +257,12 @@ class ReportService(
         }
 
         autoSizeColumns(sheet, headers.size)
-        writeTitleBlock(
-            workbook, sheet, headers.size,
-            "GCES Hostel - Monthly Food Statistics Report",
+        writeTitleBlock(workbook, sheet, headers.size, titleLines(
+            "Monthly Food Statistics Report",
+            gender,
             "Month: ${yearMonth.format(monthFormat)}    Period: ${startDate.format(dateFormat)} to ${endDate.format(dateFormat)}",
-            "Generated: ${LocalDateTime.now().format(stampFormat)}    Days recorded: ${statsEntities.size}"
-        )
+            "Days recorded: ${statsEntities.size}"
+        ))
         pinRowsAndHeader(sheet)
 
         val outputStream = ByteArrayOutputStream()
@@ -240,41 +270,55 @@ class ReportService(
         return ByteArrayResource(outputStream.toByteArray())
     }
 
+    private fun genderFilter(gender: String): String = if (gender.uppercase() == ALL) "" else gender.uppercase()
+
+    private fun titleLines(reportName: String, gender: String, monthLine: String, metaLine: String): List<String> = listOf(
+        COLLEGE_NAME,
+        reportName,
+        "Hostel: ${HOSTEL_NAMES.getValue(gender.uppercase())}    $monthLine",
+        "Generated: ${LocalDateTime.now().format(stampFormat)}    $metaLine"
+    )
+
     private fun writeTitleBlock(
         workbook: XSSFWorkbook,
         sheet: Sheet,
         columnCount: Int,
-        title: String,
-        monthLine: String,
-        metaLine: String
+        lines: List<String>
     ) {
-        val titleFont = workbook.createFont().apply {
-            bold = true
-            fontHeightInPoints = 14
-        }
         val titleStyle = workbook.createCellStyle().apply {
-            setFont(titleFont)
+            setFont(workbook.createFont().apply {
+                bold = true
+                fontHeightInPoints = 14
+            })
             verticalAlignment = VerticalAlignment.CENTER
         }
-        val metaFont = workbook.createFont().apply {
-            fontHeightInPoints = 10
-            color = IndexedColors.GREY_50_PERCENT.index
+        val nameStyle = workbook.createCellStyle().apply {
+            setFont(workbook.createFont().apply {
+                bold = true
+                fontHeightInPoints = 12
+            })
+            verticalAlignment = VerticalAlignment.CENTER
         }
         val metaStyle = workbook.createCellStyle().apply {
-            setFont(metaFont)
+            setFont(workbook.createFont().apply {
+                fontHeightInPoints = 10
+                color = IndexedColors.GREY_50_PERCENT.index
+            })
             verticalAlignment = VerticalAlignment.CENTER
         }
+        val styles = listOf(titleStyle, nameStyle, metaStyle, metaStyle)
 
-        listOf(title to titleStyle, monthLine to metaStyle, metaLine to metaStyle).forEachIndexed { index, (text, style) ->
+        lines.forEachIndexed { index, text ->
             val row = sheet.createRow(index)
             val cell = row.createCell(0)
             cell.setCellValue(text)
-            cell.setCellStyle(style)
+            cell.setCellStyle(styles.getOrElse(index) { metaStyle })
             if (columnCount > 1) {
                 sheet.addMergedRegion(CellRangeAddress(index, index, 0, columnCount - 1))
             }
         }
         sheet.getRow(0).heightInPoints = 22f
+        sheet.getRow(1).heightInPoints = 18f
     }
 
     private fun pinRowsAndHeader(sheet: Sheet) {
