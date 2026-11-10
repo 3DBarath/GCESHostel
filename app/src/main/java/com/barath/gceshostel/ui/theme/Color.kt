@@ -113,3 +113,65 @@ val FemaleDarkSurfaceContainerLow = Color(0xFF2B1623)    // dark pink
 val FemaleDarkSurfaceContainer = Color(0xFF331C2A)       // pink container
 val FemaleDarkSurfaceContainerHigh = Color(0xFF3E2535)   // rich pink
 val FemaleDarkSurfaceContainerHighest = Color(0xFF4A2F40) // pinkest layer
+
+// ─── Dual-Variant Semantic Tokens (GCES Expressive Architecture)
+data class HostelPaletteTokens(
+    val canvasBg: Color,
+    val blobAccentPrimary: Color,
+    val blobAccentSecondary: Color,
+    val cardSurface: Color,
+    val tonalWellFill: Color,
+    val brandPrimary: Color,
+    val brandContainerActive: Color,
+    val headingInk: Color,
+    val subtitleInk: Color,
+    val crestGoldHalo: Color = Color(0xFFF9DFAC),
+    val committeeGoldBg: Color = Color(0xFFFDE6B0),
+    val committeeGoldBorder: Color = Color(0xFFE5B85B),
+    val committeeGoldInk: Color = Color(0xFF5C3B00),
+    val scoreCoralBg: Color = Color(0xFFFFE4E1),
+    val scoreCoralInk: Color = Color(0xFFC92A2A),
+    val lockedChipBg: Color = Color(0xFFD5E3EC),
+    val lockedChipInk: Color = Color(0xFF3A505E)
+)
+
+val BoysCeruleanPalette = HostelPaletteTokens(
+    canvasBg = Color(0xFFF2F8FC),
+    blobAccentPrimary = Color(0xFFD8EEFE),
+    blobAccentSecondary = Color(0xFFC5E2F3),
+    cardSurface = Color(0xFFFFFFFF),
+    tonalWellFill = Color(0xFFE3F1FA),
+    brandPrimary = Color(0xFF00668A),
+    brandContainerActive = Color(0xFFCBE6FF),
+    headingInk = Color(0xFF0B1F2A),
+    subtitleInk = Color(0xFF4A6572),
+    crestGoldHalo = Color(0xFFF9DFAC),
+    committeeGoldBg = Color(0xFFFDE6B0),
+    committeeGoldBorder = Color(0xFFE5B85B),
+    committeeGoldInk = Color(0xFF5C3B00),
+    scoreCoralBg = Color(0xFFFFE4E1),
+    scoreCoralInk = Color(0xFFC92A2A),
+    lockedChipBg = Color(0xFFD5E3EC),
+    lockedChipInk = Color(0xFF3A505E)
+)
+
+val GirlsBlossomPalette = HostelPaletteTokens(
+    canvasBg = Color(0xFFFDF2F6),
+    blobAccentPrimary = Color(0xFFFCE0EC),
+    blobAccentSecondary = Color(0xFFF5CBE0),
+    cardSurface = Color(0xFFFFFFFF),
+    tonalWellFill = Color(0xFFFCE4EE),
+    brandPrimary = Color(0xFF9C1D56),
+    brandContainerActive = Color(0xFFFFD8E6),
+    headingInk = Color(0xFF2A0B18),
+    subtitleInk = Color(0xFF70485A),
+    crestGoldHalo = Color(0xFFF9DFAC),
+    committeeGoldBg = Color(0xFFFDE6B0),
+    committeeGoldBorder = Color(0xFFE5B85B),
+    committeeGoldInk = Color(0xFF5C3B00),
+    scoreCoralBg = Color(0xFFFFE4E1),
+    scoreCoralInk = Color(0xFFC92A2A),
+    lockedChipBg = Color(0xFFD5E3EC),
+    lockedChipInk = Color(0xFF3A505E)
+)
+

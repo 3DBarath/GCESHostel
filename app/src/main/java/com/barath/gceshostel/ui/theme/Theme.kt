@@ -4,11 +4,12 @@
 
 package com.barath.gceshostel.ui.theme
 
-
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
@@ -192,6 +193,8 @@ val FemaleLightColorScheme = lightColorScheme(
     surfaceContainerLowest   = FemaleLightSurfaceContainerLowest,
 )
 
+val LocalHostelTokens = staticCompositionLocalOf { BoysCeruleanPalette }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GCESHostelTheme(
@@ -215,11 +218,14 @@ fun GCESHostelTheme(
         else -> LightColorScheme
     }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = Typography,
-        shapes = AppShapes,
+    val hostelTokens = if (isFemale) GirlsBlossomPalette else BoysCeruleanPalette
 
-        content = content
-    )
+    CompositionLocalProvider(LocalHostelTokens provides hostelTokens) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = Typography,
+            shapes = AppShapes,
+            content = content
+        )
+    }
 }
