@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -38,6 +39,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.dto.FoodAnalyticsDTO
 import com.barath.gceshostel.ui.components.ExpressiveCard
 import androidx.compose.material3.Scaffold
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import com.barath.gceshostel.ui.components.StaggeredItem
 import com.barath.gceshostel.ui.screen.LocalInnerPadding
 import com.barath.gceshostel.ui.screen.menu.parseMenuText
@@ -192,38 +196,65 @@ fun ReviewAnalyticsScreen(
                     }
                 }
 
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(20.dp))
 
-
-                TabRow(
-                    selectedTabIndex = selectedTab,
-                    containerColor = Color.Transparent,
-                    contentColor = MaterialTheme.colorScheme.primary,
-                    indicator = { tabPositions ->
-                        if (selectedTab < tabPositions.size) {
-                            TabRowDefaults.SecondaryIndicator(
-                                Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
-                                height = 3.dp,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    },
-                    divider = {}
-                ) {
-                    tabs.forEachIndexed { index, title ->
-                        Tab(
-                            selected = selectedTab == index,
-                            onClick = { selectedTab = index },
-                            text = {
-                                Text(
-                                    title,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = if (selectedTab == index) FontWeight.Bold else FontWeight.Medium
-                                )
-                            },
-                            selectedContentColor = MaterialTheme.colorScheme.primary,
-                            unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                // Unified CapsuleShape Tonal Pill Switcher: Weekly View / Performance
+                val pillTokens = com.barath.gceshostel.ui.theme.LocalHostelTokens.current
+                val tabIndexProgress = remember { androidx.compose.animation.core.Animatable(selectedTab.toFloat()) }
+                LaunchedEffect(selectedTab) {
+                    tabIndexProgress.animateTo(
+                        targetValue = selectedTab.toFloat(),
+                        animationSpec = androidx.compose.animation.core.spring(
+                            dampingRatio = 0.72f,
+                            stiffness = 480f
                         )
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .clip(RoundedCornerShape(100.dp))
+                        .background(pillTokens.tonalWellFill)
+                        .padding(4.dp)
+                ) {
+                    // Sliding Active Thumb
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .fillMaxWidth(0.5f)
+                            .graphicsLayer {
+                                translationX = tabIndexProgress.value * size.width
+                            }
+                            .clip(RoundedCornerShape(100.dp))
+                            .background(pillTokens.brandPrimary)
+                    )
+
+                    Row(modifier = Modifier.fillMaxSize()) {
+                        tabs.forEachIndexed { index, title ->
+                            val isSelected = selectedTab == index
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .clip(RoundedCornerShape(100.dp))
+                                    .clickable(
+                                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                                        indication = null
+                                    ) { selectedTab = index },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = title,
+                                    style = androidx.compose.ui.text.TextStyle(
+                                        fontSize = 14.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isSelected) Color.White else pillTokens.subtitleInk
+                                    )
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -260,6 +291,7 @@ fun WeeklyPlanView(uiState: AnalyticsUiState) {
         return
     }
 
+    val tokens = com.barath.gceshostel.ui.theme.LocalHostelTokens.current
     val days = remember { listOf("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY") }
     
     val currentDayIndex = remember { 
@@ -273,46 +305,50 @@ fun WeeklyPlanView(uiState: AnalyticsUiState) {
     )
     val scope = rememberCoroutineScope()
 
-    Column(Modifier.fillMaxSize()) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(tokens.canvasBg)
+    ) {
+        // M T W T F S S Day Strip
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surface)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             days.forEachIndexed { index, title ->
                 val isSelected = dayPagerState.currentPage == index
                 val isToday = currentDayIndex == index
 
-                val backgroundColor = when {
-                    isSelected -> MaterialTheme.colorScheme.primary
-                    isToday -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
-                    else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.40f)
-                }
+                // Spring scale transition on day selection
+                val scale by androidx.compose.animation.core.animateFloatAsState(
+                    targetValue = if (isSelected) 1.04f else 1f,
+                    animationSpec = androidx.compose.animation.core.spring(
+                        dampingRatio = 0.72f,
+                        stiffness = 480f
+                    ),
+                    label = "DayPillScale"
+                )
 
-                val contentColor = when {
-                    isSelected -> MaterialTheme.colorScheme.onPrimary
-                    isToday -> MaterialTheme.colorScheme.primary
-                    else -> MaterialTheme.colorScheme.onSurfaceVariant
-                }
-
-                val borderColor = when {
-                    isToday && !isSelected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
-                    else -> Color.Transparent
-                }
-
-                Card(
+                Surface(
                     onClick = { scope.launch { dayPagerState.animateScrollToPage(index) } },
                     modifier = Modifier
                         .weight(1f)
-                        .height(64.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = backgroundColor,
-                        contentColor = contentColor
-                    ),
-                    border = if (borderColor != Color.Transparent) BorderStroke(1.dp, borderColor) else null
+                        .height(68.dp)
+                        .graphicsLayer {
+                            scaleX = scale
+                            scaleY = scale
+                        }
+                        .shadow(
+                            elevation = if (isSelected) 8.dp else 2.dp,
+                            shape = RoundedCornerShape(18.dp),
+                            ambientColor = tokens.brandPrimary.copy(alpha = 0.08f),
+                            spotColor = tokens.brandPrimary.copy(alpha = 0.12f)
+                        ),
+                    shape = RoundedCornerShape(18.dp),
+                    color = if (isSelected) tokens.brandPrimary else tokens.cardSurface,
+                    border = if (!isSelected) androidx.compose.foundation.BorderStroke(1.dp, tokens.tonalWellFill) else null
                 ) {
                     Column(
                         modifier = Modifier.fillMaxSize(),
@@ -321,27 +357,38 @@ fun WeeklyPlanView(uiState: AnalyticsUiState) {
                     ) {
                         Text(
                             text = title.first().toString(),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = contentColor
+                            style = androidx.compose.ui.text.TextStyle(
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (isSelected) Color.White else tokens.headingInk
+                            )
                         )
-                        Spacer(modifier = Modifier.height(1.dp))
+                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = title.lowercase().take(3).replaceFirstChar { it.titlecase() },
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = contentColor.copy(alpha = 0.7f)
+                            style = androidx.compose.ui.text.TextStyle(
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (isSelected) Color.White.copy(alpha = 0.85f) else tokens.subtitleInk
+                            )
                         )
-                        if (isToday) {
-                            Spacer(modifier = Modifier.height(2.dp))
+                        if (isSelected) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            // Glowing pure-white dot indicator
+                            Box(
+                                modifier = Modifier
+                                    .size(5.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White)
+                            )
+                        } else if (isToday) {
+                            Spacer(modifier = Modifier.height(4.dp))
                             Box(
                                 modifier = Modifier
                                     .size(4.dp)
-                                    .background(
-                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
-                                        shape = CircleShape
-                                    )
-                                )
+                                    .clip(CircleShape)
+                                    .background(tokens.brandPrimary)
+                            )
                         }
                     }
                 }
@@ -355,23 +402,181 @@ fun WeeklyPlanView(uiState: AnalyticsUiState) {
 
             if (dailyItems.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("No reviews for $day yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("No reviews for $day yet.", color = tokens.subtitleInk)
                 }
             } else {
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = 340.dp),
                     contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    items(dailyItems) { item ->
-                        AnalyticsCard(item)
+                    items(
+                        items = dailyItems,
+                        key = { it.mealType + it.foodName }
+                    ) { item ->
+                        BilingualMealScorecard(item = item, tokens = tokens)
                     }
                 }
             }
         }
     }
 }
+
+/**
+ * BilingualMealScorecard:
+ * - Elevated CardPure container (BentoTileShape 24dp, 18dp padding) with 1dp border.
+ * - Top-aligned meal pill (TonalSurface, 11sp ExtraBold uppercase, BrandPrimary).
+ * - Inline status chip ("Needs Improvement" in ScoreCoralBg / ScoreCoralInk).
+ * - Tamil menu typography with generous 26sp line-height in HeadingInk (1.35x+ vertical breathing room).
+ * - Right column: sculpted rating squircle (ScoreCoralBg, 22sp ExtraBold tabular score) over vote count.
+ */
+@Composable
+fun BilingualMealScorecard(
+    item: FoodAnalyticsDTO,
+    tokens: com.barath.gceshostel.ui.theme.HostelPaletteTokens,
+    modifier: Modifier = Modifier
+) {
+    val isNeedsImprovement = item.averageRating < 3.0
+
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .shadow(
+                elevation = 6.dp,
+                shape = RoundedCornerShape(24.dp),
+                ambientColor = tokens.brandPrimary.copy(alpha = 0.04f),
+                spotColor = tokens.brandPrimary.copy(alpha = 0.08f)
+            )
+            .border(
+                width = 1.dp,
+                color = tokens.tonalWellFill,
+                shape = RoundedCornerShape(24.dp)
+            ),
+        shape = RoundedCornerShape(24.dp),
+        color = tokens.cardSurface
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(18.dp),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            // Left Column: Meal Pill, Status Chip, and Tamil Menu items
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    // Meal Pill
+                    Surface(
+                        shape = RoundedCornerShape(100.dp),
+                        color = tokens.tonalWellFill
+                    ) {
+                        Text(
+                            text = item.mealType.uppercase(),
+                            style = androidx.compose.ui.text.TextStyle(
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = tokens.brandPrimary,
+                                letterSpacing = 0.04.sp
+                            ),
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                        )
+                    }
+
+                    // Status Chip
+                    if (isNeedsImprovement) {
+                        Surface(
+                            shape = RoundedCornerShape(100.dp),
+                            color = tokens.scoreCoralBg
+                        ) {
+                            Text(
+                                text = "Needs Improvement",
+                                style = androidx.compose.ui.text.TextStyle(
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = tokens.scoreCoralInk
+                                ),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                }
+
+                // Tamil Menu Typography with >= 26sp line-height
+                Text(
+                    text = parseMenuText(item.foodName),
+                    style = androidx.compose.ui.text.TextStyle(
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = tokens.headingInk,
+                        lineHeight = 26.sp
+                    ),
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                if (item.verdict.isNotBlank()) {
+                    Text(
+                        text = item.verdict,
+                        style = androidx.compose.ui.text.TextStyle(
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Normal,
+                            fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+                            color = tokens.subtitleInk
+                        )
+                    )
+                }
+            }
+
+            // Right Column: Sculpted Rating Squircle & Tabular Vote Count
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Surface(
+                    color = if (isNeedsImprovement) tokens.scoreCoralBg else tokens.tonalWellFill,
+                    shape = RoundedCornerShape(18.dp)
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                    ) {
+                        Text(
+                            text = String.format("%.1f", item.averageRating),
+                            style = androidx.compose.ui.text.TextStyle(
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontFeatureSettings = "tnum",
+                                color = if (isNeedsImprovement) tokens.scoreCoralInk else tokens.brandPrimary
+                            )
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                Text(
+                    text = "${item.totalReviews} votes",
+                    style = androidx.compose.ui.text.TextStyle(
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        fontFeatureSettings = "tnum",
+                        color = tokens.subtitleInk
+                    )
+                )
+            }
+        }
+    }
+}
+
 
 @Composable
 fun PerformanceDashboard(

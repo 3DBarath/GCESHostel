@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -31,6 +32,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.gceshostel.ui.screen.LocalOnBack
 import com.barath.gceshostel.ui.screen.NavBackTopBar
 import com.barath.gceshostel.ui.theme.AppShapes
+import com.barath.gceshostel.ui.theme.LocalHostelTokens
 
 @Composable
 fun ReviewRoute(
@@ -79,11 +81,12 @@ fun ReviewScreen(
     onSubmit: () -> Unit,
     windowSizeClass: WindowSizeClass
 ) {
+    val tokens = LocalHostelTokens.current
     val isExpanded = windowSizeClass.widthSizeClass != WindowWidthSizeClass.Compact
 
     Scaffold(
         topBar = NavBackTopBar("Review $mealTime", onNavBack = LocalOnBack.current),
-        containerColor = MaterialTheme.colorScheme.background
+        containerColor = tokens.canvasBg
     ) { innerPadding ->
         if (isExpanded) {
             Row(
