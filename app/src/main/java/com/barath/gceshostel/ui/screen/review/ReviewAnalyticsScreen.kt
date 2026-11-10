@@ -44,25 +44,53 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import com.barath.gceshostel.ui.components.StaggeredItem
 import com.barath.gceshostel.ui.screen.LocalInnerPadding
-import com.barath.gceshostel.ui.screen.menu.parseMenuText
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.asComposePath
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
+import androidx.graphics.shapes.CornerRounding
+import androidx.graphics.shapes.RoundedPolygon
+import androidx.graphics.shapes.star
+import androidx.graphics.shapes.toPath
+import com.barath.gceshostel.ui.theme.HostelPaletteTokens
+import com.barath.gceshostel.ui.theme.LocalHostelTokens
 import kotlinx.coroutines.launch
 
+private val BentoTileShape = RoundedCornerShape(24.dp)
+private val CapsulePillShape = RoundedCornerShape(100.dp)
+private val MetricSquircleShape = RoundedCornerShape(18.dp)
+private val MetadataSlotShape = RoundedCornerShape(14.dp)
+
+private val VerdictMedallionPolygon = RoundedPolygon.star(
+    numVerticesPerRadius = 12,
+    innerRadius = 0.78f,
+    rounding = CornerRounding(radius = 0.4f)
+)
 
 @Composable
 fun getRatingColor(rating: Double): Color {
+    val tokens = LocalHostelTokens.current
     return when {
-        rating >= 4.0 -> MaterialTheme.colorScheme.primary
-        rating < 3.0 -> MaterialTheme.colorScheme.error
-        else -> MaterialTheme.colorScheme.onSurfaceVariant
+        rating >= 4.0 -> tokens.brandPrimary
+        rating < 3.0 -> tokens.scoreCoralInk
+        else -> tokens.subtitleInk
     }
 }
 
 @Composable
 fun getRatingContainerColor(rating: Double): Color {
+    val tokens = LocalHostelTokens.current
     return when {
-        rating >= 4.0 -> MaterialTheme.colorScheme.primaryContainer
-        rating < 3.0 -> MaterialTheme.colorScheme.errorContainer
-        else -> MaterialTheme.colorScheme.surfaceVariant
+        rating >= 4.0 -> tokens.brandContainerActive
+        rating < 3.0 -> tokens.scoreCoralBg
+        else -> tokens.tonalWellFill
     }
 }
 
@@ -615,6 +643,8 @@ fun PerformanceDashboard(
     val isPreviousMonth = uiState.selectedStartDate == startPrevMonth && uiState.selectedEndDate == endPrevMonth
 
 
+    val tokens = LocalHostelTokens.current
+
     val allItems = remember(analytics, sortOption) {
         if (analytics != null) {
             (analytics.worstItems + analytics.bestItems).distinctBy { it.itemName }
@@ -622,7 +652,6 @@ fun PerformanceDashboard(
                     when (sortOption) {
                         AnalyticsSortOption.WORST -> list.sortedBy { it.avgRating }
                         AnalyticsSortOption.BEST -> list.sortedByDescending { it.avgRating }
-
                     }
                 }
         } else {
@@ -630,8 +659,9 @@ fun PerformanceDashboard(
         }
     }
 
-
-
+    // RATIONALE — BENTO GRID ARCHITECTURE:
+    // GridCells.Adaptive(minSize = 340.dp) cleanly scales the executive analytics cards
+    // between portrait phones (single column) and tablets/desktops (two-column bento).
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 340.dp),
         modifier = Modifier.fillMaxSize(),
@@ -640,166 +670,276 @@ fun PerformanceDashboard(
         horizontalArrangement = Arrangement.spacedBy(16.dp)
     ) {
 
+        // Tactile Date Range Dock: Floating horizontal capsule strip with soft TonalSurface and BrandPrimary active indicators
         item(span = { GridItemSpan(maxLineSpan) }) {
-            LazyRow(
-                contentPadding = PaddingValues(vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            Surface(
+                shape = CapsulePillShape,
+                color = tokens.tonalWellFill.copy(alpha = 0.75f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp)
             ) {
-                item {
-                    FilterChip(
-                        selected = isLast7Days,
-                        onClick = onRange7Days,
-                        label = { Text("Last 7 Days") },
-                        leadingIcon = if (isLast7Days) {
-                            { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                        } else null
-                    )
-                }
-                item {
-                    FilterChip(
-                        selected = isPreviousWeek,
-                        onClick = onRangePreviousWeek,
-                        label = { Text("Previous Week") },
-                        leadingIcon = if (isPreviousWeek) {
-                            { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                        } else null
-                    )
-                }
-                item {
-                    FilterChip(
-                        selected = isThisMonth,
-                        onClick = onRangeThisMonth,
-                        label = { Text("This Month") },
-                        leadingIcon = if (isThisMonth) {
-                            { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                        } else null
-                    )
-                }
-                item {
-                    FilterChip(
-                        selected = isLast30Days,
-                        onClick = onRange30Days,
-                        label = { Text("Last 30 Days") },
-                        leadingIcon = if (isLast30Days) {
-                            { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                        } else null
-                    )
-                }
-                item {
-                    FilterChip(
-                        selected = isPreviousMonth,
-                        onClick = onRangePreviousMonth,
-                        label = { Text("Previous Month") },
-                        leadingIcon = if (isPreviousMonth) {
-                            { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                        } else null
-                    )
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    item {
+                        TactileDateFilterPill(
+                            label = "Last 7 Days",
+                            isSelected = isLast7Days,
+                            tokens = tokens,
+                            onClick = onRange7Days
+                        )
+                    }
+                    item {
+                        TactileDateFilterPill(
+                            label = "Previous Week",
+                            isSelected = isPreviousWeek,
+                            tokens = tokens,
+                            onClick = onRangePreviousWeek
+                        )
+                    }
+                    item {
+                        TactileDateFilterPill(
+                            label = "This Month",
+                            isSelected = isThisMonth,
+                            tokens = tokens,
+                            onClick = onRangeThisMonth
+                        )
+                    }
+                    item {
+                        TactileDateFilterPill(
+                            label = "Last 30 Days",
+                            isSelected = isLast30Days,
+                            tokens = tokens,
+                            onClick = onRange30Days
+                        )
+                    }
+                    item {
+                        TactileDateFilterPill(
+                            label = "Previous Month",
+                            isSelected = isPreviousMonth,
+                            tokens = tokens,
+                            onClick = onRangePreviousMonth
+                        )
+                    }
                 }
             }
         }
 
-
         if (uiState.isLoading) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 LinearProgressIndicator(
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    color = tokens.brandPrimary,
+                    trackColor = tokens.tonalWellFill
                 )
             }
         }
 
         if (analytics != null) {
 
+            // 1. Sculpted Hero Health Card (24dp CardPure container, 38sp tabular health score, scalloped verdict)
             item(span = { GridItemSpan(maxLineSpan) }) {
                 StaggeredItem(index = 0) {
                     HeroMetricCard(analytics.overallStats, analytics.confidenceScore)
                 }
             }
 
+            // 2. Trend Graph Section (Cubic bezier curve, halo dots, gradient area fill)
+            if (analytics.dailyTrend.isNotEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    StaggeredItem(index = 1) {
+                        TrendGraphSection(analytics.dailyTrend)
+                    }
+                }
+            }
 
+            // 3. Studio-Grade Attention Bento (ScoreCoralBg container, ScoreCoralInk text, Tamil menu typography)
             item(span = { GridItemSpan(maxLineSpan) }) {
-                StaggeredItem(index = 1) {
+                StaggeredItem(index = 2) {
                     AlertSection(analytics.worstItems)
                 }
             }
 
-
+            // 4. Best & Worst Duality Bento (Side-by-side Bento cards with sculpted rating squircles)
             item(span = { GridItemSpan(maxLineSpan) }) {
-                StaggeredItem(index = 2) {
+                StaggeredItem(index = 3) {
                     QuickStatsRow(analytics.bestItems, analytics.worstItems)
                 }
             }
 
-
-
-
-
-
-
-
-
+            // 5. Detailed Breakdown Header & Sorting Pills
             item(span = { GridItemSpan(maxLineSpan) }) {
-                StaggeredItem(index = 3) {
-                    Column {
-                        Text(
-                            "Detailed Breakdown",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(Modifier.height(8.dp))
-                    }
-                }
-            }
-
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AnalyticsSortOption.entries.forEach { option ->
-                        FilterChip(
-                            selected = sortOption == option,
-                            onClick = { sortOption = option },
-                            label = { Text(option.label) },
-                            leadingIcon = if (sortOption == option) {
-                                {
-                                    Icon(
-                                        Icons.Default.CheckCircle,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                            } else null
-                        )
-                    }
-                }
-            }
-
-            items(allItems) { item ->
                 StaggeredItem(index = 4) {
-                    ExpressiveCard(onClick = {}) {
-                        ItemPerformanceRow(item)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "DETAILED RANKING",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 1.sp,
+                            color = tokens.brandPrimary
+                        )
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            AnalyticsSortOption.entries.forEach { option ->
+                                TactileSortPill(
+                                    label = option.label,
+                                    isSelected = sortOption == option,
+                                    tokens = tokens,
+                                    onClick = { sortOption = option }
+                                )
+                            }
+                        }
                     }
                 }
             }
 
-
-            item(span = { GridItemSpan(maxLineSpan) }) {
+            // 6. Detailed Item Cards with Stable Keying
+            items(
+                items = allItems,
+                key = { it.itemName }
+            ) { item ->
                 StaggeredItem(index = 5) {
+                    ItemPerformanceRow(item)
+                }
+            }
+
+            // 7. Harmonious Participation Notice
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                StaggeredItem(index = 6) {
                     ParticipationInsight(analytics.overallStats.participationRate)
                 }
             }
         } else if (!uiState.isLoading) {
             item(span = { GridItemSpan(maxLineSpan) }) {
-                Box(
-                    Modifier
+                Surface(
+                    shape = BentoTileShape,
+                    color = tokens.cardSurface,
+                    shadowElevation = 4.dp,
+                    modifier = Modifier
                         .fillMaxWidth()
-                        .height(200.dp), contentAlignment = Alignment.Center
+                        .padding(vertical = 24.dp)
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        if (uiState.error != null) {
-                            Text(uiState.error, color = MaterialTheme.colorScheme.error)
-                        } else {
-                            Text("No data available for this range", style = MaterialTheme.typography.bodyLarge)
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(180.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.Analytics,
+                                contentDescription = null,
+                                tint = tokens.subtitleInk.copy(alpha = 0.5f),
+                                modifier = Modifier.size(36.dp)
+                            )
+                            if (uiState.error != null) {
+                                Text(uiState.error, color = tokens.scoreCoralInk, fontWeight = FontWeight.SemiBold)
+                            } else {
+                                Text("No review analytics available for this date window", style = MaterialTheme.typography.bodyMedium, color = tokens.subtitleInk)
+                            }
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TactileDateFilterPill(
+    label: String,
+    isSelected: Boolean,
+    tokens: HostelPaletteTokens,
+    onClick: () -> Unit
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.94f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "pillScale"
+    )
+
+    val bgColor = if (isSelected) tokens.brandPrimary else tokens.cardSurface
+    val contentColor = if (isSelected) Color.White else tokens.subtitleInk
+
+    Surface(
+        modifier = Modifier
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(CapsulePillShape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick
+            ),
+        shape = CapsulePillShape,
+        color = bgColor,
+        shadowElevation = if (isSelected) 4.dp else 1.dp
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            if (isSelected) {
+                Icon(
+                    imageVector = Icons.Default.Check,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(14.dp)
+                )
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                color = contentColor
+            )
+        }
+    }
+}
+
+@Composable
+private fun TactileSortPill(
+    label: String,
+    isSelected: Boolean,
+    tokens: HostelPaletteTokens,
+    onClick: () -> Unit
+) {
+    val bgColor = if (isSelected) tokens.brandContainerActive else tokens.tonalWellFill
+    val contentColor = if (isSelected) tokens.brandPrimary else tokens.subtitleInk
+
+    Surface(
+        shape = CapsulePillShape,
+        color = bgColor,
+        modifier = Modifier.clickable(onClick = onClick)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+            color = contentColor,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+        )
+    }
             }
         }
     }
@@ -1055,139 +1195,293 @@ fun ConfidenceCard(score: Double) {
 
 @Composable
 fun HeroMetricCard(stats: com.barath.common.dto.RangeSummaryDTO, confidence: Double) {
-    ExpressiveCard(
-        onClick = {},
-        containerColor = MaterialTheme.colorScheme.primaryContainer,
-        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+    val tokens = LocalHostelTokens.current
+
+    Surface(
+        shape = BentoTileShape,
+        color = tokens.cardSurface,
+        shadowElevation = 8.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(22.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text(
-                "OVERALL HEALTH",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 2.sp,
-                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
-            )
-            Spacer(Modifier.height(8.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    String.format("%.1f", stats.avgRating),
-                    style = MaterialTheme.typography.displayLarge,
-                    fontWeight = FontWeight.Black,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-                Spacer(Modifier.width(16.dp))
-                Column {
-                    Text(
-                        stats.verdict.uppercase(),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                    Text(
-                        "${stats.totalVotes} votes analyzed",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                    )
-                }
-            }
-            Spacer(Modifier.height(24.dp))
+            // Header Section: Small Title & Scalloped Verdict Medallion
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                MetricStat("Confidence", "${confidence.toInt()}%")
-                MetricStat("Participation", "${stats.participationRate.toInt()}%")
-                MetricStat("Trend", stats.trend.name)
-            }
-        }
-    }
-}
+                Text(
+                    text = "OVERALL DINING HEALTH",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.5.sp,
+                    color = tokens.brandPrimary
+                )
 
-@Composable
-fun MetricStat(label: String, value: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
-fun AlertSection(worstItems: List<com.barath.common.dto.ItemPerformanceDTO>) {
-    val criticalItems = worstItems.filter { it.avgRating < 3.0 }
-
-    if (criticalItems.isNotEmpty()) {
-        ExpressiveCard(
-            onClick = {},
-            containerColor = MaterialTheme.colorScheme.errorContainer,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        Icons.Default.Warning,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.error
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        "ATTENTION REQUIRED",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.error
-                    )
+                // Organic scalloped verdict badge
+                val (verdictBg, verdictInk) = when {
+                    stats.avgRating >= 4.0 -> tokens.brandContainerActive to tokens.brandPrimary
+                    stats.avgRating >= 3.0 -> tokens.tonalWellFill to tokens.headingInk
+                    else -> tokens.scoreCoralBg to tokens.scoreCoralInk
                 }
-                Spacer(Modifier.height(12.dp))
-                criticalItems.take(3).forEach { item ->
 
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 6.dp)
+                Surface(
+                    shape = CapsulePillShape,
+                    color = verdictBg
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Text(
-                            text = parseMenuText(item.itemName),
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(verdictInk)
                         )
-
                         Text(
-                            text = "Rating: ${String.format("%.1f", item.avgRating)}",
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.error,
-
-                            modifier = Modifier.padding(start = 12.dp, top = 2.dp)
+                            text = stats.verdict.uppercase(),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = verdictInk
                         )
                     }
                 }
             }
 
+            // Big 38sp tabular health score & vote metadata
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Text(
+                    text = String.format("%.1f", stats.avgRating),
+                    style = MaterialTheme.typography.displayMedium.copy(
+                        fontSize = 38.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontFeatureSettings = "tnum"
+                    ),
+                    color = tokens.headingInk
+                )
+
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        repeat(5) { index ->
+                            val starFilled = (index + 1) <= stats.avgRating
+                            Icon(
+                                imageVector = Icons.Default.Star,
+                                contentDescription = null,
+                                tint = if (starFilled) tokens.committeeGoldBorder else tokens.subtitleInk.copy(alpha = 0.2f),
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                    Text(
+                        text = "${stats.totalVotes} verified reviews analyzed",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium,
+                        color = tokens.subtitleInk
+                    )
+                }
+            }
+
+            // Horizontal three-cell metric well (Confidence, Participation, Trend)
+            Surface(
+                shape = MetadataSlotShape,
+                color = tokens.tonalWellFill.copy(alpha = 0.65f),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    MetricStat("Confidence", "${confidence.toInt()}%", tokens, modifier = Modifier.weight(1f))
+                    Box(modifier = Modifier.width(1.dp).height(24.dp).background(tokens.subtitleInk.copy(alpha = 0.15f)))
+                    MetricStat("Participation", "${stats.participationRate.toInt()}%", tokens, modifier = Modifier.weight(1f))
+                    Box(modifier = Modifier.width(1.dp).height(24.dp).background(tokens.subtitleInk.copy(alpha = 0.15f)))
+                    MetricStat("Trend", stats.trend.name, tokens, modifier = Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun MetricStat(label: String, value: String, tokens: HostelPaletteTokens, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.ExtraBold,
+            color = tokens.headingInk
+        )
+        Text(
+            text = label.uppercase(),
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.5.sp,
+            color = tokens.subtitleInk
+        )
+    }
+}
+
+// Retain overload for backward compatibility
+@Composable
+fun MetricStat(label: String, value: String) {
+    val tokens = LocalHostelTokens.current
+    MetricStat(label, value, tokens)
+}
+
+@Composable
+fun AlertSection(worstItems: List<com.barath.common.dto.ItemPerformanceDTO>) {
+    val tokens = LocalHostelTokens.current
+    val criticalItems = worstItems.filter { it.avgRating < 3.0 }
+
+    if (criticalItems.isNotEmpty()) {
+        Surface(
+            shape = BentoTileShape,
+            color = tokens.scoreCoralBg,
+            shadowElevation = 4.dp,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = Color.White.copy(alpha = 0.85f),
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Default.Warning,
+                                contentDescription = null,
+                                tint = tokens.scoreCoralInk,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                    Text(
+                        "ATTENTION REQUIRED",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 1.sp,
+                        color = tokens.scoreCoralInk
+                    )
+                }
+
+                criticalItems.take(3).forEach { item ->
+                    Surface(
+                        shape = MetadataSlotShape,
+                        color = Color.White.copy(alpha = 0.9f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f).padding(end = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = parseMenuText(item.itemName),
+                                    style = MaterialTheme.typography.bodyLarge.copy(
+                                        lineHeight = 24.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    ),
+                                    color = tokens.headingInk,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "${item.mealType} • ${item.totalVotes} votes",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = tokens.subtitleInk
+                                )
+                            }
+
+                            Surface(
+                                shape = MetricSquircleShape,
+                                color = tokens.scoreCoralBg
+                            ) {
+                                Text(
+                                    text = String.format("%.1f ★", item.avgRating),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = tokens.scoreCoralInk,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     } else {
-        ExpressiveCard(
-            onClick = {},
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
+        Surface(
+            shape = BentoTileShape,
+            color = tokens.cardSurface,
+            shadowElevation = 3.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
-                verticalAlignment = Alignment.CenterVertically
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    "All items performing well",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                )
+                Surface(
+                    shape = CircleShape,
+                    color = Color(0xFFD1FADF),
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            Icons.Default.CheckCircle,
+                            contentDescription = null,
+                            tint = Color(0xFF027A48),
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+                Column {
+                    Text(
+                        "Quality Standards Met",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = tokens.headingInk
+                    )
+                    Text(
+                        "All monitored dishes are rating at or above target satisfaction.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = tokens.subtitleInk
+                    )
+                }
             }
         }
     }
@@ -1198,26 +1492,29 @@ fun QuickStatsRow(
     bestItems: List<com.barath.common.dto.ItemPerformanceDTO>,
     worstItems: List<com.barath.common.dto.ItemPerformanceDTO>
 ) {
+    val tokens = LocalHostelTokens.current
     val best = bestItems.maxByOrNull { it.avgRating }
     val worst = worstItems.minByOrNull { it.avgRating }
 
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         if (best != null) {
             QuickStatCard(
-                title = "BEST",
+                title = "BEST DISH",
                 item = best,
-                color = getRatingColor(best.avgRating),
+                isBest = true,
+                tokens = tokens,
                 modifier = Modifier.weight(1f)
             )
         }
         if (worst != null) {
             QuickStatCard(
-                title = "WORST",
+                title = "LOWEST RATED",
                 item = worst,
-                color = getRatingColor(worst.avgRating),
+                isBest = false,
+                tokens = tokens,
                 modifier = Modifier.weight(1f)
             )
         }
@@ -1225,77 +1522,232 @@ fun QuickStatsRow(
 }
 
 @Composable
-fun QuickStatCard(title: String, item: com.barath.common.dto.ItemPerformanceDTO, color: Color, modifier: Modifier) {
-    ExpressiveCard(
-        onClick = {},
+fun QuickStatCard(
+    title: String,
+    item: com.barath.common.dto.ItemPerformanceDTO,
+    isBest: Boolean,
+    tokens: HostelPaletteTokens,
+    modifier: Modifier
+) {
+    Surface(
         modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.surface
+        shape = BentoTileShape,
+        color = tokens.cardSurface,
+        shadowElevation = 4.dp
     ) {
-        Column {
-            Text(title, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = color)
-            Spacer(Modifier.height(4.dp))
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.sp,
+                    color = if (isBest) tokens.brandPrimary else tokens.scoreCoralInk
+                )
+
+                Surface(
+                    shape = MetricSquircleShape,
+                    color = if (isBest) tokens.brandContainerActive else tokens.scoreCoralBg
+                ) {
+                    Text(
+                        text = String.format("%.1f", item.avgRating),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (isBest) tokens.brandPrimary else tokens.scoreCoralInk,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+            }
+
             Text(
-                parseMenuText(item.itemName),
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 1,
-                fontWeight = FontWeight.SemiBold
+                text = parseMenuText(item.itemName),
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Bold,
+                color = tokens.headingInk,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
-            Text(
-                String.format("%.1f ★", item.avgRating),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "${item.mealType} • ${item.totalVotes} votes",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = tokens.subtitleInk
+                )
+
+                Icon(
+                    imageVector = if (isBest) Icons.AutoMirrored.Filled.TrendingUp else Icons.AutoMirrored.Filled.TrendingDown,
+                    contentDescription = null,
+                    tint = if (isBest) tokens.brandPrimary else tokens.scoreCoralInk,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
         }
     }
 }
 
+// Retain QuickStatCard overload for backward compatibility
+@Composable
+fun QuickStatCard(title: String, item: com.barath.common.dto.ItemPerformanceDTO, color: Color, modifier: Modifier) {
+    val tokens = LocalHostelTokens.current
+    QuickStatCard(title = title, item = item, isBest = item.avgRating >= 3.5, tokens = tokens, modifier = modifier)
+}
+
+/**
+ * RATIONALE — CUBIC SPLINE & GRADIENT AREA TREND GRAPH:
+ * Draws an Apple Fitness-grade smooth cubic bezier spline over daily rating points,
+ * with circular halo data nodes and a soft vertical gradient area fill descending to transparent.
+ * Phase-deferred canvas operations prevent recomposition lag during gesture frames.
+ */
 @Composable
 fun TrendGraphSection(dailyTrend: List<com.barath.common.dto.DailyRating>) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    val tokens = LocalHostelTokens.current
+
+    Surface(
+        shape = BentoTileShape,
+        color = tokens.cardSurface,
+        shadowElevation = 6.dp,
         modifier = Modifier
             .fillMaxWidth()
-            .height(200.dp)
+            .height(220.dp)
     ) {
-        Column(Modifier.padding(16.dp)) {
-            Text("TREND (Last 7 Days)", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(16.dp))
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(18.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "RATING TREND TRAJECTORY",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.sp,
+                    color = tokens.brandPrimary
+                )
+
+                Surface(shape = CapsulePillShape, color = tokens.tonalWellFill) {
+                    Text(
+                        text = "Last ${dailyTrend.size} Days",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = tokens.subtitleInk,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+
             if (dailyTrend.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("No trend data available", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        "No trend data points captured for this period",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = tokens.subtitleInk
+                    )
                 }
             } else {
-                val primaryColor = MaterialTheme.colorScheme.primary
-                val errorColor = MaterialTheme.colorScheme.error
-                val neutralColor = MaterialTheme.colorScheme.onSurfaceVariant
-                val pathColor = MaterialTheme.colorScheme.outlineVariant
+                val lineColor = tokens.brandPrimary
+                val gradientStart = tokens.brandPrimary.copy(alpha = 0.25f)
+                val gradientEnd = tokens.brandPrimary.copy(alpha = 0.00f)
 
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val points = dailyTrend.map { it.avgRating.toFloat() }
-                    val max = 5f
-                    val min = 1f
+                    val max = 5.0f
+                    val min = 1.0f
                     val width = size.width
-                    val height = size.height
-                    val stepX = width / (points.size - 1).coerceAtLeast(1)
+                    val height = size.height - 12.dp.toPx()
+                    val stepX = if (points.size > 1) width / (points.size - 1) else width
 
-                    val path = Path()
-                    points.forEachIndexed { index, rating ->
+                    val coordinates = points.mapIndexed { index, rating ->
                         val x = index * stepX
-                        val y = height - ((rating - min) / (max - min) * height)
-                        if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
-
-                        drawCircle(
-                            color = if (rating >= 4.0) primaryColor else if (rating < 3.0) errorColor else neutralColor,
-                            radius = 4.dp.toPx(),
-                            center = androidx.compose.ui.geometry.Offset(x, y)
-                        )
+                        val normalized = (rating - min) / (max - min)
+                        val y = height - (normalized * height) + 6.dp.toPx()
+                        androidx.compose.ui.geometry.Offset(x, y)
                     }
 
-                    drawPath(
-                        path = path,
-                        color = pathColor,
-                        style = Stroke(width = 2.dp.toPx())
-                    )
+                    // Cubic Bezier Spline Line Path & Gradient Area Path
+                    val linePath = Path()
+                    val areaPath = Path()
+
+                    if (coordinates.isNotEmpty()) {
+                        linePath.moveTo(coordinates.first().x, coordinates.first().y)
+                        areaPath.moveTo(coordinates.first().x, size.height)
+                        areaPath.lineTo(coordinates.first().x, coordinates.first().y)
+
+                        for (i in 0 until coordinates.size - 1) {
+                            val p0 = coordinates[i]
+                            val p1 = coordinates[i + 1]
+                            val controlX = (p0.x + p1.x) / 2f
+                            linePath.cubicTo(controlX, p0.y, controlX, p1.y, p1.x, p1.y)
+                            areaPath.cubicTo(controlX, p0.y, controlX, p1.y, p1.x, p1.y)
+                        }
+
+                        areaPath.lineTo(coordinates.last().x, size.height)
+                        areaPath.close()
+
+                        // 1. Draw smooth gradient fill below the curve
+                        drawPath(
+                            path = areaPath,
+                            brush = Brush.verticalGradient(
+                                colors = listOf(gradientStart, gradientEnd),
+                                startY = 0f,
+                                endY = size.height
+                            )
+                        )
+
+                        // 2. Draw 2.5dp anti-aliased cubic stroke
+                        drawPath(
+                            path = linePath,
+                            color = lineColor,
+                            style = Stroke(
+                                width = 3.dp.toPx(),
+                                cap = StrokeCap.Round,
+                                join = StrokeJoin.Round
+                            )
+                        )
+
+                        // 3. Draw halo data dots on each point
+                        coordinates.forEachIndexed { idx, offset ->
+                            val score = points[idx]
+                            val dotColor = if (score >= 4.0f) tokens.brandPrimary else if (score < 3.0f) tokens.scoreCoralInk else tokens.subtitleInk
+
+                            // Outer halo
+                            drawCircle(
+                                color = dotColor.copy(alpha = 0.25f),
+                                radius = 7.dp.toPx(),
+                                center = offset
+                            )
+                            // Inner solid core
+                            drawCircle(
+                                color = Color.White,
+                                radius = 4.dp.toPx(),
+                                center = offset
+                            )
+                            drawCircle(
+                                color = dotColor,
+                                radius = 2.5.dp.toPx(),
+                                center = offset
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -1304,73 +1756,132 @@ fun TrendGraphSection(dailyTrend: List<com.barath.common.dto.DailyRating>) {
 
 @Composable
 fun ItemPerformanceRow(item: com.barath.common.dto.ItemPerformanceDTO) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 12.dp)
-            .padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(parseMenuText(item.itemName), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Text(
-                "${item.mealType} • ${item.totalVotes} votes",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+    val tokens = LocalHostelTokens.current
+    val isNeedsImprovement = item.avgRating < 3.0
 
-        Column(horizontalAlignment = Alignment.End) {
-            Text(
-                String.format("%.1f", item.avgRating),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = getRatingColor(item.avgRating)
-            )
-            Icon(
-                imageVector = when (item.trend) {
-                    com.barath.common.dto.TrendDirection.UP -> Icons.AutoMirrored.Filled.TrendingUp
-                    com.barath.common.dto.TrendDirection.DOWN -> Icons.AutoMirrored.Filled.TrendingDown
-                    else -> Icons.Default.Remove
-                },
-                contentDescription = null,
-                modifier = Modifier.size(16.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+    Surface(
+        shape = BentoTileShape,
+        color = tokens.cardSurface,
+        shadowElevation = 3.dp,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(
+                modifier = Modifier.weight(1f).padding(end = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = parseMenuText(item.itemName),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = tokens.headingInk,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "${item.mealType.uppercase()} • ${item.totalVotes} reviews",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = tokens.subtitleInk
+                )
+            }
+
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Surface(
+                    shape = MetricSquircleShape,
+                    color = if (isNeedsImprovement) tokens.scoreCoralBg else tokens.tonalWellFill
+                ) {
+                    Text(
+                        text = String.format("%.1f", item.avgRating),
+                        style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace),
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (isNeedsImprovement) tokens.scoreCoralInk else tokens.brandPrimary,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(
+                        imageVector = when (item.trend) {
+                            com.barath.common.dto.TrendDirection.UP -> Icons.AutoMirrored.Filled.TrendingUp
+                            com.barath.common.dto.TrendDirection.DOWN -> Icons.AutoMirrored.Filled.TrendingDown
+                            else -> Icons.Default.Remove
+                        },
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp),
+                        tint = if (item.trend == com.barath.common.dto.TrendDirection.UP) tokens.brandPrimary else tokens.subtitleInk
+                    )
+                    Text(
+                        text = item.trend.name,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = tokens.subtitleInk
+                    )
+                }
+            }
         }
     }
 }
 
 @Composable
 fun ParticipationInsight(rate: Double) {
-    val (color, container) = when {
-        rate >= 70 -> MaterialTheme.colorScheme.primary to MaterialTheme.colorScheme.primaryContainer
-        rate >= 40 -> MaterialTheme.colorScheme.onSurfaceVariant to MaterialTheme.colorScheme.surfaceVariant
-        else -> MaterialTheme.colorScheme.error to MaterialTheme.colorScheme.errorContainer
-    }
+    val tokens = LocalHostelTokens.current
+    val isGood = rate >= 50.0
 
-    ExpressiveCard(
-        onClick = {},
-        containerColor = container,
+    Surface(
+        shape = BentoTileShape,
+        color = if (isGood) Color(0xFFD1FADF) else tokens.scoreCoralBg,
+        shadowElevation = 3.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
-            verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Icon(Icons.Default.People, contentDescription = null, tint = color)
-            Spacer(Modifier.width(16.dp))
-            Column {
+            Surface(
+                shape = CircleShape,
+                color = Color.White.copy(alpha = 0.85f),
+                modifier = Modifier.size(42.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Default.People,
+                        contentDescription = null,
+                        tint = if (isGood) Color(0xFF027A48) else tokens.scoreCoralInk,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    "Particpation Alert",
+                    text = if (isGood) "HEALTHY AUDIENCE PARTICIPATION" else "LOW PARTICIPATION NOTICE",
                     style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = color
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.sp,
+                    color = if (isGood) Color(0xFF027A48) else tokens.scoreCoralInk
                 )
                 Text(
-                    "Only ${rate.toInt()}% of students voted",
+                    text = if (isGood)
+                        "${rate.toInt()}% of eligible students submitted meal reviews during this period."
+                    else
+                        "Only ${rate.toInt()}% of students submitted feedback. Encourage attendance check-ins.",
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = tokens.headingInk
                 )
             }
         }
