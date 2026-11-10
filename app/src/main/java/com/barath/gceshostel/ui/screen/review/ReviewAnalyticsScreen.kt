@@ -44,6 +44,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import com.barath.gceshostel.ui.components.StaggeredItem
 import com.barath.gceshostel.ui.screen.LocalInnerPadding
+import com.barath.gceshostel.ui.screen.menu.parseMenuText
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -939,9 +940,6 @@ private fun TactileSortPill(
             color = contentColor,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
         )
-    }
-            }
-        }
     }
 }
 
