@@ -19,6 +19,11 @@ private const val ALL = "ALL"
 private const val MALE = "MALE"
 private const val FEMALE = "FEMALE"
 
+private const val REGISTER_NO_WIDTH = 18
+private const val NAME_WIDTH = 30
+private const val DATE_WIDTH = 14
+private const val COUNT_WIDTH = 12
+
 private val HOSTEL_NAMES = mapOf(
     MALE to "Pothigai (Boys)",
     FEMALE to "Kaveri (Girls)",
@@ -140,7 +145,7 @@ class ReportService(
             rowNum++
         }
 
-        autoSizeColumns(sheet, headerCells.size)
+        setColumnWidths(sheet, listOf(REGISTER_NO_WIDTH, NAME_WIDTH) + List(columnHeaders.size + 1) { COUNT_WIDTH })
         writeTitleBlock(workbook, sheet, headerCells.size, titleLines(
             "Monthly Token Consumption Report",
             gender,
@@ -256,7 +261,7 @@ class ReportService(
             }
         }
 
-        autoSizeColumns(sheet, headers.size)
+        setColumnWidths(sheet, listOf(DATE_WIDTH) + List(headers.size - 1) { COUNT_WIDTH })
         writeTitleBlock(workbook, sheet, headers.size, titleLines(
             "Monthly Food Statistics Report",
             gender,
@@ -290,6 +295,7 @@ class ReportService(
                 bold = true
                 fontHeightInPoints = 14
             })
+            alignment = HorizontalAlignment.CENTER
             verticalAlignment = VerticalAlignment.CENTER
         }
         val nameStyle = workbook.createCellStyle().apply {
@@ -297,6 +303,7 @@ class ReportService(
                 bold = true
                 fontHeightInPoints = 12
             })
+            alignment = HorizontalAlignment.CENTER
             verticalAlignment = VerticalAlignment.CENTER
         }
         val metaStyle = workbook.createCellStyle().apply {
@@ -304,6 +311,7 @@ class ReportService(
                 fontHeightInPoints = 10
                 color = IndexedColors.GREY_50_PERCENT.index
             })
+            alignment = HorizontalAlignment.CENTER
             verticalAlignment = VerticalAlignment.CENTER
         }
         val styles = listOf(titleStyle, nameStyle, metaStyle, metaStyle)
@@ -340,9 +348,7 @@ class ReportService(
         return style
     }
 
-    private fun autoSizeColumns(sheet: Sheet, columnCount: Int) {
-        for (i in 0 until columnCount) {
-            sheet.autoSizeColumn(i)
-        }
+    private fun setColumnWidths(sheet: Sheet, widths: List<Int>) {
+        widths.forEachIndexed { index, width -> sheet.setColumnWidth(index, width * 256) }
     }
 }

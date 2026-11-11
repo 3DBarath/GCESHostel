@@ -6,6 +6,7 @@ import com.barath.gceshostelserver.data.entity.json.DailyMessStatsJson
 import com.barath.gceshostelserver.data.entity.json.MealStats
 import com.barath.gceshostelserver.repository.DailyMessStatsRepository
 import com.barath.gceshostelserver.repository.StudentTokenHistoryRepository
+import org.apache.poi.ss.usermodel.HorizontalAlignment
 import org.apache.poi.xssf.usermodel.XSSFWorkbook
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -57,6 +58,29 @@ class ReportServiceTest {
 
             assertTrue(sheet.paneInformation.isFreezePane)
             assertEquals(5.toShort(), sheet.paneInformation.horizontalSplitPosition)
+        }
+    }
+
+    @Test
+    @DisplayName("Token report uses wide name columns and a centred title block")
+    fun tokenReportColumnWidthsAndCentredTitle() {
+        Mockito.`when`(tokenRepository.findMonthlyTokenConsumption(febStart, febEnd, ""))
+            .thenReturn(listOf(arrayOf<Any>("830123103001", "Thangamari Subhidhsa R", "Chicken", 0L)))
+        Mockito.`when`(tokenRepository.findDistinctTokenNamesInRange(febStart, febEnd, ""))
+            .thenReturn(listOf("Chicken"))
+
+        XSSFWorkbook(service.generateMonthlyTokenReport(2026, 2, "ALL").inputStream).use { wb ->
+            val sheet = wb.getSheet("Token Consumption")
+
+            assertEquals(18 * 256, sheet.getColumnWidth(0))
+            assertEquals(30 * 256, sheet.getColumnWidth(1))
+            assertEquals(12 * 256, sheet.getColumnWidth(2))
+            assertEquals(12 * 256, sheet.getColumnWidth(3))
+
+            for (rowIndex in 0..3) {
+                val cell = sheet.getRow(rowIndex).getCell(0)
+                assertEquals(HorizontalAlignment.CENTER, cell.cellStyle.alignment, "title row $rowIndex")
+            }
         }
     }
 
