@@ -30,6 +30,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.data.*
 import com.barath.common.dto.AdminLogEntryDTO
@@ -256,56 +258,101 @@ fun ProfileScreen(
     }
 
     if (showLogoutDialog) {
-        AlertDialog(
+        Dialog(
             onDismissRequest = { showLogoutDialog = false },
-            containerColor = tokens.cardSurface,
-            titleContentColor = tokens.headingInk,
-            textContentColor = tokens.subtitleInk,
-            icon = {
-                Icon(
-                    imageVector = Icons.Default.Logout,
-                    contentDescription = null,
-                    tint = tokens.scoreCoralInk
-                )
-            },
-            title = {
-                Text(
-                    text = "Log out?",
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
-                )
-            },
-            text = {
-                Text(
-                    text = "Are you sure you want to log out of your account?",
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showLogoutDialog = false
-                        onLogout()
-                        onShowToast("Logged out successfully")
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = tokens.scoreCoralBg,
-                        contentColor = tokens.scoreCoralInk
-                    ),
-                    shape = ShapeInnerSlot,
-                    modifier = Modifier.testTag("profile_logout_confirm_button")
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Surface(
+                modifier = Modifier
+                    .padding(horizontal = 24.dp)
+                    .widthIn(max = 400.dp)
+                    .fillMaxWidth(),
+                shape = ShapeHeroCard,
+                color = tokens.cardSurface,
+                tonalElevation = 2.dp,
+                shadowElevation = if (tokens.isDark) 0.dp else 10.dp,
+                border = BorderStroke(1.dp, tokens.cardBorder)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Text("Log out", fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { showLogoutDialog = false },
-                    modifier = Modifier.testTag("profile_logout_cancel_button")
-                ) {
-                    Text("Cancel", color = tokens.brandPrimary, fontWeight = FontWeight.SemiBold)
+                    HostelEmblemMedallion(
+                        backgroundColor = tokens.scoreCoralBg,
+                        iconTint = tokens.scoreCoralInk,
+                        icon = Icons.Default.Logout,
+                        size = 68.dp,
+                        iconSize = 28.dp
+                    )
+
+                    Text(
+                        text = "Log out?",
+                        style = MaterialTheme.typography.headlineSmall.copy(
+                            fontFamily = DisplayFontFamily,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = tokens.headingInk,
+                        textAlign = TextAlign.Center
+                    )
+
+                    Text(
+                        text = "Are you sure you want to log out of your account?",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = tokens.subtitleInk,
+                        textAlign = TextAlign.Center
+                    )
+
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = { showLogoutDialog = false },
+                            shape = ShapeInnerSlot,
+                            border = BorderStroke(1.dp, tokens.cardBorder),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("profile_logout_cancel_button")
+                        ) {
+                            Text(
+                                text = "Cancel",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                color = tokens.headingInk
+                            )
+                        }
+
+                        Button(
+                            onClick = {
+                                showLogoutDialog = false
+                                onLogout()
+                                onShowToast("Logged out successfully")
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = tokens.scoreCoralBg,
+                                contentColor = tokens.scoreCoralInk
+                            ),
+                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
+                            shape = ShapeInnerSlot,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("profile_logout_confirm_button")
+                        ) {
+                            Text(
+                                text = "Log out",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                            )
+                        }
+                    }
                 }
             }
-        )
+        }
     }
 
     Box(
@@ -768,8 +815,8 @@ fun ProfileDetailsSection(
                     icon = Icons.Default.History,
                     title = "Profile Edit History",
                     tokens = tokens,
-                    iconContainerColor = tokens.committeeGoldBg,
-                    iconTint = tokens.committeeGoldInk,
+                    iconContainerColor = tokens.brandContainerActive,
+                    iconTint = tokens.onBrandContainerActive,
                     trailingBadge = auditLogs.size.toString(),
                     onClick = onShowAuditLogs,
                     modifier = Modifier.testTag("profile_audit_logs_row")

@@ -85,6 +85,9 @@ fun MenuScreen(
     HostelSubScreenScaffold(
         title = "Menu",
         onNavBack = LocalOnBack.current,
+        contentWindowInsets = ScaffoldDefaults.contentWindowInsets.only(
+            WindowInsetsSides.Top + WindowInsetsSides.Horizontal
+        ),
         headerExtension = if (!isEditing) {
             {
                 HostelSegmentedTabBar(
@@ -296,25 +299,14 @@ private fun MenuTimelineDayPager(weeklyMenu: List<WeeklyMenuDto>) {
 
         val dayName = FULL_DAYS_OF_WEEK[currentDayIndex]
         val isTodayPage = currentDayIndex == todayIndex
+        val navBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = if (isTodayPage) "$dayName · Today" else dayName,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                color = tokens.brandPrimary
-            )
-            Text(
-                text = "Swipe days",
-                style = MaterialTheme.typography.labelSmall,
-                color = tokens.subtitleInk
-            )
-        }
+        Text(
+            text = if (isTodayPage) "$dayName · Today" else dayName,
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+            color = tokens.brandPrimary,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
+        )
 
         HorizontalPager(
             state = pagerState,
@@ -340,7 +332,12 @@ private fun MenuTimelineDayPager(weeklyMenu: List<WeeklyMenuDto>) {
             }
 
             LazyColumn(
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 28.dp),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = 6.dp,
+                    bottom = navBottomPadding + 28.dp
+                ),
                 modifier = Modifier.fillMaxSize()
             ) {
                 itemsIndexed(
@@ -553,8 +550,14 @@ private fun MenuWeekOverview(weeklyMenu: List<WeeklyMenuDto>) {
             }
         }
 
+        val navBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         LazyColumn(
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 28.dp),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = 4.dp,
+                bottom = navBottomPadding + 28.dp
+            ),
             verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.fillMaxSize()
         ) {
