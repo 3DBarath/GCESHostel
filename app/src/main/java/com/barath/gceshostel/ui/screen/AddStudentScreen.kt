@@ -30,7 +30,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.barath.gceshostel.ui.components.HostelAmbientBackdrop
+import com.barath.gceshostel.ui.components.HostelSegmentedTabBar
+import com.barath.gceshostel.ui.components.HostelSegmentedTabItem
+import com.barath.gceshostel.ui.components.HostelSubScreenScaffold
 import com.barath.gceshostel.ui.components.LoadingButton
 import com.barath.gceshostel.ui.theme.HostelPaletteTokens
 import com.barath.gceshostel.ui.theme.LocalHostelTokens
@@ -71,114 +73,49 @@ fun AddStudentScreen(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        HostelAmbientBackdrop(tokens = tokens)
-
+    HostelSubScreenScaffold(
+        title = "Add Student Registration",
+        onNavBack = onNavigateBack,
+        backButtonTestTag = "add_student_back_button"
+    ) { innerPadding ->
         Box(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
             contentAlignment = Alignment.TopCenter
         ) {
             Column(
                 modifier = Modifier
                     .widthIn(max = 680.dp)
                     .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .navigationBarsPadding()
+                    .imePadding()
+                    .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    shape = ShapePill,
-                    color = tokens.cardSurface,
-                    tonalElevation = 2.dp,
-                    shadowElevation = if (tokens.isDark) 0.dp else 4.dp,
-                    border = BorderStroke(1.dp, tokens.cardBorder)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        IconButton(
-                            onClick = onNavigateBack,
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .testTag("add_student_back_button")
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(38.dp)
-                                    .clip(CircleShape)
-                                    .background(tokens.tonalWellFill),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = "Back",
-                                    tint = tokens.brandPrimary,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        }
-
-                        Spacer(Modifier.width(8.dp))
-
-                        Text(
-                            text = "Add Student Registration",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = tokens.headingInk
-                        )
-                    }
+                if (isMale) {
+                    HostelSegmentedTabBar(
+                        tabs = listOf(
+                            HostelSegmentedTabItem(
+                                label = "Single Student",
+                                icon = Icons.Default.PersonAdd,
+                                testTag = "add_student_single_tab"
+                            ),
+                            HostelSegmentedTabItem(
+                                label = "Bulk Range",
+                                icon = Icons.Default.Groups,
+                                testTag = "add_student_bulk_tab"
+                            )
+                        ),
+                        selectedIndex = selectedTab,
+                        onTabSelected = { selectedTab = it },
+                        height = 50.dp,
+                        containerColor = tokens.cardSurface,
+                        activePillColor = tokens.brandContainerActive,
+                        activeContentColor = tokens.onBrandContainerActive
+                    )
                 }
-
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .navigationBarsPadding()
-                        .imePadding()
-                        .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 28.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    if (isMale) {
-                        Surface(
-                            shape = ShapePill,
-                            color = tokens.cardSurface,
-                            border = BorderStroke(1.dp, tokens.cardBorder),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(50.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(4.dp),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                AddStudentTabCapsule(
-                                    title = "Single Student",
-                                    isSelected = selectedTab == 0,
-                                    icon = Icons.Default.PersonAdd,
-                                    tokens = tokens,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("add_student_single_tab"),
-                                    onClick = { selectedTab = 0 }
-                                )
-
-                                AddStudentTabCapsule(
-                                    title = "Bulk Range",
-                                    isSelected = selectedTab == 1,
-                                    icon = Icons.Default.Groups,
-                                    tokens = tokens,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("add_student_bulk_tab"),
-                                    onClick = { selectedTab = 1 }
-                                )
-                            }
-                        }
-                    }
 
                     if (selectedTab == 0) {
                         Surface(
@@ -379,48 +316,7 @@ fun AddStudentScreen(
                             }
                         )
                     }
-                }
             }
-        }
-    }
-}
-
-@Composable
-private fun AddStudentTabCapsule(
-    title: String,
-    isSelected: Boolean,
-    icon: ImageVector,
-    tokens: HostelPaletteTokens,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    val bgColor = if (isSelected) tokens.brandContainerActive else Color.Transparent
-    val contentColor = if (isSelected) tokens.onBrandContainerActive else tokens.subtitleInk
-
-    Box(
-        modifier = modifier
-            .fillMaxHeight()
-            .clip(ShapePill)
-            .background(bgColor)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = contentColor,
-                modifier = Modifier.size(16.dp)
-            )
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                color = contentColor
-            )
         }
     }
 }

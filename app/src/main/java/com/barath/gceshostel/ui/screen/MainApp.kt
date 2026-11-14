@@ -386,51 +386,11 @@ fun NavBackTopBar(
     onNavBack: () -> Unit,
     actions: @Composable RowScope.() -> Unit = {}
 ): @Composable (() -> Unit) {
-    val tokens = LocalHostelTokens.current
     return {
-        CenterAlignedTopAppBar(
-            title = {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = tokens.headingInk,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            },
-            navigationIcon = {
-                IconButton(
-                    onClick = onNavBack,
-                    modifier = Modifier
-                        .padding(start = 4.dp)
-                        .minimumInteractiveComponentSize()
-                        .testTag("nav_back_button")
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(tokens.tonalWellFill),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                            tint = tokens.brandPrimary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
-            },
-            actions = actions,
-            colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-                containerColor = Color.Transparent,
-                scrolledContainerColor = tokens.canvasBg.copy(alpha = 0.94f),
-                titleContentColor = tokens.headingInk,
-                navigationIconContentColor = tokens.brandPrimary,
-                actionIconContentColor = tokens.brandPrimary
-            )
+        com.barath.gceshostel.ui.components.HostelTopBar(
+            title = title,
+            onNavBack = onNavBack,
+            actions = actions
         )
     }
 }

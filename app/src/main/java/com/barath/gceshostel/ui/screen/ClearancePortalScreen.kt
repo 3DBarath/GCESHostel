@@ -14,11 +14,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
+import com.barath.gceshostel.ui.components.HostelSubScreenScaffold
 import com.barath.gceshostel.ui.theme.LocalHostelTokens
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -53,19 +53,14 @@ fun ClearancePortalScreen(
         webView?.goBack()
     }
 
-    Scaffold(
-        containerColor = tokens.canvasBg,
-        topBar = {
-            NavBackTopBar(
-                title = title,
-                onNavBack = {
-                    if (webView != null && webView!!.canGoBack()) {
-                        webView?.goBack()
-                    } else {
-                        onNavigateBack()
-                    }
-                }
-            ).invoke()
+    HostelSubScreenScaffold(
+        title = title,
+        onNavBack = {
+            if (webView != null && webView!!.canGoBack()) {
+                webView?.goBack()
+            } else {
+                onNavigateBack()
+            }
         }
     ) { innerPadding ->
         Box(

@@ -9,7 +9,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material3.*
@@ -19,14 +18,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -35,16 +29,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.view.drawToBitmap
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.data.*
 import com.barath.common.dto.AdminLogEntryDTO
-import com.barath.gceshostel.BuildConfig
 import com.barath.gceshostel.R
 import com.barath.gceshostel.Screen
 import com.barath.gceshostel.ui.components.AdminBadge
-import com.barath.gceshostel.ui.components.ColorPickerDialog
+import com.barath.gceshostel.ui.components.HostelAboutSection
+import com.barath.gceshostel.ui.components.HostelActionRow
 import com.barath.gceshostel.ui.components.HostelAmbientBackdrop
+import com.barath.gceshostel.ui.components.HostelAppearanceSection
+import com.barath.gceshostel.ui.components.HostelCardGroup
 import com.barath.gceshostel.ui.components.HostelEmblemMedallion
 import com.barath.gceshostel.ui.components.SectionTitle
 import com.barath.gceshostel.ui.components.SkeletonCard
@@ -52,13 +47,11 @@ import com.barath.gceshostel.ui.theme.DisplayFontFamily
 import com.barath.gceshostel.ui.theme.GCESHostelTheme
 import com.barath.gceshostel.ui.theme.HostelPaletteTokens
 import com.barath.gceshostel.ui.theme.LocalHostelTokens
-import com.barath.gceshostel.ui.theme.RevealMode
 import com.barath.gceshostel.ui.theme.ShapeBentoTile
 import com.barath.gceshostel.ui.theme.ShapeHeroCard
 import com.barath.gceshostel.ui.theme.ShapeInnerSlot
 import com.barath.gceshostel.ui.theme.ShapePill
 import com.barath.gceshostel.ui.theme.ThemeOverride
-import com.barath.gceshostel.ui.theme.ThemeTransitionController
 import com.barath.gceshostel.ui.util.formatDisplayId
 import com.barath.gceshostel.ui.viewmodel.ProfileViewmodel
 import java.time.LocalDateTime
@@ -305,17 +298,17 @@ fun ProfileScreen(
                         onShowAuditLogs = { showAuditLogsSheet = true }
                     )
 
-                    ProfileAppearanceSection(
+                    HostelAppearanceSection(
                         currentTheme = currentTheme,
                         isDevAdmin = isDevAdmin,
-                        tokens = tokens,
                         onThemeOverride = onThemeOverride,
-                        onGenerateTheme = onGenerateTheme
+                        onGenerateTheme = onGenerateTheme,
+                        tokens = tokens
                     )
 
-                    ProfileAboutSection(
-                        tokens = tokens,
-                        onNavigateToPortfolio = onNavigateToPortfolio
+                    HostelAboutSection(
+                        onNavigateToPortfolio = onNavigateToPortfolio,
+                        tokens = tokens
                     )
 
                     ProfileLogoutButton(
@@ -353,17 +346,17 @@ fun ProfileScreen(
                     onShowAuditLogs = { showAuditLogsSheet = true }
                 )
 
-                ProfileAppearanceSection(
+                HostelAppearanceSection(
                     currentTheme = currentTheme,
                     isDevAdmin = isDevAdmin,
-                    tokens = tokens,
                     onThemeOverride = onThemeOverride,
-                    onGenerateTheme = onGenerateTheme
+                    onGenerateTheme = onGenerateTheme,
+                    tokens = tokens
                 )
 
-                ProfileAboutSection(
-                    tokens = tokens,
-                    onNavigateToPortfolio = onNavigateToPortfolio
+                HostelAboutSection(
+                    onNavigateToPortfolio = onNavigateToPortfolio,
+                    tokens = tokens
                 )
 
                 ProfileLogoutButton(
@@ -453,7 +446,6 @@ private fun ProfileLogoutButton(onClick: () -> Unit) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ProfileHeader(
     user: User,
@@ -473,15 +465,15 @@ fun ProfileHeader(
         border = BorderStroke(1.dp, tokens.cardBorder)
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
-            // Subtle theme-matched ambient gradient band (avoids muddy gold tint in dark mode)
+            // Subtle theme-matched ambient wash
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(96.dp)
+                    .height(88.dp)
                     .background(
                         Brush.verticalGradient(
                             colors = listOf(
-                                tokens.brandContainerActive.copy(alpha = if (tokens.isDark) 0.18f else 0.42f),
+                                tokens.brandContainerActive.copy(alpha = if (tokens.isDark) 0.16f else 0.36f),
                                 Color.Transparent
                             )
                         )
@@ -497,7 +489,7 @@ fun ProfileHeader(
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     val avatarBg = if (tokens.isDark) tokens.brandContainerActive else tokens.brandPrimary
                     val avatarInk = if (tokens.isDark) tokens.onBrandContainerActive else tokens.onBrandPrimary
@@ -509,7 +501,7 @@ fun ProfileHeader(
 
                     Box(
                         modifier = Modifier
-                            .size(68.dp)
+                            .size(64.dp)
                             .border(
                                 width = 2.dp,
                                 color = avatarRing,
@@ -539,62 +531,32 @@ fun ProfileHeader(
                             style = MaterialTheme.typography.titleLarge.copy(
                                 fontFamily = DisplayFontFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 22.sp
+                                fontSize = 21.sp
                             ),
                             color = tokens.headingInk,
                             maxLines = 2
                         )
 
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            if (isPrivileged) {
-                                AdminBadge(adminLevel!!)
-                            } else {
-                                Surface(
-                                    shape = ShapePill,
-                                    color = tokens.tonalWellFill,
-                                    border = BorderStroke(1.dp, tokens.cardBorder)
-                                ) {
-                                    Text(
-                                        text = if (user is Student) "Student" else (user as? Staff)?.role?.displayName ?: "Staff",
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                        color = tokens.subtitleInk,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
-                                    )
-                                }
-                            }
-
-                            if (user is Student) {
-                                Surface(
-                                    shape = ShapePill,
-                                    color = if (user.attendance) tokens.successBg else tokens.warningBg
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(6.dp)
-                                                .clip(CircleShape)
-                                                .background(if (user.attendance) tokens.successInk else tokens.warningInk)
-                                        )
-                                        Text(
-                                            text = if (user.attendance) "Mess Active" else "At Home",
-                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                            color = if (user.attendance) tokens.successInk else tokens.warningInk
-                                        )
-                                    }
-                                }
+                        if (isPrivileged) {
+                            AdminBadge(adminLevel!!)
+                        } else {
+                            Surface(
+                                shape = ShapePill,
+                                color = tokens.tonalWellFill,
+                                border = BorderStroke(1.dp, tokens.cardBorder)
+                            ) {
+                                Text(
+                                    text = if (user is Student) "Student" else (user as? Staff)?.role?.displayName ?: "Staff",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = tokens.subtitleInk,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                )
                             }
                         }
                     }
                 }
 
-                // Embedded Campus ID Tray
+                // Embedded Campus ID Tray — uniform left padding and stacked label/value alignment
                 Surface(
                     shape = ShapeInnerSlot,
                     color = tokens.tonalWellFill,
@@ -605,35 +567,45 @@ fun ProfileHeader(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 11.dp),
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.AccountCircle,
-                                    contentDescription = null,
-                                    tint = tokens.brandPrimary,
-                                    modifier = Modifier.size(18.dp)
-                                )
                                 Text(
                                     text = if (user is Student) "Register Number" else "User ID",
-                                    style = MaterialTheme.typography.labelMedium,
+                                    style = MaterialTheme.typography.labelSmall,
                                     color = tokens.subtitleInk
                                 )
+                                Text(
+                                    text = displayId,
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontFamily = FontFamily.Monospace,
+                                        fontFeatureSettings = "tnum",
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = tokens.headingInk
+                                )
                             }
-                            Text(
-                                text = displayId,
-                                style = MaterialTheme.typography.titleSmall.copy(
-                                    fontFamily = FontFamily.Monospace,
-                                    fontFeatureSettings = "tnum",
-                                    fontWeight = FontWeight.Bold
-                                ),
-                                color = tokens.headingInk
-                            )
+
+                            Surface(
+                                shape = ShapeInnerSlot,
+                                color = tokens.cardSurface,
+                                border = BorderStroke(1.dp, tokens.dividerHairline),
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.AccountCircle,
+                                        contentDescription = null,
+                                        tint = tokens.brandPrimary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
                         }
 
                         HorizontalDivider(color = tokens.dividerHairline, thickness = 1.dp)
@@ -659,7 +631,7 @@ fun ProfileHeader(
                             Column(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .padding(horizontal = 14.dp, vertical = 11.dp),
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
                                 verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 Text(
@@ -684,7 +656,7 @@ fun ProfileHeader(
                             Column(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .padding(horizontal = 14.dp, vertical = 11.dp),
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
                                 verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 Text(
@@ -719,8 +691,8 @@ fun ProfileDetailsSection(
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionTitle("Services & Tools")
 
-        ProfileSectionGroup(tokens = tokens) {
-            ProfileNavRow(
+        HostelCardGroup(tokens = tokens) {
+            HostelActionRow(
                 icon = Icons.Default.School,
                 title = "No Due Clearance Portal",
                 tokens = tokens,
@@ -736,7 +708,7 @@ fun ProfileDetailsSection(
                     thickness = 1.dp,
                     modifier = Modifier.padding(horizontal = 16.dp)
                 )
-                ProfileNavRow(
+                HostelActionRow(
                     icon = Icons.Default.History,
                     title = "Profile Edit History",
                     tokens = tokens,
@@ -747,229 +719,6 @@ fun ProfileDetailsSection(
                     modifier = Modifier.testTag("profile_audit_logs_row")
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun ProfileAppearanceSection(
-    currentTheme: ThemeOverride,
-    isDevAdmin: Boolean,
-    tokens: HostelPaletteTokens,
-    onThemeOverride: (ThemeOverride) -> Unit,
-    onGenerateTheme: (Color, Boolean) -> Unit
-) {
-    val view = LocalView.current
-    var switchCenter by remember { mutableStateOf(Offset.Zero) }
-    val isDark = when (currentTheme) {
-        ThemeOverride.ForceDark, ThemeOverride.ForceMaleDark, ThemeOverride.ForceFemaleDark -> true
-        ThemeOverride.ForceLight, ThemeOverride.ForceMaleLight, ThemeOverride.ForceFemaleLight -> false
-        is ThemeOverride.CustomTheme -> currentTheme.isDark
-        ThemeOverride.SystemDefault -> isSystemInDarkTheme()
-    }
-
-    val toggleDarkMode: (Boolean) -> Unit = { checked ->
-        val bitmap = try {
-            view.drawToBitmap().asImageBitmap()
-        } catch (_: Exception) {
-            null
-        }
-        if (bitmap != null) {
-            val mode = if (checked) RevealMode.CONTRACT else RevealMode.EXPAND
-            ThemeTransitionController.startReveal(bitmap, switchCenter, mode)
-        }
-        onThemeOverride(if (checked) ThemeOverride.ForceDark else ThemeOverride.ForceLight)
-    }
-
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionTitle(stringResource(R.string.appearance_section))
-
-        ProfileSectionGroup(tokens = tokens) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .defaultMinSize(minHeight = 60.dp)
-                    .clickable { toggleDarkMode(!isDark) }
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
-                    .testTag("profile_dark_mode_row"),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(ShapeInnerSlot)
-                            .background(tokens.tonalWellFill),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = if (isDark) Icons.Default.DarkMode else Icons.Default.LightMode,
-                            contentDescription = null,
-                            tint = tokens.brandPrimary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                    Spacer(Modifier.width(14.dp))
-                    Text(
-                        text = stringResource(R.string.dark_mode),
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = tokens.headingInk
-                    )
-                }
-                Spacer(Modifier.width(12.dp))
-                Switch(
-                    checked = isDark,
-                    onCheckedChange = toggleDarkMode,
-                    modifier = Modifier
-                        .onGloballyPositioned { coords ->
-                            switchCenter = coords.positionInRoot() + Offset(
-                                coords.size.width / 2f,
-                                coords.size.height / 2f
-                            )
-                        }
-                        .testTag("profile_dark_mode_switch")
-                )
-            }
-
-            if (isDevAdmin) {
-                HorizontalDivider(
-                    color = tokens.dividerHairline,
-                    thickness = 1.dp,
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                )
-
-                var expanded by remember { mutableStateOf(false) }
-                var showColorPicker by remember { mutableStateOf(false) }
-                var isPickingDarkTheme by remember { mutableStateOf(false) }
-
-                Box {
-                    ProfileNavRow(
-                        icon = Icons.Default.Palette,
-                        title = stringResource(R.string.theme_palette),
-                        tokens = tokens,
-                        onClick = { expanded = true },
-                        modifier = Modifier.testTag("profile_theme_palette_row")
-                    )
-
-                    DropdownMenu(
-                        expanded = expanded,
-                        onDismissRequest = { expanded = false },
-                        containerColor = tokens.cardSurface
-                    ) {
-                        val overrides = listOf(
-                            ThemeOverride.SystemDefault to stringResource(R.string.system_default),
-                            ThemeOverride.ForceMaleLight to "Force Male Light",
-                            ThemeOverride.ForceMaleDark to "Force Male Dark",
-                            ThemeOverride.ForceFemaleLight to "Force Female Light",
-                            ThemeOverride.ForceFemaleDark to "Force Female Dark"
-                        )
-                        overrides.forEach { (override, label) ->
-                            DropdownMenuItem(
-                                text = { Text(label, color = tokens.headingInk) },
-                                onClick = {
-                                    onThemeOverride(override)
-                                    expanded = false
-                                }
-                            )
-                        }
-                        HorizontalDivider(color = tokens.dividerHairline)
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.custom_color_light), color = tokens.headingInk) },
-                            onClick = {
-                                showColorPicker = true
-                                isPickingDarkTheme = false
-                                expanded = false
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.custom_color_dark), color = tokens.headingInk) },
-                            onClick = {
-                                showColorPicker = true
-                                isPickingDarkTheme = true
-                                expanded = false
-                            }
-                        )
-                    }
-                }
-
-                if (showColorPicker) {
-                    ColorPickerDialog(
-                        isDark = isPickingDarkTheme,
-                        onDismiss = { showColorPicker = false },
-                        onColorSelected = { color, dark ->
-                            onGenerateTheme(color, dark)
-                            showColorPicker = false
-                        }
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ProfileAboutSection(
-    tokens: HostelPaletteTokens,
-    onNavigateToPortfolio: () -> Unit
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionTitle(stringResource(R.string.about_section))
-
-        ProfileSectionGroup(tokens = tokens) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(ShapeInnerSlot)
-                        .background(tokens.tonalWellFill),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Info,
-                        contentDescription = null,
-                        tint = tokens.brandPrimary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-                Spacer(Modifier.width(14.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.app_name),
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = tokens.headingInk
-                    )
-                    Text(
-                        text = stringResource(R.string.app_version, BuildConfig.VERSION_NAME),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = tokens.subtitleInk
-                    )
-                }
-            }
-
-            HorizontalDivider(
-                color = tokens.dividerHairline,
-                thickness = 1.dp,
-                modifier = Modifier.padding(horizontal = 16.dp)
-            )
-
-            ProfileNavRow(
-                icon = Icons.Default.Code,
-                title = stringResource(R.string.about_developer),
-                tokens = tokens,
-                iconContainerColor = tokens.brandContainerActive,
-                iconTint = tokens.onBrandContainerActive,
-                onClick = onNavigateToPortfolio,
-                modifier = Modifier.testTag("profile_about_developer_row")
-            )
         }
     }
 }
@@ -1022,9 +771,9 @@ private fun AdminActionsSheetContent(
             color = tokens.headingInk
         )
 
-        ProfileSectionGroup(tokens = tokens) {
+        HostelCardGroup(tokens = tokens) {
             if (routes.isNotEmpty()) {
-                ProfileNavRow(
+                HostelActionRow(
                     icon = if (isFemaleHead) Icons.Default.AdminPanelSettings else Icons.Default.People,
                     title = stringResource(if (isFemaleHead) R.string.pass_access else R.string.manage_students),
                     tokens = tokens,
@@ -1041,7 +790,7 @@ private fun AdminActionsSheetContent(
                         modifier = Modifier.padding(horizontal = 16.dp)
                     )
                 }
-                ProfileNavRow(
+                HostelActionRow(
                     icon = Icons.Default.DeveloperMode,
                     title = "Developer Console",
                     tokens = tokens,
@@ -1056,157 +805,13 @@ private fun AdminActionsSheetContent(
 }
 
 @Composable
-private fun ProfileNavRow(
-    icon: ImageVector,
-    title: String,
-    tokens: HostelPaletteTokens,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    subtitle: String? = null,
-    trailingBadge: String? = null,
-    iconContainerColor: Color = tokens.tonalWellFill,
-    iconTint: Color = tokens.brandPrimary
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .defaultMinSize(minHeight = 60.dp)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(ShapeInnerSlot)
-                .background(iconContainerColor),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = iconTint,
-                modifier = Modifier.size(20.dp)
-            )
-        }
-        Spacer(Modifier.width(14.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = tokens.headingInk
-            )
-            if (!subtitle.isNullOrBlank()) {
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = tokens.subtitleInk
-                )
-            }
-        }
-        if (!trailingBadge.isNullOrBlank()) {
-            Surface(
-                shape = ShapePill,
-                color = tokens.tonalWellFill,
-                border = BorderStroke(1.dp, tokens.cardBorder),
-                modifier = Modifier.padding(end = 8.dp)
-            ) {
-                Text(
-                    text = trailingBadge,
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                    color = tokens.brandPrimary,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                )
-            }
-        }
-        Icon(
-            Icons.AutoMirrored.Filled.ArrowForwardIos,
-            contentDescription = null,
-            tint = tokens.subtitleInk.copy(alpha = 0.6f),
-            modifier = Modifier.size(14.dp)
-        )
-    }
-}
-
-@Composable
-fun ProfileSectionGroup(
-    tokens: HostelPaletteTokens,
-    modifier: Modifier = Modifier,
-    content: @Composable ColumnScope.() -> Unit
-) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = ShapeHeroCard,
-        color = tokens.cardSurface,
-        tonalElevation = 1.dp,
-        shadowElevation = if (tokens.isDark) 0.dp else 2.dp,
-        border = BorderStroke(1.dp, tokens.cardBorder)
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            content = content
-        )
-    }
-}
-
-@Composable
-fun ProfileItemRow(
-    icon: ImageVector,
-    label: String,
-    value: String,
-    tokens: HostelPaletteTokens,
-    modifier: Modifier = Modifier,
-    isMonospace: Boolean = false
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier
-                .size(42.dp)
-                .clip(ShapeInnerSlot)
-                .background(tokens.tonalWellFill),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = tokens.brandPrimary,
-                modifier = Modifier.size(21.dp)
-            )
-        }
-        Spacer(Modifier.width(14.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = tokens.subtitleInk
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = value,
-                style = MaterialTheme.typography.titleSmall.copy(
-                    fontFamily = if (isMonospace) FontFamily.Monospace else null,
-                    fontFeatureSettings = if (isMonospace) "tnum" else null,
-                    fontWeight = FontWeight.SemiBold
-                ),
-                color = tokens.headingInk
-            )
-        }
-    }
-}
-
-@Composable
 fun ClearancePortalCard(onNavigateToClearancePortal: () -> Unit) {
     val tokens = LocalHostelTokens.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionTitle("University Services")
 
-        ProfileSectionGroup(tokens = tokens) {
-            ProfileNavRow(
+        HostelCardGroup(tokens = tokens) {
+            HostelActionRow(
                 icon = Icons.Default.School,
                 title = "No Due Clearance Portal",
                 tokens = tokens,

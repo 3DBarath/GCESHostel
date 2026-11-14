@@ -63,6 +63,8 @@ import com.barath.gceshostel.R
 import com.barath.gceshostel.ui.common.UiEvent
 import com.barath.gceshostel.ui.common.UiState
 import com.barath.gceshostel.ui.components.HostelAmbientBackdrop
+import com.barath.gceshostel.ui.components.HostelSegmentedTabBar
+import com.barath.gceshostel.ui.components.HostelSegmentedTabItem
 import com.barath.gceshostel.ui.theme.BoysCeruleanPalette
 import com.barath.gceshostel.ui.theme.DisplayFontFamily
 import com.barath.gceshostel.ui.theme.GCESHostelTheme
@@ -387,87 +389,23 @@ fun TonalPillSwitcher(
     tokens: HostelPaletteTokens,
     modifier: Modifier = Modifier
 ) {
-    val targetIndex = if (isStaffMode) 1f else 0f
-    val animatedProgress = remember { Animatable(targetIndex) }
-
-    LaunchedEffect(isStaffMode) {
-        animatedProgress.animateTo(
-            targetValue = if (isStaffMode) 1f else 0f,
-            animationSpec = spring(
-                dampingRatio = 0.74f,
-                stiffness = 460f
+    HostelSegmentedTabBar(
+        tabs = listOf(
+            HostelSegmentedTabItem(
+                label = stringResource(R.string.student_tab),
+                testTag = "login_mode_student"
+            ),
+            HostelSegmentedTabItem(
+                label = stringResource(R.string.staff_tab),
+                testTag = "login_mode_staff"
             )
-        )
-    }
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(50.dp)
-            .clip(ShapePill)
-            .background(tokens.tonalWellFill)
-            .border(1.dp, tokens.cardBorder, ShapePill)
-            .padding(4.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxHeight()
-                .fillMaxWidth(0.5f)
-                .graphicsLayer {
-                    translationX = animatedProgress.value * size.width
-                }
-                .clip(ShapePill)
-                .background(tokens.brandPrimary)
-        )
-
-        Row(modifier = Modifier.fillMaxSize()) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .clip(ShapePill)
-                    .testTag("login_mode_student")
-                    .clickable(enabled = enabled, role = Role.Tab) { onToggleMode(false) },
-                contentAlignment = Alignment.Center
-            ) {
-                val studentColor by animateColorAsState(
-                    targetValue = if (!isStaffMode) tokens.onBrandPrimary else tokens.subtitleInk,
-                    animationSpec = tween(durationMillis = 180),
-                    label = "StudentTextColor"
-                )
-                Text(
-                    text = stringResource(R.string.student_tab),
-                    style = MaterialTheme.typography.labelLarge.copy(
-                        fontWeight = if (!isStaffMode) FontWeight.Bold else FontWeight.SemiBold
-                    ),
-                    color = studentColor
-                )
-            }
-
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .clip(ShapePill)
-                    .testTag("login_mode_staff")
-                    .clickable(enabled = enabled, role = Role.Tab) { onToggleMode(true) },
-                contentAlignment = Alignment.Center
-            ) {
-                val staffColor by animateColorAsState(
-                    targetValue = if (isStaffMode) tokens.onBrandPrimary else tokens.subtitleInk,
-                    animationSpec = tween(durationMillis = 180),
-                    label = "StaffTextColor"
-                )
-                Text(
-                    text = stringResource(R.string.staff_tab),
-                    style = MaterialTheme.typography.labelLarge.copy(
-                        fontWeight = if (isStaffMode) FontWeight.Bold else FontWeight.SemiBold
-                    ),
-                    color = staffColor
-                )
-            }
-        }
-    }
+        ),
+        selectedIndex = if (isStaffMode) 1 else 0,
+        onTabSelected = { index -> onToggleMode(index == 1) },
+        modifier = modifier,
+        enabled = enabled,
+        height = 50.dp
+    )
 }
 
 @Composable

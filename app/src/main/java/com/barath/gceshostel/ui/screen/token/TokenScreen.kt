@@ -1,8 +1,6 @@
 package com.barath.gceshostel.ui.screen.token
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,13 +24,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -40,9 +35,10 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.data.Student
-import com.barath.gceshostel.ui.components.HostelAmbientBackdrop
+import com.barath.gceshostel.ui.components.HostelSegmentedTabBar
+import com.barath.gceshostel.ui.components.HostelSegmentedTabItem
+import com.barath.gceshostel.ui.components.HostelSubScreenScaffold
 import com.barath.gceshostel.ui.screen.LocalOnBack
-import com.barath.gceshostel.ui.screen.NavBackTopBar
 import com.barath.gceshostel.ui.theme.LocalHostelTokens
 import com.barath.gceshostel.ui.theme.ShapeBentoTile
 import com.barath.gceshostel.ui.theme.ShapeHeroCard
@@ -108,97 +104,31 @@ fun TokenScreen(
     val showHaltControl = activeTabTitle == "Halt Control"
     val showClosingTime = activeTabTitle == "Closing Time"
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        HostelAmbientBackdrop(tokens = tokens)
+    val tabItems = remember(tabs) {
+        tabs.map { title ->
+            HostelSegmentedTabItem(
+                label = title,
+                testTag = "token_tab_${title.lowercase().replace(" ", "_")}"
+            )
+        }
+    }
 
-        Scaffold(
-            topBar = {
-                Column(
+    HostelSubScreenScaffold(
+        title = "Tokens",
+        onNavBack = LocalOnBack.current,
+        headerExtension = if (tabItems.size > 1) {
+            {
+                HostelSegmentedTabBar(
+                    tabs = tabItems,
+                    selectedIndex = selectedTabIndex,
+                    onTabSelected = { selectedTabIndex = it },
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .background(tokens.canvasBg.copy(alpha = 0.88f))
-                ) {
-                    NavBackTopBar("Tokens", onNavBack = LocalOnBack.current)()
-
-                    if (tabs.size > 1) {
-                        val tabProgress = remember { Animatable(selectedTabIndex.toFloat()) }
-                        LaunchedEffect(selectedTabIndex) {
-                            tabProgress.animateTo(
-                                targetValue = selectedTabIndex.toFloat(),
-                                animationSpec = spring(
-                                    dampingRatio = 0.76f,
-                                    stiffness = 460f
-                                )
-                            )
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 20.dp)
-                                .padding(top = 2.dp, bottom = 12.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Surface(
-                                shape = ShapePill,
-                                color = tokens.tonalWellFill,
-                                border = BorderStroke(1.dp, tokens.cardBorder),
-                                modifier = Modifier
-                                    .widthIn(max = 600.dp)
-                                    .fillMaxWidth()
-                                    .height(48.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(4.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxHeight()
-                                            .fillMaxWidth(1f / tabs.size)
-                                            .graphicsLayer {
-                                                translationX = tabProgress.value * size.width
-                                            }
-                                            .clip(ShapePill)
-                                            .background(tokens.brandPrimary)
-                                    )
-
-                                    Row(modifier = Modifier.fillMaxSize()) {
-                                        tabs.forEachIndexed { index, title ->
-                                            val isSelected = selectedTabIndex == index
-                                            Box(
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .fillMaxHeight()
-                                                    .clip(ShapePill)
-                                                    .testTag("token_tab_${title.lowercase().replace(" ", "_")}")
-                                                    .clickable(role = Role.Tab) {
-                                                        selectedTabIndex = index
-                                                    },
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Text(
-                                                    text = title,
-                                                    style = MaterialTheme.typography.labelLarge.copy(
-                                                        fontSize = 12.sp,
-                                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                                                    ),
-                                                    color = if (isSelected) tokens.onBrandPrimary else tokens.subtitleInk,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            },
-            containerColor = Color.Transparent
-        ) { paddingValues ->
+                        .padding(horizontal = 20.dp)
+                        .padding(top = 2.dp, bottom = 10.dp)
+                )
+            }
+        } else null
+    ) { paddingValues ->
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -296,7 +226,6 @@ fun TokenScreen(
                     }
                 }
             }
-        }
     }
 }
 
@@ -651,48 +580,42 @@ fun FoodTile(
     onToggleAlways: (Boolean) -> Unit
 ) {
     val tokens = LocalHostelTokens.current
+    val isActiveTaken = isTaken && !isHalted
     val containerColor by animateColorAsState(
-        if (isTaken) tokens.brandContainerActive else tokens.cardSurface,
+        if (isActiveTaken) tokens.brandContainerActive else tokens.cardSurface,
         label = "TileBg"
     )
     val contentColor by animateColorAsState(
-        if (isTaken) tokens.onBrandContainerActive else tokens.headingInk,
+        if (isActiveTaken) tokens.onBrandContainerActive else tokens.headingInk,
         label = "TileContent"
     )
     val borderColor by animateColorAsState(
-        if (isTaken) tokens.brandPrimary else tokens.cardBorder,
+        when {
+            isHalted -> tokens.scoreCoralInk.copy(alpha = 0.50f)
+            isActiveTaken -> tokens.brandPrimary
+            else -> tokens.cardBorder
+        },
         label = "TileBorder"
     )
 
     val isDisabled = isHalted || isLocked
-    val cardAlpha = when {
-        isHalted -> 0.6f
-        isLocked -> if (isTaken) 0.88f else 0.65f
-        else -> 1f
-    }
-
     val tileShape = RoundedCornerShape(24.dp)
 
     Surface(
         modifier = Modifier
             .aspectRatio(0.86f)
             .border(
-                width = if (isTaken) 1.5.dp else 1.dp,
-                color = when {
-                    isHalted -> tokens.scoreCoralInk.copy(0.55f)
-                    isTaken -> tokens.brandPrimary
-                    else -> borderColor
-                },
+                width = if (isActiveTaken) 1.5.dp else 1.dp,
+                color = borderColor,
                 shape = tileShape
             )
             .clip(tileShape)
             .testTag("token_tile_${label.lowercase().replace(" ", "_")}")
-            .clickable(enabled = !isLoading && !isDisabled) { onToggleTaken(!isTaken) }
-            .alpha(cardAlpha),
+            .clickable(enabled = !isLoading && !isDisabled) { onToggleTaken(!isTaken) },
         shape = tileShape,
         color = containerColor,
-        tonalElevation = if (isTaken) 2.dp else 1.dp,
-        shadowElevation = if (tokens.isDark) 0.dp else if (isTaken) 3.dp else 2.dp
+        tonalElevation = if (isActiveTaken) 2.dp else 1.dp,
+        shadowElevation = if (tokens.isDark) 0.dp else if (isActiveTaken) 3.dp else 2.dp
     ) {
         Box(
             modifier = Modifier

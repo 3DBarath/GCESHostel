@@ -98,7 +98,7 @@ fun OnboardingContent(
                     },
                     colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
                         containerColor = Color.Transparent,
-                        scrolledContainerColor = tokens.canvasBg.copy(alpha = 0.94f)
+                        scrolledContainerColor = Color.Transparent
                     )
                 )
             },

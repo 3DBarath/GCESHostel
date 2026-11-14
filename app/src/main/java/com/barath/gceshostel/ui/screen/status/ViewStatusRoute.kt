@@ -59,9 +59,12 @@ import com.barath.common.dto.TokenStatsResponse
 import com.barath.gceshostel.ui.components.ExpressiveButton
 import com.barath.gceshostel.ui.components.ExpressiveCard
 import com.barath.gceshostel.ui.components.HostelAmbientBackdrop
+import com.barath.gceshostel.ui.components.HostelCircleIconButton
+import com.barath.gceshostel.ui.components.HostelSegmentedTabBar
+import com.barath.gceshostel.ui.components.HostelSegmentedTabItem
+import com.barath.gceshostel.ui.components.HostelSubScreenScaffold
 import com.barath.gceshostel.ui.components.PolygonLoader
 import com.barath.gceshostel.ui.screen.LocalOnBack
-import com.barath.gceshostel.ui.screen.NavBackTopBar
 import com.barath.gceshostel.ui.theme.LocalHostelTokens
 import com.barath.gceshostel.ui.theme.ShapeBentoTile
 import com.barath.gceshostel.ui.theme.ShapeHeroCard
@@ -121,51 +124,45 @@ fun ViewStatusRoute(
             onSelectClass = { target -> viewModel.selectClassForSubscribers(target) }
         )
     } else {
-        Box(modifier = Modifier.fillMaxSize()) {
-            HostelAmbientBackdrop(tokens = tokens)
-
-            Scaffold(
-                topBar = NavBackTopBar("View Status", LocalOnBack.current) {
-                    IconButton(
-                        onClick = { viewModel.refreshCurrentTab(onShowToast) },
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("status_refresh_button")
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(tokens.tonalWellFill),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                Icons.Filled.Refresh,
-                                contentDescription = "Refresh status",
-                                tint = tokens.brandPrimary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-                },
-                containerColor = Color.Transparent
-            ) { padding ->
-                Box(
+        HostelSubScreenScaffold(
+            title = "View Status",
+            onNavBack = LocalOnBack.current,
+            actions = {
+                HostelCircleIconButton(
+                    icon = Icons.Filled.Refresh,
+                    contentDescription = "Refresh status",
+                    onClick = { viewModel.refreshCurrentTab(onShowToast) },
                     modifier = Modifier
-                        .padding(padding)
-                        .fillMaxSize(),
-                    contentAlignment = Alignment.TopCenter
+                        .padding(end = 4.dp)
+                        .testTag("status_refresh_button")
+                )
+            }
+        ) { padding ->
+            Box(
+                modifier = Modifier
+                    .padding(padding)
+                    .fillMaxSize(),
+                contentAlignment = Alignment.TopCenter
+            ) {
+                Column(
+                    modifier = Modifier
+                        .widthIn(max = 760.dp)
+                        .fillMaxSize()
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .widthIn(max = 760.dp)
-                            .fillMaxSize()
-                    ) {
-                        StatusTabRow(
-                            tabs = tabs,
-                            selectedTab = safeTab,
-                            onTabChanged = { viewModel.onTabChanged(it) }
-                        )
+                    HostelSegmentedTabBar(
+                        tabs = tabs.map { title ->
+                            HostelSegmentedTabItem(
+                                label = title,
+                                testTag = "status_tab_${title.lowercase().replace(" ", "_")}"
+                            )
+                        },
+                        selectedIndex = safeTab,
+                        onTabSelected = { viewModel.onTabChanged(it) },
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                        containerColor = tokens.cardSurface,
+                        activePillColor = tokens.brandContainerActive,
+                        activeContentColor = tokens.onBrandContainerActive
+                    )
 
                         when (tabs.getOrNull(safeTab)) {
                             "Attendance" -> AttendanceTabContent(
@@ -209,55 +206,6 @@ fun ViewStatusRoute(
                                 onRetry = { viewModel.loadTokenStats() }
                             )
                         }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun StatusTabRow(
-    tabs: List<String>,
-    selectedTab: Int,
-    onTabChanged: (Int) -> Unit
-) {
-    val tokens = LocalHostelTokens.current
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        shape = ShapePill,
-        color = tokens.cardSurface,
-        border = BorderStroke(1.dp, tokens.cardBorder)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            tabs.forEachIndexed { index, title ->
-                val isSelected = selectedTab == index
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .defaultMinSize(minHeight = 44.dp)
-                        .clip(ShapePill)
-                        .background(if (isSelected) tokens.brandContainerActive else Color.Transparent)
-                        .testTag("status_tab_${title.lowercase().replace(" ", "_")}")
-                        .clickable(role = Role.Tab) { onTabChanged(index) }
-                        .padding(horizontal = 10.dp, vertical = 10.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        color = if (isSelected) tokens.onBrandContainerActive else tokens.subtitleInk,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
                 }
             }
         }
@@ -2276,16 +2224,10 @@ fun ClassBreakdownFullScreen(
 
     val totalAccessibleCount = accessibleEntries.sumOf { it.second }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        HostelAmbientBackdrop(tokens = tokens)
-
-        Scaffold(
-            topBar = NavBackTopBar(
-                title = "${tokenStat.tokenName} Breakdown",
-                onNavBack = onBack
-            ),
-            containerColor = Color.Transparent
-        ) { padding ->
+    HostelSubScreenScaffold(
+        title = "${tokenStat.tokenName} Breakdown",
+        onNavBack = onBack
+    ) { padding ->
             Box(
                 modifier = Modifier
                     .padding(padding)
@@ -2440,7 +2382,6 @@ fun ClassBreakdownFullScreen(
             }
         }
     }
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -2465,16 +2406,10 @@ fun ClassSubscribersFullScreen(
             .keys
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        HostelAmbientBackdrop(tokens = tokens)
-
-        Scaffold(
-            topBar = NavBackTopBar(
-                title = "$classTitle · ${target.tokenName}",
-                onNavBack = onBack
-            ),
-            containerColor = Color.Transparent
-        ) { padding ->
+    HostelSubScreenScaffold(
+        title = "$classTitle · ${target.tokenName}",
+        onNavBack = onBack
+    ) { padding ->
             Box(
                 modifier = Modifier
                     .padding(padding)
@@ -2613,7 +2548,6 @@ fun ClassSubscribersFullScreen(
             }
         }
     }
-}
 
 private fun classLabel(year: Int, dept: String): String {
     return when (year) {

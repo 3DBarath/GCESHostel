@@ -84,7 +84,8 @@ import com.barath.common.dto.MetricSummary
 import com.barath.common.dto.MonitorResponse
 import com.barath.common.dto.SystemStatusResponse
 import com.barath.gceshostel.domain.usecase.developer.ServerHealthStatus
-import com.barath.gceshostel.ui.components.HostelAmbientBackdrop
+import com.barath.gceshostel.ui.components.HostelCircleIconButton
+import com.barath.gceshostel.ui.components.HostelSubScreenScaffold
 import com.barath.gceshostel.ui.components.SectionTitle
 import com.barath.gceshostel.ui.theme.LocalHostelTokens
 import com.barath.gceshostel.ui.theme.ShapeBentoTile
@@ -126,107 +127,79 @@ fun DeveloperMetricsScreen(
         viewModel.fetchSystemStatus()
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        HostelAmbientBackdrop(tokens = tokens)
-
-        Scaffold(
-            containerColor = Color.Transparent,
-            contentWindowInsets = WindowInsets(0, 0, 0, 0),
-            topBar = {
-                Surface(color = tokens.canvasBg.copy(alpha = 0.90f)) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        NavBackTopBar(
-                            title = "System Analytics",
-                            onNavBack = onNavigateBack,
-                            actions = {
-                                IconButton(
-                                    onClick = {
-                                        when (pagerState.currentPage) {
-                                            0 -> viewModel.checkAllServers()
-                                            1 -> viewModel.fetchMonitorMetrics()
-                                            else -> viewModel.fetchSystemStatus()
-                                        }
-                                    },
-                                    modifier = Modifier
-                                        .padding(end = 4.dp)
-                                        .minimumInteractiveComponentSize()
-                                        .testTag("dev_metrics_refresh_button")
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(38.dp)
-                                            .clip(CircleShape)
-                                            .background(tokens.tonalWellFill),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Refresh,
-                                            contentDescription = "Refresh metrics",
-                                            tint = tokens.brandPrimary,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        )()
-
-                        PrimaryTabRow(
-                            selectedTabIndex = pagerState.currentPage,
-                            modifier = Modifier.widthIn(max = 760.dp),
-                            containerColor = Color.Transparent,
-                            contentColor = tokens.brandPrimary,
-                            indicator = {
-                                TabRowDefaults.PrimaryIndicator(
-                                    modifier = Modifier.tabIndicatorOffset(pagerState.currentPage),
-                                    color = tokens.brandPrimary
-                                )
-                            },
-                            divider = { HorizontalDivider(color = tokens.dividerHairline) }
-                        ) {
-                            tabs.forEachIndexed { index, (title, icon) ->
-                                val selected = pagerState.currentPage == index
-                                Tab(
-                                    selected = selected,
-                                    onClick = { scope.launch { pagerState.animateScrollToPage(index) } },
-                                    modifier = Modifier.testTag("dev_metrics_tab_${title.lowercase()}"),
-                                    selectedContentColor = tokens.brandPrimary,
-                                    unselectedContentColor = tokens.subtitleInk,
-                                    text = {
-                                        Text(
-                                            text = title,
-                                            style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    },
-                                    icon = {
-                                        Icon(
-                                            imageVector = icon,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-                                )
-                            }
-                        }
-
-                        if (isChecking || uiState is DeveloperConsoleUiState.Loading || isLoadingMetrics) {
-                            LinearProgressIndicator(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(2.5.dp),
-                                color = tokens.brandPrimary,
-                                trackColor = tokens.tonalWellFill
+    HostelSubScreenScaffold(
+        title = "System Analytics",
+        onNavBack = onNavigateBack,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        actions = {
+            HostelCircleIconButton(
+                icon = Icons.Rounded.Refresh,
+                contentDescription = "Refresh metrics",
+                onClick = {
+                    when (pagerState.currentPage) {
+                        0 -> viewModel.checkAllServers()
+                        1 -> viewModel.fetchMonitorMetrics()
+                        else -> viewModel.fetchSystemStatus()
+                    }
+                },
+                modifier = Modifier
+                    .padding(end = 4.dp)
+                    .testTag("dev_metrics_refresh_button")
+            )
+        },
+        headerExtension = {
+            PrimaryTabRow(
+                selectedTabIndex = pagerState.currentPage,
+                modifier = Modifier.widthIn(max = 760.dp),
+                containerColor = Color.Transparent,
+                contentColor = tokens.brandPrimary,
+                indicator = {
+                    TabRowDefaults.PrimaryIndicator(
+                        modifier = Modifier.tabIndicatorOffset(pagerState.currentPage),
+                        color = tokens.brandPrimary
+                    )
+                },
+                divider = { HorizontalDivider(color = tokens.dividerHairline) }
+            ) {
+                tabs.forEachIndexed { index, (title, icon) ->
+                    val selected = pagerState.currentPage == index
+                    Tab(
+                        selected = selected,
+                        onClick = { scope.launch { pagerState.animateScrollToPage(index) } },
+                        modifier = Modifier.testTag("dev_metrics_tab_${title.lowercase()}"),
+                        selectedContentColor = tokens.brandPrimary,
+                        unselectedContentColor = tokens.subtitleInk,
+                        text = {
+                            Text(
+                                text = title,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        icon = {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
-                    }
+                    )
                 }
             }
-        ) { padding ->
+
+            if (isChecking || uiState is DeveloperConsoleUiState.Loading || isLoadingMetrics) {
+                LinearProgressIndicator(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(2.5.dp),
+                    color = tokens.brandPrimary,
+                    trackColor = tokens.tonalWellFill
+                )
+            }
+        }
+    ) { padding ->
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -273,7 +246,6 @@ fun DeveloperMetricsScreen(
                     }
                 }
             }
-        }
     }
 }
 
@@ -302,16 +274,11 @@ private fun TelemetryTab(
             }
         }
 
-        stickyHeader {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                color = tokens.canvasBg.copy(alpha = 0.94f)
-            ) {
-                SectionTitle(
-                    title = "Network Nodes",
-                    modifier = Modifier.padding(vertical = 8.dp)
-                )
-            }
+        item {
+            SectionTitle(
+                title = "Network Nodes",
+                modifier = Modifier.padding(top = 4.dp)
+            )
         }
 
         if (healthMap.isEmpty() && !isChecking) {
@@ -471,26 +438,23 @@ private fun EndpointsTab(
 
         val endpoints = monitorResponse.endpoints
         if (endpoints.isNotEmpty()) {
-            stickyHeader {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    color = tokens.canvasBg.copy(alpha = 0.94f)
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        SectionTitle(
-                            title = "Endpoints (${endpoints.size})",
-                            modifier = Modifier.weight(1f)
+                    SectionTitle(
+                        title = "Endpoints (${endpoints.size})",
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (isLoading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                            color = tokens.brandPrimary
                         )
-                        if (isLoading) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(16.dp),
-                                strokeWidth = 2.dp,
-                                color = tokens.brandPrimary
-                            )
-                        }
                     }
                 }
             }

@@ -161,43 +161,12 @@ fun SectionTitle(title: String, modifier: Modifier = Modifier) {
 
 @Composable
 fun ProfileItem(icon: ImageVector, label: String, value: String) {
-    val tokens = LocalHostelTokens.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier
-                .size(38.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(tokens.tonalWellFill),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = tokens.brandPrimary,
-                modifier = Modifier.size(20.dp)
-            )
-        }
-        Spacer(Modifier.width(14.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = tokens.subtitleInk
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = value,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium,
-                color = tokens.headingInk
-            )
-        }
-    }
+    HostelInfoRow(
+        icon = icon,
+        title = label,
+        subtitle = value,
+        invertHierarchy = true
+    )
 }
 
 @Composable
@@ -210,7 +179,7 @@ fun AdminBadge(level: AdminLevel, modifier: Modifier = Modifier) {
         modifier = modifier
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
@@ -218,16 +187,16 @@ fun AdminBadge(level: AdminLevel, modifier: Modifier = Modifier) {
                 Icons.Default.VerifiedUser,
                 contentDescription = null,
                 tint = tokens.committeeGoldInk,
-                modifier = Modifier.size(15.dp)
+                modifier = Modifier.size(14.dp)
             )
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(5.dp))
             Text(
                 text = level.displayName,
-                style = MaterialTheme.typography.labelLarge.copy(
-                    fontSize = 13.sp,
+                style = MaterialTheme.typography.labelMedium.copy(
                     fontWeight = FontWeight.Bold
                 ),
-                color = tokens.committeeGoldInk
+                color = tokens.committeeGoldInk,
+                maxLines = 1
             )
         }
     }

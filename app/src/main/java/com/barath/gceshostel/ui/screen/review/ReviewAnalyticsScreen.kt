@@ -64,6 +64,9 @@ import androidx.graphics.shapes.RoundedPolygon
 import androidx.graphics.shapes.star
 import androidx.graphics.shapes.toPath
 import com.barath.gceshostel.ui.components.HostelAmbientBackdrop
+import com.barath.gceshostel.ui.components.HostelCircleIconButton
+import com.barath.gceshostel.ui.components.HostelSegmentedTabBar
+import com.barath.gceshostel.ui.components.HostelSegmentedTabItem
 import com.barath.gceshostel.ui.theme.HostelPaletteTokens
 import com.barath.gceshostel.ui.theme.LocalHostelTokens
 import com.barath.gceshostel.ui.theme.ShapeBentoTile
@@ -190,6 +193,15 @@ fun ReviewAnalyticsScreen(
     val tabs = listOf("Weekly View", "Performance")
     val bottomClearance = LocalInnerPadding.current.calculateBottomPadding() + 24.dp
 
+    val tabItems = remember {
+        tabs.mapIndexed { index, title ->
+            HostelSegmentedTabItem(
+                label = title,
+                testTag = "analytics_tab_$index"
+            )
+        }
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
         HostelAmbientBackdrop(tokens = tokens)
 
@@ -236,93 +248,22 @@ fun ReviewAnalyticsScreen(
                             }
 
                             if (selectedTab == 1) {
-                                IconButton(
+                                HostelCircleIconButton(
+                                    icon = Icons.Default.DateRange,
+                                    contentDescription = "Select Date Range",
                                     onClick = { onDateClick(DatePickerType.START) },
-                                    modifier = Modifier
-                                        .minimumInteractiveComponentSize()
-                                        .testTag("analytics_date_range_button")
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(40.dp)
-                                            .clip(CircleShape)
-                                            .background(tokens.tonalWellFill)
-                                            .border(1.dp, tokens.cardBorder, CircleShape),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            Icons.Default.DateRange,
-                                            contentDescription = "Select Date Range",
-                                            tint = tokens.brandPrimary,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-                                }
+                                    modifier = Modifier.testTag("analytics_date_range_button")
+                                )
                             }
                         }
 
                         Spacer(Modifier.height(14.dp))
 
-                        val tabIndexProgress = remember { androidx.compose.animation.core.Animatable(selectedTab.toFloat()) }
-                        LaunchedEffect(selectedTab) {
-                            tabIndexProgress.animateTo(
-                                targetValue = selectedTab.toFloat(),
-                                animationSpec = androidx.compose.animation.core.spring(
-                                    dampingRatio = 0.74f,
-                                    stiffness = 460f
-                                )
-                            )
-                        }
-
-                        Surface(
-                            shape = ShapePill,
-                            color = tokens.tonalWellFill,
-                            border = BorderStroke(1.dp, tokens.cardBorder),
-                            modifier = Modifier
-                                .widthIn(max = 600.dp)
-                                .fillMaxWidth()
-                                .height(48.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(4.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxHeight()
-                                        .fillMaxWidth(0.5f)
-                                        .graphicsLayer {
-                                            translationX = tabIndexProgress.value * size.width
-                                        }
-                                        .clip(ShapePill)
-                                        .background(tokens.brandPrimary)
-                                )
-
-                                Row(modifier = Modifier.fillMaxSize()) {
-                                    tabs.forEachIndexed { index, title ->
-                                        val isSelected = selectedTab == index
-                                        Box(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .fillMaxHeight()
-                                                .clip(ShapePill)
-                                                .testTag("analytics_tab_$index")
-                                                .clickable(role = Role.Tab) { selectedTab = index },
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text(
-                                                text = title,
-                                                style = MaterialTheme.typography.labelLarge.copy(
-                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                                                ),
-                                                color = if (isSelected) tokens.onBrandPrimary else tokens.subtitleInk
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                        HostelSegmentedTabBar(
+                            tabs = tabItems,
+                            selectedIndex = selectedTab,
+                            onTabSelected = { selectedTab = it }
+                        )
                     }
                 }
             }

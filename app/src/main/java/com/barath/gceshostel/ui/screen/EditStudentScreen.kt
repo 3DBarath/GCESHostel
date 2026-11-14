@@ -34,7 +34,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.data.AdminLevel
 import com.barath.common.dto.DailyStatusRequest
 import com.barath.common.dto.DisableOption
-import com.barath.gceshostel.ui.components.HostelAmbientBackdrop
+import com.barath.gceshostel.ui.components.HostelSubScreenScaffold
 import com.barath.gceshostel.ui.components.LoadingButton
 import com.barath.gceshostel.ui.components.PolygonLoader
 import com.barath.gceshostel.ui.screen.daily_count.WeeklyPlanDialog
@@ -94,11 +94,17 @@ fun EditStudentScreen(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        HostelAmbientBackdrop(tokens = tokens)
-
+    val displayId = formatDisplayId(studentDetails?.registerNumber, studentDetails?.id)
+    HostelSubScreenScaffold(
+        title = studentDetails?.name ?: "Loading Student...",
+        subtitle = displayId.ifBlank { null },
+        onNavBack = onNavigateBack,
+        backButtonTestTag = "edit_student_back_button"
+    ) { innerPadding ->
         Box(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
             contentAlignment = Alignment.TopCenter
         ) {
             Column(
@@ -106,83 +112,6 @@ fun EditStudentScreen(
                     .widthIn(max = 720.dp)
                     .fillMaxSize()
             ) {
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    shape = ShapePill,
-                    color = tokens.cardSurface,
-                    tonalElevation = 2.dp,
-                    shadowElevation = if (tokens.isDark) 0.dp else 4.dp,
-                    border = BorderStroke(1.dp, tokens.cardBorder)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        IconButton(
-                            onClick = onNavigateBack,
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .testTag("edit_student_back_button")
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(38.dp)
-                                    .clip(CircleShape)
-                                    .background(tokens.tonalWellFill),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = "Back",
-                                    tint = tokens.brandPrimary,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        }
-
-                        Spacer(Modifier.width(8.dp))
-
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Text(
-                                    text = studentDetails?.name ?: "Loading Student...",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = tokens.headingInk,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f, fill = false)
-                                )
-                                if (studentDetails?.adminLevel != null && studentDetails.adminLevel != "NONE") {
-                                    Icon(
-                                        imageVector = Icons.Default.VerifiedUser,
-                                        contentDescription = "Admin",
-                                        tint = tokens.committeeGoldInk,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                            }
-
-                            val displayId = formatDisplayId(studentDetails?.registerNumber, studentDetails?.id)
-                            if (displayId.isNotBlank()) {
-                                Text(
-                                    text = displayId,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-                                    color = tokens.subtitleInk
-                                )
-                            }
-                        }
-                    }
-                }
-
                 if (uiState.isLoading || !isInitialized) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         PolygonLoader(color = tokens.brandPrimary)

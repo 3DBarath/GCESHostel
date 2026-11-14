@@ -26,13 +26,13 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.dto.DailyMessStatsDto
 import com.barath.gceshostel.ui.common.UiState
-import com.barath.gceshostel.ui.components.HostelAmbientBackdrop
+import com.barath.gceshostel.ui.components.HostelCircleIconButton
 import com.barath.gceshostel.ui.components.HostelEmblemMedallion
+import com.barath.gceshostel.ui.components.HostelSubScreenScaffold
 import com.barath.gceshostel.ui.components.LoadingButton
 import com.barath.gceshostel.ui.components.MealStatsCard
 import com.barath.gceshostel.ui.components.PolygonLoader
 import com.barath.gceshostel.ui.screen.LocalOnBack
-import com.barath.gceshostel.ui.screen.NavBackTopBar
 import com.barath.gceshostel.ui.theme.LocalHostelTokens
 import com.barath.gceshostel.ui.theme.ShapeBentoTile
 import com.barath.gceshostel.ui.theme.ShapePill
@@ -45,32 +45,26 @@ fun ViewCountRoute(
     val tokens = LocalHostelTokens.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        HostelAmbientBackdrop(tokens = tokens)
-
-        Scaffold(
-            containerColor = Color.Transparent,
-            topBar = NavBackTopBar("Food Count Stats", LocalOnBack.current) {
-                IconButton(
-                    onClick = { viewModel.loadStats() },
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("view_count_refresh_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Refresh,
-                        contentDescription = "Refresh",
-                        tint = tokens.brandPrimary
-                    )
-                }
-            }
-        ) { padding ->
-            Box(
+    HostelSubScreenScaffold(
+        title = "Food Count Stats",
+        onNavBack = LocalOnBack.current,
+        actions = {
+            HostelCircleIconButton(
+                icon = Icons.Rounded.Refresh,
+                contentDescription = "Refresh",
+                onClick = { viewModel.loadStats() },
                 modifier = Modifier
-                    .padding(padding)
-                    .fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
+                    .padding(end = 4.dp)
+                    .testTag("view_count_refresh_button")
+            )
+        }
+    ) { padding ->
+        Box(
+            modifier = Modifier
+                .padding(padding)
+                .fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
                 when (val state = uiState) {
                     is UiState.Loading -> {
                         PolygonLoader(color = tokens.brandPrimary)
@@ -143,7 +137,6 @@ fun ViewCountRoute(
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = tokens.subtitleInk
                             )
-                        }
                     }
                 }
             }

@@ -54,6 +54,7 @@ import com.barath.gceshostel.ui.common.UiEvent
 import com.barath.gceshostel.ui.common.UiState
 import com.barath.gceshostel.ui.components.AdminBadge
 import com.barath.gceshostel.ui.components.HostelAmbientBackdrop
+import com.barath.gceshostel.ui.components.StaggeredItem
 import com.barath.gceshostel.ui.theme.DisplayFontFamily
 import com.barath.gceshostel.ui.theme.GCESHostelTheme
 import com.barath.gceshostel.ui.theme.HostelPaletteTokens
@@ -299,34 +300,12 @@ fun HomeExpressiveHeader(
         ) {
             when (user) {
                 is Student -> {
-                    val deptText = listOfNotNull(
-                        user.dept?.takeIf { it.isNotBlank() },
-                        user.year?.let { "Yr $it" }
-                    ).joinToString(" • ")
-
-                    if (deptText.isNotBlank()) {
-                        Surface(
-                            shape = ShapePill,
-                            color = tokens.cardSurface,
-                            shadowElevation = if (tokens.isDark) 0.dp else 1.dp,
-                            border = BorderStroke(1.dp, tokens.cardBorder)
-                        ) {
-                            Text(
-                                text = deptText,
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = tokens.bodyInk,
-                                maxLines = 1,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                            )
-                        }
-                    }
-
                     Surface(
                         shape = ShapePill,
                         color = if (user.attendance) tokens.successBg else tokens.warningBg
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
@@ -827,51 +806,6 @@ fun TactileBentoActionTile(
                 }
             }
         }
-    }
-}
-
-@Composable
-fun StaggeredItem(
-    index: Int,
-    content: @Composable () -> Unit
-) {
-    val isInspection = LocalInspectionMode.current
-    val offset = remember { Animatable(if (isInspection) 0f else 18f) }
-    val alphaAnim = remember { Animatable(if (isInspection) 1f else 0f) }
-
-    LaunchedEffect(Unit) {
-        if (!isInspection) {
-            val delay = (index * 30).coerceAtMost(150)
-            launch {
-                offset.animateTo(
-                    0f,
-                    tween(
-                        durationMillis = 260,
-                        delayMillis = delay,
-                        easing = FastOutSlowInEasing
-                    )
-                )
-            }
-            launch {
-                alphaAnim.animateTo(
-                    1f,
-                    tween(
-                        durationMillis = 200,
-                        delayMillis = delay
-                    )
-                )
-            }
-        }
-    }
-
-    Box(
-        modifier = Modifier
-            .graphicsLayer {
-                translationY = offset.value
-                alpha = alphaAnim.value
-            }
-    ) {
-        content()
     }
 }
 

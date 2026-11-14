@@ -48,6 +48,9 @@ import com.barath.gceshostel.ui.components.BulkDisableClassDialog
 import com.barath.gceshostel.ui.components.BulkDisableSelectionDialog
 import com.barath.gceshostel.ui.components.ExpressiveCard
 import com.barath.gceshostel.ui.components.HostelAmbientBackdrop
+import com.barath.gceshostel.ui.components.HostelCircleIconButton
+import com.barath.gceshostel.ui.components.HostelSegmentedTabBar
+import com.barath.gceshostel.ui.components.HostelSegmentedTabItem
 import com.barath.gceshostel.ui.components.LoadingButton
 import com.barath.gceshostel.ui.components.PolygonLoader
 import com.barath.gceshostel.ui.screen.token.FoodTile
@@ -1076,27 +1079,12 @@ fun DirectoryTopBar(
                     .padding(horizontal = 6.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(
+                HostelCircleIconButton(
+                    icon = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Back",
                     onClick = onBack,
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("directory_back_button")
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(tokens.tonalWellFill),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                            tint = tokens.brandPrimary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
+                    modifier = Modifier.testTag("directory_back_button")
+                )
 
                 TextField(
                     value = searchQuery,
@@ -1143,96 +1131,42 @@ fun DirectoryTopBar(
                     } else null
                 )
 
-                IconButton(
+                HostelCircleIconButton(
+                    icon = if (isViewingList) Icons.Default.Dashboard else Icons.AutoMirrored.Filled.ViewList,
+                    contentDescription = "Toggle View",
                     onClick = onToggleView,
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("directory_toggle_view_button")
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(tokens.tonalWellFill),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = if (isViewingList) Icons.Default.Dashboard else Icons.AutoMirrored.Filled.ViewList,
-                            contentDescription = "Toggle View",
-                            tint = tokens.brandPrimary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
+                    modifier = Modifier.testTag("directory_toggle_view_button")
+                )
 
                 if (isViewingList) {
-                    IconButton(
+                    HostelCircleIconButton(
+                        icon = Icons.Default.FilterList,
+                        contentDescription = "Filter",
                         onClick = onFilterClick,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("directory_filter_button")
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(if (hasActiveFilters) tokens.brandContainerActive else tokens.tonalWellFill),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                Icons.Default.FilterList,
-                                contentDescription = "Filter",
-                                tint = if (hasActiveFilters) tokens.onBrandContainerActive else tokens.brandPrimary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
+                        containerColor = if (hasActiveFilters) tokens.brandContainerActive else tokens.tonalWellFill,
+                        iconTint = if (hasActiveFilters) tokens.onBrandContainerActive else tokens.brandPrimary,
+                        modifier = Modifier.testTag("directory_filter_button")
+                    )
                 }
             }
         }
 
         if (isHead) {
-            Surface(
-                shape = ShapePill,
-                color = tokens.cardSurface,
-                border = BorderStroke(1.dp, tokens.cardBorder),
-                modifier = Modifier.height(44.dp)
-            ) {
-                Row(
-                    modifier = Modifier.padding(4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    ScopeOption("My Class", viewScope == ViewScope.MY_CLASS) { onScopeChange(ViewScope.MY_CLASS) }
-                    ScopeOption("All Students", viewScope == ViewScope.GLOBAL) { onScopeChange(ViewScope.GLOBAL) }
-                }
-            }
+            HostelSegmentedTabBar(
+                tabs = listOf(
+                    HostelSegmentedTabItem(label = "My Class", testTag = "scope_option_my_class"),
+                    HostelSegmentedTabItem(label = "All Students", testTag = "scope_option_all_students")
+                ),
+                selectedIndex = if (viewScope == ViewScope.MY_CLASS) 0 else 1,
+                onTabSelected = { index ->
+                    onScopeChange(if (index == 0) ViewScope.MY_CLASS else ViewScope.GLOBAL)
+                },
+                height = 44.dp,
+                containerColor = tokens.cardSurface,
+                activePillColor = tokens.brandContainerActive,
+                activeContentColor = tokens.onBrandContainerActive
+            )
         }
-    }
-}
-
-@Composable
-fun ScopeOption(text: String, isSelected: Boolean, onClick: () -> Unit) {
-    val tokens = LocalHostelTokens.current
-    val bgColor = if (isSelected) tokens.brandContainerActive else Color.Transparent
-    val textColor = if (isSelected) tokens.onBrandContainerActive else tokens.subtitleInk
-
-    Box(
-        modifier = Modifier
-            .fillMaxHeight()
-            .clip(ShapePill)
-            .background(bgColor)
-            .testTag("scope_option_${text.lowercase().replace(" ", "_")}")
-            .clickable { onClick() }
-            .padding(horizontal = 16.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text,
-            style = MaterialTheme.typography.labelLarge,
-            color = textColor,
-            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-        )
     }
 }
 
@@ -1276,27 +1210,15 @@ fun ContextualTopBar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                IconButton(
+                HostelCircleIconButton(
+                    icon = Icons.Default.Close,
+                    contentDescription = "Clear selection",
                     onClick = onClear,
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("contextual_clear_button")
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(tokens.tonalWellFill),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            Icons.Default.Close,
-                            contentDescription = "Clear selection",
-                            tint = tokens.subtitleInk,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
+                    iconTint = tokens.subtitleInk,
+                    circleSize = 36.dp,
+                    iconSize = 18.dp,
+                    modifier = Modifier.testTag("contextual_clear_button")
+                )
 
                 Surface(
                     shape = ShapePill,
