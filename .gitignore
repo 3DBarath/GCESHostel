@@ -72,3 +72,5 @@ app.env
 *.env
 docs/
 .superpowers/
+
+debug.keystore
