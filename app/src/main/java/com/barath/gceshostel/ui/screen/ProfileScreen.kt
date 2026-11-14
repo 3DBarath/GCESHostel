@@ -12,7 +12,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.AccountCircle
-import androidx.compose.material.icons.outlined.School
 import androidx.compose.material3.*
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
@@ -20,21 +19,31 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.drawToBitmap
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.data.*
 import com.barath.common.dto.AdminLogEntryDTO
+import com.barath.gceshostel.BuildConfig
+import com.barath.gceshostel.R
+import com.barath.gceshostel.Screen
 import com.barath.gceshostel.ui.components.AdminBadge
+import com.barath.gceshostel.ui.components.ColorPickerDialog
 import com.barath.gceshostel.ui.components.HostelAmbientBackdrop
 import com.barath.gceshostel.ui.components.HostelEmblemMedallion
 import com.barath.gceshostel.ui.components.SectionTitle
@@ -43,10 +52,13 @@ import com.barath.gceshostel.ui.theme.DisplayFontFamily
 import com.barath.gceshostel.ui.theme.GCESHostelTheme
 import com.barath.gceshostel.ui.theme.HostelPaletteTokens
 import com.barath.gceshostel.ui.theme.LocalHostelTokens
+import com.barath.gceshostel.ui.theme.RevealMode
 import com.barath.gceshostel.ui.theme.ShapeBentoTile
 import com.barath.gceshostel.ui.theme.ShapeHeroCard
 import com.barath.gceshostel.ui.theme.ShapeInnerSlot
 import com.barath.gceshostel.ui.theme.ShapePill
+import com.barath.gceshostel.ui.theme.ThemeOverride
+import com.barath.gceshostel.ui.theme.ThemeTransitionController
 import com.barath.gceshostel.ui.util.formatDisplayId
 import com.barath.gceshostel.ui.viewmodel.ProfileViewmodel
 import java.time.LocalDateTime
@@ -58,10 +70,12 @@ fun ProfileRoute(
     viewModel: ProfileViewmodel,
     onNavigateToClearancePortal: () -> Unit = {},
     onNavigateToDeveloperConsole: () -> Unit = {},
-    onNavigateToSettings: () -> Unit = {},
+    onNavigateToManageUsers: (List<String>) -> Unit = {},
+    onNavigateToPortfolio: () -> Unit = {},
     windowSizeClass: WindowSizeClass
 ) {
     val userUiState by viewModel.userUiState.collectAsStateWithLifecycle()
+    val themeOverride by viewModel.themeOverride.collectAsStateWithLifecycle()
     val auditLogs by viewModel.auditLogs.collectAsStateWithLifecycle()
     val logsLoading by viewModel.logsLoading.collectAsStateWithLifecycle()
     val tokens = LocalHostelTokens.current
@@ -90,15 +104,19 @@ fun ProfileRoute(
     } else if (userUiState.user != null) {
         ProfileScreen(
             user = userUiState.user!!,
+            currentTheme = themeOverride,
             auditLogs = auditLogs,
             logsLoading = logsLoading,
             onFetchLogs = viewModel::fetchAuditLogs,
             onClearLog = viewModel::clearAuditLog,
+            onThemeOverride = viewModel::setThemeOverride,
+            onGenerateTheme = viewModel::generateRandomTheme,
             onLogout = viewModel::onLogout,
             onShowToast = onShowToast,
             onNavigateToClearancePortal = onNavigateToClearancePortal,
             onNavigateToDeveloperConsole = onNavigateToDeveloperConsole,
-            onNavigateToSettings = onNavigateToSettings,
+            onNavigateToManageUsers = onNavigateToManageUsers,
+            onNavigateToPortfolio = onNavigateToPortfolio,
             windowSizeClass = windowSizeClass
         )
     } else {
@@ -172,30 +190,40 @@ fun ProfileRoute(
 @Composable
 fun ProfileScreen(
     user: User,
+    currentTheme: ThemeOverride = ThemeOverride.SystemDefault,
     auditLogs: List<AdminLogEntryDTO>,
     logsLoading: Boolean,
     onFetchLogs: () -> Unit,
     onClearLog: (Long) -> Unit,
+    onThemeOverride: (ThemeOverride) -> Unit = {},
+    onGenerateTheme: (Color, Boolean) -> Unit = { _, _ -> },
     onLogout: () -> Unit,
     onShowToast: (String) -> Unit,
     onNavigateToClearancePortal: () -> Unit = {},
     onNavigateToDeveloperConsole: () -> Unit = {},
-    onNavigateToSettings: () -> Unit = {},
+    onNavigateToManageUsers: (List<String>) -> Unit = {},
+    onNavigateToPortfolio: () -> Unit = {},
     windowSizeClass: WindowSizeClass
 ) {
     val tokens = LocalHostelTokens.current
     val innerPadding = LocalInnerPadding.current
     val bottomClearance = innerPadding.calculateBottomPadding() + 20.dp
     val isExpanded = windowSizeClass.widthSizeClass != WindowWidthSizeClass.Compact
-    var showBottomSheet by remember { mutableStateOf(false) }
+    var showAuditLogsSheet by remember { mutableStateOf(false) }
+    var showAdminSheet by remember { mutableStateOf(false) }
+
+    val studentUser = user as? Student
+    val isDevAdmin = studentUser?.admin_level == AdminLevel.DEV_ADMIN
+    val isStudentAdmin = studentUser != null &&
+        (studentUser.admin_level == AdminLevel.HEAD || studentUser.admin_level == AdminLevel.DEV_ADMIN)
 
     LaunchedEffect(Unit) {
         onFetchLogs()
     }
 
-    if (showBottomSheet) {
+    if (showAuditLogsSheet) {
         ModalBottomSheet(
-            onDismissRequest = { showBottomSheet = false },
+            onDismissRequest = { showAuditLogsSheet = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = tokens.cardSurface,
             dragHandle = { BottomSheetDefaults.DragHandle(color = tokens.cardBorder) }
@@ -204,6 +232,28 @@ fun ProfileScreen(
                 logs = auditLogs,
                 loading = logsLoading,
                 onClearLog = onClearLog
+            )
+        }
+    }
+
+    if (showAdminSheet && studentUser != null && isStudentAdmin) {
+        ModalBottomSheet(
+            onDismissRequest = { showAdminSheet = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = tokens.cardSurface,
+            dragHandle = { BottomSheetDefaults.DragHandle(color = tokens.cardBorder) }
+        ) {
+            AdminActionsSheetContent(
+                student = studentUser,
+                tokens = tokens,
+                onManageUsers = { routes ->
+                    showAdminSheet = false
+                    onNavigateToManageUsers(routes)
+                },
+                onDeveloperConsole = {
+                    showAdminSheet = false
+                    onNavigateToDeveloperConsole()
+                }
             )
         }
     }
@@ -233,7 +283,11 @@ fun ProfileScreen(
                     verticalArrangement = Arrangement.spacedBy(20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    ProfileTopRow(tokens = tokens, onNavigateToSettings = onNavigateToSettings)
+                    ProfileTopRow(
+                        tokens = tokens,
+                        showAdminAction = isStudentAdmin,
+                        onOpenAdminActions = { showAdminSheet = true }
+                    )
                     ProfileHeader(user = user)
                 }
 
@@ -242,14 +296,26 @@ fun ProfileScreen(
                         .weight(1.45f)
                         .verticalScroll(rememberScrollState())
                         .padding(top = 16.dp, bottom = bottomClearance),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    verticalArrangement = Arrangement.spacedBy(18.dp)
                 ) {
                     ProfileDetailsSection(
                         user = user,
                         auditLogs = auditLogs,
-                        onNavigateToDeveloperConsole = onNavigateToDeveloperConsole,
                         onNavigateToClearancePortal = onNavigateToClearancePortal,
-                        onShowAuditLogs = { showBottomSheet = true }
+                        onShowAuditLogs = { showAuditLogsSheet = true }
+                    )
+
+                    ProfileAppearanceSection(
+                        currentTheme = currentTheme,
+                        isDevAdmin = isDevAdmin,
+                        tokens = tokens,
+                        onThemeOverride = onThemeOverride,
+                        onGenerateTheme = onGenerateTheme
+                    )
+
+                    ProfileAboutSection(
+                        tokens = tokens,
+                        onNavigateToPortfolio = onNavigateToPortfolio
                     )
 
                     ProfileLogoutButton(
@@ -269,19 +335,35 @@ fun ProfileScreen(
                     .statusBarsPadding()
                     .padding(horizontal = 20.dp)
                     .padding(top = 12.dp, bottom = bottomClearance),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                ProfileTopRow(tokens = tokens, onNavigateToSettings = onNavigateToSettings)
+                ProfileTopRow(
+                    tokens = tokens,
+                    showAdminAction = isStudentAdmin,
+                    onOpenAdminActions = { showAdminSheet = true }
+                )
 
                 ProfileHeader(user = user)
 
                 ProfileDetailsSection(
                     user = user,
                     auditLogs = auditLogs,
-                    onNavigateToDeveloperConsole = onNavigateToDeveloperConsole,
                     onNavigateToClearancePortal = onNavigateToClearancePortal,
-                    onShowAuditLogs = { showBottomSheet = true }
+                    onShowAuditLogs = { showAuditLogsSheet = true }
+                )
+
+                ProfileAppearanceSection(
+                    currentTheme = currentTheme,
+                    isDevAdmin = isDevAdmin,
+                    tokens = tokens,
+                    onThemeOverride = onThemeOverride,
+                    onGenerateTheme = onGenerateTheme
+                )
+
+                ProfileAboutSection(
+                    tokens = tokens,
+                    onNavigateToPortfolio = onNavigateToPortfolio
                 )
 
                 ProfileLogoutButton(
@@ -298,7 +380,8 @@ fun ProfileScreen(
 @Composable
 private fun ProfileTopRow(
     tokens: HostelPaletteTokens,
-    onNavigateToSettings: () -> Unit
+    showAdminAction: Boolean,
+    onOpenAdminActions: () -> Unit
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -314,23 +397,34 @@ private fun ProfileTopRow(
             color = tokens.headingInk
         )
 
-        Surface(
-            onClick = onNavigateToSettings,
-            shape = CircleShape,
-            color = tokens.cardSurface,
-            shadowElevation = if (tokens.isDark) 0.dp else 2.dp,
-            border = BorderStroke(1.dp, tokens.cardBorder),
-            modifier = Modifier
-                .size(44.dp)
-                .testTag("profile_top_settings_button")
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = Icons.Default.Settings,
-                    contentDescription = "Open Settings",
-                    tint = tokens.brandPrimary,
-                    modifier = Modifier.size(20.dp)
-                )
+        if (showAdminAction) {
+            Surface(
+                onClick = onOpenAdminActions,
+                shape = ShapePill,
+                color = tokens.cardSurface,
+                shadowElevation = if (tokens.isDark) 0.dp else 2.dp,
+                border = BorderStroke(1.dp, tokens.cardBorder),
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .testTag("profile_top_admin_button")
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.AdminPanelSettings,
+                        contentDescription = "Admin Actions",
+                        tint = tokens.brandPrimary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = "Admin",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        color = tokens.headingInk
+                    )
+                }
             }
         }
     }
@@ -379,16 +473,15 @@ fun ProfileHeader(
         border = BorderStroke(1.dp, tokens.cardBorder)
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
-            // Subtle top ambient gradient band
+            // Subtle theme-matched ambient gradient band (avoids muddy gold tint in dark mode)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(104.dp)
+                    .height(96.dp)
                     .background(
                         Brush.verticalGradient(
                             colors = listOf(
-                                (if (isPrivileged) tokens.committeeGoldBg else tokens.brandContainerActive)
-                                    .copy(alpha = if (tokens.isDark) 0.28f else 0.55f),
+                                tokens.brandContainerActive.copy(alpha = if (tokens.isDark) 0.18f else 0.42f),
                                 Color.Transparent
                             )
                         )
@@ -406,16 +499,24 @@ fun ProfileHeader(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
+                    val avatarBg = if (tokens.isDark) tokens.brandContainerActive else tokens.brandPrimary
+                    val avatarInk = if (tokens.isDark) tokens.onBrandContainerActive else tokens.onBrandPrimary
+                    val avatarRing = when {
+                        isPrivileged -> tokens.committeeGoldBorder
+                        tokens.isDark -> tokens.brandPrimary.copy(alpha = 0.55f)
+                        else -> tokens.crestGoldHalo
+                    }
+
                     Box(
                         modifier = Modifier
                             .size(68.dp)
                             .border(
                                 width = 2.dp,
-                                color = if (isPrivileged) tokens.committeeGoldBorder else tokens.crestGoldHalo,
+                                color = avatarRing,
                                 shape = CircleShape
                             )
                             .clip(CircleShape)
-                            .background(tokens.brandPrimary),
+                            .background(avatarBg),
                         contentAlignment = Alignment.Center
                     ) {
                         val initial = user.name.firstOrNull()?.uppercaseChar() ?: 'U'
@@ -425,7 +526,7 @@ fun ProfileHeader(
                                 fontFamily = DisplayFontFamily,
                                 fontWeight = FontWeight.Bold
                             ),
-                            color = tokens.onBrandPrimary
+                            color = avatarInk
                         )
                     }
 
@@ -609,13 +710,10 @@ fun ProfileHeader(
 fun ProfileDetailsSection(
     user: User,
     auditLogs: List<AdminLogEntryDTO>,
-    onNavigateToDeveloperConsole: () -> Unit,
     onNavigateToClearancePortal: () -> Unit,
     onShowAuditLogs: () -> Unit
 ) {
     val tokens = LocalHostelTokens.current
-    val u = user as? Student
-    val isDevAdmin = u != null && u.admin_level == AdminLevel.DEV_ADMIN
     val showAuditLogs = user is Student && auditLogs.isNotEmpty()
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -649,6 +747,93 @@ fun ProfileDetailsSection(
                     modifier = Modifier.testTag("profile_audit_logs_row")
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun ProfileAppearanceSection(
+    currentTheme: ThemeOverride,
+    isDevAdmin: Boolean,
+    tokens: HostelPaletteTokens,
+    onThemeOverride: (ThemeOverride) -> Unit,
+    onGenerateTheme: (Color, Boolean) -> Unit
+) {
+    val view = LocalView.current
+    var switchCenter by remember { mutableStateOf(Offset.Zero) }
+    val isDark = when (currentTheme) {
+        ThemeOverride.ForceDark, ThemeOverride.ForceMaleDark, ThemeOverride.ForceFemaleDark -> true
+        ThemeOverride.ForceLight, ThemeOverride.ForceMaleLight, ThemeOverride.ForceFemaleLight -> false
+        is ThemeOverride.CustomTheme -> currentTheme.isDark
+        ThemeOverride.SystemDefault -> isSystemInDarkTheme()
+    }
+
+    val toggleDarkMode: (Boolean) -> Unit = { checked ->
+        val bitmap = try {
+            view.drawToBitmap().asImageBitmap()
+        } catch (_: Exception) {
+            null
+        }
+        if (bitmap != null) {
+            val mode = if (checked) RevealMode.CONTRACT else RevealMode.EXPAND
+            ThemeTransitionController.startReveal(bitmap, switchCenter, mode)
+        }
+        onThemeOverride(if (checked) ThemeOverride.ForceDark else ThemeOverride.ForceLight)
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionTitle(stringResource(R.string.appearance_section))
+
+        ProfileSectionGroup(tokens = tokens) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 60.dp)
+                    .clickable { toggleDarkMode(!isDark) }
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                    .testTag("profile_dark_mode_row"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(ShapeInnerSlot)
+                            .background(tokens.tonalWellFill),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (isDark) Icons.Default.DarkMode else Icons.Default.LightMode,
+                            contentDescription = null,
+                            tint = tokens.brandPrimary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Text(
+                        text = stringResource(R.string.dark_mode),
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = tokens.headingInk
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Switch(
+                    checked = isDark,
+                    onCheckedChange = toggleDarkMode,
+                    modifier = Modifier
+                        .onGloballyPositioned { coords ->
+                            switchCenter = coords.positionInRoot() + Offset(
+                                coords.size.width / 2f,
+                                coords.size.height / 2f
+                            )
+                        }
+                        .testTag("profile_dark_mode_switch")
+                )
+            }
 
             if (isDevAdmin) {
                 HorizontalDivider(
@@ -656,14 +841,214 @@ fun ProfileDetailsSection(
                     thickness = 1.dp,
                     modifier = Modifier.padding(horizontal = 16.dp)
                 )
+
+                var expanded by remember { mutableStateOf(false) }
+                var showColorPicker by remember { mutableStateOf(false) }
+                var isPickingDarkTheme by remember { mutableStateOf(false) }
+
+                Box {
+                    ProfileNavRow(
+                        icon = Icons.Default.Palette,
+                        title = stringResource(R.string.theme_palette),
+                        tokens = tokens,
+                        onClick = { expanded = true },
+                        modifier = Modifier.testTag("profile_theme_palette_row")
+                    )
+
+                    DropdownMenu(
+                        expanded = expanded,
+                        onDismissRequest = { expanded = false },
+                        containerColor = tokens.cardSurface
+                    ) {
+                        val overrides = listOf(
+                            ThemeOverride.SystemDefault to stringResource(R.string.system_default),
+                            ThemeOverride.ForceMaleLight to "Force Male Light",
+                            ThemeOverride.ForceMaleDark to "Force Male Dark",
+                            ThemeOverride.ForceFemaleLight to "Force Female Light",
+                            ThemeOverride.ForceFemaleDark to "Force Female Dark"
+                        )
+                        overrides.forEach { (override, label) ->
+                            DropdownMenuItem(
+                                text = { Text(label, color = tokens.headingInk) },
+                                onClick = {
+                                    onThemeOverride(override)
+                                    expanded = false
+                                }
+                            )
+                        }
+                        HorizontalDivider(color = tokens.dividerHairline)
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.custom_color_light), color = tokens.headingInk) },
+                            onClick = {
+                                showColorPicker = true
+                                isPickingDarkTheme = false
+                                expanded = false
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.custom_color_dark), color = tokens.headingInk) },
+                            onClick = {
+                                showColorPicker = true
+                                isPickingDarkTheme = true
+                                expanded = false
+                            }
+                        )
+                    }
+                }
+
+                if (showColorPicker) {
+                    ColorPickerDialog(
+                        isDark = isPickingDarkTheme,
+                        onDismiss = { showColorPicker = false },
+                        onColorSelected = { color, dark ->
+                            onGenerateTheme(color, dark)
+                            showColorPicker = false
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileAboutSection(
+    tokens: HostelPaletteTokens,
+    onNavigateToPortfolio: () -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionTitle(stringResource(R.string.about_section))
+
+        ProfileSectionGroup(tokens = tokens) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(ShapeInnerSlot)
+                        .background(tokens.tonalWellFill),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Info,
+                        contentDescription = null,
+                        tint = tokens.brandPrimary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Spacer(Modifier.width(14.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.app_name),
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = tokens.headingInk
+                    )
+                    Text(
+                        text = stringResource(R.string.app_version, BuildConfig.VERSION_NAME),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = tokens.subtitleInk
+                    )
+                }
+            }
+
+            HorizontalDivider(
+                color = tokens.dividerHairline,
+                thickness = 1.dp,
+                modifier = Modifier.padding(horizontal = 16.dp)
+            )
+
+            ProfileNavRow(
+                icon = Icons.Default.Code,
+                title = stringResource(R.string.about_developer),
+                tokens = tokens,
+                iconContainerColor = tokens.brandContainerActive,
+                iconTint = tokens.onBrandContainerActive,
+                onClick = onNavigateToPortfolio,
+                modifier = Modifier.testTag("profile_about_developer_row")
+            )
+        }
+    }
+}
+
+@Composable
+private fun AdminActionsSheetContent(
+    student: Student,
+    tokens: HostelPaletteTokens,
+    onManageUsers: (List<String>) -> Unit,
+    onDeveloperConsole: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val isDevAdmin = student.admin_level == AdminLevel.DEV_ADMIN
+    val routes = remember(student) {
+        buildList {
+            if (isDevAdmin) {
+                add(Screen.AddStudent.route)
+            }
+            if (student.gender == Gender.MALE || isDevAdmin) {
+                add(Screen.BulkDisable.route)
+                if (isDevAdmin) {
+                    add(Screen.PromotionScreen.route)
+                }
+            }
+            add(Screen.PassAdminAccess.route)
+        }
+    }
+    val isFemaleHead = student.gender == Gender.FEMALE && student.admin_level == AdminLevel.HEAD
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 24.dp)
+            .padding(bottom = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        HostelEmblemMedallion(
+            backgroundColor = tokens.brandContainerActive,
+            iconTint = tokens.onBrandContainerActive,
+            icon = Icons.Default.AdminPanelSettings,
+            size = 72.dp,
+            iconSize = 30.dp
+        )
+
+        Text(
+            text = "Admin Actions",
+            style = MaterialTheme.typography.headlineSmall,
+            color = tokens.headingInk
+        )
+
+        ProfileSectionGroup(tokens = tokens) {
+            if (routes.isNotEmpty()) {
+                ProfileNavRow(
+                    icon = if (isFemaleHead) Icons.Default.AdminPanelSettings else Icons.Default.People,
+                    title = stringResource(if (isFemaleHead) R.string.pass_access else R.string.manage_students),
+                    tokens = tokens,
+                    onClick = { onManageUsers(routes) },
+                    modifier = Modifier.testTag("profile_admin_manage_users_row")
+                )
+            }
+
+            if (isDevAdmin) {
+                if (routes.isNotEmpty()) {
+                    HorizontalDivider(
+                        color = tokens.dividerHairline,
+                        thickness = 1.dp,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                }
                 ProfileNavRow(
                     icon = Icons.Default.DeveloperMode,
                     title = "Developer Console",
                     tokens = tokens,
-                    iconContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                    iconTint = MaterialTheme.colorScheme.onTertiaryContainer,
-                    onClick = onNavigateToDeveloperConsole,
-                    modifier = Modifier.testTag("profile_dev_console_row")
+                    iconContainerColor = if (tokens.isDark) Color(0xFFB8B5FF).copy(alpha = 0.14f) else Color(0xFFE5DEFF),
+                    iconTint = if (tokens.isDark) Color(0xFFC4C2FF) else Color(0xFF3E248C),
+                    onClick = onDeveloperConsole,
+                    modifier = Modifier.testTag("profile_admin_dev_console_row")
                 )
             }
         }

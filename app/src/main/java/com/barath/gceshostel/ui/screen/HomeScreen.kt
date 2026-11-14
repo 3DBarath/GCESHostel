@@ -267,12 +267,16 @@ fun HomeExpressiveHeader(
                 Modifier
             }
 
+            val avatarBg = if (tokens.isDark) tokens.brandContainerActive else tokens.brandPrimary
+            val avatarInk = if (tokens.isDark) tokens.onBrandContainerActive else tokens.onBrandPrimary
+            val avatarRing = if (tokens.isDark) tokens.brandPrimary.copy(alpha = 0.55f) else tokens.crestGoldHalo
+
             Box(
                 modifier = Modifier
                     .size(48.dp)
                     .clip(CircleShape)
-                    .background(tokens.brandPrimary)
-                    .border(2.dp, tokens.crestGoldHalo, CircleShape)
+                    .background(avatarBg)
+                    .border(2.dp, avatarRing, CircleShape)
                     .then(avatarClickable)
                     .testTag("home_avatar_button"),
                 contentAlignment = Alignment.Center
@@ -283,7 +287,7 @@ fun HomeExpressiveHeader(
                         fontFamily = DisplayFontFamily,
                         fontWeight = FontWeight.Bold
                     ),
-                    color = tokens.onBrandPrimary
+                    color = avatarInk
                 )
             }
         }
@@ -563,7 +567,10 @@ fun CollapsedTodayMenuHeroCard(
                                     Surface(
                                         shape = ShapePill,
                                         color = tokens.committeeGoldBg,
-                                        border = BorderStroke(1.dp, tokens.committeeGoldBorder.copy(alpha = 0.7f))
+                                        border = BorderStroke(
+                                            1.dp,
+                                            tokens.committeeGoldBorder.copy(alpha = if (tokens.isDark) 0.45f else 0.7f)
+                                        )
                                     ) {
                                         Row(
                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -578,7 +585,7 @@ fun CollapsedTodayMenuHeroCard(
                                             Icon(
                                                 imageVector = Icons.Default.Star,
                                                 contentDescription = null,
-                                                tint = tokens.committeeGoldBorder,
+                                                tint = tokens.committeeGoldInk,
                                                 modifier = Modifier.size(13.dp)
                                             )
                                         }
@@ -679,16 +686,36 @@ fun TactileBentoActionTile(
         border = BorderStroke(1.dp, tokens.cardBorder)
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            // Subtle decorative icon watermark in the bottom-right corner
+            // Soft corner bloom (light mode) + subtle silhouette watermark (light & dark)
+            val bloomAlignment = if (isFullWidth) Alignment.CenterEnd else Alignment.BottomEnd
+            val bloomOffsetX = if (isFullWidth) (-40).dp else 24.dp
+            val bloomOffsetY = if (isFullWidth) 8.dp else 24.dp
+            val tileWellBg = if (tokens.isDark) resolvedIconTint.copy(alpha = 0.13f) else resolvedBadgeBg
+            val tileWellBorder = if (tokens.isDark) resolvedIconTint.copy(alpha = 0.22f) else resolvedIconTint.copy(alpha = 0.16f)
+
+            if (!tokens.isDark) {
+                Box(
+                    modifier = Modifier
+                        .size(if (isFullWidth) 88.dp else 98.dp)
+                        .align(bloomAlignment)
+                        .offset(x = bloomOffsetX, y = bloomOffsetY)
+                        .clip(CircleShape)
+                        .background(resolvedBadgeBg.copy(alpha = 0.50f))
+                )
+            }
+
             if (item.icon != null) {
                 Icon(
                     imageVector = item.icon,
                     contentDescription = null,
-                    tint = resolvedIconTint.copy(alpha = if (tokens.isDark) 0.10f else 0.07f),
+                    tint = resolvedIconTint.copy(alpha = if (tokens.isDark) 0.08f else 0.15f),
                     modifier = Modifier
-                        .size(if (isFullWidth) 66.dp else 72.dp)
-                        .align(Alignment.BottomEnd)
-                        .offset(x = 12.dp, y = 12.dp)
+                        .size(if (isFullWidth) 62.dp else 72.dp)
+                        .align(bloomAlignment)
+                        .offset(
+                            x = if (isFullWidth) (-48).dp else 10.dp,
+                            y = if (isFullWidth) 6.dp else 10.dp
+                        )
                         .rotate(-14f)
                 )
             }
@@ -705,8 +732,8 @@ fun TactileBentoActionTile(
                         modifier = Modifier
                             .size(44.dp)
                             .clip(ShapeInnerSlot)
-                            .background(resolvedBadgeBg)
-                            .border(1.dp, resolvedIconTint.copy(alpha = 0.16f), ShapeInnerSlot),
+                            .background(tileWellBg)
+                            .border(1.dp, tileWellBorder, ShapeInnerSlot),
                         contentAlignment = Alignment.Center
                     ) {
                         if (item.icon != null) {
@@ -730,16 +757,16 @@ fun TactileBentoActionTile(
 
                     Box(
                         modifier = Modifier
-                            .size(30.dp)
+                            .size(28.dp)
                             .clip(CircleShape)
-                            .background(resolvedBadgeBg),
+                            .background(tokens.tonalWellFill),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                             contentDescription = null,
-                            tint = resolvedIconTint,
-                            modifier = Modifier.size(18.dp)
+                            tint = tokens.subtitleInk,
+                            modifier = Modifier.size(17.dp)
                         )
                     }
                 }
@@ -760,8 +787,8 @@ fun TactileBentoActionTile(
                             modifier = Modifier
                                 .size(44.dp)
                                 .clip(ShapeInnerSlot)
-                                .background(resolvedBadgeBg)
-                                .border(1.dp, resolvedIconTint.copy(alpha = 0.16f), ShapeInnerSlot),
+                                .background(tileWellBg)
+                                .border(1.dp, tileWellBorder, ShapeInnerSlot),
                             contentAlignment = Alignment.Center
                         ) {
                             if (item.icon != null) {
@@ -917,8 +944,12 @@ fun getDashBoardItems(user: User): List<DashboardItem> {
                 label = "Student List",
                 icon = Icons.Default.ManageAccounts,
                 route = listOf(Screen.StudentList.route),
-                containerColor = { MaterialTheme.colorScheme.tertiaryContainer },
-                iconTint = { MaterialTheme.colorScheme.onTertiaryContainer }
+                containerColor = {
+                    if (LocalHostelTokens.current.isDark) Color(0xFFB8B5FF).copy(alpha = 0.13f) else Color(0xFFE5DEFF)
+                },
+                iconTint = {
+                    if (LocalHostelTokens.current.isDark) Color(0xFFC4C2FF) else Color(0xFF3E248C)
+                }
             )
         )
     }

@@ -58,61 +58,61 @@ val FemaleLightSurfaceContainer = Color(0xFFFFFFFF)
 val FemaleLightSurfaceContainerHigh = Color(0xFFF4D4E1)
 val FemaleLightSurfaceContainerHighest = Color(0xFFECC2D3)
 
-// ─── Male Dark Palette (Midnight Navy-Slate — Clean, Legible Contrast) ─────
-val MaleDarkPrimary = Color(0xFF63C9F2)
-val MaleDarkOnPrimary = Color(0xFF002E42)
-val MaleDarkPrimaryContainer = Color(0xFF0F4A66)
-val MaleDarkOnPrimaryContainer = Color(0xFFD2F0FF)
-val MaleDarkSecondary = Color(0xFF6CDCE8)
-val MaleDarkOnSecondary = Color(0xFF00363D)
-val MaleDarkSecondaryContainer = Color(0xFF0B4B54)
-val MaleDarkOnSecondaryContainer = Color(0xFFB5F4FC)
+// ─── Male Dark Palette (Midnight Sapphire Slate — Crisp Obsidian Depth) ──────
+val MaleDarkPrimary = Color(0xFF5CC8FA)
+val MaleDarkOnPrimary = Color(0xFF002B3F)
+val MaleDarkPrimaryContainer = Color(0xFF124B73)
+val MaleDarkOnPrimaryContainer = Color(0xFFD6F3FF)
+val MaleDarkSecondary = Color(0xFF66DCE8)
+val MaleDarkOnSecondary = Color(0xFF00353C)
+val MaleDarkSecondaryContainer = Color(0xFF124D5C)
+val MaleDarkOnSecondaryContainer = Color(0xFFC2F7FF)
 val MaleDarkTertiary = Color(0xFFF5C451)
 val MaleDarkOnTertiary = Color(0xFF3E2A00)
-val MaleDarkTertiaryContainer = Color(0xFF5A3F00)
+val MaleDarkTertiaryContainer = Color(0xFF4A3409)
 val MaleDarkOnTertiaryContainer = Color(0xFFFFE6AE)
-val MaleDarkBackground = Color(0xFF0B141B)
-val MaleDarkOnBackground = Color(0xFFE8F1F6)
-val MaleDarkSurface = Color(0xFF0B141B)
-val MaleDarkOnSurface = Color(0xFFE8F1F6)
-val MaleDarkSurfaceVariant = Color(0xFF223340)
-val MaleDarkOnSurfaceVariant = Color(0xFF9CB4C4)
-val MaleDarkOutline = Color(0xFF4F697B)
-val MaleDarkSurfaceBright = Color(0xFF243645)
-val MaleDarkSurfaceDim = Color(0xFF070E14)
-val MaleDarkSurfaceContainerLowest = Color(0xFF081016)
-val MaleDarkSurfaceContainerLow = Color(0xFF101C25)
-val MaleDarkSurfaceContainer = Color(0xFF14222D)
-val MaleDarkSurfaceContainerHigh = Color(0xFF1A2C39)
-val MaleDarkSurfaceContainerHighest = Color(0xFF223645)
+val MaleDarkBackground = Color(0xFF09111B)
+val MaleDarkOnBackground = Color(0xFFEAF2F8)
+val MaleDarkSurface = Color(0xFF09111B)
+val MaleDarkOnSurface = Color(0xFFEAF2F8)
+val MaleDarkSurfaceVariant = Color(0xFF1D2D42)
+val MaleDarkOnSurfaceVariant = Color(0xFFA2B9CE)
+val MaleDarkOutline = Color(0xFF4F6B88)
+val MaleDarkSurfaceBright = Color(0xFF23364E)
+val MaleDarkSurfaceDim = Color(0xFF060C14)
+val MaleDarkSurfaceContainerLowest = Color(0xFF060C14)
+val MaleDarkSurfaceContainerLow = Color(0xFF0E1826)
+val MaleDarkSurfaceContainer = Color(0xFF132030)
+val MaleDarkSurfaceContainerHigh = Color(0xFF1A2B40)
+val MaleDarkSurfaceContainerHighest = Color(0xFF223752)
 
-// ─── Female Dark Palette (Espresso Plum-Rose — Warm, High Contrast) ────────
-val FemaleDarkPrimary = Color(0xFFFF9EBE)
-val FemaleDarkOnPrimary = Color(0xFF42061E)
-val FemaleDarkPrimaryContainer = Color(0xFF692040)
-val FemaleDarkOnPrimaryContainer = Color(0xFFFFDCE8)
-val FemaleDarkSecondary = Color(0xFFF0B4C5)
+// ─── Female Dark Palette (Velvet Midnight Berry — Cool Obsidian, Zero Mud) ──
+val FemaleDarkPrimary = Color(0xFFFF85B8)
+val FemaleDarkOnPrimary = Color(0xFF470322)
+val FemaleDarkPrimaryContainer = Color(0xFF6B1E48)
+val FemaleDarkOnPrimaryContainer = Color(0xFFFFE0EE)
+val FemaleDarkSecondary = Color(0xFFEA9FC2)
 val FemaleDarkOnSecondary = Color(0xFF421525)
-val FemaleDarkSecondaryContainer = Color(0xFF5A2538)
-val FemaleDarkOnSecondaryContainer = Color(0xFFFFDCE6)
+val FemaleDarkSecondaryContainer = Color(0xFF521E3D)
+val FemaleDarkOnSecondaryContainer = Color(0xFFFFDCEE)
 val FemaleDarkTertiary = Color(0xFFF5C451)
 val FemaleDarkOnTertiary = Color(0xFF3E2A00)
-val FemaleDarkTertiaryContainer = Color(0xFF5A3F00)
+val FemaleDarkTertiaryContainer = Color(0xFF4A3409)
 val FemaleDarkOnTertiaryContainer = Color(0xFFFFE6AE)
-val FemaleDarkBackground = Color(0xFF160B12)
-val FemaleDarkOnBackground = Color(0xFFF8E9F0)
-val FemaleDarkSurface = Color(0xFF160B12)
-val FemaleDarkOnSurface = Color(0xFFF8E9F0)
-val FemaleDarkSurfaceVariant = Color(0xFF361F2C)
-val FemaleDarkOnSurfaceVariant = Color(0xFFCDA7BA)
-val FemaleDarkOutline = Color(0xFF7D596C)
-val FemaleDarkSurfaceBright = Color(0xFF3B2231)
-val FemaleDarkSurfaceDim = Color(0xFF11070D)
-val FemaleDarkSurfaceContainerLowest = Color(0xFF10060C)
-val FemaleDarkSurfaceContainerLow = Color(0xFF1D1018)
-val FemaleDarkSurfaceContainer = Color(0xFF24141E)
-val FemaleDarkSurfaceContainerHigh = Color(0xFF2E1A27)
-val FemaleDarkSurfaceContainerHighest = Color(0xFF382130)
+val FemaleDarkBackground = Color(0xFF0E0B16)
+val FemaleDarkOnBackground = Color(0xFFF9F2FA)
+val FemaleDarkSurface = Color(0xFF0E0B16)
+val FemaleDarkOnSurface = Color(0xFFF9F2FA)
+val FemaleDarkSurfaceVariant = Color(0xFF281F3B)
+val FemaleDarkOnSurfaceVariant = Color(0xFFC1AED1)
+val FemaleDarkOutline = Color(0xFF755D8C)
+val FemaleDarkSurfaceBright = Color(0xFF312647)
+val FemaleDarkSurfaceDim = Color(0xFF090710)
+val FemaleDarkSurfaceContainerLowest = Color(0xFF090710)
+val FemaleDarkSurfaceContainerLow = Color(0xFF151020)
+val FemaleDarkSurfaceContainer = Color(0xFF1A1426)
+val FemaleDarkSurfaceContainerHigh = Color(0xFF241C36)
+val FemaleDarkSurfaceContainerHighest = Color(0xFF2E2445)
 
 // ─── Unified Semantic Tokens (Full Light & Dark Parity) ─────────────────────
 data class HostelPaletteTokens(
@@ -181,31 +181,31 @@ val BoysCeruleanDarkPalette = HostelPaletteTokens(
     isDark = true,
     canvasBg = MaleDarkBackground,
     canvasElevated = MaleDarkSurfaceContainerLow,
-    blobAccentPrimary = Color(0xFF123349),
-    blobAccentSecondary = Color(0xFF153D4D),
+    blobAccentPrimary = Color(0xFF154973),
+    blobAccentSecondary = Color(0xFF105469),
     cardSurface = MaleDarkSurfaceContainer,
-    cardBorder = Color(0xFF2B4659),
-    tonalWellFill = Color(0xFF1C303F),
-    dividerHairline = Color(0xFF263C4B),
+    cardBorder = Color(0xFF233A54),
+    tonalWellFill = Color(0xFF1B2E45),
+    dividerHairline = Color(0xFF22374F),
     brandPrimary = MaleDarkPrimary,
     onBrandPrimary = MaleDarkOnPrimary,
     brandContainerActive = MaleDarkPrimaryContainer,
     onBrandContainerActive = MaleDarkOnPrimaryContainer,
     headingInk = MaleDarkOnBackground,
-    bodyInk = Color(0xFFD0E1EC),
+    bodyInk = Color(0xFFD4E4F0),
     subtitleInk = MaleDarkOnSurfaceVariant,
-    crestGoldHalo = Color(0xFF4A3712),
-    committeeGoldBg = Color(0xFF3A2B0E),
-    committeeGoldBorder = Color(0xFFF0BE52),
-    committeeGoldInk = Color(0xFFFFE39F),
-    scoreCoralBg = Color(0xFF42191D),
-    scoreCoralInk = Color(0xFFFFA5A5),
-    successBg = Color(0xFF123624),
-    successInk = Color(0xFF7BE3A9),
-    warningBg = Color(0xFF3E2D0F),
-    warningInk = Color(0xFFFCD36A),
-    lockedChipBg = Color(0xFF1A2A35),
-    lockedChipInk = Color(0xFF88A2B3)
+    crestGoldHalo = Color(0xFFD4AC4A),
+    committeeGoldBg = Color(0xFFF5C451).copy(alpha = 0.14f),
+    committeeGoldBorder = Color(0xFFE5B84B).copy(alpha = 0.42f),
+    committeeGoldInk = Color(0xFFF2D488),
+    scoreCoralBg = Color(0xFFFF6B7A).copy(alpha = 0.14f),
+    scoreCoralInk = Color(0xFFFF9CA8),
+    successBg = Color(0xFF34D399).copy(alpha = 0.14f),
+    successInk = Color(0xFF7CE0B8),
+    warningBg = Color(0xFFF5C451).copy(alpha = 0.14f),
+    warningInk = Color(0xFFF2D488),
+    lockedChipBg = Color(0xFF1D2C40),
+    lockedChipInk = Color(0xFF8FA7BF)
 )
 
 val GirlsBlossomLightPalette = HostelPaletteTokens(
@@ -243,31 +243,31 @@ val GirlsBlossomDarkPalette = HostelPaletteTokens(
     isDark = true,
     canvasBg = FemaleDarkBackground,
     canvasElevated = FemaleDarkSurfaceContainerLow,
-    blobAccentPrimary = Color(0xFF3A182B),
-    blobAccentSecondary = Color(0xFF471E35),
+    blobAccentPrimary = Color(0xFF521A46),
+    blobAccentSecondary = Color(0xFF331D57),
     cardSurface = FemaleDarkSurfaceContainer,
-    cardBorder = Color(0xFF4D2B3E),
-    tonalWellFill = Color(0xFF331C2A),
-    dividerHairline = Color(0xFF422636),
+    cardBorder = Color(0xFF34254A),
+    tonalWellFill = Color(0xFF241C36),
+    dividerHairline = Color(0xFF302446),
     brandPrimary = FemaleDarkPrimary,
     onBrandPrimary = FemaleDarkOnPrimary,
     brandContainerActive = FemaleDarkPrimaryContainer,
     onBrandContainerActive = FemaleDarkOnPrimaryContainer,
     headingInk = FemaleDarkOnBackground,
-    bodyInk = Color(0xFFEAD2DE),
+    bodyInk = Color(0xFFE6D8EE),
     subtitleInk = FemaleDarkOnSurfaceVariant,
-    crestGoldHalo = Color(0xFF4A3712),
-    committeeGoldBg = Color(0xFF3A2B0E),
-    committeeGoldBorder = Color(0xFFF0BE52),
-    committeeGoldInk = Color(0xFFFFE39F),
-    scoreCoralBg = Color(0xFF42191D),
-    scoreCoralInk = Color(0xFFFFA5A5),
-    successBg = Color(0xFF123624),
-    successInk = Color(0xFF7BE3A9),
-    warningBg = Color(0xFF3E2D0F),
-    warningInk = Color(0xFFFCD36A),
-    lockedChipBg = Color(0xFF2B1A24),
-    lockedChipInk = Color(0xFFB48EA2)
+    crestGoldHalo = Color(0xFFD4AC4A),
+    committeeGoldBg = Color(0xFFF5C451).copy(alpha = 0.14f),
+    committeeGoldBorder = Color(0xFFE5B84B).copy(alpha = 0.42f),
+    committeeGoldInk = Color(0xFFF2D488),
+    scoreCoralBg = Color(0xFFFF6B7A).copy(alpha = 0.14f),
+    scoreCoralInk = Color(0xFFFF9CA8),
+    successBg = Color(0xFF34D399).copy(alpha = 0.14f),
+    successInk = Color(0xFF7CE0B8),
+    warningBg = Color(0xFFF5C451).copy(alpha = 0.14f),
+    warningInk = Color(0xFFF2D488),
+    lockedChipBg = Color(0xFF261E38),
+    lockedChipInk = Color(0xFFB09CC4)
 )
 
 // Legacy aliases preserved for source compatibility

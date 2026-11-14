@@ -65,9 +65,9 @@ fun HostelAmbientBackdrop(
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        tokens.blobAccentPrimary.copy(alpha = if (tokens.isDark) 0.55f else 0.72f),
+                        tokens.blobAccentPrimary.copy(alpha = if (tokens.isDark) 0.36f else 0.72f),
                         tokens.canvasBg,
-                        tokens.blobAccentSecondary.copy(alpha = if (tokens.isDark) 0.35f else 0.45f)
+                        tokens.blobAccentSecondary.copy(alpha = if (tokens.isDark) 0.24f else 0.45f)
                     )
                 )
             )
@@ -89,7 +89,7 @@ fun HostelAmbientBackdrop(
             }
             drawPath(
                 path = finalPath,
-                color = tokens.blobAccentPrimary.copy(alpha = if (tokens.isDark) 0.55f else 0.85f),
+                color = tokens.blobAccentPrimary.copy(alpha = if (tokens.isDark) 0.34f else 0.85f),
                 style = Fill
             )
         }
@@ -101,7 +101,7 @@ fun HostelAmbientBackdrop(
                 .offset(x = (-58).dp, y = 46.dp)
                 .rotate(-14f)
                 .clip(RoundedCornerShape(42.dp))
-                .background(tokens.blobAccentSecondary.copy(alpha = if (tokens.isDark) 0.42f else 0.70f))
+                .background(tokens.blobAccentSecondary.copy(alpha = if (tokens.isDark) 0.28f else 0.70f))
         )
     }
 }

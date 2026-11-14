@@ -271,8 +271,16 @@ fun NavGraph(
                 onNavigateToDeveloperConsole = {
                     navController.navigate(Screen.DeveloperConsole.route)
                 },
-                onNavigateToSettings = {
-                    navController.navigate(Screen.Settings.route)
+                onNavigateToManageUsers = { routes ->
+                    onMultiRoutes(
+                        routes = routes,
+                        navController = navController,
+                        title = "Manage Students",
+                        isColumn = null
+                    )
+                },
+                onNavigateToPortfolio = {
+                    navController.navigate(Screen.PersonalSite.route)
                 },
                 windowSizeClass = windowSizeClass
             )
@@ -559,14 +567,37 @@ fun onMultiRoutes(
     isColumn: Boolean? = null,
     navController: NavHostController
 ) {
+    val topLevelRoutes = setOf(Screen.Home.route, Screen.Analytics.route, Screen.Profile.route)
     if (routes.size > 1) {
-
         navController.navigate(
             Screen.MultiView.createRoute(routes, title = title, isColumn = isColumn)
         )
     } else if (routes.isNotEmpty()) {
-
-        navController.navigate(routes[0])
+        val target = routes[0]
+        if (target in topLevelRoutes) {
+            if (navController.currentBackStackEntry?.destination?.route == target) return
+            if (target == Screen.Home.route) {
+                if (!navController.popBackStack(Screen.Home.route, inclusive = false, saveState = true)) {
+                    navController.navigate(Screen.Home.route) {
+                        popUpTo(0) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
+            } else {
+                val homeExists = runCatching { navController.getBackStackEntry(Screen.Home.route) }.isSuccess
+                navController.navigate(target) {
+                    if (homeExists) {
+                        popUpTo(Screen.Home.route) { saveState = true }
+                    } else {
+                        popUpTo(navController.graph.startDestinationId) { saveState = true }
+                    }
+                    launchSingleTop = true
+                    restoreState = true
+                }
+            }
+        } else {
+            navController.navigate(target)
+        }
     } else {
         throw InvalidParameterException()
     }

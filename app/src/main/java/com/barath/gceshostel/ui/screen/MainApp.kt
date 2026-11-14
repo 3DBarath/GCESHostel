@@ -436,9 +436,35 @@ fun NavBackTopBar(
 }
 
 private fun NavHostController.navigateSingleTopTo(route: String) {
-    this.navigate(route = route) {
-        popUpTo(this@navigateSingleTopTo.graph.startDestinationId) {
+    if (currentBackStackEntry?.destination?.route == route) return
+
+    if (route == Screen.Home.route) {
+        val poppedToHome = popBackStack(
+            route = Screen.Home.route,
+            inclusive = false,
             saveState = true
+        )
+        if (poppedToHome) return
+
+        navigate(route = Screen.Home.route) {
+            popUpTo(0) {
+                inclusive = true
+            }
+            launchSingleTop = true
+        }
+        return
+    }
+
+    val homeExists = runCatching { getBackStackEntry(Screen.Home.route) }.isSuccess
+    navigate(route = route) {
+        if (homeExists) {
+            popUpTo(Screen.Home.route) {
+                saveState = true
+            }
+        } else {
+            popUpTo(this@navigateSingleTopTo.graph.startDestinationId) {
+                saveState = true
+            }
         }
         launchSingleTop = true
         restoreState = true

@@ -199,7 +199,6 @@ fun ReviewAnalyticsScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(tokens.canvasBg.copy(alpha = 0.90f))
                         .statusBarsPadding(),
                     contentAlignment = Alignment.Center
                 ) {
