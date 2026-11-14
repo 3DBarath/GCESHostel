@@ -117,12 +117,16 @@ fun AnnouncementScreen(
                             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 88.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            items(uiState.announcements, key = { it.id }) { announcement ->
+                            items(
+                                items = uiState.announcements,
+                                key = { it.id },
+                                contentType = { "announcement_card" }
+                            ) { announcement ->
                                 AnnouncementCard(announcement = announcement)
                             }
 
                             if (uiState.hasMore) {
-                                item {
+                                item(key = "load_more", contentType = "load_more") {
                                     Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -225,8 +229,9 @@ fun AnnouncementCard(announcement: com.barath.common.dto.AnnouncementResponse) {
 
                 Spacer(modifier = Modifier.height(10.dp))
 
+                val formattedDate = remember(announcement.date) { formatAnnouncementDate(announcement.date) }
                 Text(
-                    text = formatAnnouncementDate(announcement.date),
+                    text = formattedDate,
                     style = MaterialTheme.typography.labelSmall,
                     color = tokens.subtitleInk
                 )

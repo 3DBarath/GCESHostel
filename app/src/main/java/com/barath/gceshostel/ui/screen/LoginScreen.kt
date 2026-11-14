@@ -32,13 +32,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Matrix
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asComposePath
+import androidx.compose.ui.graphics.drawscope.Fill
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.graphics.shapes.CornerRounding
+import androidx.graphics.shapes.RoundedPolygon
+import androidx.graphics.shapes.star
+import androidx.graphics.shapes.toPath
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalAutofillManager
 import androidx.compose.ui.platform.LocalFocusManager
@@ -289,7 +299,7 @@ fun LoginScreen(
 
                         Box(
                             modifier = Modifier.fillMaxWidth(),
-                            contentAlignment = Alignment.CenterEnd
+                            contentAlignment = Alignment.Center
                         ) {
                             TextButton(
                                 onClick = onForgotPassword,
@@ -339,6 +349,14 @@ fun ExpressiveDaylightBackdrop(
     HostelAmbientBackdrop(tokens = tokens, modifier = modifier)
 }
 
+private val LoginCrestScallopedPath: Path by lazy(LazyThreadSafetyMode.NONE) {
+    RoundedPolygon.star(
+        numVerticesPerRadius = 10,
+        innerRadius = 0.82f,
+        rounding = CornerRounding(radius = 0.45f)
+    ).toPath().asComposePath()
+}
+
 @Composable
 fun ExpressiveDaylightHeader(
     tokens: HostelPaletteTokens,
@@ -350,25 +368,36 @@ fun ExpressiveDaylightHeader(
     ) {
         Box(
             modifier = Modifier
-                .size(96.dp)
-                .border(
-                    width = 2.dp,
-                    color = tokens.crestGoldHalo,
-                    shape = CircleShape
-                )
-                .clip(CircleShape)
-                .background(tokens.cardSurface),
+                .size(136.dp)
+                .drawWithCache {
+                    val scale = size.minDimension * 0.48f
+                    val matrix = Matrix().apply {
+                        translate(size.width / 2f, size.height / 2f)
+                        scale(scale, scale)
+                    }
+                    val finalPath = Path().apply {
+                        addPath(LoginCrestScallopedPath)
+                        transform(matrix)
+                    }
+                    val fillColor = tokens.tonalWellFill
+                    val strokeColor = tokens.brandPrimary.copy(alpha = if (tokens.isDark) 0.72f else 0.78f)
+                    val strokeWidthPx = 2.dp.toPx()
+                    onDrawBehind {
+                        drawPath(path = finalPath, color = fillColor, style = Fill)
+                        drawPath(path = finalPath, color = strokeColor, style = Stroke(width = strokeWidthPx))
+                    }
+                },
             contentAlignment = Alignment.Center
         ) {
             Image(
                 painter = painterResource(id = R.drawable.gces),
                 contentDescription = stringResource(R.string.gces_logo_description),
-                modifier = Modifier.size(72.dp),
+                modifier = Modifier.size(92.dp),
                 contentScale = ContentScale.Fit
             )
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(14.dp))
 
         Text(
             text = stringResource(R.string.welcome),
@@ -540,7 +569,7 @@ fun TactilePrimaryLoginButton(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
-    val scale by animateFloatAsState(
+    val scaleState = animateFloatAsState(
         targetValue = if (isPressed && !isLoading) 0.97f else 1f,
         animationSpec = spring(
             dampingRatio = 0.72f,
@@ -564,8 +593,9 @@ fun TactilePrimaryLoginButton(
         modifier = modifier
             .defaultMinSize(minHeight = 52.dp)
             .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
+                val s = scaleState.value
+                scaleX = s
+                scaleY = s
             }
     ) {
         if (isLoading) {

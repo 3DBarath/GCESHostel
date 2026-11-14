@@ -50,7 +50,7 @@ fun ExpressiveCard(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
-    val scale by animateFloatAsState(
+    val scaleState = animateFloatAsState(
         targetValue = if (onClick != null && isPressed) 0.97f else 1f,
         animationSpec = MotionTokens.SpringStiff,
         label = "PressScale"
@@ -72,8 +72,9 @@ fun ExpressiveCard(
     Surface(
         modifier = modifier
             .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
+                val s = scaleState.value
+                scaleX = s
+                scaleY = s
             }
             .then(clickModifier),
         shape = shape,
@@ -106,7 +107,7 @@ fun ExpressiveButton(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
-    val scale by animateFloatAsState(
+    val scaleState = animateFloatAsState(
         targetValue = if (isPressed && !loading) 0.96f else 1f,
         animationSpec = MotionTokens.SpringStiff,
         label = "ButtonPress"
@@ -118,8 +119,9 @@ fun ExpressiveButton(
         modifier = modifier
             .defaultMinSize(minHeight = 48.dp)
             .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
+                val s = scaleState.value
+                scaleX = s
+                scaleY = s
             },
         shape = shape,
         colors = ButtonDefaults.buttonColors(

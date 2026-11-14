@@ -348,7 +348,8 @@ fun ViewStudentsScreen(
                         ) {
                             items(
                                 items = uiState.students,
-                                key = { it.id }
+                                key = { it.id },
+                                contentType = { "student_item" }
                             ) { student ->
                                 val showDeleteOption = uiState.userRole == "DEV_ADMIN" || uiState.userRole == "STAFF"
                                 StudentItem(
@@ -461,7 +462,9 @@ private fun StudentItem(
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    val displayId = formatDisplayId(student.registerNumber, student.id)
+                    val displayId = remember(student.registerNumber, student.id) {
+                        formatDisplayId(student.registerNumber, student.id)
+                    }
                     if (displayId.isNotBlank()) {
                         Text(
                             displayId,

@@ -203,7 +203,8 @@ fun StudentsTab(
             ) {
                 items(
                     items = uiState.students,
-                    key = { it.id }
+                    key = { it.id },
+                    contentType = { "student_checkbox_item" }
                 ) { student ->
                     StudentItemWithCheckbox(
                         student = student,
@@ -323,7 +324,9 @@ private fun StudentItemWithCheckbox(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                val displayId = formatDisplayId(student.registerNumber, student.id)
+                val displayId = remember(student.registerNumber, student.id) {
+                    formatDisplayId(student.registerNumber, student.id)
+                }
                 if (displayId.isNotBlank()) {
                     Text(
                         displayId,

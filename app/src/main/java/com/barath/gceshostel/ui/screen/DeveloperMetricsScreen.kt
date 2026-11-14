@@ -67,6 +67,7 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -96,6 +97,12 @@ import com.barath.gceshostel.ui.viewmodel.DeveloperConsoleUiState
 import com.barath.gceshostel.ui.viewmodel.DeveloperConsoleViewModel
 import kotlinx.coroutines.launch
 
+private val DEV_METRICS_TABS = listOf(
+    "Telemetry" to Icons.Rounded.Analytics,
+    "Endpoints" to Icons.Rounded.Dns,
+    "Operations" to Icons.Rounded.SettingsSuggest
+)
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun DeveloperMetricsScreen(
@@ -112,12 +119,6 @@ fun DeveloperMetricsScreen(
 
     val scope = rememberCoroutineScope()
     val pagerState = rememberPagerState(pageCount = { 3 })
-
-    val tabs = listOf(
-        "Telemetry" to Icons.Rounded.Analytics,
-        "Endpoints" to Icons.Rounded.Dns,
-        "Operations" to Icons.Rounded.SettingsSuggest
-    )
 
     LaunchedEffect(Unit) {
         if (serverHealthMap.isEmpty()) {
@@ -161,7 +162,7 @@ fun DeveloperMetricsScreen(
                 },
                 divider = { HorizontalDivider(color = tokens.dividerHairline) }
             ) {
-                tabs.forEachIndexed { index, (title, icon) ->
+                DEV_METRICS_TABS.forEachIndexed { index, (title, icon) ->
                     val selected = pagerState.currentPage == index
                     Tab(
                         selected = selected,
@@ -257,6 +258,7 @@ private fun TelemetryTab(
     systemStatus: SystemStatusResponse?
 ) {
     val tokens = LocalHostelTokens.current
+    val healthList = remember(healthMap) { healthMap.toList() }
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -264,34 +266,38 @@ private fun TelemetryTab(
         contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item {
+        item(key = "latency_summary", contentType = "latency_summary") {
             LatencySummaryCard(healthMap)
         }
 
         if (systemStatus != null) {
-            item {
+            item(key = "system_status", contentType = "system_status") {
                 SystemStatusCard(systemStatus)
             }
         }
 
-        item {
+        item(key = "network_nodes_title", contentType = "section_title") {
             SectionTitle(
                 title = "Network Nodes",
                 modifier = Modifier.padding(top = 4.dp)
             )
         }
 
-        if (healthMap.isEmpty() && !isChecking) {
-            item {
+        if (healthList.isEmpty() && !isChecking) {
+            item(key = "empty_telemetry", contentType = "empty_telemetry") {
                 EmptyTelemetryView()
             }
         }
 
-        items(healthMap.toList(), key = { it.first }) { (url, status) ->
+        items(
+            items = healthList,
+            key = { it.first },
+            contentType = { "metric_node" }
+        ) { (url, status) ->
             MetricNodeItem(url, status)
         }
 
-        item {
+        item(key = "telemetry_nav_spacer", contentType = "spacer") {
             Spacer(Modifier.navigationBarsPadding())
         }
     }
@@ -432,13 +438,13 @@ private fun EndpointsTab(
         contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item {
+        item(key = "endpoints_summary", contentType = "endpoints_summary") {
             MetricsSummaryCard(monitorResponse.summary, monitorResponse.serverTime)
         }
 
         val endpoints = monitorResponse.endpoints
         if (endpoints.isNotEmpty()) {
-            item {
+            item(key = "endpoints_header", contentType = "endpoints_header") {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -459,11 +465,15 @@ private fun EndpointsTab(
                 }
             }
 
-            items(endpoints, key = { it.endpoint }) { metric ->
+            items(
+                items = endpoints,
+                key = { it.endpoint },
+                contentType = { "endpoint_metric" }
+            ) { metric ->
                 EndpointMetricItem(metric)
             }
         } else {
-            item {
+            item(key = "empty_endpoints", contentType = "empty_endpoints") {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -479,7 +489,7 @@ private fun EndpointsTab(
             }
         }
 
-        item {
+        item(key = "endpoints_nav_spacer", contentType = "spacer") {
             Spacer(Modifier.navigationBarsPadding())
         }
     }
@@ -1127,9 +1137,19 @@ private fun OperationCard(
 @Composable
 private fun LatencySummaryCard(healthMap: Map<String, ServerHealthStatus>) {
     val tokens = LocalHostelTokens.current
-    val latencies = healthMap.values.filterIsInstance<ServerHealthStatus.Up>().map { it.latencyMs }
-    val avgLatency = if (latencies.isNotEmpty()) latencies.average().toInt() else 0
-    val bestLatency = if (latencies.isNotEmpty()) latencies.minOrNull() ?: 0 else 0
+    val (avgLatency, bestLatency) = remember(healthMap) {
+        var sum = 0L
+        var count = 0
+        var min = Long.MAX_VALUE
+        for (status in healthMap.values) {
+            if (status is ServerHealthStatus.Up) {
+                sum += status.latencyMs
+                count++
+                if (status.latencyMs < min) min = status.latencyMs
+            }
+        }
+        if (count > 0) (sum / count).toInt() to min else 0 to 0L
+    }
 
     Surface(
         shape = ShapeHeroCard,
@@ -1207,8 +1227,11 @@ private fun MetricNodeItem(url: String, status: ServerHealthStatus) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
+                val displayHost = remember(url) {
+                    url.substringAfter("https://").substringBefore("/").uppercase()
+                }
                 Text(
-                    text = url.substringAfter("https://").substringBefore("/").uppercase(),
+                    text = displayHost,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                     color = if (latency > 0) tokens.brandPrimary else tokens.headingInk,

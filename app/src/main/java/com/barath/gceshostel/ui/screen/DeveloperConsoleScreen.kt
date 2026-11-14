@@ -71,8 +71,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -419,17 +420,6 @@ fun ServerEnvironmentScreen(
                 title = "Environment Manager",
                 onNavBack = onNavigateBack,
                 actions = {
-                    val infiniteTransition = rememberInfiniteTransition(label = "sync")
-                    val rotation by infiniteTransition.animateFloat(
-                        initialValue = 0f,
-                        targetValue = 360f,
-                        animationSpec = infiniteRepeatable(
-                            animation = tween(1000, easing = LinearEasing),
-                            repeatMode = RepeatMode.Restart
-                        ),
-                        label = "rotation"
-                    )
-
                     IconButton(
                         onClick = { viewModel.checkAllServers() },
                         modifier = Modifier
@@ -444,13 +434,9 @@ fun ServerEnvironmentScreen(
                                 .background(tokens.tonalWellFill),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Sync,
-                                contentDescription = "Sync server health",
-                                tint = tokens.brandPrimary,
-                                modifier = Modifier
-                                    .size(20.dp)
-                                    .then(if (isCheckingHealth) Modifier.rotate(rotation) else Modifier)
+                            SyncSpinningIcon(
+                                rotating = isCheckingHealth,
+                                tint = tokens.brandPrimary
                             )
                         }
                     }
@@ -636,10 +622,16 @@ private fun HealthSummaryHeader(
     allServers: List<String>
 ) {
     val tokens = LocalHostelTokens.current
-    val onlineCount = healthMap.values.count { it is ServerHealthStatus.Up }
     val totalCount = allServers.size
-    val isChecking = healthMap.values.any { it is ServerHealthStatus.Checking } || healthMap.isEmpty()
-    val allOnline = totalCount > 0 && onlineCount == totalCount && !isChecking
+    val (onlineCount, isChecking, allOnline) = remember(healthMap, totalCount) {
+        var online = 0
+        var checking = healthMap.isEmpty()
+        for (status in healthMap.values) {
+            if (status is ServerHealthStatus.Up) online++
+            else if (status is ServerHealthStatus.Checking) checking = true
+        }
+        Triple(online, checking, totalCount > 0 && online == totalCount && !checking)
+    }
 
     val containerColor = when {
         allOnline -> tokens.successBg
@@ -692,33 +684,69 @@ private fun HealthSummaryHeader(
 }
 
 @Composable
+private fun SyncSpinningIcon(rotating: Boolean, tint: Color) {
+    val iconModifier = if (rotating) {
+        val infiniteTransition = rememberInfiniteTransition(label = "sync")
+        val rotationState = infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(1000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "rotation"
+        )
+        Modifier
+            .size(20.dp)
+            .graphicsLayer { rotationZ = rotationState.value }
+    } else {
+        Modifier.size(20.dp)
+    }
+
+    Icon(
+        imageVector = Icons.Rounded.Sync,
+        contentDescription = "Sync server health",
+        tint = tint,
+        modifier = iconModifier
+    )
+}
+
+@Composable
 private fun StatusPulse(isChecking: Boolean, allOnline: Boolean) {
     val tokens = LocalHostelTokens.current
-    val infiniteTransition = rememberInfiniteTransition(label = "pulse")
-    val alpha by infiniteTransition.animateFloat(
-        initialValue = 0.35f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(800, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "alpha"
-    )
-
     val dotColor = when {
         isChecking -> tokens.brandPrimary
         allOnline -> tokens.successInk
         else -> tokens.scoreCoralInk
     }
 
-    Box(
-        modifier = Modifier
-            .size(14.dp)
-            .background(
-                color = dotColor.copy(alpha = if (isChecking) alpha else 1f),
-                shape = CircleShape
-            )
-    )
+    if (isChecking) {
+        val infiniteTransition = rememberInfiniteTransition(label = "pulse")
+        val alphaState = infiniteTransition.animateFloat(
+            initialValue = 0.35f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(800, easing = LinearEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "alpha"
+        )
+        Spacer(
+            modifier = Modifier
+                .size(14.dp)
+                .drawBehind {
+                    drawCircle(color = dotColor, alpha = alphaState.value)
+                }
+        )
+    } else {
+        Spacer(
+            modifier = Modifier
+                .size(14.dp)
+                .drawBehind {
+                    drawCircle(color = dotColor)
+                }
+        )
+    }
 }
 
 @Composable
@@ -749,8 +777,11 @@ fun ServerInventoryItem(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
+                val displayHost = remember(url) {
+                    url.substringAfter("https://").substringBefore("/").uppercase()
+                }
                 Text(
-                    text = url.substringAfter("https://").substringBefore("/").uppercase(),
+                    text = displayHost,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                     color = if (isActive) tokens.brandPrimary else tokens.headingInk,

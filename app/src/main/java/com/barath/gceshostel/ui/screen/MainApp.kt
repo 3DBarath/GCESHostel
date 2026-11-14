@@ -183,10 +183,14 @@ fun MainApp(
                         )
                     }
 
+                    val isDockVisible = currentRoute in showBottomBar
                     Box(
                         modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .statusBarsPadding()
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = innerPadding.calculateBottomPadding())
+                            .then(if (isDockVisible) Modifier else Modifier.navigationBarsPadding())
+                            .imePadding()
+                            .padding(bottom = 8.dp)
                     ) {
                         RateLimitIndicator()
                     }
@@ -212,6 +216,14 @@ fun AppBottomBar(isVisible: Boolean, currentRoute: String, user: User?, onNav: (
     )
 }
 
+private val DOCK_NAV_ITEMS by lazy(LazyThreadSafetyMode.NONE) {
+    listOf(
+        Triple(Screen.Home.route, "Home", Icons.Rounded.Home),
+        Triple(Screen.Analytics.route, "Review", Icons.Rounded.Reviews),
+        Triple(Screen.Profile.route, "Profile", Icons.Rounded.Person)
+    )
+}
+
 /**
  * Shared Floating Capsule Navigation Dock.
  * Clean theme-coherent cardSurface + cardBorder (works seamlessly in Light, Dark, and Custom themes),
@@ -226,14 +238,7 @@ fun FloatingHostelDock(
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalHostelTokens.current
-
-    val items = remember(user) {
-        listOf(
-            Triple(Screen.Home.route, "Home", Icons.Rounded.Home),
-            Triple(Screen.Analytics.route, "Review", Icons.Rounded.Reviews),
-            Triple(Screen.Profile.route, "Profile", Icons.Rounded.Person)
-        )
-    }
+    val items = DOCK_NAV_ITEMS
 
     val activeIndex = items.indexOfFirst { it.first == currentRoute }.coerceAtLeast(0)
     val animatedIndex = remember { Animatable(activeIndex.toFloat()) }
@@ -344,13 +349,7 @@ fun AppNavRail(isVisible: Boolean, currentRoute: String, user: User?, onNav: (St
             containerColor = tokens.cardSurface,
             contentColor = tokens.headingInk
         ) {
-            val items = remember(user) {
-                listOf(
-                    Triple(Screen.Home.route, "Home", Icons.Rounded.Home),
-                    Triple(Screen.Analytics.route, "Review", Icons.Rounded.Reviews),
-                    Triple(Screen.Profile.route, "Profile", Icons.Rounded.Person)
-                )
-            }
+            val items = DOCK_NAV_ITEMS
             Spacer(Modifier.weight(1f))
             items.forEach { (screen, name, icon) ->
                 NavigationRailItem(

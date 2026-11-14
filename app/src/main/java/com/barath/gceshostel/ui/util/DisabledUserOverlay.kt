@@ -10,6 +10,7 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -26,6 +27,8 @@ import com.barath.gceshostel.ui.theme.ShapePill
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
+
+private val DISPLAY_DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern("dd MMM yyyy, hh:mm a")
 
 @Composable
 fun DisabledUserOverlay(
@@ -117,24 +120,26 @@ fun DisabledUserOverlay(
                 }
 
                 if (!isRefreshing && !disabledUntil.isNullOrBlank()) {
-                    var timeText: String? = null
-                    try {
-                        val until = LocalDateTime.parse(disabledUntil, DateTimeFormatter.ISO_DATE_TIME)
-                        val now = LocalDateTime.now()
+                    val timeText = remember(disabledUntil) {
+                        try {
+                            val until = LocalDateTime.parse(disabledUntil, DateTimeFormatter.ISO_DATE_TIME)
+                            val now = LocalDateTime.now()
 
-                        if (until.isAfter(now)) {
-                            val daysRemaining = ChronoUnit.DAYS.between(now, until)
-                            val hoursRemaining = ChronoUnit.HOURS.between(now, until) % 24
+                            if (until.isAfter(now)) {
+                                val daysRemaining = ChronoUnit.DAYS.between(now, until)
+                                val hoursRemaining = ChronoUnit.HOURS.between(now, until) % 24
 
-                            timeText = when {
-                                daysRemaining > 0 -> "$daysRemaining day(s) and $hoursRemaining hour(s)"
-                                hoursRemaining > 0 -> "$hoursRemaining hour(s)"
-                                else -> "Less than 1 hour"
+                                when {
+                                    daysRemaining > 0 -> "$daysRemaining day(s) and $hoursRemaining hour(s)"
+                                    hoursRemaining > 0 -> "$hoursRemaining hour(s)"
+                                    else -> "Less than 1 hour"
+                                }
+                            } else {
+                                "Time expired. Please refresh status."
                             }
-                        } else {
-                            timeText = "Time expired. Please refresh status."
+                        } catch (_: Exception) {
+                            null
                         }
-                    } catch (_: Exception) {
                     }
 
                     if (timeText != null) {
@@ -218,7 +223,7 @@ object DisabledUserHelper {
         if (isoString.isNullOrBlank()) return "Unknown"
         return try {
             val dateTime = LocalDateTime.parse(isoString, DateTimeFormatter.ISO_DATE_TIME)
-            dateTime.format(DateTimeFormatter.ofPattern("dd MMM yyyy, hh:mm a"))
+            dateTime.format(DISPLAY_DATE_TIME_FORMATTER)
         } catch (e: Exception) {
             isoString
         }

@@ -11,18 +11,6 @@ class RateLimitHeaderInterceptor @Inject constructor(
     override fun intercept(chain: Interceptor.Chain): Response {
         val response = chain.proceed(chain.request())
 
-
-        val remainingHeader = response.header("X-Rate-Limit-Remaining")
-        if (remainingHeader != null) {
-            try {
-                val remaining = remainingHeader.toInt()
-                rateLimitManager.updateFromHeaders(remaining)
-            } catch (e: NumberFormatException) {
-
-            }
-        }
-
-
         if (response.code == 429) {
             val retryAfterHeader = response.header("Retry-After")
                 ?: response.header("X-Rate-Limit-Retry-After-Seconds")
@@ -35,9 +23,19 @@ class RateLimitHeaderInterceptor @Inject constructor(
                     rateLimitManager.updateBanStatus(null)
                 }
             }
+            rateLimitManager.updateFromHeaders(null)
         } else if (response.isSuccessful) {
-
             rateLimitManager.clearBan()
+            rateLimitManager.updateFromHeaders(null)
+        } else {
+            val remainingHeader = response.header("X-Rate-Limit-Remaining")
+            if (remainingHeader != null) {
+                try {
+                    val remaining = remainingHeader.toInt()
+                    rateLimitManager.updateFromHeaders(remaining)
+                } catch (_: NumberFormatException) {
+                }
+            }
         }
 
         return response

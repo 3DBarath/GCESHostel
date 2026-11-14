@@ -12,8 +12,10 @@ import androidx.compose.material.icons.filled.Coffee
 import androidx.compose.material.icons.filled.Cookie
 import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -21,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -37,12 +40,30 @@ import com.barath.gceshostel.ui.theme.ShapePill
 import java.util.*
 
 val DAYS_OF_WEEK = listOf("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN")
+val FULL_DAYS_OF_WEEK = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 val DAY_KEYS = listOf("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
+@Immutable
+data class DishEntry(
+    val text: String,
+    val isSpecial: Boolean
+)
+
 fun getTodayDayIndex(): Int {
-    val calendar = Calendar.getInstance()
+    val calendar = Calendar.getInstance(TimeZone.getTimeZone("Asia/Kolkata"))
     val day = calendar.get(Calendar.DAY_OF_WEEK)
     return (day + 5) % 7
+}
+
+fun getCurrentUpcomingMealKey(hasSnacksToday: Boolean): String {
+    val cal = Calendar.getInstance(TimeZone.getTimeZone("Asia/Kolkata"))
+    val minutes = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+    return when {
+        minutes < 9 * 60 + 30 -> "BREAKFAST"
+        minutes < 14 * 60 + 30 -> "LUNCH"
+        hasSnacksToday && minutes < 17 * 60 + 45 -> "SNACKS"
+        else -> "DINNER"
+    }
 }
 
 fun getMenuValueForDay(dto: WeeklyMenuDto?, dayKey: String): String {
@@ -59,12 +80,37 @@ fun getMenuValueForDay(dto: WeeklyMenuDto?, dayKey: String): String {
     }
 }
 
+fun parseDishEntries(raw: String): List<DishEntry> {
+    if (raw.isBlank() || raw == "Not Set" || raw == "Not set yet") return emptyList()
+    return raw.split(",", "\n")
+        .map { it.trim() }
+        .filter { it.isNotBlank() && it != "Not Set" && it != "Not set yet" }
+        .map { token ->
+            val hasSpecial = MENU_HIGHLIGHT_REGEX.containsMatchIn(token)
+            val cleaned = token.replace("$", "").trim()
+            DishEntry(text = cleaned, isSpecial = hasSpecial)
+        }
+}
+
+fun mealVisualMeta(
+    mealKey: String,
+    tokens: com.barath.gceshostel.ui.theme.HostelPaletteTokens
+): Triple<ImageVector, Color, Color> {
+    return when (mealKey.uppercase(Locale.ROOT)) {
+        "BREAKFAST" -> Triple(Icons.Default.Coffee, tokens.brandPrimary, tokens.brandContainerActive)
+        "LUNCH" -> Triple(Icons.Default.Restaurant, tokens.successInk, tokens.successBg)
+        "SNACKS" -> Triple(Icons.Default.Cookie, tokens.committeeGoldInk, tokens.committeeGoldBg)
+        else -> Triple(Icons.Default.NightsStay, tokens.onBrandContainerActive, tokens.tonalWellFill)
+    }
+}
+
 @Composable
 fun DaySelector(
     selectedDayIndex: Int,
     onDaySelected: (Int) -> Unit
 ) {
     val tokens = LocalHostelTokens.current
+    val todayIndex = remember { getTodayDayIndex() }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -73,9 +119,9 @@ fun DaySelector(
     ) {
         DAYS_OF_WEEK.forEachIndexed { index, title ->
             val isSelected = selectedDayIndex == index
-            val isToday = getTodayDayIndex() == index
+            val isToday = todayIndex == index
 
-            val scale by animateFloatAsState(
+            val scaleState = animateFloatAsState(
                 targetValue = if (isSelected) 1.03f else 1f,
                 animationSpec = spring(
                     dampingRatio = 0.74f,
@@ -91,8 +137,9 @@ fun DaySelector(
                     .height(64.dp)
                     .testTag("menu_day_${title.lowercase()}")
                     .graphicsLayer {
-                        scaleX = scale
-                        scaleY = scale
+                        val s = scaleState.value
+                        scaleX = s
+                        scaleY = s
                     },
                 shape = RoundedCornerShape(18.dp),
                 color = if (isSelected) tokens.brandPrimary else tokens.cardSurface,
@@ -242,24 +289,6 @@ fun GenericMenuCard(
                     color = tokens.headingInk,
                     modifier = Modifier.weight(1f)
                 )
-                if (title.lowercase(Locale.ROOT) != "snacks" && !isEditable) {
-                    Surface(
-                        color = badgeContainerColor,
-                        shape = ShapePill
-                    ) {
-                        Text(
-                            text = when (title.lowercase(Locale.ROOT)) {
-                                "breakfast" -> "7:30 - 9:15"
-                                "lunch" -> "12:15 - 2:00"
-                                else -> "7:30 - 9:00"
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = tintColor,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                        )
-                    }
-                }
             }
 
             Spacer(modifier = Modifier.height(14.dp))
@@ -301,9 +330,11 @@ fun GenericMenuCard(
                     modifier = Modifier.padding(start = 4.dp)
                 )
             } else {
-                val items = content.split(",", "\n")
-                    .map { it.trim() }
-                    .filter { it.isNotBlank() }
+                val items = remember(content) {
+                    content.split(",", "\n")
+                        .map { it.trim() }
+                        .filter { it.isNotBlank() }
+                }
 
                 Column(
                     verticalArrangement = Arrangement.spacedBy(9.dp),
@@ -328,6 +359,67 @@ fun GenericMenuCard(
                             )
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun DishChipGrid(
+    dishes: List<DishEntry>,
+    modifier: Modifier = Modifier
+) {
+    val tokens = LocalHostelTokens.current
+    if (dishes.isEmpty()) {
+        Text(
+            text = "Not set yet",
+            style = MaterialTheme.typography.bodyMedium,
+            color = tokens.subtitleInk.copy(alpha = 0.7f)
+        )
+        return
+    }
+
+    FlowRow(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        dishes.forEach { dish ->
+            val bgColor = if (dish.isSpecial) tokens.committeeGoldBg else tokens.tonalWellFill
+            val inkColor = if (dish.isSpecial) tokens.committeeGoldInk else tokens.bodyInk
+            val borderColor = if (dish.isSpecial) {
+                tokens.committeeGoldBorder.copy(alpha = if (tokens.isDark) 0.55f else 0.75f)
+            } else {
+                tokens.dividerHairline
+            }
+
+            Surface(
+                shape = ShapePill,
+                color = bgColor,
+                border = BorderStroke(1.dp, borderColor)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    if (dish.isSpecial) {
+                        Icon(
+                            imageVector = Icons.Default.Star,
+                            contentDescription = "Special dish",
+                            tint = inkColor,
+                            modifier = Modifier.size(13.dp)
+                        )
+                    }
+                    Text(
+                        text = dish.text,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontWeight = if (dish.isSpecial) FontWeight.Bold else FontWeight.Medium
+                        ),
+                        color = inkColor
+                    )
                 }
             }
         }

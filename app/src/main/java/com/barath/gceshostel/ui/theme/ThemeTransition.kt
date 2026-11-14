@@ -53,6 +53,8 @@ fun CircularRevealOverlay(
         onRevealFinished()
     }
 
+    val clipCircle = remember { Path() }
+
     Canvas(
         modifier = Modifier
             .fillMaxSize()
@@ -81,9 +83,8 @@ fun CircularRevealOverlay(
             RevealMode.CONTRACT -> {
                 // Draw old light screenshot ONLY inside the shrinking circle.
                 // New dark theme shows in the uncovered area from the very start.
-                val clipCircle = Path().apply {
-                    addOval(Rect(center = origin, radius = currentRadius))
-                }
+                clipCircle.rewind()
+                clipCircle.addOval(Rect(center = origin, radius = currentRadius))
                 clipPath(clipCircle) {
                     drawImage(image = snapshot, dstSize = dstSize)
                 }

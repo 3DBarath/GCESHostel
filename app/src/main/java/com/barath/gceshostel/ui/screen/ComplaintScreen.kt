@@ -42,8 +42,13 @@ import com.barath.gceshostel.ui.theme.ShapePill
 import com.barath.gceshostel.ui.viewmodel.ComplaintUiState
 import com.barath.gceshostel.ui.viewmodel.ComplaintViewModel
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.*
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+private val COMPLAINT_FILTERS = listOf("ALL", "PENDING", "IN_PROGRESS", "RESOLVED", "REJECTED")
+private val COMPLAINT_FORMAT_IN = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss", Locale.getDefault())
+private val COMPLAINT_FORMAT_OUT = DateTimeFormatter.ofPattern("MMM dd, yyyy • HH:mm", Locale.getDefault())
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -64,7 +69,6 @@ fun ComplaintScreen(
     var viewStudentId by remember { mutableStateOf<String?>(null) }
 
     var selectedFilter by remember { mutableStateOf("ALL") }
-    val filters = listOf("ALL", "PENDING", "IN_PROGRESS", "RESOLVED", "REJECTED")
 
     Box(modifier = Modifier.fillMaxSize()) {
         HostelAmbientBackdrop(tokens = tokens)
@@ -112,7 +116,11 @@ fun ComplaintScreen(
                         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        items(filters) { filter ->
+                        items(
+                            items = COMPLAINT_FILTERS,
+                            key = { it },
+                            contentType = { "complaint_filter" }
+                        ) { filter ->
                             val isSelected = selectedFilter == filter
                             Surface(
                                 onClick = { selectedFilter = filter },
@@ -242,7 +250,11 @@ fun ComplaintScreen(
                                         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 92.dp),
                                         verticalArrangement = Arrangement.spacedBy(12.dp)
                                     ) {
-                                        items(filteredComplaints, key = { it.id }) { complaint ->
+                                        items(
+                                            items = filteredComplaints,
+                                            key = { it.id },
+                                            contentType = { "complaint_card" }
+                                        ) { complaint ->
                                             ComplaintCard(
                                                 complaint = complaint,
                                                 isAdmin = roleData?.isAdminOrMaintenance == true,
@@ -256,7 +268,7 @@ fun ComplaintScreen(
                                         }
 
                                         if (successState.hasMore) {
-                                            item {
+                                            item(key = "load_more", contentType = "load_more") {
                                                 Box(
                                                     modifier = Modifier
                                                         .fillMaxWidth()
@@ -428,8 +440,9 @@ fun ComplaintCard(
                         modifier = Modifier.size(14.dp),
                         tint = tokens.subtitleInk
                     )
+                    val formattedCreatedAt = remember(complaint.createdAt) { formatDate(complaint.createdAt) }
                     Text(
-                        text = formatDate(complaint.createdAt),
+                        text = formattedCreatedAt,
                         style = MaterialTheme.typography.labelSmall,
                         color = tokens.subtitleInk
                     )
@@ -639,15 +652,10 @@ private fun getComplaintTypeVisuals(type: ComplaintType): Triple<ImageVector, Co
     }
 }
 
-private val formatIn = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.getDefault())
-private val formatOut = SimpleDateFormat("MMM dd, yyyy • HH:mm", Locale.getDefault())
-
 private fun formatDate(isoString: String): String {
     return try {
-        synchronized(formatIn) {
-            val date = formatIn.parse(isoString) ?: return isoString
-            formatOut.format(date)
-        }
+        val slice = if (isoString.length >= 19) isoString.substring(0, 19) else isoString
+        LocalDateTime.parse(slice, COMPLAINT_FORMAT_IN).format(COMPLAINT_FORMAT_OUT)
     } catch (e: Exception) {
         isoString
     }
@@ -798,7 +806,6 @@ fun UpdateComplaintForm(
     var selectedStatus by remember { mutableStateOf(complaint.status) }
     var remarks by remember { mutableStateOf(complaint.adminRemarks ?: "") }
     var expanded by remember { mutableStateOf(false) }
-    val statuses = listOf("PENDING", "IN_PROGRESS", "RESOLVED", "REJECTED")
 
     Column(
         modifier = Modifier
@@ -839,7 +846,7 @@ fun UpdateComplaintForm(
                 expanded = expanded,
                 onDismissRequest = { expanded = false }
             ) {
-                statuses.forEach { status ->
+                COMPLAINT_FILTERS.drop(1).forEach { status ->
                     DropdownMenuItem(
                         text = { Text(status.replace("_", " ")) },
                         onClick = {

@@ -96,29 +96,32 @@ fun RateLimitIndicator(
             enter = fadeIn(),
             exit = fadeOut()
         ) {
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.tertiaryContainer
-                ),
-                modifier = Modifier.fillMaxWidth()
+            val tokens = com.barath.gceshostel.ui.theme.LocalHostelTokens.current
+            val count = remaining ?: 0
+            val label = if (count == 1) "1 attempt remaining" else "$count attempts remaining"
+            Surface(
+                color = tokens.warningBg,
+                shape = com.barath.gceshostel.ui.theme.ShapePill,
+                shadowElevation = 4.dp,
+                border = androidx.compose.foundation.BorderStroke(1.dp, tokens.warningInk.copy(alpha = 0.25f)),
+                modifier = Modifier.wrapContentWidth()
             ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(12.dp),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.Warning,
                         contentDescription = "Approaching limit",
-                        tint = MaterialTheme.colorScheme.tertiary
+                        tint = tokens.warningInk,
+                        modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "$remaining requests remaining",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onTertiaryContainer
+                        text = label,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = tokens.warningInk
                     )
                 }
             }

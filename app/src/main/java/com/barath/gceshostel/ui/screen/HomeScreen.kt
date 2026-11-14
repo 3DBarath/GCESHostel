@@ -126,7 +126,7 @@ fun HomeScreen(
     val tokens = LocalHostelTokens.current
     val innerPadding = LocalInnerPadding.current
     val bottomPadding = innerPadding.calculateBottomPadding() + 16.dp
-    val menuItems = remember(user) { getDashBoardItems(user) }
+    val menuItems = remember(user.permission, user is Staff) { getDashBoardItems(user) }
     val maxLineSpan = 2
 
     Box(
@@ -151,7 +151,10 @@ fun HomeScreen(
                 .fillMaxSize()
                 .widthIn(max = 760.dp)
         ) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
+            item(
+                span = { GridItemSpan(maxLineSpan) },
+                contentType = "home_header"
+            ) {
                 HomeExpressiveHeader(
                     user = user,
                     tokens = tokens,
@@ -159,7 +162,10 @@ fun HomeScreen(
                 )
             }
 
-            item(span = { GridItemSpan(maxLineSpan) }) {
+            item(
+                span = { GridItemSpan(maxLineSpan) },
+                contentType = "home_menu_hero"
+            ) {
                 StaggeredItem(index = 0) {
                     CollapsedTodayMenuHeroCard(
                         user = user,
@@ -176,6 +182,7 @@ fun HomeScreen(
             itemsIndexed(
                 items = menuItems,
                 key = { _, item -> item.label },
+                contentType = { _, _ -> "home_action_tile" },
                 span = { index, _ ->
                     val isOddTrailing = menuItems.size % 2 == 1 && index == menuItems.lastIndex
                     GridItemSpan(if (isOddTrailing) maxLineSpan else 1)
@@ -440,23 +447,6 @@ fun CollapsedTodayMenuHeroCard(
                         strokeWidth = 2.dp,
                         color = tokens.brandPrimary
                     )
-                } else if (user.permission.menuPermission.canView) {
-                    Surface(
-                        onClick = { onNav(listOf(Screen.Menu.route)) },
-                        shape = ShapePill,
-                        color = tokens.brandContainerActive,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("home_view_full_menu")
-                    ) {
-                        Text(
-                            text = stringResource(R.string.full_menu),
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                            color = tokens.onBrandContainerActive,
-                            maxLines = 1,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                        )
-                    }
                 }
             }
 
@@ -479,18 +469,23 @@ fun CollapsedTodayMenuHeroCard(
                             else -> tokens.brandContainerActive to tokens.onBrandContainerActive
                         }
 
-                        val onRowClick = {
-                            if (isOpen) {
-                                onNav(listOf(Screen.AddReview.createRoute(meal.key)))
-                            } else {
-                                val reason = when {
-                                    !isTimeOpen -> "${meal.title} review opens later today"
-                                    isUserAtHome -> "You are not registered for mess food today"
-                                    !isEnrolled -> "Not enrolled for ${meal.title}"
-                                    else -> "Review is currently unavailable"
+                        val onRowClick = remember(meal.key, isOpen, isTimeOpen, isUserAtHome, isEnrolled, onNav, onShowToast) {
+                            {
+                                if (isOpen) {
+                                    onNav(listOf(Screen.AddReview.createRoute(meal.key)))
+                                } else {
+                                    val reason = when {
+                                        !isTimeOpen -> "${meal.title} review opens later today"
+                                        isUserAtHome -> "You are not registered for mess food today"
+                                        !isEnrolled -> "Not enrolled for ${meal.title}"
+                                        else -> "Review is currently unavailable"
+                                    }
+                                    onShowToast(reason)
                                 }
-                                onShowToast(reason)
                             }
+                        }
+                        val formattedRating = remember(meal.rating) {
+                            if (meal.rating > 0f) "%.1f".format(meal.rating) else ""
                         }
 
                         Row(
@@ -557,7 +552,7 @@ fun CollapsedTodayMenuHeroCard(
                                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
                                             Text(
-                                                text = "%.1f".format(meal.rating),
+                                                text = formattedRating,
                                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                                 color = tokens.committeeGoldInk
                                             )
@@ -627,7 +622,7 @@ fun TactileBentoActionTile(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
-    val scale by animateFloatAsState(
+    val scaleState = animateFloatAsState(
         targetValue = if (isPressed) 0.97f else 1f,
         animationSpec = spring(
             dampingRatio = 0.75f,
@@ -654,8 +649,9 @@ fun TactileBentoActionTile(
             .fillMaxWidth()
             .defaultMinSize(minHeight = if (isFullWidth) 72.dp else 104.dp)
             .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
+                val s = scaleState.value
+                scaleX = s
+                scaleY = s
             }
             .testTag(tileTag),
         shape = ShapeBentoTile,

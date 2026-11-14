@@ -18,6 +18,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -56,6 +57,8 @@ import com.barath.gceshostel.ui.util.formatDisplayId
 import com.barath.gceshostel.ui.viewmodel.ProfileViewmodel
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+
+private val AUDIT_LOG_TIME_FORMATTER = DateTimeFormatter.ofPattern("MMM dd, yyyy - hh:mm a")
 
 @Composable
 fun ProfileRoute(
@@ -204,6 +207,7 @@ fun ProfileScreen(
     val isExpanded = windowSizeClass.widthSizeClass != WindowWidthSizeClass.Compact
     var showAuditLogsSheet by remember { mutableStateOf(false) }
     var showAdminSheet by remember { mutableStateOf(false) }
+    var showLogoutDialog by remember { mutableStateOf(false) }
 
     val studentUser = user as? Student
     val isDevAdmin = studentUser?.admin_level == AdminLevel.DEV_ADMIN
@@ -249,6 +253,59 @@ fun ProfileScreen(
                 }
             )
         }
+    }
+
+    if (showLogoutDialog) {
+        AlertDialog(
+            onDismissRequest = { showLogoutDialog = false },
+            containerColor = tokens.cardSurface,
+            titleContentColor = tokens.headingInk,
+            textContentColor = tokens.subtitleInk,
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.Logout,
+                    contentDescription = null,
+                    tint = tokens.scoreCoralInk
+                )
+            },
+            title = {
+                Text(
+                    text = "Log out?",
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+                )
+            },
+            text = {
+                Text(
+                    text = "Are you sure you want to log out of your account?",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showLogoutDialog = false
+                        onLogout()
+                        onShowToast("Logged out successfully")
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = tokens.scoreCoralBg,
+                        contentColor = tokens.scoreCoralInk
+                    ),
+                    shape = ShapeInnerSlot,
+                    modifier = Modifier.testTag("profile_logout_confirm_button")
+                ) {
+                    Text("Log out", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showLogoutDialog = false },
+                    modifier = Modifier.testTag("profile_logout_cancel_button")
+                ) {
+                    Text("Cancel", color = tokens.brandPrimary, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        )
     }
 
     Box(
@@ -312,10 +369,7 @@ fun ProfileScreen(
                     )
 
                     ProfileLogoutButton(
-                        onClick = {
-                            onLogout()
-                            onShowToast("Logged out successfully")
-                        }
+                        onClick = { showLogoutDialog = true }
                     )
                 }
             }
@@ -360,10 +414,7 @@ fun ProfileScreen(
                 )
 
                 ProfileLogoutButton(
-                    onClick = {
-                        onLogout()
-                        onShowToast("Logged out successfully")
-                    }
+                    onClick = { showLogoutDialog = true }
                 )
             }
         }
@@ -454,7 +505,9 @@ fun ProfileHeader(
     val tokens = LocalHostelTokens.current
     val adminLevel = (user as? Student)?.admin_level
     val isPrivileged = adminLevel != null && adminLevel != AdminLevel.NONE
-    val displayId = formatDisplayId((user as? Student)?.registerNumber?.toString(), user.id).ifBlank { "N/A" }
+    val displayId = remember(user) {
+        formatDisplayId((user as? Student)?.registerNumber?.toString(), user.id).ifBlank { "N/A" }
+    }
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -466,18 +519,21 @@ fun ProfileHeader(
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
             // Subtle theme-matched ambient wash
-            Box(
+            Spacer(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(88.dp)
-                    .background(
-                        Brush.verticalGradient(
+                    .drawWithCache {
+                        val washBrush = Brush.verticalGradient(
                             colors = listOf(
                                 tokens.brandContainerActive.copy(alpha = if (tokens.isDark) 0.16f else 0.36f),
                                 Color.Transparent
                             )
                         )
-                    )
+                        onDrawBehind {
+                            drawRect(brush = washBrush)
+                        }
+                    }
             )
 
             Column(
@@ -732,7 +788,7 @@ private fun AdminActionsSheetContent(
     modifier: Modifier = Modifier
 ) {
     val isDevAdmin = student.admin_level == AdminLevel.DEV_ADMIN
-    val routes = remember(student) {
+    val routes = remember(student.admin_level, student.gender) {
         buildList {
             if (isDevAdmin) {
                 add(Screen.AddStudent.route)
@@ -945,7 +1001,8 @@ fun AuditLogsSheetContent(
                 ) {
                     items(
                         count = logs.size,
-                        key = { index -> logs[index].id }
+                        key = { index -> logs[index].id },
+                        contentType = { "audit_log" }
                     ) { index ->
                         val log = logs[index]
                         AuditLogItem(
@@ -997,7 +1054,8 @@ private data class LogDetails(
     val title: String,
     val icon: ImageVector,
     val before: String?,
-    val after: String?
+    val after: String?,
+    val editedByText: String
 )
 
 @Composable
@@ -1007,27 +1065,26 @@ fun AuditLogItem(
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalHostelTokens.current
-    val actorWithRole = log.message.substringAfterLast(" by ", "")
-    val actorName = actorWithRole.substringBefore(" (", actorWithRole).trim()
-    val rawRole = actorWithRole.substringAfter(" (", "").removeSuffix(")").trim()
-    val actorRole = when (rawRole) {
-        "HEAD" -> "Hostel Rep"
-        "HEAD_DEPT" -> "Dept. Rep"
-        "NORMAL" -> "Mess Committee"
-        "NONE" -> "Student"
-        "DEV_ADMIN" -> "Dev Admin"
-        "STAFF_WARDEN" -> "Warden"
-        "STAFF_MESS" -> "Mess Staff"
-        "STAFF_ADMIN" -> "Staff Admin"
-        "STAFF_MAINTENANCE" -> "Maintenance"
-        "STAFF_ELECTRICIAN" -> "Electrician"
-        "STAFF_NORMAL" -> "Staff"
-        else -> rawRole
-    }
+    val details = remember(log.message) {
+        val actorWithRole = log.message.substringAfterLast(" by ", "")
+        val actorName = actorWithRole.substringBefore(" (", actorWithRole).trim()
+        val rawRole = actorWithRole.substringAfter(" (", "").removeSuffix(")").trim()
+        val actorRole = when (rawRole) {
+            "HEAD" -> "Hostel Rep"
+            "HEAD_DEPT" -> "Dept. Rep"
+            "NORMAL" -> "Mess Committee"
+            "NONE" -> "Student"
+            "DEV_ADMIN" -> "Dev Admin"
+            "STAFF_WARDEN" -> "Warden"
+            "STAFF_MESS" -> "Mess Staff"
+            "STAFF_ADMIN" -> "Staff Admin"
+            "STAFF_MAINTENANCE" -> "Maintenance"
+            "STAFF_ELECTRICIAN" -> "Electrician"
+            "STAFF_NORMAL" -> "Staff"
+            else -> rawRole
+        }
 
-    val actionDesc = log.message.substringBeforeLast(" by ", log.message)
-
-    val details = remember(actionDesc) {
+        val actionDesc = log.message.substringBeforeLast(" by ", log.message)
         val isAttendance = actionDesc.contains("Attendance", ignoreCase = true)
         val isWeekly = actionDesc.contains("Weekly", ignoreCase = true)
         val isTomorrow = actionDesc.contains("Tomorrow", ignoreCase = true)
@@ -1068,7 +1125,15 @@ fun AuditLogItem(
             }
         } else actionDesc
 
-        LogDetails(titleText, iconImage, formattedFrom, formattedTo)
+        val editedByText = buildString {
+            append("Edited by ")
+            append(actorName.ifEmpty { "System" })
+            if (actorRole.isNotEmpty()) {
+                append(" ($actorRole)")
+            }
+        }
+
+        LogDetails(titleText, iconImage, formattedFrom, formattedTo, editedByText)
     }
 
     var isExpanded by remember { mutableStateOf(false) }
@@ -1116,13 +1181,7 @@ fun AuditLogItem(
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = buildString {
-                            append("Edited by ")
-                            append(actorName.ifEmpty { "System" })
-                            if (actorRole.isNotEmpty()) {
-                                append(" ($actorRole)")
-                            }
-                        },
+                        text = details.editedByText,
                         style = MaterialTheme.typography.bodySmall,
                         color = tokens.subtitleInk
                     )
@@ -1206,8 +1265,7 @@ fun AuditLogItem(
             val displayTime = remember(log.timestamp) {
                 try {
                     val parsed = LocalDateTime.parse(log.timestamp)
-                    val formatter = DateTimeFormatter.ofPattern("MMM dd, yyyy - hh:mm a")
-                    parsed.format(formatter)
+                    parsed.format(AUDIT_LOG_TIME_FORMATTER)
                 } catch (e: Exception) {
                     log.timestamp
                 }

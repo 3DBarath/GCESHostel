@@ -444,7 +444,7 @@ fun ReviewInputCard(
                 for (i in 1..5) {
                     val isSelected = i <= uiState.rating
 
-                    val starScale by animateFloatAsState(
+                    val starScaleState = animateFloatAsState(
                         targetValue = if (isSelected) 1.14f else 1.0f,
                         animationSpec = spring(
                             dampingRatio = Spring.DampingRatioMediumBouncy,
@@ -465,8 +465,9 @@ fun ReviewInputCard(
                             .minimumInteractiveComponentSize()
                             .size(48.dp)
                             .graphicsLayer {
-                                scaleX = starScale
-                                scaleY = starScale
+                                val s = starScaleState.value
+                                scaleX = s
+                                scaleY = s
                             }
                             .clip(CircleShape)
                             .testTag("review_star_$i")
@@ -670,7 +671,7 @@ fun ReviewInputCard(
                 val interactionSource = remember { MutableInteractionSource() }
                 val isPressed by interactionSource.collectIsPressedAsState()
 
-                val buttonPressScale by animateFloatAsState(
+                val buttonPressScaleState = animateFloatAsState(
                     targetValue = if (isPressed && isButtonEnabled) 0.97f else 1.0f,
                     animationSpec = spring(
                         dampingRatio = 0.72f,
@@ -696,8 +697,9 @@ fun ReviewInputCard(
                         .height(54.dp)
                         .testTag("review_submit_button")
                         .graphicsLayer {
-                            scaleX = buttonPressScale
-                            scaleY = buttonPressScale
+                            val s = buttonPressScaleState.value
+                            scaleX = s
+                            scaleY = s
                         }
                 ) {
                     if (uiState.isLoading) {

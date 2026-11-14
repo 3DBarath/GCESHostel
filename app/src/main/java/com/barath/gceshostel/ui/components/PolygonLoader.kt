@@ -1,15 +1,14 @@
 package com.barath.gceshostel.ui.components
 
 import androidx.compose.animation.core.*
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Matrix
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -20,6 +19,14 @@ import androidx.graphics.shapes.RoundedPolygon
 import androidx.graphics.shapes.star
 import androidx.graphics.shapes.toPath
 
+private val LoaderStarPath: Path by lazy(LazyThreadSafetyMode.NONE) {
+    RoundedPolygon.star(
+        numVerticesPerRadius = 12,
+        innerRadius = 0.6f,
+        rounding = CornerRounding(radius = 0.5f)
+    ).toPath().asComposePath()
+}
+
 @Composable
 fun PolygonLoader(
     modifier: Modifier = Modifier,
@@ -29,8 +36,7 @@ fun PolygonLoader(
 ) {
     val infiniteTransition = rememberInfiniteTransition(label = "PolygonLoader")
 
-
-    val rotation by infiniteTransition.animateFloat(
+    val rotationState = infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
         animationSpec = infiniteRepeatable(
@@ -40,8 +46,7 @@ fun PolygonLoader(
         label = "Rotation"
     )
 
-
-    val scale by infiniteTransition.animateFloat(
+    val scaleState = infiniteTransition.animateFloat(
         initialValue = 0.8f,
         targetValue = 1.1f,
         animationSpec = infiniteRepeatable(
@@ -51,42 +56,29 @@ fun PolygonLoader(
         label = "Scale"
     )
 
-
-    val polygon = remember {
-        RoundedPolygon.star(
-            numVerticesPerRadius = 12,
-            innerRadius = 0.6f,
-            rounding = CornerRounding(radius = 0.5f)
-        )
-    }
-
-    Canvas(modifier = modifier.size(size)) {
-
-
-        val path = polygon.toPath().asComposePath()
-
-
-        val minDimension = size.toPx()
-        val matrix = Matrix()
-
-        withTransform({
-            rotate(rotation)
-            scale(scale, scale)
-
-
-
-
-
-
-
-            translate(left = minDimension / 2, top = minDimension / 2)
-            scale(minDimension / 2, minDimension / 2)
-        }) {
-            drawPath(
-                path = path,
-                color = color,
-                style = Stroke(width = strokeWidth.toPx())
-            )
-        }
-    }
+    Spacer(
+        modifier = modifier
+            .size(size)
+            .drawWithCache {
+                val minDimension = size.toPx()
+                val stroke = Stroke(width = strokeWidth.toPx())
+                val path = LoaderStarPath
+                onDrawBehind {
+                    val rotation = rotationState.value
+                    val scale = scaleState.value
+                    withTransform({
+                        rotate(rotation)
+                        scale(scale, scale)
+                        translate(left = minDimension / 2f, top = minDimension / 2f)
+                        scale(minDimension / 2f, minDimension / 2f)
+                    }) {
+                        drawPath(
+                            path = path,
+                            color = color,
+                            style = stroke
+                        )
+                    }
+                }
+            }
+    )
 }

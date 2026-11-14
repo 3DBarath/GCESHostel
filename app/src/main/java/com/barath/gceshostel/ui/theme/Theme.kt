@@ -9,6 +9,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
@@ -254,12 +255,14 @@ fun GCESHostelTheme(
         else -> LightColorScheme
     }
 
-    val hostelTokens = when {
-        customColorScheme != null -> buildCustomHostelTokens(customColorScheme, darkTheme)
-        isFemale && darkTheme -> GirlsBlossomDarkPalette
-        isFemale && !darkTheme -> GirlsBlossomLightPalette
-        darkTheme -> BoysCeruleanDarkPalette
-        else -> BoysCeruleanLightPalette
+    val hostelTokens = remember(customColorScheme, darkTheme, isFemale) {
+        when {
+            customColorScheme != null -> buildCustomHostelTokens(customColorScheme, darkTheme)
+            isFemale && darkTheme -> GirlsBlossomDarkPalette
+            isFemale && !darkTheme -> GirlsBlossomLightPalette
+            darkTheme -> BoysCeruleanDarkPalette
+            else -> BoysCeruleanLightPalette
+        }
     }
 
     CompositionLocalProvider(LocalHostelTokens provides hostelTokens) {

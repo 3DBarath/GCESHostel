@@ -157,7 +157,11 @@ fun TokenScreen(
                                 contentPadding = PaddingValues(top = 12.dp, bottom = 28.dp),
                                 modifier = Modifier.fillMaxSize()
                             ) {
-                                items(uiState.availableTokens) { token ->
+                                items(
+                                    items = uiState.availableTokens,
+                                    key = { it.key },
+                                    contentType = { "halt_control_row" }
+                                ) { token ->
                                     val isLoading = uiState.loadingHaltTokens.contains(token.key)
                                     HaltControlRow(
                                         token = token,
@@ -176,7 +180,11 @@ fun TokenScreen(
                                 contentPadding = PaddingValues(top = 12.dp, bottom = 28.dp),
                                 modifier = Modifier.fillMaxSize()
                             ) {
-                                items(uiState.availableTokens) { token ->
+                                items(
+                                    items = uiState.availableTokens,
+                                    key = { it.key },
+                                    contentType = { "closing_time_row" }
+                                ) { token ->
                                     val isLoading = uiState.loadingClosingTokens.contains(token.key)
                                     ClosingTimeRow(
                                         token = token,
@@ -200,7 +208,11 @@ fun TokenScreen(
                                 contentPadding = PaddingValues(top = 12.dp, bottom = 28.dp),
                                 modifier = Modifier.fillMaxSize()
                             ) {
-                                items(uiState.availableTokens) { token ->
+                                items(
+                                    items = uiState.availableTokens,
+                                    key = { it.key },
+                                    contentType = { "food_tile" }
+                                ) { token ->
                                     val isTaken = student.active_tokens.contains(token.key)
                                     val isAlways = student.permanent_tokens.contains(token.key)
                                     val isMainLoading = uiState.loadingTokens.contains(token.key)
@@ -472,6 +484,8 @@ fun ClosingTimeRow(
     }
 }
 
+private val DAYS_UPPER = listOf("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY")
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TokenClosingDialog(
@@ -481,13 +495,20 @@ fun TokenClosingDialog(
     onConfirm: (String?, String?) -> Unit
 ) {
     val tokens = LocalHostelTokens.current
-    val days = listOf("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY")
+    val days = DAYS_UPPER
     var selectedDay by remember { mutableStateOf(initialDay ?: days[(LocalDate.now().dayOfWeek.value - 1)]) }
     var selectedTime by remember { mutableStateOf(initialTime ?: "18:00") }
 
+    val (initHour, initMinute) = remember(selectedTime) {
+        val parts = selectedTime.split(":")
+        val h = parts.firstOrNull()?.toIntOrNull() ?: 18
+        val m = parts.getOrNull(1)?.toIntOrNull()?.coerceIn(0, 59) ?: 0
+        h to m
+    }
+
     val timeState = rememberTimePickerState(
-        initialHour = selectedTime.split(":").firstOrNull()?.toIntOrNull() ?: 18,
-        initialMinute = selectedTime.split(":").getOrNull(1)?.toIntOrNull()?.coerceIn(0, 59) ?: 0,
+        initialHour = initHour,
+        initialMinute = initMinute,
         is24Hour = true
     )
 

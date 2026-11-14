@@ -6,6 +6,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Inbox
@@ -65,21 +66,41 @@ fun ViewAttendanceScreen(attendanceData: List<SQLAttendance>, isLoading: Boolean
             }
             val stats by remember(filteredData) {
                 derivedStateOf {
-                    val present = filteredData.sumOf { it.presentCount }
-                    val capacity = filteredData.sumOf { it.totalDeptWise }
-                    object {
-                        val present = present
-                        val capacity = capacity
-                        val fillRatio = if (capacity > 0) present.toFloat() / capacity else 0f
-                        val byYearPresent = filteredData.groupBy { it.year }
-                            .mapValues { it.value.sumOf { d -> d.presentCount } }
-                        val byYearCapacity = filteredData.groupBy { it.year }
-                            .mapValues { it.value.sumOf { d -> d.totalDeptWise } }
-                        val byYearAndDeptPresent = filteredData.groupBy { it.year }
-                            .mapValues { ye -> ye.value.groupBy { d -> d.dept }.mapValues { dEntry -> dEntry.value.sumOf { d -> d.presentCount } } }
-                        val byYearAndDeptCapacity = filteredData.groupBy { it.year }
-                            .mapValues { ye -> ye.value.groupBy { d -> d.dept }.mapValues { dEntry -> dEntry.value.sumOf { d -> d.totalDeptWise } } }
+                    var totalPresent = 0
+                    var totalCapacity = 0
+                    val yearPresentMap = HashMap<Int, Int>()
+                    val yearCapacityMap = HashMap<Int, Int>()
+                    val yearDeptMap = HashMap<Int, HashMap<String, IntArray>>()
+
+                    for (entry in filteredData) {
+                        totalPresent += entry.presentCount
+                        totalCapacity += entry.totalDeptWise
+                        yearPresentMap[entry.year] = (yearPresentMap[entry.year] ?: 0) + entry.presentCount
+                        yearCapacityMap[entry.year] = (yearCapacityMap[entry.year] ?: 0) + entry.totalDeptWise
+                        val deptMap = yearDeptMap.getOrPut(entry.year) { HashMap() }
+                        val counts = deptMap.getOrPut(entry.dept) { IntArray(2) }
+                        counts[0] += entry.presentCount
+                        counts[1] += entry.totalDeptWise
                     }
+
+                    val years = yearDeptMap.keys.sorted().map { year ->
+                        val depts = yearDeptMap[year]!!.entries
+                            .sortedBy { it.key }
+                            .map { (dept, counts) -> Triple(dept, counts[0], counts[1]) }
+                        ViewAttendanceYearStats(
+                            year = year,
+                            present = yearPresentMap[year] ?: 0,
+                            capacity = yearCapacityMap[year] ?: 0,
+                            departments = depts
+                        )
+                    }
+
+                    ViewAttendanceSummaryStats(
+                        present = totalPresent,
+                        capacity = totalCapacity,
+                        fillRatio = if (totalCapacity > 0) totalPresent.toFloat() / totalCapacity else 0f,
+                        years = years
+                    )
                 }
             }
 
@@ -164,13 +185,13 @@ fun ViewAttendanceScreen(attendanceData: List<SQLAttendance>, isLoading: Boolean
                             ),
                             verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
-                            item {
+                            item(contentType = "summary_hero") {
                                 val fillColor = when {
                                     stats.fillRatio >= 0.75f -> tokens.successInk
                                     stats.fillRatio >= 0.5f -> tokens.warningInk
                                     else -> tokens.scoreCoralInk
                                 }
-                                val animatedProgress by animateFloatAsState(
+                                val animatedProgressState = animateFloatAsState(
                                     targetValue = stats.fillRatio,
                                     animationSpec = tween(800),
                                     label = "progress"
@@ -210,7 +231,7 @@ fun ViewAttendanceScreen(attendanceData: List<SQLAttendance>, isLoading: Boolean
                                             )
                                         }
                                         LinearProgressIndicator(
-                                            progress = { animatedProgress },
+                                            progress = { animatedProgressState.value },
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .height(8.dp)
@@ -230,94 +251,93 @@ fun ViewAttendanceScreen(attendanceData: List<SQLAttendance>, isLoading: Boolean
                                 }
                             }
 
-                            stats.byYearAndDeptPresent.keys.sorted().forEach { year ->
-                                item(key = year) {
-                                    val yearPresent = stats.byYearPresent[year] ?: 0
-                                    val yearCapacity = stats.byYearCapacity[year] ?: 0
-                                    val yearRatio = if (yearCapacity > 0) yearPresent.toFloat() / yearCapacity else 0f
-                                    val yearColor = when {
-                                        yearRatio >= 0.75f -> tokens.successInk
-                                        yearRatio >= 0.5f -> tokens.warningInk
-                                        else -> tokens.scoreCoralInk
-                                    }
-                                    val animatedYearProgress by animateFloatAsState(
-                                        targetValue = yearRatio,
-                                        animationSpec = tween(800),
-                                        label = "yearProgress$year"
-                                    )
+                            items(
+                                items = stats.years,
+                                key = { it.year },
+                                contentType = { "year_card" }
+                            ) { yearStats ->
+                                val yearPresent = yearStats.present
+                                val yearCapacity = yearStats.capacity
+                                val yearRatio = if (yearCapacity > 0) yearPresent.toFloat() / yearCapacity else 0f
+                                val yearColor = when {
+                                    yearRatio >= 0.75f -> tokens.successInk
+                                    yearRatio >= 0.5f -> tokens.warningInk
+                                    else -> tokens.scoreCoralInk
+                                }
+                                val animatedYearProgressState = animateFloatAsState(
+                                    targetValue = yearRatio,
+                                    animationSpec = tween(800),
+                                    label = "yearProgress${yearStats.year}"
+                                )
 
-                                    Surface(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        shape = ShapeBentoTile,
-                                        color = tokens.cardSurface,
-                                        border = BorderStroke(1.dp, tokens.cardBorder)
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = ShapeBentoTile,
+                                    color = tokens.cardSurface,
+                                    border = BorderStroke(1.dp, tokens.cardBorder)
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(18.dp),
+                                        verticalArrangement = Arrangement.spacedBy(12.dp)
                                     ) {
-                                        Column(
-                                            modifier = Modifier.padding(18.dp),
-                                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                                        Row(
+                                            Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Row(
-                                                Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                                verticalAlignment = Alignment.CenterVertically
+                                            Text(
+                                                "Year ${yearStats.year}",
+                                                style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                color = tokens.headingInk
+                                            )
+                                            Surface(
+                                                color = tokens.tonalWellFill,
+                                                shape = ShapePill
                                             ) {
                                                 Text(
-                                                    "Year $year",
-                                                    style = MaterialTheme.typography.titleMedium,
+                                                    "$yearPresent / $yearCapacity",
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    color = yearColor,
                                                     fontWeight = FontWeight.Bold,
-                                                    color = tokens.headingInk
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                                 )
+                                            }
+                                        }
+                                        LinearProgressIndicator(
+                                            progress = { animatedYearProgressState.value },
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(6.dp)
+                                                .semantics {
+                                                    stateDescription = "${(yearRatio * 100).toInt()}% present"
+                                                },
+                                            color = yearColor,
+                                            trackColor = tokens.tonalWellFill,
+                                            strokeCap = StrokeCap.Round
+                                        )
+                                        FlowRow(
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            yearStats.departments.forEach { (dept, count, cap) ->
+                                                val deptRatio = if (cap > 0) count.toFloat() / cap else 0f
+                                                val (chipBg, chipInk) = when {
+                                                    deptRatio >= 0.75f -> tokens.successBg to tokens.successInk
+                                                    deptRatio >= 0.5f -> tokens.warningBg to tokens.warningInk
+                                                    else -> tokens.scoreCoralBg to tokens.scoreCoralInk
+                                                }
                                                 Surface(
-                                                    color = tokens.tonalWellFill,
-                                                    shape = ShapePill
+                                                    shape = RoundedCornerShape(10.dp),
+                                                    color = chipBg
                                                 ) {
                                                     Text(
-                                                        "$yearPresent / $yearCapacity",
-                                                        style = MaterialTheme.typography.labelLarge,
-                                                        color = yearColor,
+                                                        "$dept: $count",
+                                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                                        style = MaterialTheme.typography.labelMedium,
                                                         fontWeight = FontWeight.Bold,
-                                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                                        color = chipInk
                                                     )
-                                                }
-                                            }
-                                            LinearProgressIndicator(
-                                                progress = { animatedYearProgress },
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .height(6.dp)
-                                                    .semantics {
-                                                        stateDescription = "${(yearRatio * 100).toInt()}% present"
-                                                    },
-                                                color = yearColor,
-                                                trackColor = tokens.tonalWellFill,
-                                                strokeCap = StrokeCap.Round
-                                            )
-                                            val depts = stats.byYearAndDeptPresent[year] ?: emptyMap()
-                                            val deptCapacities = stats.byYearAndDeptCapacity[year] ?: emptyMap()
-                                            FlowRow(
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                                            ) {
-                                                depts.entries.sortedBy { it.key }.forEach { (dept, count) ->
-                                                    val cap = deptCapacities[dept] ?: 0
-                                                    val deptRatio = if (cap > 0) count.toFloat() / cap else 0f
-                                                    val (chipBg, chipInk) = when {
-                                                        deptRatio >= 0.75f -> tokens.successBg to tokens.successInk
-                                                        deptRatio >= 0.5f -> tokens.warningBg to tokens.warningInk
-                                                        else -> tokens.scoreCoralBg to tokens.scoreCoralInk
-                                                    }
-                                                    Surface(
-                                                        shape = RoundedCornerShape(10.dp),
-                                                        color = chipBg
-                                                    ) {
-                                                        Text(
-                                                            "$dept: $count",
-                                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                                            style = MaterialTheme.typography.labelMedium,
-                                                            fontWeight = FontWeight.Bold,
-                                                            color = chipInk
-                                                        )
-                                                    }
                                                 }
                                             }
                                         }
@@ -331,3 +351,19 @@ fun ViewAttendanceScreen(attendanceData: List<SQLAttendance>, isLoading: Boolean
         }
     }
 }
+
+@Immutable
+private data class ViewAttendanceYearStats(
+    val year: Int,
+    val present: Int,
+    val capacity: Int,
+    val departments: List<Triple<String, Int, Int>>
+)
+
+@Immutable
+private data class ViewAttendanceSummaryStats(
+    val present: Int,
+    val capacity: Int,
+    val fillRatio: Float,
+    val years: List<ViewAttendanceYearStats>
+)

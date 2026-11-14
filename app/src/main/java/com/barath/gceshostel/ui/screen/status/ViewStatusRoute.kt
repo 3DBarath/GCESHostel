@@ -28,11 +28,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -70,10 +72,16 @@ import com.barath.gceshostel.ui.theme.ShapeBentoTile
 import com.barath.gceshostel.ui.theme.ShapeHeroCard
 import com.barath.gceshostel.ui.theme.ShapeInnerSlot
 import com.barath.gceshostel.ui.theme.ShapePill
-import java.text.SimpleDateFormat
-import java.util.Date
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 import java.util.Locale
-import java.util.TimeZone
+import kotlin.math.roundToInt
+
+private val STATUS_DAY_OF_WEEK_FORMATTER = DateTimeFormatter.ofPattern("EEEE", Locale.US)
+private val STATUS_YEAR_LIST = listOf(1, 2, 3, 4)
+private val WASTAGE_OPTIONS = listOf("NONE", "WASTAGE", "SHORTAGE")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -87,12 +95,21 @@ fun ViewStatusRoute(
     val user by viewModel.user.collectAsStateWithLifecycle()
     val isCompactHeight = windowSizeClass?.heightSizeClass == WindowHeightSizeClass.Compact
 
-    val tabs = remember(user) {
+    val canViewTokenStats = user?.permission?.tokenCap?.canView == true
+    val tabs = remember(canViewTokenStats) {
         val list = mutableListOf("Attendance", "Food Count")
-        if (user?.permission?.tokenCap?.canView == true) {
+        if (canViewTokenStats) {
             list.add("Token Count")
         }
         list
+    }
+    val segmentedTabs = remember(tabs) {
+        tabs.map { title ->
+            HostelSegmentedTabItem(
+                label = title,
+                testTag = "status_tab_${title.lowercase().replace(" ", "_")}"
+            )
+        }
     }
 
     val safeTab = if (uiState.selectedTab >= tabs.size) 0 else uiState.selectedTab
@@ -150,12 +167,7 @@ fun ViewStatusRoute(
                         .fillMaxSize()
                 ) {
                     HostelSegmentedTabBar(
-                        tabs = tabs.map { title ->
-                            HostelSegmentedTabItem(
-                                label = title,
-                                testTag = "status_tab_${title.lowercase().replace(" ", "_")}"
-                            )
-                        },
+                        tabs = segmentedTabs,
                         selectedIndex = safeTab,
                         onTabSelected = { viewModel.onTabChanged(it) },
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
@@ -245,26 +257,34 @@ fun AttendanceTabContent(
 
                 val stats by remember(filteredData) {
                     derivedStateOf {
-                        val presentTotal = filteredData.sumOf { it.presentCount }
-                        val capacityTotal = filteredData.sumOf { it.totalDeptWise }
-                        val byYearPresent = filteredData.groupBy { it.year }
-                            .mapValues { entry -> entry.value.sumOf { it.presentCount } }
-                        val byYearAndDept = filteredData.groupBy { it.year }
-                            .mapValues { yearEntry ->
-                                yearEntry.value.groupBy { it.dept }
-                                    .mapValues { deptEntry ->
-                                        DeptAttendanceStats(
-                                            present = deptEntry.value.sumOf { it.presentCount },
-                                            capacity = deptEntry.value.sumOf { it.totalDeptWise }
-                                        )
-                                    }
-                            }
-                        object {
-                            val present = presentTotal
-                            val capacity = capacityTotal
-                            val byYear = byYearPresent
-                            val byYearAndDept = byYearAndDept
+                        var presentTotal = 0
+                        var capacityTotal = 0
+                        val yearPresentMap = HashMap<Int, Int>()
+                        val yearDeptMutable = HashMap<Int, HashMap<String, IntArray>>()
+
+                        for (entry in filteredData) {
+                            presentTotal += entry.presentCount
+                            capacityTotal += entry.totalDeptWise
+                            yearPresentMap[entry.year] = (yearPresentMap[entry.year] ?: 0) + entry.presentCount
+                            val deptMap = yearDeptMutable.getOrPut(entry.year) { HashMap() }
+                            val counts = deptMap.getOrPut(entry.dept) { IntArray(2) }
+                            counts[0] += entry.presentCount
+                            counts[1] += entry.totalDeptWise
                         }
+
+                        val sortedYears = yearDeptMutable.keys.sorted().map { yr ->
+                            val deptList = yearDeptMutable[yr]!!.entries
+                                .map { (dept, counts) -> dept to DeptAttendanceStats(counts[0], counts[1]) }
+                                .sortedByDescending { it.second.present }
+                            yr to deptList
+                        }
+
+                        AttendanceSummaryStats(
+                            present = presentTotal,
+                            capacity = capacityTotal,
+                            byYear = yearPresentMap,
+                            sortedYears = sortedYears
+                        )
                     }
                 }
 
@@ -278,12 +298,12 @@ fun AttendanceTabContent(
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    item {
+                    item(key = "gender_filter_row", contentType = "gender_filter_row") {
                         LazyRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             contentPadding = PaddingValues(vertical = 2.dp)
                         ) {
-                            items(options, key = { it }) { option ->
+                            items(options, key = { it }, contentType = { "gender_chip" }) { option ->
                                 val selected = selectedGender == option
                                 FilterChip(
                                     selected = selected,
@@ -320,7 +340,7 @@ fun AttendanceTabContent(
                         }
                     }
 
-                    item {
+                    item(key = "attendance_hero", contentType = "attendance_hero") {
                         AttendanceHeroCard(
                             present = stats.present,
                             total = stats.capacity,
@@ -331,24 +351,26 @@ fun AttendanceTabContent(
                         )
                     }
 
-                    if (stats.byYearAndDept.isEmpty()) {
-                        item {
+                    if (stats.sortedYears.isEmpty()) {
+                        item(key = "attendance_empty", contentType = "empty_state") {
                             EmptyState("No attendance records available")
                         }
                     } else {
-                        stats.byYearAndDept.entries.sortedBy { it.key }.forEach { (year, depts) ->
-                            item(key = "year_$year") {
-                                YearAttendanceCard(
-                                    year = year,
-                                    yearTotal = stats.byYear[year] ?: 0,
-                                    departments = depts,
-                                    totalStudents = stats.present
-                                )
-                            }
+                        items(
+                            items = stats.sortedYears,
+                            key = { (year, _) -> "year_$year" },
+                            contentType = { "year_card" }
+                        ) { (year, depts) ->
+                            YearAttendanceCard(
+                                year = year,
+                                yearTotal = stats.byYear[year] ?: 0,
+                                departments = depts,
+                                totalStudents = stats.present
+                            )
                         }
                     }
 
-                    item { Spacer(Modifier.navigationBarsPadding()) }
+                    item(key = "attendance_nav_spacer", contentType = "spacer") { Spacer(Modifier.navigationBarsPadding()) }
                 }
             }
         }
@@ -366,7 +388,7 @@ fun AttendanceHeroCard(
 ) {
     val tokens = LocalHostelTokens.current
     val percentage = if (total > 0) (present.toFloat() / total).coerceIn(0f, 1f) else 0f
-    val animatedPct by animateFloatAsState(
+    val animatedPctState = animateFloatAsState(
         targetValue = percentage,
         animationSpec = tween(900, easing = FastOutSlowInEasing),
         label = "pct"
@@ -449,23 +471,25 @@ fun AttendanceHeroCard(
             Box(
                 modifier = Modifier
                     .size(if (compact) 76.dp else 94.dp)
-                    .drawBehind {
-                        val strokeWidth = 10.dp.toPx()
-                        val sweepAngle = animatedPct * 270f
-                        drawArc(
-                            color = trackColor,
-                            startAngle = 135f,
-                            sweepAngle = 270f,
-                            useCenter = false,
-                            style = Stroke(strokeWidth, cap = StrokeCap.Round)
-                        )
-                        drawArc(
-                            color = primaryColor,
-                            startAngle = 135f,
-                            sweepAngle = sweepAngle,
-                            useCenter = false,
-                            style = Stroke(strokeWidth, cap = StrokeCap.Round)
-                        )
+                    .drawWithCache {
+                        val stroke = Stroke(10.dp.toPx(), cap = StrokeCap.Round)
+                        onDrawBehind {
+                            val sweepAngle = animatedPctState.value * 270f
+                            drawArc(
+                                color = trackColor,
+                                startAngle = 135f,
+                                sweepAngle = 270f,
+                                useCenter = false,
+                                style = stroke
+                            )
+                            drawArc(
+                                color = primaryColor,
+                                startAngle = 135f,
+                                sweepAngle = sweepAngle,
+                                useCenter = false,
+                                style = stroke
+                            )
+                        }
                     },
                 contentAlignment = Alignment.Center
             ) {
@@ -480,13 +504,20 @@ fun AttendanceHeroCard(
     }
 }
 
+private class AttendanceSummaryStats(
+    val present: Int,
+    val capacity: Int,
+    val byYear: Map<Int, Int>,
+    val sortedYears: List<Pair<Int, List<Pair<String, DeptAttendanceStats>>>>
+)
+
 data class DeptAttendanceStats(val present: Int, val capacity: Int)
 
 @Composable
 fun YearAttendanceCard(
     year: Int,
     yearTotal: Int,
-    departments: Map<String, DeptAttendanceStats>,
+    departments: List<Pair<String, DeptAttendanceStats>>,
     totalStudents: Int
 ) {
     val tokens = LocalHostelTokens.current
@@ -557,7 +588,7 @@ fun YearAttendanceCard(
 
             HorizontalDivider(color = tokens.dividerHairline)
 
-            departments.entries.sortedByDescending { it.value.present }.forEach { (dept, deptStats) ->
+            departments.forEach { (dept, deptStats) ->
                 DepartmentRow(dept, deptStats.present, deptStats.capacity)
             }
         }
@@ -568,7 +599,7 @@ fun YearAttendanceCard(
 fun DepartmentRow(department: String, count: Int, capacity: Int) {
     val tokens = LocalHostelTokens.current
     val percentage = if (capacity > 0) (count.toFloat() / capacity).coerceIn(0f, 1f) else 0f
-    val animPct by animateFloatAsState(
+    val animPctState = animateFloatAsState(
         targetValue = percentage,
         animationSpec = tween(800, easing = FastOutSlowInEasing),
         label = "deptPct"
@@ -618,8 +649,16 @@ fun DepartmentRow(department: String, count: Int, capacity: Int) {
         ) {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth(animPct)
                     .fillMaxHeight()
+                    .layout { measurable, constraints ->
+                        val w = (constraints.maxWidth * animPctState.value)
+                            .roundToInt()
+                            .coerceIn(0, constraints.maxWidth)
+                        val placeable = measurable.measure(constraints.copy(minWidth = w, maxWidth = w))
+                        layout(w, placeable.height) {
+                            placeable.placeRelative(0, 0)
+                        }
+                    }
                     .clip(ShapePill)
                     .background(
                         Brush.horizontalGradient(
@@ -659,17 +698,17 @@ fun FoodCountTabContent(
     var showWastageDialog by remember { mutableStateOf(false) }
 
     if (showDatePicker) {
-        val utcFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
-            timeZone = TimeZone.getTimeZone("UTC")
-        }
         val datePickerState = rememberDatePickerState(
             initialSelectedDateMillis = selectedDate?.let {
                 try {
-                    utcFormat.parse(it)?.time
+                    LocalDate.parse(it, DateTimeFormatter.ISO_LOCAL_DATE)
+                        .atStartOfDay(ZoneOffset.UTC)
+                        .toInstant()
+                        .toEpochMilli()
                 } catch (e: Exception) {
                     null
                 }
-            } ?: (System.currentTimeMillis() + 86400000)
+            } ?: (System.currentTimeMillis() + 86400000L)
         )
 
         DatePickerDialog(
@@ -677,7 +716,10 @@ fun FoodCountTabContent(
             confirmButton = {
                 TextButton(onClick = {
                     datePickerState.selectedDateMillis?.let { millis ->
-                        val formattedDate = utcFormat.format(Date(millis))
+                        val formattedDate = Instant.ofEpochMilli(millis)
+                            .atZone(ZoneOffset.UTC)
+                            .toLocalDate()
+                            .format(DateTimeFormatter.ISO_LOCAL_DATE)
                         onDateSelected(formattedDate)
                     }
                     showDatePicker = false
@@ -698,11 +740,12 @@ fun FoodCountTabContent(
     val currentTargetDateStr = when {
         !selectedDate.isNullOrBlank() -> selectedDate
         !stats?.plan_date.isNullOrBlank() -> stats!!.plan_date
-        else -> SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(System.currentTimeMillis() + 86400000))
+        else -> remember { LocalDate.now().plusDays(1).format(DateTimeFormatter.ISO_LOCAL_DATE) }
     }
 
-    val maxAllowedDateStr = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(System.currentTimeMillis() + (2 * 86400000L)))
+    val maxAllowedDateStr = remember { LocalDate.now().plusDays(2).format(DateTimeFormatter.ISO_LOCAL_DATE) }
     val isNextEnabled = currentTargetDateStr < maxAllowedDateStr && error == null
+    val dayOfWeekTitle = remember(currentTargetDateStr) { getDayOfWeekName(currentTargetDateStr) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         Surface(
@@ -741,7 +784,7 @@ fun FoodCountTabContent(
                     }
                     Column {
                         Text(
-                            text = getDayOfWeekName(currentTargetDateStr),
+                            text = dayOfWeekTitle,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = tokens.headingInk
@@ -866,7 +909,7 @@ fun FoodCountTabContent(
     }
 
     if (showWastageDialog) {
-        val todayStr = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(System.currentTimeMillis())) }
+        val todayStr = remember { LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE) }
         WastageDialog(
             initialDate = todayStr,
             wastage = wastage,
@@ -879,6 +922,17 @@ fun FoodCountTabContent(
     }
 }
 
+private data class FoodCountMealData(
+    val name: String,
+    val icon: ImageVector,
+    val total: Long,
+    val male: Long, val female: Long,
+    val maleVerified: Long, val femaleVerified: Long,
+    val maleAuto: Long, val femaleAuto: Long,
+    val wastageType: String = "NONE",
+    val wastageQty: Int = 0
+)
+
 @Composable
 fun FoodCountContent(
     stats: DailyMessStatsDto,
@@ -886,22 +940,13 @@ fun FoodCountContent(
     onOpenWastage: () -> Unit = {}
 ) {
     val tokens = LocalHostelTokens.current
-    data class MealData(
-        val name: String,
-        val icon: ImageVector,
-        val total: Long,
-        val male: Long, val female: Long,
-        val maleVerified: Long, val femaleVerified: Long,
-        val maleAuto: Long, val femaleAuto: Long,
-        val wastageType: String = "NONE",
-        val wastageQty: Int = 0
-    )
-
-    val meals = listOf(
-        MealData("Breakfast", Icons.Filled.FreeBreakfast, stats.total_bf, stats.male_bf, stats.female_bf, stats.male_bf_verified, stats.female_bf_verified, stats.male_bf_auto, stats.female_bf_auto, stats.bf_wastage_type, stats.bf_wastage_qty),
-        MealData("Lunch", Icons.Filled.LunchDining, stats.total_ln, stats.male_ln, stats.female_ln, stats.male_ln_verified, stats.female_ln_verified, stats.male_ln_auto, stats.female_ln_auto, stats.ln_wastage_type, stats.ln_wastage_qty),
-        MealData("Dinner", Icons.Filled.DinnerDining, stats.total_dn, stats.male_dn, stats.female_dn, stats.male_dn_verified, stats.female_dn_verified, stats.male_dn_auto, stats.female_dn_auto, stats.dn_wastage_type, stats.dn_wastage_qty),
-    )
+    val meals = remember(stats) {
+        listOf(
+            FoodCountMealData("Breakfast", Icons.Filled.FreeBreakfast, stats.total_bf, stats.male_bf, stats.female_bf, stats.male_bf_verified, stats.female_bf_verified, stats.male_bf_auto, stats.female_bf_auto, stats.bf_wastage_type, stats.bf_wastage_qty),
+            FoodCountMealData("Lunch", Icons.Filled.LunchDining, stats.total_ln, stats.male_ln, stats.female_ln, stats.male_ln_verified, stats.female_ln_verified, stats.male_ln_auto, stats.female_ln_auto, stats.ln_wastage_type, stats.ln_wastage_qty),
+            FoodCountMealData("Dinner", Icons.Filled.DinnerDining, stats.total_dn, stats.male_dn, stats.female_dn, stats.male_dn_verified, stats.female_dn_verified, stats.male_dn_auto, stats.female_dn_auto, stats.dn_wastage_type, stats.dn_wastage_qty)
+        )
+    }
     val grandTotal = stats.total_bf + stats.total_ln + stats.total_dn
 
     LazyColumn(
@@ -915,7 +960,7 @@ fun FoodCountContent(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         if (canEdit) {
-            item {
+            item(key = "wastage_cta", contentType = "wastage_cta") {
                 Surface(
                     onClick = onOpenWastage,
                     modifier = Modifier
@@ -949,7 +994,7 @@ fun FoodCountContent(
             }
         }
 
-        item {
+        item(key = "food_hero", contentType = "food_hero") {
             FoodHeroCard(
                 grandTotal = grandTotal,
                 planLabel = stats.plan_label,
@@ -959,7 +1004,7 @@ fun FoodCountContent(
         }
 
         if (stats.total_unverified > 0) {
-            item {
+            item(key = "unverified_banner", contentType = "warning_banner") {
                 Surface(
                     color = tokens.warningBg,
                     shape = ShapeBentoTile,
@@ -989,7 +1034,7 @@ fun FoodCountContent(
             }
         }
 
-        items(meals, key = { it.name }) { meal ->
+        items(meals, key = { it.name }, contentType = { "meal_detail" }) { meal ->
             MealDetailCard(
                 mealName = meal.name,
                 icon = meal.icon,
@@ -1006,7 +1051,7 @@ fun FoodCountContent(
             )
         }
 
-        item { Spacer(Modifier.navigationBarsPadding()) }
+        item(key = "food_nav_spacer", contentType = "spacer") { Spacer(Modifier.navigationBarsPadding()) }
     }
 }
 
@@ -1032,12 +1077,7 @@ fun WastageDialog(
     var dnQty by remember { mutableStateOf("") }
 
     LaunchedEffect(dialogDate) { onDateChanged(dialogDate) }
-    val utcFormat = remember {
-        SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
-            timeZone = TimeZone.getTimeZone("UTC")
-        }
-    }
-    val todayStr = remember { utcFormat.format(Date(System.currentTimeMillis())) }
+    val todayStr = remember { LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE) }
     val isFutureDate = dialogDate > todayStr
     LaunchedEffect(wastage) {
         if (wastage != null && wastage.date == dialogDate) {
@@ -1051,10 +1091,18 @@ fun WastageDialog(
     }
 
     if (showDatePicker) {
-        val todayUtcMidnight = remember { utcFormat.parse(todayStr)?.time ?: System.currentTimeMillis() }
+        val todayUtcMidnight = remember {
+            LocalDate.parse(todayStr, DateTimeFormatter.ISO_LOCAL_DATE)
+                .atStartOfDay(ZoneOffset.UTC)
+                .toInstant()
+                .toEpochMilli()
+        }
         val datePickerState = rememberDatePickerState(
             initialSelectedDateMillis = try {
-                utcFormat.parse(dialogDate)?.time
+                LocalDate.parse(dialogDate, DateTimeFormatter.ISO_LOCAL_DATE)
+                    .atStartOfDay(ZoneOffset.UTC)
+                    .toInstant()
+                    .toEpochMilli()
             } catch (e: Exception) {
                 null
             } ?: System.currentTimeMillis(),
@@ -1068,7 +1116,10 @@ fun WastageDialog(
             confirmButton = {
                 TextButton(onClick = {
                     datePickerState.selectedDateMillis?.let { millis ->
-                        dialogDate = utcFormat.format(Date(millis))
+                        dialogDate = Instant.ofEpochMilli(millis)
+                            .atZone(ZoneOffset.UTC)
+                            .toLocalDate()
+                            .format(DateTimeFormatter.ISO_LOCAL_DATE)
                     }
                     showDatePicker = false
                 }) { Text("OK") }
@@ -1263,7 +1314,7 @@ fun WastageMealSection(
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("NONE", "WASTAGE", "SHORTAGE").forEach { option ->
+                WASTAGE_OPTIONS.forEach { option ->
                     val selected = type == option
                     FilterChip(
                         selected = selected,
@@ -1380,7 +1431,7 @@ fun MealDetailCard(
 ) {
     val tokens = LocalHostelTokens.current
     val mealPct = if (grandTotal > 0) (total.toFloat() / grandTotal).coerceIn(0f, 1f) else 0f
-    val animMealPct by animateFloatAsState(
+    val animMealPctState = animateFloatAsState(
         targetValue = mealPct,
         animationSpec = tween(900, easing = FastOutSlowInEasing),
         label = "mealPct"
@@ -1463,8 +1514,16 @@ fun MealDetailCard(
                 ) {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth(animMealPct)
                             .fillMaxHeight()
+                            .layout { measurable, constraints ->
+                                val w = (constraints.maxWidth * animMealPctState.value)
+                                    .roundToInt()
+                                    .coerceIn(0, constraints.maxWidth)
+                                val placeable = measurable.measure(constraints.copy(minWidth = w, maxWidth = w))
+                                layout(w, placeable.height) {
+                                    placeable.placeRelative(0, 0)
+                                }
+                            }
                             .clip(ShapePill)
                             .background(
                                 Brush.horizontalGradient(
@@ -1646,13 +1705,13 @@ fun TokenCountTabContent(
     var showDatePicker by remember { mutableStateOf(false) }
 
     if (showDatePicker) {
-        val utcFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
-            timeZone = TimeZone.getTimeZone("UTC")
-        }
         val datePickerState = rememberDatePickerState(
             initialSelectedDateMillis = selectedDate?.let {
                 try {
-                    utcFormat.parse(it)?.time
+                    LocalDate.parse(it, DateTimeFormatter.ISO_LOCAL_DATE)
+                        .atStartOfDay(ZoneOffset.UTC)
+                        .toInstant()
+                        .toEpochMilli()
                 } catch (e: Exception) {
                     null
                 }
@@ -1664,7 +1723,10 @@ fun TokenCountTabContent(
             confirmButton = {
                 TextButton(onClick = {
                     datePickerState.selectedDateMillis?.let { millis ->
-                        val formattedDate = utcFormat.format(Date(millis))
+                        val formattedDate = Instant.ofEpochMilli(millis)
+                            .atZone(ZoneOffset.UTC)
+                            .toLocalDate()
+                            .format(DateTimeFormatter.ISO_LOCAL_DATE)
                         onDateSelected(formattedDate)
                     }
                     showDatePicker = false
@@ -1710,13 +1772,17 @@ fun TokenCountContent(
 ) {
     val tokens = LocalHostelTokens.current
     val isStaff = user is Staff
-    val displayedStats = if (isStaff) {
-        stats.stats.filter { !it.tokenName.contains("egg", ignoreCase = true) }
-    } else {
-        stats.stats
+    val displayedStats = remember(stats.stats, isStaff) {
+        if (isStaff) {
+            stats.stats.filter { !it.tokenName.contains("egg", ignoreCase = true) }
+        } else {
+            stats.stats
+        }
     }
-    val grandTotal = displayedStats.sumOf { it.totalCount }
-    val dayTitle = getDayOfWeekName(if (stats.date.isNotBlank()) stats.date else stats.dayName)
+    val grandTotal = remember(displayedStats) { displayedStats.sumOf { it.totalCount } }
+    val dayTitle = remember(stats.date, stats.dayName) {
+        getDayOfWeekName(if (stats.date.isNotBlank()) stats.date else stats.dayName)
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -1728,7 +1794,7 @@ fun TokenCountContent(
         ),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item {
+        item(key = "token_date_header", contentType = "token_date_header") {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = ShapeBentoTile,
@@ -1812,7 +1878,7 @@ fun TokenCountContent(
             }
         }
 
-        item {
+        item(key = "token_hero", contentType = "token_hero") {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 color = tokens.cardSurface,
@@ -1852,7 +1918,7 @@ fun TokenCountContent(
             }
         }
 
-        items(displayedStats, key = { it.tokenName }) { tokenStat ->
+        items(displayedStats, key = { it.tokenName }, contentType = { "token_detail" }) { tokenStat ->
             TokenDetailCard(
                 stat = tokenStat,
                 user = user,
@@ -1860,7 +1926,7 @@ fun TokenCountContent(
             )
         }
 
-        item { Spacer(Modifier.navigationBarsPadding()) }
+        item(key = "token_nav_spacer", contentType = "spacer") { Spacer(Modifier.navigationBarsPadding()) }
     }
 }
 
@@ -1994,7 +2060,7 @@ fun TokenDetailCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                listOf(1, 2, 3, 4).forEach { year ->
+                STATUS_YEAR_LIST.forEach { year ->
                     val count = stat.yearBreakdown[year] ?: 0L
                     val yearLabel = when (year) {
                         1 -> "1st"
@@ -2046,14 +2112,16 @@ fun TokenDetailCard(
             ) {
                 val year = expandedYear
                 if (year != null) {
-                    val deptBreakdown = stat.classBreakdown.entries
-                        .mapNotNull { (classKey, count) ->
-                            val parts = classKey.split(" ")
-                            val y = parts.getOrNull(0)?.toIntOrNull() ?: 0
-                            val dept = parts.getOrNull(1) ?: ""
-                            if (y == year && dept.isNotBlank()) dept to count else null
-                        }
-                        .sortedByDescending { it.second }
+                    val deptBreakdown = remember(stat.classBreakdown, year) {
+                        stat.classBreakdown.entries
+                            .mapNotNull { (classKey, count) ->
+                                val parts = classKey.split(" ")
+                                val y = parts.getOrNull(0)?.toIntOrNull() ?: 0
+                                val dept = parts.getOrNull(1) ?: ""
+                                if (y == year && dept.isNotBlank()) dept to count else null
+                            }
+                            .sortedByDescending { it.second }
+                    }
 
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
@@ -2222,7 +2290,7 @@ fun ClassBreakdownFullScreen(
             .sortedBy { (triple, _) -> triple.first }
     }
 
-    val totalAccessibleCount = accessibleEntries.sumOf { it.second }
+    val totalAccessibleCount = remember(accessibleEntries) { accessibleEntries.sumOf { it.second } }
 
     HostelSubScreenScaffold(
         title = "${tokenStat.tokenName} Breakdown",
@@ -2246,7 +2314,7 @@ fun ClassBreakdownFullScreen(
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    item {
+                    item(key = "breakdown_hero", contentType = "breakdown_hero") {
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
                             color = tokens.cardSurface,
@@ -2286,11 +2354,15 @@ fun ClassBreakdownFullScreen(
                     }
 
                     if (accessibleEntries.isEmpty()) {
-                        item {
+                        item(key = "breakdown_empty", contentType = "empty_state") {
                             EmptyState("No class breakdown available for your permission scope")
                         }
                     } else {
-                        items(accessibleEntries, key = { it.first.first }) { (triple, count) ->
+                        items(
+                            items = accessibleEntries,
+                            key = { it.first.first },
+                            contentType = { "class_breakdown_card" }
+                        ) { (triple, count) ->
                             val (classKey, year, dept) = triple
                             val label = classLabel(year, dept)
 
@@ -2377,7 +2449,7 @@ fun ClassBreakdownFullScreen(
                         }
                     }
 
-                    item { Spacer(Modifier.navigationBarsPadding()) }
+                    item(key = "breakdown_nav_spacer", contentType = "spacer") { Spacer(Modifier.navigationBarsPadding()) }
                 }
             }
         }
@@ -2492,7 +2564,8 @@ fun ClassSubscribersFullScreen(
                                 ) {
                                     itemsIndexed(
                                         items,
-                                        key = { idx, item -> "${item.name}-${item.registerNumber ?: idx}-$idx" }
+                                        key = { idx, item -> "${item.name}-${item.registerNumber ?: idx}-$idx" },
+                                        contentType = { _, _ -> "subscriber_row" }
                                     ) { idx, item ->
                                         val isDuplicate = duplicateNames.contains(item.name.trim().lowercase())
                                         Surface(
@@ -2539,7 +2612,7 @@ fun ClassSubscribersFullScreen(
                                         }
                                     }
 
-                                    item { Spacer(Modifier.navigationBarsPadding()) }
+                                    item(key = "subscribers_nav_spacer", contentType = "spacer") { Spacer(Modifier.navigationBarsPadding()) }
                                 }
                             }
                         }
@@ -2566,22 +2639,18 @@ private fun getDayOfWeekName(input: String): String {
         .replace("'s", "", ignoreCase = true)
         .trim()
     return try {
-        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-        val date = sdf.parse(cleaned)
-        if (date != null) {
-            SimpleDateFormat("EEEE", Locale.US).format(date)
-        } else cleaned
+        LocalDate.parse(cleaned, DateTimeFormatter.ISO_LOCAL_DATE)
+            .format(STATUS_DAY_OF_WEEK_FORMATTER)
     } catch (e: Exception) {
         cleaned
     }
 }
 
 private fun offsetDateString(dateStr: String, days: Int): String {
-    val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-    val time = try {
-        sdf.parse(dateStr)?.time ?: System.currentTimeMillis()
+    val baseDate = try {
+        LocalDate.parse(dateStr, DateTimeFormatter.ISO_LOCAL_DATE)
     } catch (e: Exception) {
-        System.currentTimeMillis()
+        LocalDate.now()
     }
-    return sdf.format(Date(time + (days * 86400000L)))
+    return baseDate.plusDays(days.toLong()).format(DateTimeFormatter.ISO_LOCAL_DATE)
 }

@@ -12,7 +12,6 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.Orientation
@@ -35,6 +34,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
@@ -68,11 +69,13 @@ import com.barath.gceshostel.ui.theme.ShapePill
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-private val ScallopedMedallionPolygon = RoundedPolygon.star(
-    numVerticesPerRadius = 14,
-    innerRadius = 0.82f,
-    rounding = CornerRounding(radius = 0.4f)
-)
+private val ScallopedMedallionPath: Path by lazy(LazyThreadSafetyMode.NONE) {
+    RoundedPolygon.star(
+        numVerticesPerRadius = 14,
+        innerRadius = 0.82f,
+        rounding = CornerRounding(radius = 0.4f)
+    ).toPath().asComposePath()
+}
 
 @Composable
 fun AttendanceRoute(
@@ -203,7 +206,7 @@ fun Header(isPresent: Boolean, todayDate: String, compact: Boolean = false) {
     val absentContainer = tokens.warningBg
     val absentInk = tokens.warningInk
 
-    val animatedHaloColor by animateColorAsState(
+    val animatedHaloColorState = animateColorAsState(
         targetValue = if (isPresent) presentHalo else absentHalo,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
@@ -211,7 +214,7 @@ fun Header(isPresent: Boolean, todayDate: String, compact: Boolean = false) {
         ),
         label = "animatedHaloColor"
     )
-    val animatedContainerColor by animateColorAsState(
+    val animatedContainerColorState = animateColorAsState(
         targetValue = if (isPresent) presentContainer else absentContainer,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
@@ -230,7 +233,6 @@ fun Header(isPresent: Boolean, todayDate: String, compact: Boolean = false) {
 
     val medallionSize = if (compact) 88.dp else 116.dp
     val iconSize = if (compact) 40.dp else 52.dp
-    val rawMedallionPath = remember { ScallopedMedallionPolygon.toPath().asComposePath() }
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -240,32 +242,37 @@ fun Header(isPresent: Boolean, todayDate: String, compact: Boolean = false) {
             modifier = Modifier.size(medallionSize),
             contentAlignment = Alignment.Center
         ) {
-            Canvas(
+            Spacer(
                 modifier = Modifier
                     .fillMaxSize()
                     .rotate(-14f)
                     .graphicsLayer { clip = false }
-            ) {
-                val sizePx = size.minDimension
-                val left = size.width / 2f - sizePx / 2f
-                val top = size.height / 2f - sizePx / 2f
+                    .drawWithCache {
+                        val sizePx = size.minDimension
+                        val left = size.width / 2f - sizePx / 2f
+                        val top = size.height / 2f - sizePx / 2f
 
-                val matrix = Matrix().apply {
-                    translate(left, top)
-                    scale(sizePx, sizePx)
-                }
-                val finalPath = Path().apply {
-                    addPath(rawMedallionPath)
-                    transform(matrix)
-                }
-                drawPath(path = finalPath, color = animatedHaloColor, style = Fill)
-            }
+                        val matrix = Matrix().apply {
+                            translate(left, top)
+                            scale(sizePx, sizePx)
+                        }
+                        val finalPath = Path().apply {
+                            addPath(ScallopedMedallionPath)
+                            transform(matrix)
+                        }
+                        onDrawBehind {
+                            drawPath(path = finalPath, color = animatedHaloColorState.value, style = Fill)
+                        }
+                    }
+            )
 
             Box(
                 modifier = Modifier
                     .size(iconSize + 20.dp)
                     .clip(CircleShape)
-                    .background(animatedContainerColor.copy(alpha = 0.85f)),
+                    .drawBehind {
+                        drawRect(animatedContainerColorState.value.copy(alpha = 0.85f))
+                    },
                 contentAlignment = Alignment.Center
             ) {
                 AnimatedContent(

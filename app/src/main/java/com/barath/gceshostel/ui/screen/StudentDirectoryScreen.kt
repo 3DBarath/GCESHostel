@@ -88,11 +88,18 @@ fun StudentDirectoryScreen(
     val selectedStudentsList = remember(uiState.students, uiState.selectedStudents) {
         uiState.students.filter { it.id in uiState.selectedStudents }
     }
-    val allActive = remember(selectedStudentsList) {
-        selectedStudentsList.isNotEmpty() && selectedStudentsList.all { it.isEnabled }
-    }
-    val allDisabled = remember(selectedStudentsList) {
-        selectedStudentsList.isNotEmpty() && selectedStudentsList.all { !it.isEnabled }
+    val (allActive, allDisabled) = remember(selectedStudentsList) {
+        if (selectedStudentsList.isEmpty()) {
+            false to false
+        } else {
+            var everyActive = true
+            var everyDisabled = true
+            for (s in selectedStudentsList) {
+                if (s.isEnabled) everyDisabled = false else everyActive = false
+                if (!everyActive && !everyDisabled) break
+            }
+            everyActive to everyDisabled
+        }
     }
 
     val effectiveIsViewingList = isViewingList || uiState.searchQuery.isNotEmpty()
@@ -203,7 +210,11 @@ fun StudentDirectoryScreen(
                                 verticalArrangement = Arrangement.spacedBy(14.dp),
                                 modifier = Modifier.fillMaxSize()
                             ) {
-                                items(uiState.students, key = { it.id }) { student ->
+                                items(
+                                    items = uiState.students,
+                                    key = { it.id },
+                                    contentType = { "student_card" }
+                                ) { student ->
                                     RichStudentCard(
                                         student = student,
                                         isSelected = uiState.selectedStudents.contains(student.id),
@@ -445,11 +456,19 @@ fun DashboardContent(
 fun SummaryMetrics(students: List<ManagedStudentDTO>, isExpanded: Boolean) {
     val tokens = LocalHostelTokens.current
     val totalStudents = students.size
-    val activeStudents = students.count { it.isEnabled }
+    val (activeStudents, presentStudents, verifiedStudents) = remember(students) {
+        var active = 0
+        var present = 0
+        var verified = 0
+        for (s in students) {
+            if (s.isEnabled) active++
+            if (s.attendance) present++
+            if (s.isVerified) verified++
+        }
+        Triple(active, present, verified)
+    }
     val disabledStudents = totalStudents - activeStudents
-    val presentStudents = students.count { it.attendance }
     val absentStudents = totalStudents - presentStudents
-    val verifiedStudents = students.count { it.isVerified }
     val unverifiedStudents = totalStudents - verifiedStudents
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -693,7 +712,7 @@ fun StudentCard(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
-    val pressScale by animateFloatAsState(
+    val pressScaleState = animateFloatAsState(
         targetValue = if (isPressed) 0.97f else 1f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
@@ -709,8 +728,9 @@ fun StudentCard(
         modifier = Modifier
             .fillMaxWidth()
             .graphicsLayer {
-                scaleX = pressScale
-                scaleY = pressScale
+                val s = pressScaleState.value
+                scaleX = s
+                scaleY = s
             }
             .clip(ShapeBentoTile)
             .combinedClickable(
@@ -844,7 +864,9 @@ fun StudentCard(
                         }
                     }
 
-                    val displayId = formatDisplayId(student.registerNumber, student.id)
+                    val displayId = remember(student.registerNumber, student.id) {
+                        formatDisplayId(student.registerNumber, student.id)
+                    }
                     if (displayId.isNotBlank()) {
                         Text(
                             text = displayId,

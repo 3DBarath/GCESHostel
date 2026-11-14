@@ -27,9 +27,13 @@ import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -39,8 +43,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.dto.FoodAnalyticsDTO
 import com.barath.gceshostel.ui.components.ExpressiveCard
 import androidx.compose.material3.Scaffold
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import com.barath.gceshostel.ui.components.StaggeredItem
 import com.barath.gceshostel.ui.screen.LocalInnerPadding
 import com.barath.gceshostel.ui.screen.menu.parseMenuText
@@ -78,6 +80,19 @@ private val BentoTileShape = RoundedCornerShape(24.dp)
 private val CapsulePillShape = RoundedCornerShape(100.dp)
 private val MetricSquircleShape = RoundedCornerShape(18.dp)
 private val MetadataSlotShape = RoundedCornerShape(14.dp)
+
+private val MONTH_DAY_FORMATTER: java.time.format.DateTimeFormatter by lazy(LazyThreadSafetyMode.NONE) {
+    java.time.format.DateTimeFormatter.ofPattern("MMM dd", java.util.Locale.getDefault())
+}
+private val WEEKLY_DAYS = listOf("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY")
+private val ANALYTICS_TABS by lazy(LazyThreadSafetyMode.NONE) {
+    listOf("Weekly View", "Performance").mapIndexed { index, title ->
+        HostelSegmentedTabItem(
+            label = title,
+            testTag = "analytics_tab_$index"
+        )
+    }
+}
 
 private val VerdictMedallionPolygon = RoundedPolygon.star(
     numVerticesPerRadius = 12,
@@ -190,17 +205,8 @@ fun ReviewAnalyticsScreen(
 ) {
     val tokens = LocalHostelTokens.current
     var selectedTab by remember { mutableIntStateOf(0) }
-    val tabs = listOf("Weekly View", "Performance")
     val bottomClearance = LocalInnerPadding.current.calculateBottomPadding() + 24.dp
-
-    val tabItems = remember {
-        tabs.mapIndexed { index, title ->
-            HostelSegmentedTabItem(
-                label = title,
-                testTag = "analytics_tab_$index"
-            )
-        }
-    }
+    val tabItems = ANALYTICS_TABS
 
     Box(modifier = Modifier.fillMaxSize()) {
         HostelAmbientBackdrop(tokens = tokens)
@@ -233,10 +239,11 @@ fun ReviewAnalyticsScreen(
                                     color = tokens.headingInk
                                 )
                                 if (selectedTab == 1) {
-                                    val formatter = java.time.format.DateTimeFormatter.ofPattern("MMM dd")
-                                    val dateRangeText = "${uiState.selectedStartDate.format(formatter)} - ${
-                                        uiState.selectedEndDate.format(formatter)
-                                    }"
+                                    val dateRangeText = remember(uiState.selectedStartDate, uiState.selectedEndDate) {
+                                        "${uiState.selectedStartDate.format(MONTH_DAY_FORMATTER)} - ${
+                                            uiState.selectedEndDate.format(MONTH_DAY_FORMATTER)
+                                        }"
+                                    }
                                     Text(
                                         dateRangeText,
                                         style = MaterialTheme.typography.labelMedium,
@@ -312,7 +319,7 @@ fun WeeklyPlanView(
         return
     }
 
-    val days = remember { listOf("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY") }
+    val days = WEEKLY_DAYS
 
     val currentDayIndex = remember {
         val today = java.time.LocalDate.now().dayOfWeek.value - 1
@@ -334,38 +341,11 @@ fun WeeklyPlanView(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             days.forEachIndexed { index, title ->
-                val isSelected = selectedDayIndex == index
-                val isToday = currentDayIndex == index
-
-                val scale by animateFloatAsState(
-                    targetValue = if (isSelected) 1.03f else 1f,
-                    animationSpec = spring(
-                        dampingRatio = 0.8f,
-                        stiffness = Spring.StiffnessMedium
-                    ),
-                    label = "DayPillScale"
-                )
-                val pillBg by animateColorAsState(
-                    targetValue = if (isSelected) tokens.brandPrimary else tokens.cardSurface,
-                    animationSpec = tween(durationMillis = 180),
-                    label = "DayPillBg"
-                )
-                val letterColor by animateColorAsState(
-                    targetValue = if (isSelected) tokens.onBrandPrimary else tokens.headingInk,
-                    animationSpec = tween(durationMillis = 180),
-                    label = "DayPillLetter"
-                )
-                val labelColor by animateColorAsState(
-                    targetValue = if (isSelected) {
-                        tokens.onBrandPrimary.copy(alpha = 0.85f)
-                    } else {
-                        tokens.subtitleInk
-                    },
-                    animationSpec = tween(durationMillis = 180),
-                    label = "DayPillLabel"
-                )
-
-                Surface(
+                WeeklyDayPill(
+                    title = title,
+                    isSelected = selectedDayIndex == index,
+                    isToday = currentDayIndex == index,
+                    tokens = tokens,
                     onClick = {
                         if (dayPagerState.targetPage != index) {
                             scope.launch {
@@ -383,77 +363,23 @@ fun WeeklyPlanView(
                             }
                         }
                     },
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(64.dp)
-                        .testTag("analytics_day_${title.take(3).lowercase()}")
-                        .graphicsLayer {
-                            scaleX = scale
-                            scaleY = scale
-                        },
-                    shape = RoundedCornerShape(18.dp),
-                    color = pillBg,
-                    tonalElevation = if (isSelected) 2.dp else 0.dp,
-                    shadowElevation = if (tokens.isDark) 0.dp else if (isSelected) 3.dp else 1.dp,
-                    border = if (!isSelected) BorderStroke(1.dp, tokens.cardBorder) else null
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxSize(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Text(
-                            text = title.first().toString(),
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = FontWeight.ExtraBold
-                            ),
-                            color = letterColor
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = title.lowercase().take(3).replaceFirstChar { it.titlecase() },
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold
-                            ),
-                            color = labelColor
-                        )
-                        Box(
-                            modifier = Modifier
-                                .padding(top = 4.dp)
-                                .size(5.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (isSelected) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(5.dp)
-                                        .clip(CircleShape)
-                                        .background(tokens.onBrandPrimary)
-                                )
-                            } else if (isToday) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(4.dp)
-                                        .clip(CircleShape)
-                                        .background(tokens.brandPrimary)
-                                )
-                            }
-                        }
-                    }
-                }
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
 
         HorizontalPager(
             state = dayPagerState,
-            beyondViewportPageCount = 2,
+            beyondViewportPageCount = 1,
             key = { days[it] }
         ) { page ->
             val day = days[page]
             val dailyItems = uiState.groupedAnalytics[day] ?: emptyList()
 
             if (dailyItems.isEmpty()) {
+                val emptyText = remember(day) {
+                    "No reviews for ${day.lowercase().replaceFirstChar { it.titlecase() }} yet."
+                }
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -461,7 +387,7 @@ fun WeeklyPlanView(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        "No reviews for ${day.lowercase().replaceFirstChar { it.titlecase() }} yet.",
+                        emptyText,
                         style = MaterialTheme.typography.bodyMedium,
                         color = tokens.subtitleInk
                     )
@@ -476,10 +402,115 @@ fun WeeklyPlanView(
                 ) {
                     items(
                         items = dailyItems,
-                        key = { it.mealType + it.foodName }
+                        key = { it.mealType + it.foodName },
+                        contentType = { "meal_scorecard" }
                     ) { item ->
                         BilingualMealScorecard(item = item, tokens = tokens)
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WeeklyDayPill(
+    title: String,
+    isSelected: Boolean,
+    isToday: Boolean,
+    tokens: HostelPaletteTokens,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val scaleState = animateFloatAsState(
+        targetValue = if (isSelected) 1.03f else 1f,
+        animationSpec = spring(
+            dampingRatio = 0.8f,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "DayPillScale"
+    )
+    val pillBg by animateColorAsState(
+        targetValue = if (isSelected) tokens.brandPrimary else tokens.cardSurface,
+        animationSpec = tween(durationMillis = 180),
+        label = "DayPillBg"
+    )
+    val letterColor by animateColorAsState(
+        targetValue = if (isSelected) tokens.onBrandPrimary else tokens.headingInk,
+        animationSpec = tween(durationMillis = 180),
+        label = "DayPillLetter"
+    )
+    val labelColor by animateColorAsState(
+        targetValue = if (isSelected) {
+            tokens.onBrandPrimary.copy(alpha = 0.85f)
+        } else {
+            tokens.subtitleInk
+        },
+        animationSpec = tween(durationMillis = 180),
+        label = "DayPillLabel"
+    )
+
+    val dayTag = remember(title) { "analytics_day_${title.take(3).lowercase()}" }
+    val shortTitle = remember(title) { title.lowercase().take(3).replaceFirstChar { it.titlecase() } }
+    val initialChar = remember(title) { title.first().toString() }
+
+    Surface(
+        onClick = onClick,
+        modifier = modifier
+            .height(64.dp)
+            .testTag(dayTag)
+            .graphicsLayer {
+                val s = scaleState.value
+                scaleX = s
+                scaleY = s
+            },
+        shape = RoundedCornerShape(18.dp),
+        color = pillBg,
+        tonalElevation = if (isSelected) 2.dp else 0.dp,
+        shadowElevation = if (tokens.isDark) 0.dp else if (isSelected) 3.dp else 1.dp,
+        border = if (!isSelected) BorderStroke(1.dp, tokens.cardBorder) else null
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text(
+                text = initialChar,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.ExtraBold
+                ),
+                color = letterColor
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = shortTitle,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold
+                ),
+                color = labelColor
+            )
+            Box(
+                modifier = Modifier
+                    .padding(top = 4.dp)
+                    .size(5.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                if (isSelected) {
+                    Box(
+                        modifier = Modifier
+                            .size(5.dp)
+                            .clip(CircleShape)
+                            .background(tokens.onBrandPrimary)
+                    )
+                } else if (isToday) {
+                    Box(
+                        modifier = Modifier
+                            .size(4.dp)
+                            .clip(CircleShape)
+                            .background(tokens.brandPrimary)
+                    )
                 }
             }
         }
@@ -645,17 +676,17 @@ fun PerformanceDashboard(
     var sortOption by remember { mutableStateOf(AnalyticsSortOption.WORST) }
 
 
-    val today = java.time.LocalDate.now()
+    val today = remember { java.time.LocalDate.now() }
     val isLast7Days = uiState.selectedStartDate == today.minusDays(6) && uiState.selectedEndDate == today
     val isLast30Days = uiState.selectedStartDate == today.minusDays(29) && uiState.selectedEndDate == today
     val isThisMonth = uiState.selectedStartDate == today.withDayOfMonth(1) && uiState.selectedEndDate == today
 
-    val lastSunday = today.minusDays(today.dayOfWeek.value.toLong())
-    val lastMonday = lastSunday.minusDays(6)
+    val lastSunday = remember(today) { today.minusDays(today.dayOfWeek.value.toLong()) }
+    val lastMonday = remember(lastSunday) { lastSunday.minusDays(6) }
     val isPreviousWeek = uiState.selectedStartDate == lastMonday && uiState.selectedEndDate == lastSunday
 
-    val endPrevMonth = today.withDayOfMonth(1).minusDays(1)
-    val startPrevMonth = endPrevMonth.withDayOfMonth(1)
+    val endPrevMonth = remember(today) { today.withDayOfMonth(1).minusDays(1) }
+    val startPrevMonth = remember(endPrevMonth) { endPrevMonth.withDayOfMonth(1) }
     val isPreviousMonth = uiState.selectedStartDate == startPrevMonth && uiState.selectedEndDate == endPrevMonth
 
     val allItems = remember(analytics, sortOption) {
@@ -683,7 +714,7 @@ fun PerformanceDashboard(
         horizontalArrangement = Arrangement.spacedBy(16.dp)
     ) {
 
-        item(span = { GridItemSpan(maxLineSpan) }) {
+        item(span = { GridItemSpan(maxLineSpan) }, contentType = "filter_bar") {
             Surface(
                 shape = CapsulePillShape,
                 color = tokens.tonalWellFill,
@@ -741,7 +772,7 @@ fun PerformanceDashboard(
         }
 
         if (uiState.isLoading) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
+            item(span = { GridItemSpan(maxLineSpan) }, contentType = "loading_bar") {
                 LinearProgressIndicator(
                     modifier = Modifier.fillMaxWidth(),
                     color = tokens.brandPrimary,
@@ -753,7 +784,7 @@ fun PerformanceDashboard(
         if (analytics != null) {
 
             // 1. Sculpted Hero Health Card (24dp CardPure container, 38sp tabular health score, scalloped verdict)
-            item(span = { GridItemSpan(maxLineSpan) }) {
+            item(span = { GridItemSpan(maxLineSpan) }, contentType = "hero_metric") {
                 StaggeredItem(index = 0) {
                     HeroMetricCard(analytics.overallStats, analytics.confidenceScore)
                 }
@@ -761,7 +792,7 @@ fun PerformanceDashboard(
 
             // 2. Trend Graph Section (Cubic bezier curve, halo dots, gradient area fill)
             if (analytics.dailyTrend.isNotEmpty()) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
+                item(span = { GridItemSpan(maxLineSpan) }, contentType = "trend_graph") {
                     StaggeredItem(index = 1) {
                         TrendGraphSection(analytics.dailyTrend)
                     }
@@ -769,21 +800,21 @@ fun PerformanceDashboard(
             }
 
             // 3. Studio-Grade Attention Bento (ScoreCoralBg container, ScoreCoralInk text, Tamil menu typography)
-            item(span = { GridItemSpan(maxLineSpan) }) {
+            item(span = { GridItemSpan(maxLineSpan) }, contentType = "alert_section") {
                 StaggeredItem(index = 2) {
                     AlertSection(analytics.worstItems)
                 }
             }
 
             // 4. Best & Worst Duality Bento (Side-by-side Bento cards with sculpted rating squircles)
-            item(span = { GridItemSpan(maxLineSpan) }) {
+            item(span = { GridItemSpan(maxLineSpan) }, contentType = "quick_stats") {
                 StaggeredItem(index = 3) {
                     QuickStatsRow(analytics.bestItems, analytics.worstItems)
                 }
             }
 
             // 5. Detailed Breakdown Header & Sorting Pills
-            item(span = { GridItemSpan(maxLineSpan) }) {
+            item(span = { GridItemSpan(maxLineSpan) }, contentType = "ranking_header") {
                 StaggeredItem(index = 4) {
                     Row(
                         modifier = Modifier
@@ -816,7 +847,8 @@ fun PerformanceDashboard(
             // 6. Detailed Item Cards with Stable Keying
             items(
                 items = allItems,
-                key = { it.itemName }
+                key = { it.itemName },
+                contentType = { "item_perf_row" }
             ) { item ->
                 StaggeredItem(index = 5) {
                     ItemPerformanceRow(item)
@@ -824,13 +856,13 @@ fun PerformanceDashboard(
             }
 
             // 7. Harmonious Participation Notice
-            item(span = { GridItemSpan(maxLineSpan) }) {
+            item(span = { GridItemSpan(maxLineSpan) }, contentType = "participation_insight") {
                 StaggeredItem(index = 6) {
                     ParticipationInsight(analytics.overallStats.participationRate)
                 }
             }
         } else if (!uiState.isLoading) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
+            item(span = { GridItemSpan(maxLineSpan) }, contentType = "empty_state") {
                 Surface(
                     shape = BentoTileShape,
                     color = tokens.cardSurface,
@@ -882,7 +914,7 @@ private fun TactileDateFilterPill(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
-    val scale by animateFloatAsState(
+    val scaleState = animateFloatAsState(
         targetValue = if (isPressed) 0.96f else 1f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
@@ -893,16 +925,18 @@ private fun TactileDateFilterPill(
 
     val bgColor = if (isSelected) tokens.brandPrimary else tokens.cardSurface
     val contentColor = if (isSelected) tokens.onBrandPrimary else tokens.subtitleInk
+    val pillTag = remember(label) { "analytics_filter_${label.lowercase().replace(" ", "_")}" }
 
     Surface(
         onClick = onClick,
         interactionSource = interactionSource,
         modifier = Modifier
             .defaultMinSize(minHeight = 40.dp)
-            .testTag("analytics_filter_${label.lowercase().replace(" ", "_")}")
+            .testTag(pillTag)
             .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
+                val s = scaleState.value
+                scaleX = s
+                scaleY = s
             },
         shape = CapsulePillShape,
         color = bgColor,
@@ -1090,7 +1124,7 @@ fun DateRangeHeader(
     endDate: java.time.LocalDate,
     onDateClick: (DatePickerType) -> Unit
 ) {
-    val formatter = java.time.format.DateTimeFormatter.ofPattern("MMM dd", java.util.Locale.getDefault())
+    val formatter = MONTH_DAY_FORMATTER
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -1365,7 +1399,7 @@ fun MetricStat(label: String, value: String) {
 @Composable
 fun AlertSection(worstItems: List<com.barath.common.dto.ItemPerformanceDTO>) {
     val tokens = LocalHostelTokens.current
-    val criticalItems = worstItems.filter { it.avgRating < 3.0 }
+    val criticalItems = remember(worstItems) { worstItems.filter { it.avgRating < 3.0 } }
 
     if (criticalItems.isNotEmpty()) {
         Surface(
@@ -1513,8 +1547,8 @@ fun QuickStatsRow(
     worstItems: List<com.barath.common.dto.ItemPerformanceDTO>
 ) {
     val tokens = LocalHostelTokens.current
-    val best = bestItems.maxByOrNull { it.avgRating }
-    val worst = worstItems.minByOrNull { it.avgRating }
+    val best = remember(bestItems) { bestItems.maxByOrNull { it.avgRating } }
+    val worst = remember(worstItems) { worstItems.minByOrNull { it.avgRating } }
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -1687,88 +1721,96 @@ fun TrendGraphSection(dailyTrend: List<com.barath.common.dto.DailyRating>) {
                 val lineColor = tokens.brandPrimary
                 val gradientStart = tokens.brandPrimary.copy(alpha = 0.25f)
                 val gradientEnd = tokens.brandPrimary.copy(alpha = 0.00f)
+                val neutralDotColor = tokens.subtitleInk
+                val lowDotColor = tokens.scoreCoralInk
+                val surfaceDotColor = tokens.cardSurface
 
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val points = dailyTrend.map { it.avgRating.toFloat() }
-                    val max = 5.0f
-                    val min = 1.0f
-                    val width = size.width
-                    val height = size.height - 12.dp.toPx()
-                    val stepX = if (points.size > 1) width / (points.size - 1) else width
+                Spacer(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .drawWithCache {
+                            val verticalPaddingPx = 12.dp.toPx()
+                            val topOffsetPx = 6.dp.toPx()
+                            val height = size.height - verticalPaddingPx
+                            val stepX = if (dailyTrend.size > 1) size.width / (dailyTrend.size - 1) else size.width
+                            val coordinates = ArrayList<Offset>(dailyTrend.size)
+                            val dotColors = ArrayList<Color>(dailyTrend.size)
 
-                    val coordinates = points.mapIndexed { index, rating ->
-                        val x = index * stepX
-                        val normalized = (rating - min) / (max - min)
-                        val y = height - (normalized * height) + 6.dp.toPx()
-                        androidx.compose.ui.geometry.Offset(x, y)
-                    }
+                            for (index in dailyTrend.indices) {
+                                val rating = dailyTrend[index].avgRating.toFloat()
+                                val x = index * stepX
+                                val normalized = (rating - 1.0f) / 4.0f
+                                val y = height - (normalized * height) + topOffsetPx
+                                coordinates.add(Offset(x, y))
+                                dotColors.add(
+                                    if (rating >= 4.0f) lineColor
+                                    else if (rating < 3.0f) lowDotColor
+                                    else neutralDotColor
+                                )
+                            }
 
-                    // Cubic Bezier Spline Line Path & Gradient Area Path
-                    val linePath = Path()
-                    val areaPath = Path()
+                            val linePath = Path()
+                            val areaPath = Path()
+                            if (coordinates.isNotEmpty()) {
+                                val first = coordinates.first()
+                                linePath.moveTo(first.x, first.y)
+                                areaPath.moveTo(first.x, size.height)
+                                areaPath.lineTo(first.x, first.y)
 
-                    if (coordinates.isNotEmpty()) {
-                        linePath.moveTo(coordinates.first().x, coordinates.first().y)
-                        areaPath.moveTo(coordinates.first().x, size.height)
-                        areaPath.lineTo(coordinates.first().x, coordinates.first().y)
+                                for (i in 0 until coordinates.size - 1) {
+                                    val p0 = coordinates[i]
+                                    val p1 = coordinates[i + 1]
+                                    val controlX = (p0.x + p1.x) / 2f
+                                    linePath.cubicTo(controlX, p0.y, controlX, p1.y, p1.x, p1.y)
+                                    areaPath.cubicTo(controlX, p0.y, controlX, p1.y, p1.x, p1.y)
+                                }
 
-                        for (i in 0 until coordinates.size - 1) {
-                            val p0 = coordinates[i]
-                            val p1 = coordinates[i + 1]
-                            val controlX = (p0.x + p1.x) / 2f
-                            linePath.cubicTo(controlX, p0.y, controlX, p1.y, p1.x, p1.y)
-                            areaPath.cubicTo(controlX, p0.y, controlX, p1.y, p1.x, p1.y)
-                        }
+                                val last = coordinates.last()
+                                areaPath.lineTo(last.x, size.height)
+                                areaPath.close()
+                            }
 
-                        areaPath.lineTo(coordinates.last().x, size.height)
-                        areaPath.close()
-
-                        // 1. Draw smooth gradient fill below the curve
-                        drawPath(
-                            path = areaPath,
-                            brush = Brush.verticalGradient(
+                            val areaBrush = Brush.verticalGradient(
                                 colors = listOf(gradientStart, gradientEnd),
                                 startY = 0f,
                                 endY = size.height
                             )
-                        )
-
-                        // 2. Draw 2.5dp anti-aliased cubic stroke
-                        drawPath(
-                            path = linePath,
-                            color = lineColor,
-                            style = Stroke(
+                            val lineStroke = Stroke(
                                 width = 3.dp.toPx(),
                                 cap = StrokeCap.Round,
                                 join = StrokeJoin.Round
                             )
-                        )
+                            val haloRadius = 7.dp.toPx()
+                            val midRadius = 4.dp.toPx()
+                            val coreRadius = 2.5.dp.toPx()
 
-                        // 3. Draw halo data dots on each point
-                        coordinates.forEachIndexed { idx, offset ->
-                            val score = points[idx]
-                            val dotColor = if (score >= 4.0f) tokens.brandPrimary else if (score < 3.0f) tokens.scoreCoralInk else tokens.subtitleInk
-
-                            // Outer halo
-                            drawCircle(
-                                color = dotColor.copy(alpha = 0.25f),
-                                radius = 7.dp.toPx(),
-                                center = offset
-                            )
-                            // Inner solid core
-                            drawCircle(
-                                color = tokens.cardSurface,
-                                radius = 4.dp.toPx(),
-                                center = offset
-                            )
-                            drawCircle(
-                                color = dotColor,
-                                radius = 2.5.dp.toPx(),
-                                center = offset
-                            )
+                            onDrawBehind {
+                                if (coordinates.isNotEmpty()) {
+                                    drawPath(path = areaPath, brush = areaBrush)
+                                    drawPath(path = linePath, color = lineColor, style = lineStroke)
+                                    for (idx in coordinates.indices) {
+                                        val offset = coordinates[idx]
+                                        val dotColor = dotColors[idx]
+                                        drawCircle(
+                                            color = dotColor.copy(alpha = 0.25f),
+                                            radius = haloRadius,
+                                            center = offset
+                                        )
+                                        drawCircle(
+                                            color = surfaceDotColor,
+                                            radius = midRadius,
+                                            center = offset
+                                        )
+                                        drawCircle(
+                                            color = dotColor,
+                                            radius = coreRadius,
+                                            center = offset
+                                        )
+                                    }
+                                }
+                            }
                         }
-                    }
-                }
+                )
             }
         }
     }

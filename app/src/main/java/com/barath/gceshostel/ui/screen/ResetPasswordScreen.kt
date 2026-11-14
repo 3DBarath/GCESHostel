@@ -114,28 +114,28 @@ fun ResetPasswordScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(paddingValues),
-                contentAlignment = Alignment.Center
+                contentAlignment = Alignment.TopCenter
             ) {
                 Column(
                     modifier = Modifier
                         .widthIn(max = 480.dp)
-                        .fillMaxSize()
+                        .fillMaxWidth()
                         .verticalScroll(rememberScrollState())
-                        .navigationBarsPadding()
                         .imePadding()
-                        .padding(horizontal = 20.dp, vertical = 16.dp),
+                        .padding(horizontal = 20.dp)
+                        .padding(top = 8.dp, bottom = 24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
+                    verticalArrangement = Arrangement.Top
                 ) {
                     HostelEmblemMedallion(
                         backgroundColor = tokens.brandContainerActive,
                         iconTint = tokens.onBrandContainerActive,
                         icon = Icons.Default.Lock,
-                        size = 88.dp,
-                        iconSize = 36.dp
+                        size = 72.dp,
+                        iconSize = 32.dp
                     )
 
-                    Spacer(modifier = Modifier.height(20.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
 
                     Text(
                         text = "Create New Password",
@@ -147,7 +147,7 @@ fun ResetPasswordScreen(
                         textAlign = TextAlign.Center
                     )
 
-                    Spacer(modifier = Modifier.height(24.dp))
+                    Spacer(modifier = Modifier.height(20.dp))
 
                     Surface(
                         modifier = Modifier.fillMaxWidth(),

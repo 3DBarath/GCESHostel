@@ -115,6 +115,7 @@ val FemaleDarkSurfaceContainerHigh = Color(0xFF241C36)
 val FemaleDarkSurfaceContainerHighest = Color(0xFF2E2445)
 
 // ─── Unified Semantic Tokens (Full Light & Dark Parity) ─────────────────────
+@androidx.compose.runtime.Immutable
 data class HostelPaletteTokens(
     val isDark: Boolean = false,
     val canvasBg: Color,

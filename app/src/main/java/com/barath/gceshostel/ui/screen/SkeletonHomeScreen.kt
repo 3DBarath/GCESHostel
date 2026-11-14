@@ -15,8 +15,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.barath.gceshostel.ui.components.HostelAmbientBackdrop
+import com.barath.gceshostel.ui.components.ProvideSharedShimmer
 import com.barath.gceshostel.ui.components.ShimmerBox
-import com.barath.gceshostel.ui.components.shimmerBrush
+import com.barath.gceshostel.ui.components.shimmerBackground
 import com.barath.gceshostel.ui.theme.LocalHostelTokens
 import com.barath.gceshostel.ui.theme.ShapeBentoTile
 import com.barath.gceshostel.ui.theme.ShapeHeroCard
@@ -28,15 +29,16 @@ fun SkeletonHomeScreen() {
     val innerPadding = LocalInnerPadding.current
     val bottomPadding = innerPadding.calculateBottomPadding() + 16.dp
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(tokens.canvasBg),
-        contentAlignment = Alignment.TopCenter
-    ) {
-        HostelAmbientBackdrop(tokens = tokens)
+    ProvideSharedShimmer {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(tokens.canvasBg),
+            contentAlignment = Alignment.TopCenter
+        ) {
+            HostelAmbientBackdrop(tokens = tokens)
 
-        LazyVerticalGrid(
+            LazyVerticalGrid(
             columns = GridCells.Fixed(2),
             contentPadding = PaddingValues(
                 start = 20.dp,
@@ -71,7 +73,7 @@ fun SkeletonHomeScreen() {
                             modifier = Modifier
                                 .size(48.dp)
                                 .clip(CircleShape)
-                                .background(shimmerBrush())
+                                .shimmerBackground()
                         )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -164,6 +166,7 @@ fun SkeletonHomeScreen() {
                     }
                 }
             }
+        }
         }
     }
 }

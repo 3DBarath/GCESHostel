@@ -1,7 +1,6 @@
 package com.barath.gceshostel.ui.components
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,10 +13,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -42,11 +41,13 @@ import com.barath.gceshostel.ui.theme.LocalHostelTokens
 import com.barath.gceshostel.ui.theme.ShapeBentoTile
 import com.barath.gceshostel.ui.theme.ShapePill
 
-private val SharedScallopedPolygon = RoundedPolygon.star(
-    numVerticesPerRadius = 12,
-    innerRadius = 0.74f,
-    rounding = CornerRounding(radius = 0.42f)
-)
+private val SharedScallopedPath: Path by lazy(LazyThreadSafetyMode.NONE) {
+    RoundedPolygon.star(
+        numVerticesPerRadius = 12,
+        innerRadius = 0.74f,
+        rounding = CornerRounding(radius = 0.42f)
+    ).toPath().asComposePath()
+}
 
 /**
  * Shared Ambient Daylight / Midnight Backdrop used across Login, Home, Error, Maintenance, and Update screens
@@ -57,42 +58,47 @@ fun HostelAmbientBackdrop(
     tokens: HostelPaletteTokens = LocalHostelTokens.current,
     modifier: Modifier = Modifier
 ) {
-    val polygonPath = remember { SharedScallopedPolygon.toPath().asComposePath() }
-
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
+            .drawWithCache {
+                val gradient = Brush.verticalGradient(
                     colors = listOf(
                         tokens.blobAccentPrimary.copy(alpha = if (tokens.isDark) 0.36f else 0.72f),
                         tokens.canvasBg,
                         tokens.blobAccentSecondary.copy(alpha = if (tokens.isDark) 0.24f else 0.45f)
                     )
                 )
-            )
+                onDrawBehind {
+                    drawRect(gradient)
+                }
+            }
     ) {
-        Canvas(
+        Box(
             modifier = Modifier
                 .size(280.dp)
                 .align(Alignment.TopEnd)
                 .offset(x = 76.dp, y = (-68).dp)
-        ) {
-            val scale = size.minDimension * 0.9f
-            val matrix = Matrix().apply {
-                translate(size.width / 2f, size.height / 2f)
-                scale(scale, scale)
-            }
-            val finalPath = Path().apply {
-                addPath(polygonPath)
-                transform(matrix)
-            }
-            drawPath(
-                path = finalPath,
-                color = tokens.blobAccentPrimary.copy(alpha = if (tokens.isDark) 0.34f else 0.85f),
-                style = Fill
-            )
-        }
+                .drawWithCache {
+                    val scale = size.minDimension * 0.9f
+                    val matrix = Matrix().apply {
+                        translate(size.width / 2f, size.height / 2f)
+                        scale(scale, scale)
+                    }
+                    val finalPath = Path().apply {
+                        addPath(SharedScallopedPath)
+                        transform(matrix)
+                    }
+                    val blobColor = tokens.blobAccentPrimary.copy(alpha = if (tokens.isDark) 0.34f else 0.85f)
+                    onDrawBehind {
+                        drawPath(
+                            path = finalPath,
+                            color = blobColor,
+                            style = Fill
+                        )
+                    }
+                }
+        )
 
         Box(
             modifier = Modifier
@@ -119,24 +125,25 @@ fun HostelEmblemMedallion(
     iconSize: Dp = 40.dp,
     modifier: Modifier = Modifier
 ) {
-    val polygonPath = remember { SharedScallopedPolygon.toPath().asComposePath() }
-
     Box(
-        modifier = modifier.size(size),
+        modifier = modifier
+            .size(size)
+            .drawWithCache {
+                val scale = this.size.minDimension * 0.5f
+                val matrix = Matrix().apply {
+                    translate(this@drawWithCache.size.width / 2f, this@drawWithCache.size.height / 2f)
+                    scale(scale, scale)
+                }
+                val finalPath = Path().apply {
+                    addPath(SharedScallopedPath)
+                    transform(matrix)
+                }
+                onDrawBehind {
+                    drawPath(path = finalPath, color = backgroundColor, style = Fill)
+                }
+            },
         contentAlignment = Alignment.Center
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val scale = this.size.minDimension * 0.5f
-            val matrix = Matrix().apply {
-                translate(this@Canvas.size.width / 2f, this@Canvas.size.height / 2f)
-                scale(scale, scale)
-            }
-            val finalPath = Path().apply {
-                addPath(polygonPath)
-                transform(matrix)
-            }
-            drawPath(path = finalPath, color = backgroundColor, style = Fill)
-        }
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
@@ -202,6 +209,27 @@ fun AdminBadge(level: AdminLevel, modifier: Modifier = Modifier) {
     }
 }
 
+private val CHUNKED_COMMON_COLORS = listOf(
+    Pair("Red", Color(0xFFE53935)),
+    Pair("Pink", Color(0xFFD81B60)),
+    Pair("Purple", Color(0xFF8E24AA)),
+    Pair("Deep Purple", Color(0xFF5E35B1)),
+    Pair("Indigo", Color(0xFF3949AB)),
+    Pair("Blue", Color(0xFF1E88E5)),
+    Pair("Light Blue", Color(0xFF039BE5)),
+    Pair("Cyan", Color(0xFF00ACC1)),
+    Pair("Teal", Color(0xFF00897B)),
+    Pair("Green", Color(0xFF43A047)),
+    Pair("Light Green", Color(0xFF7CB342)),
+    Pair("Lime", Color(0xFFC0CA33)),
+    Pair("Yellow", Color(0xFFFDD835)),
+    Pair("Amber", Color(0xFFFFB300)),
+    Pair("Orange", Color(0xFFFB8C00)),
+    Pair("Deep Orange", Color(0xFFF4511E)),
+    Pair("Brown", Color(0xFF6D4C41)),
+    Pair("Blue Grey", Color(0xFF546E7A))
+).chunked(5)
+
 @Composable
 fun ColorPickerDialog(
     isDark: Boolean,
@@ -209,26 +237,6 @@ fun ColorPickerDialog(
     onColorSelected: (Color, Boolean) -> Unit
 ) {
     val tokens = LocalHostelTokens.current
-    val commonColors = listOf(
-        Pair("Red", Color(0xFFE53935)),
-        Pair("Pink", Color(0xFFD81B60)),
-        Pair("Purple", Color(0xFF8E24AA)),
-        Pair("Deep Purple", Color(0xFF5E35B1)),
-        Pair("Indigo", Color(0xFF3949AB)),
-        Pair("Blue", Color(0xFF1E88E5)),
-        Pair("Light Blue", Color(0xFF039BE5)),
-        Pair("Cyan", Color(0xFF00ACC1)),
-        Pair("Teal", Color(0xFF00897B)),
-        Pair("Green", Color(0xFF43A047)),
-        Pair("Light Green", Color(0xFF7CB342)),
-        Pair("Lime", Color(0xFFC0CA33)),
-        Pair("Yellow", Color(0xFFFDD835)),
-        Pair("Amber", Color(0xFFFFB300)),
-        Pair("Orange", Color(0xFFFB8C00)),
-        Pair("Deep Orange", Color(0xFFF4511E)),
-        Pair("Brown", Color(0xFF6D4C41)),
-        Pair("Blue Grey", Color(0xFF546E7A))
-    )
 
     AlertDialog(
         containerColor = tokens.cardSurface,
@@ -254,8 +262,7 @@ fun ColorPickerDialog(
                     color = tokens.subtitleInk
                 )
 
-                val chunkedColors = commonColors.chunked(5)
-                chunkedColors.forEach { rowColors ->
+                CHUNKED_COMMON_COLORS.forEach { rowColors ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
