@@ -2,6 +2,8 @@ package com.barath.gceshostel.ui.screen
 
 import android.util.Log
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -15,24 +17,26 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.data.AnnouncementLevel
-import com.barath.gceshostel.ui.components.SkeletonCard
+import com.barath.gceshostel.ui.components.HostelAmbientBackdrop
 import com.barath.gceshostel.ui.components.LoadingButton
+import com.barath.gceshostel.ui.components.SkeletonCard
+import com.barath.gceshostel.ui.theme.LocalHostelTokens
+import com.barath.gceshostel.ui.theme.ShapeBentoTile
+import com.barath.gceshostel.ui.theme.ShapeHeroCard
+import com.barath.gceshostel.ui.theme.ShapeInnerSlot
+import com.barath.gceshostel.ui.theme.ShapePill
 import java.text.SimpleDateFormat
 import java.util.*
-
-import androidx.compose.ui.unit.sp
-import com.barath.gceshostel.ui.theme.LocalHostelTokens
-import androidx.compose.foundation.background
-import androidx.compose.ui.graphics.Color
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -52,89 +56,87 @@ fun AnnouncementScreen(
         }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        "Announcements",
-                        style = androidx.compose.ui.text.TextStyle(
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = tokens.headingInk
-                        )
-                    )
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = tokens.canvasBg
-                )
-            )
-        },
-        containerColor = tokens.canvasBg,
-        floatingActionButton = {
-            if (uiState.userCapabilities?.canSend == true) {
-                FloatingActionButton(
-                    onClick = { showCreateDialog = true },
-                    containerColor = tokens.brandPrimary,
-                    contentColor = Color.White,
-                    shape = RoundedCornerShape(18.dp)
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = "Create Announcement")
+    Box(modifier = Modifier.fillMaxSize()) {
+        HostelAmbientBackdrop(tokens = tokens)
+
+        Scaffold(
+            topBar = NavBackTopBar("Announcements", onNavBack = LocalOnBack.current),
+            containerColor = Color.Transparent,
+            floatingActionButton = {
+                if (uiState.userCapabilities?.canSend == true) {
+                    FloatingActionButton(
+                        onClick = { showCreateDialog = true },
+                        containerColor = tokens.brandPrimary,
+                        contentColor = tokens.onBrandPrimary,
+                        shape = RoundedCornerShape(18.dp),
+                        modifier = Modifier.testTag("announcement_add_fab")
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = "Create Announcement")
+                    }
                 }
             }
-        }
-    ) { padding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-        ) {
-            if (uiState.isLoading && uiState.announcements.isEmpty()) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) { padding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding),
+                contentAlignment = Alignment.TopCenter
+            ) {
+                Box(
+                    modifier = Modifier
+                        .widthIn(max = 760.dp)
+                        .fillMaxSize()
                 ) {
-                    repeat(4) { SkeletonCard(lines = 3) }
-                }
-            } else if (uiState.announcements.isEmpty()) {
-                Column(
-                    modifier = Modifier.align(Alignment.Center),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Icon(
-                        Icons.Default.Notifications,
-                        contentDescription = "No Announcements",
-                        modifier = Modifier.size(64.dp),
-                        tint = tokens.subtitleInk
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Text(
-                        "No announcements yet",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = tokens.subtitleInk
-                    )
-                }
-            } else {
-                LazyColumn(
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(uiState.announcements, key = { it.id }) { announcement ->
-                        AnnouncementCard(announcement = announcement)
-                    }
-                    
-                    if (uiState.hasMore) {
-                        item {
-                            Box(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                LoadingButton(
-                                    onClick = { viewModel.loadMore() },
-                                    shape = RoundedCornerShape(12.dp),
-                                    loading = uiState.isLoadingMore
-                                ) {
-                                    Text("Load More", fontWeight = FontWeight.Bold)
+                    if (uiState.isLoading && uiState.announcements.isEmpty()) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            repeat(4) { SkeletonCard(lines = 3) }
+                        }
+                    } else if (uiState.announcements.isEmpty()) {
+                        Column(
+                            modifier = Modifier.align(Alignment.Center),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Icon(
+                                Icons.Default.Notifications,
+                                contentDescription = "No Announcements",
+                                modifier = Modifier.size(56.dp),
+                                tint = tokens.subtitleInk
+                            )
+                            Spacer(modifier = Modifier.height(14.dp))
+                            Text(
+                                "No announcements yet",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = tokens.subtitleInk
+                            )
+                        }
+                    } else {
+                        LazyColumn(
+                            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 88.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            items(uiState.announcements, key = { it.id }) { announcement ->
+                                AnnouncementCard(announcement = announcement)
+                            }
+
+                            if (uiState.hasMore) {
+                                item {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 12.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        LoadingButton(
+                                            onClick = { viewModel.loadMore() },
+                                            shape = ShapeInnerSlot,
+                                            loading = uiState.isLoadingMore
+                                        ) {
+                                            Text("Load More", fontWeight = FontWeight.Bold)
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -159,79 +161,80 @@ fun AnnouncementScreen(
 
 @Composable
 fun AnnouncementCard(announcement: com.barath.common.dto.AnnouncementResponse) {
-    val accentColor = when (announcement.level) {
-        AnnouncementLevel.ALL -> MaterialTheme.colorScheme.primary
-        else -> MaterialTheme.colorScheme.secondary
-    }
-    val accent = accentColor
+    val tokens = LocalHostelTokens.current
+    val isAll = announcement.level == AnnouncementLevel.ALL
+    val accentBg = if (isAll) tokens.brandContainerActive else tokens.tonalWellFill
+    val accentInk = if (isAll) tokens.onBrandContainerActive else tokens.brandPrimary
 
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .drawBehind {
-                drawRect(
-                    color = accent,
-                    topLeft = Offset(0f, 0f),
-                    size = androidx.compose.ui.geometry.Size(6.dp.toPx(), size.height)
-                )
-            },
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        shape = RoundedCornerShape(topStart = 4.dp, topEnd = 12.dp, bottomStart = 4.dp, bottomEnd = 12.dp)
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = tokens.cardSurface,
+        border = BorderStroke(1.dp, tokens.cardBorder),
+        shape = ShapeBentoTile
     ) {
-        Column(
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth()
+            Box(
+                modifier = Modifier
+                    .width(5.dp)
+                    .fillMaxHeight()
+                    .background(accentInk)
+            )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
             ) {
-                Text(
-                    text = announcement.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f)
-                )
-                Spacer(Modifier.width(8.dp))
-                SuggestionChip(
-                    onClick = {},
-                    label = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = announcement.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = tokens.headingInk,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Surface(
+                        shape = ShapePill,
+                        color = accentBg
+                    ) {
                         Text(
                             text = announcement.level.name,
                             style = MaterialTheme.typography.labelSmall,
-                            modifier = Modifier.padding(horizontal = 2.dp)
+                            fontWeight = FontWeight.Bold,
+                            color = accentInk,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                         )
-                    },
-                    colors = SuggestionChipDefaults.suggestionChipColors(
-                        containerColor = accentColor.copy(alpha = 0.15f),
-                        labelColor = accentColor
-                    ),
-                    border = null
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                Text(
+                    text = announcement.message,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = tokens.bodyInk
+                )
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Text(
+                    text = formatAnnouncementDate(announcement.date),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = tokens.subtitleInk
                 )
             }
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            Text(
-                text = announcement.message,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Text(
-                text = formatAnnouncementDate(announcement.date),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.outline
-            )
         }
     }
 }
 
-// Cached formatters to avoid re-allocation on every call
 private val dateFormat = ThreadLocal.withInitial { SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()) }
 private val displayFormat = ThreadLocal.withInitial { SimpleDateFormat("d MMM", Locale.getDefault()) }
 
@@ -264,44 +267,46 @@ fun CreateAnnouncementDialog(
     onDismiss: () -> Unit,
     onSendSuccess: () -> Unit
 ) {
+    val tokens = LocalHostelTokens.current
     Dialog(onDismissRequest = onDismiss) {
-        Card(
+        Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                .imePadding(),
+            shape = ShapeHeroCard,
+            color = tokens.cardSurface,
+            border = BorderStroke(1.dp, tokens.cardBorder)
         ) {
             Column(
                 modifier = Modifier
-                    .padding(16.dp)
+                    .padding(20.dp)
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Text(
                     "New Announcement",
                     style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    color = tokens.headingInk
                 )
-
 
                 OutlinedTextField(
                     value = uiState.title,
                     onValueChange = viewModel::onTitleChange,
                     label = { Text("Title") },
+                    shape = ShapeInnerSlot,
                     modifier = Modifier.fillMaxWidth()
                 )
-
 
                 OutlinedTextField(
                     value = uiState.message,
                     onValueChange = viewModel::onMessageChange,
                     label = { Text("Message") },
+                    shape = ShapeInnerSlot,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(120.dp)
                 )
-
 
                 val userCaps = uiState.userCapabilities
                 val canSendFull = userCaps?.sendAccessControl == AnnouncementLevel.FULL
@@ -319,6 +324,7 @@ fun CreateAnnouncementDialog(
                         trailingIcon = {
                             if (canSendFull) ExposedDropdownMenuDefaults.TrailingIcon(expanded = showLevelDropdown)
                         },
+                        shape = ShapeInnerSlot,
                         modifier = Modifier
                             .menuAnchor()
                             .fillMaxWidth(),
@@ -342,17 +348,18 @@ fun CreateAnnouncementDialog(
                     }
                 }
 
-
                 if (uiState.level == AnnouncementLevel.FULL) {
                     Text(
                         "Targeting Filters",
-                        style = MaterialTheme.typography.bodySmall
+                        style = MaterialTheme.typography.labelLarge,
+                        color = tokens.brandPrimary
                     )
 
                     OutlinedTextField(
                         value = uiState.dept ?: "",
                         onValueChange = viewModel::onDeptChange,
                         label = { Text("Department (e.g., CSE)") },
+                        shape = ShapeInnerSlot,
                         modifier = Modifier.fillMaxWidth()
                     )
 
@@ -360,6 +367,7 @@ fun CreateAnnouncementDialog(
                         value = uiState.year ?: "",
                         onValueChange = viewModel::onYearChange,
                         label = { Text("Year (1-4)") },
+                        shape = ShapeInnerSlot,
                         modifier = Modifier.fillMaxWidth()
                     )
 
@@ -367,24 +375,34 @@ fun CreateAnnouncementDialog(
                         value = uiState.gender ?: "",
                         onValueChange = viewModel::onGenderChange,
                         label = { Text("Gender (Male/Female)") },
+                        shape = ShapeInnerSlot,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TextButton(onClick = onDismiss) {
-                        Text("Cancel")
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        shape = ShapeInnerSlot,
+                        border = BorderStroke(1.dp, tokens.cardBorder),
+                        modifier = Modifier
+                            .weight(1f)
+                            .defaultMinSize(minHeight = 48.dp)
+                    ) {
+                        Text("Cancel", color = tokens.headingInk)
                     }
-                    Spacer(modifier = Modifier.width(8.dp))
                     LoadingButton(
                         onClick = {
                             viewModel.sendAnnouncement(onSuccess = onSendSuccess)
                         },
                         loading = uiState.isLoading,
-                        enabled = uiState.title.isNotBlank() && uiState.message.isNotBlank()
+                        enabled = uiState.title.isNotBlank() && uiState.message.isNotBlank(),
+                        shape = ShapeInnerSlot,
+                        modifier = Modifier.weight(1.2f)
                     ) {
                         Text("Send")
                     }

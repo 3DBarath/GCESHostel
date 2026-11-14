@@ -49,8 +49,10 @@ class ThemeManager @Inject constructor(
                     _themeOverride.value = parseThemeString(themeStr)
                 }
             } catch (e: Exception) {
-                FirebaseCrashlytics.getInstance().log("Theme: Failed to read theme preference from DataStore")
-                FirebaseCrashlytics.getInstance().recordException(e)
+                runCatching {
+                    FirebaseCrashlytics.getInstance().log("Theme: Failed to read theme preference from DataStore")
+                    FirebaseCrashlytics.getInstance().recordException(e)
+                }
                 e.printStackTrace()
             }
         }
@@ -64,8 +66,10 @@ class ThemeManager @Inject constructor(
                     prefs[THEME_KEY] = serializeTheme(override)
                 }
             } catch (e: Exception) {
-                FirebaseCrashlytics.getInstance().log("Theme: Failed to save theme preference: ${serializeTheme(override)}")
-                FirebaseCrashlytics.getInstance().recordException(e)
+                runCatching {
+                    FirebaseCrashlytics.getInstance().log("Theme: Failed to save theme preference: ${serializeTheme(override)}")
+                    FirebaseCrashlytics.getInstance().recordException(e)
+                }
                 e.printStackTrace()
             }
         }
@@ -108,8 +112,10 @@ class ThemeManager @Inject constructor(
                     
                     ThemeOverride.CustomTheme(colorScheme, isDark, "Custom $hex")
                 } catch (e: Exception) {
-                    FirebaseCrashlytics.getInstance().log("Theme: Critical failure parsing custom theme string: '$str'")
-                    FirebaseCrashlytics.getInstance().recordException(e)
+                    runCatching {
+                        FirebaseCrashlytics.getInstance().log("Theme: Critical failure parsing custom theme string: '$str'")
+                        FirebaseCrashlytics.getInstance().recordException(e)
+                    }
                     ThemeOverride.SystemDefault
                 }
             }

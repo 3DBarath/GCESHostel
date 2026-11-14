@@ -1,32 +1,82 @@
 package com.barath.gceshostel.ui.screen
 
-import androidx.compose.animation.*
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.rounded.Analytics
+import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.Dns
+import androidx.compose.material.icons.rounded.Error
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.LockOpen
+import androidx.compose.material.icons.rounded.MonitorHeart
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.SettingsSuggest
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRowDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.dto.EndpointMetricSummary
@@ -34,6 +84,13 @@ import com.barath.common.dto.MetricSummary
 import com.barath.common.dto.MonitorResponse
 import com.barath.common.dto.SystemStatusResponse
 import com.barath.gceshostel.domain.usecase.developer.ServerHealthStatus
+import com.barath.gceshostel.ui.components.HostelAmbientBackdrop
+import com.barath.gceshostel.ui.components.SectionTitle
+import com.barath.gceshostel.ui.theme.LocalHostelTokens
+import com.barath.gceshostel.ui.theme.ShapeBentoTile
+import com.barath.gceshostel.ui.theme.ShapeHeroCard
+import com.barath.gceshostel.ui.theme.ShapeInnerSlot
+import com.barath.gceshostel.ui.theme.ShapePill
 import com.barath.gceshostel.ui.viewmodel.DeveloperConsoleUiState
 import com.barath.gceshostel.ui.viewmodel.DeveloperConsoleViewModel
 import kotlinx.coroutines.launch
@@ -44,20 +101,21 @@ fun DeveloperMetricsScreen(
     onNavigateBack: () -> Unit,
     viewModel: DeveloperConsoleViewModel = hiltViewModel()
 ) {
+    val tokens = LocalHostelTokens.current
     val serverHealthMap by viewModel.serverHealthMap.collectAsStateWithLifecycle()
     val isChecking by viewModel.isCheckingHealth.collectAsStateWithLifecycle()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val monitorResponse by viewModel.monitorResponse.collectAsStateWithLifecycle()
     val isLoadingMetrics by viewModel.isLoadingMetrics.collectAsStateWithLifecycle()
     val systemStatus by viewModel.systemStatus.collectAsStateWithLifecycle()
-    
+
     val scope = rememberCoroutineScope()
     val pagerState = rememberPagerState(pageCount = { 3 })
-    
+
     val tabs = listOf(
-        "Telemetry" to Icons.Default.Analytics,
-        "Endpoints" to Icons.Default.Dns,
-        "Operations" to Icons.Default.SettingsSuggest
+        "Telemetry" to Icons.Rounded.Analytics,
+        "Endpoints" to Icons.Rounded.Dns,
+        "Operations" to Icons.Rounded.SettingsSuggest
     )
 
     LaunchedEffect(Unit) {
@@ -68,93 +126,156 @@ fun DeveloperMetricsScreen(
         viewModel.fetchSystemStatus()
     }
 
-    Scaffold(
-        topBar = {
-            Column {
-                TopAppBar(
-                    title = { Text("System Analytics", fontWeight = FontWeight.Black) },
-                    navigationIcon = {
-                        IconButton(onClick = onNavigateBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                        }
-                    },
-                    actions = {
-                        IconButton(onClick = {
-                            when (pagerState.currentPage) {
-                                0 -> viewModel.checkAllServers()
-                                1 -> viewModel.fetchMonitorMetrics()
+    Box(modifier = Modifier.fillMaxSize()) {
+        HostelAmbientBackdrop(tokens = tokens)
+
+        Scaffold(
+            containerColor = Color.Transparent,
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            topBar = {
+                Surface(color = tokens.canvasBg.copy(alpha = 0.90f)) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        NavBackTopBar(
+                            title = "System Analytics",
+                            onNavBack = onNavigateBack,
+                            actions = {
+                                IconButton(
+                                    onClick = {
+                                        when (pagerState.currentPage) {
+                                            0 -> viewModel.checkAllServers()
+                                            1 -> viewModel.fetchMonitorMetrics()
+                                            else -> viewModel.fetchSystemStatus()
+                                        }
+                                    },
+                                    modifier = Modifier
+                                        .padding(end = 4.dp)
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("dev_metrics_refresh_button")
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(38.dp)
+                                            .clip(CircleShape)
+                                            .background(tokens.tonalWellFill),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Refresh,
+                                            contentDescription = "Refresh metrics",
+                                            tint = tokens.brandPrimary,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                }
                             }
-                        }) {
-                            Icon(Icons.Default.Refresh, contentDescription = "Refresh")
+                        )()
+
+                        PrimaryTabRow(
+                            selectedTabIndex = pagerState.currentPage,
+                            modifier = Modifier.widthIn(max = 760.dp),
+                            containerColor = Color.Transparent,
+                            contentColor = tokens.brandPrimary,
+                            indicator = {
+                                TabRowDefaults.PrimaryIndicator(
+                                    modifier = Modifier.tabIndicatorOffset(pagerState.currentPage),
+                                    color = tokens.brandPrimary
+                                )
+                            },
+                            divider = { HorizontalDivider(color = tokens.dividerHairline) }
+                        ) {
+                            tabs.forEachIndexed { index, (title, icon) ->
+                                val selected = pagerState.currentPage == index
+                                Tab(
+                                    selected = selected,
+                                    onClick = { scope.launch { pagerState.animateScrollToPage(index) } },
+                                    modifier = Modifier.testTag("dev_metrics_tab_${title.lowercase()}"),
+                                    selectedContentColor = tokens.brandPrimary,
+                                    unselectedContentColor = tokens.subtitleInk,
+                                    text = {
+                                        Text(
+                                            text = title,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    },
+                                    icon = {
+                                        Icon(
+                                            imageVector = icon,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                )
+                            }
+                        }
+
+                        if (isChecking || uiState is DeveloperConsoleUiState.Loading || isLoadingMetrics) {
+                            LinearProgressIndicator(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(2.5.dp),
+                                color = tokens.brandPrimary,
+                                trackColor = tokens.tonalWellFill
+                            )
                         }
                     }
-                )
-                
-                TabRow(
-                    selectedTabIndex = pagerState.currentPage,
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    contentColor = MaterialTheme.colorScheme.primary,
-                    indicator = { tabPositions ->
-                        TabRowDefaults.SecondaryIndicator(
-                            Modifier.tabIndicatorOffset(tabPositions[pagerState.currentPage]),
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                ) {
-                    tabs.forEachIndexed { index, (title, icon) ->
-                        Tab(
-                            selected = pagerState.currentPage == index,
-                            onClick = { scope.launch { pagerState.animateScrollToPage(index) } },
-                            text = { Text(title, style = MaterialTheme.typography.labelLarge) },
-                            icon = { Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp)) }
-                        )
-                    }
-                }
-
-                if (isChecking || uiState is DeveloperConsoleUiState.Loading || isLoadingMetrics) {
-                    LinearProgressIndicator(
-                        modifier = Modifier.fillMaxWidth().height(2.dp),
-                        color = MaterialTheme.colorScheme.primary
-                    )
                 }
             }
-        }
-    ) { padding ->
-        Column(Modifier.padding(padding)) {
-            AnimatedVisibility(
-                visible = uiState !is DeveloperConsoleUiState.Idle && uiState !is DeveloperConsoleUiState.Loading,
-                enter = expandVertically() + fadeIn(),
-                exit = shrinkVertically() + fadeOut()
+        ) { padding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                StatusToast(uiState) { viewModel.resetState() }
-            }
+                AnimatedVisibility(
+                    visible = uiState !is DeveloperConsoleUiState.Idle && uiState !is DeveloperConsoleUiState.Loading,
+                    enter = expandVertically() + fadeIn(),
+                    exit = shrinkVertically() + fadeOut()
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .widthIn(max = 760.dp)
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                    ) {
+                        StatusToast(uiState) { viewModel.resetState() }
+                    }
+                }
 
-            HorizontalPager(
-                state = pagerState,
-                modifier = Modifier.fillMaxSize(),
-                verticalAlignment = Alignment.Top
-            ) { page ->
-                when (page) {
-                    0 -> TelemetryTab(
-                        healthMap = serverHealthMap,
-                        isChecking = isChecking,
-                        systemStatus = systemStatus
-                    )
-                    1 -> EndpointsTab(
-                        monitorResponse = monitorResponse,
-                        isLoading = isLoadingMetrics,
-                        onRefresh = { viewModel.fetchMonitorMetrics() }
-                    )
-                    2 -> OperationsTab(viewModel, systemStatus)
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = Modifier.fillMaxSize(),
+                    verticalAlignment = Alignment.Top
+                ) { page ->
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.TopCenter
+                    ) {
+                        when (page) {
+                            0 -> TelemetryTab(
+                                healthMap = serverHealthMap,
+                                isChecking = isChecking,
+                                systemStatus = systemStatus
+                            )
+                            1 -> EndpointsTab(
+                                monitorResponse = monitorResponse,
+                                isLoading = isLoadingMetrics,
+                                onRefresh = { viewModel.fetchMonitorMetrics() }
+                            )
+                            2 -> OperationsTab(viewModel, systemStatus)
+                        }
+                    }
                 }
             }
         }
     }
 }
-
-// ═══════════════════════════════════════════════════════════════
-// TAB 1: TELEMETRY (Enhanced with System Status)
-// ═══════════════════════════════════════════════════════════════
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -163,16 +284,18 @@ private fun TelemetryTab(
     isChecking: Boolean,
     systemStatus: SystemStatusResponse?
 ) {
+    val tokens = LocalHostelTokens.current
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .widthIn(max = 760.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
             LatencySummaryCard(healthMap)
         }
 
-        // System Status Card
         if (systemStatus != null) {
             item {
                 SystemStatusCard(systemStatus)
@@ -180,12 +303,13 @@ private fun TelemetryTab(
         }
 
         stickyHeader {
-            Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface) {
-                Text(
-                    "Network Nodes",
-                    modifier = Modifier.padding(vertical = 8.dp),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.ExtraBold
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = tokens.canvasBg.copy(alpha = 0.94f)
+            ) {
+                SectionTitle(
+                    title = "Network Nodes",
+                    modifier = Modifier.padding(vertical = 8.dp)
                 )
             }
         }
@@ -199,58 +323,63 @@ private fun TelemetryTab(
         items(healthMap.toList(), key = { it.first }) { (url, status) ->
             MetricNodeItem(url, status)
         }
+
+        item {
+            Spacer(Modifier.navigationBarsPadding())
+        }
     }
 }
 
 @Composable
 private fun SystemStatusCard(status: SystemStatusResponse) {
+    val tokens = LocalHostelTokens.current
     val isLocked = status.isAppLocked
-    val color = if (isLocked) MaterialTheme.colorScheme.error else Color(0xFF4CAF50)
-    
-    Card(
+    val bg = if (isLocked) tokens.scoreCoralBg else tokens.successBg
+    val fg = if (isLocked) tokens.scoreCoralInk else tokens.successInk
+
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = color.copy(alpha = 0.05f)),
-        border = androidx.compose.foundation.BorderStroke(1.dp, color.copy(alpha = 0.2f))
+        shape = ShapeBentoTile,
+        color = tokens.cardSurface,
+        border = BorderStroke(1.dp, fg.copy(alpha = 0.35f))
     ) {
         Row(
-            Modifier.padding(16.dp),
+            modifier = Modifier.padding(18.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
-                Modifier.size(40.dp).background(color.copy(alpha = 0.1f), CircleShape),
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(ShapeInnerSlot)
+                    .background(bg),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    if (isLocked) Icons.Default.Lock else Icons.Default.LockOpen,
+                    imageVector = if (isLocked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
                     contentDescription = null,
-                    tint = color,
+                    tint = fg,
                     modifier = Modifier.size(22.dp)
                 )
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    "System is ${if (isLocked) "LOCKED" else "ACTIVE"}",
+                    text = "System is ${if (isLocked) "LOCKED" else "ACTIVE"}",
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp,
-                    color = color
+                    color = fg
                 )
-                if (isLocked && status.lockMessage != null) {
+                if (isLocked && !status.lockMessage.isNullOrBlank()) {
                     Text(
-                        status.lockMessage ?: "",
+                        text = status.lockMessage ?: "",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = tokens.bodyInk
                     )
                 }
             }
         }
     }
 }
-
-// ═══════════════════════════════════════════════════════════════
-// TAB 2: ENDPOINT METRICS (NEW)
-// ═══════════════════════════════════════════════════════════════
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -259,28 +388,70 @@ private fun EndpointsTab(
     isLoading: Boolean,
     onRefresh: () -> Unit
 ) {
+    val tokens = LocalHostelTokens.current
     if (isLoading && monitorResponse == null) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .widthIn(max = 760.dp),
+            contentAlignment = Alignment.Center
+        ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                CircularProgressIndicator()
+                CircularProgressIndicator(color = tokens.brandPrimary)
                 Spacer(Modifier.height(12.dp))
-                Text("Loading metrics...", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    text = "Loading metrics...",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = tokens.subtitleInk
+                )
             }
         }
         return
     }
 
     if (monitorResponse == null) {
-        Box(Modifier.fillMaxSize().padding(48.dp), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(Icons.Default.MonitorHeart, contentDescription = null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.outline)
-                Spacer(Modifier.height(16.dp))
-                Text("No metrics data available", color = MaterialTheme.colorScheme.outline)
-                Spacer(Modifier.height(12.dp))
-                FilledTonalButton(onClick = onRefresh) {
-                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Refresh")
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .widthIn(max = 760.dp)
+                .padding(32.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Surface(
+                shape = ShapeBentoTile,
+                color = tokens.cardSurface,
+                border = BorderStroke(1.dp, tokens.cardBorder)
+            ) {
+                Column(
+                    modifier = Modifier.padding(28.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.MonitorHeart,
+                        contentDescription = null,
+                        modifier = Modifier.size(44.dp),
+                        tint = tokens.subtitleInk
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    Text(
+                        text = "No metrics data available",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = tokens.bodyInk
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    FilledTonalButton(
+                        onClick = onRefresh,
+                        shape = ShapePill,
+                        modifier = Modifier.height(48.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Refresh,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text("Refresh")
+                    }
                 }
             }
         }
@@ -288,8 +459,10 @@ private fun EndpointsTab(
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .widthIn(max = 760.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
@@ -299,19 +472,24 @@ private fun EndpointsTab(
         val endpoints = monitorResponse.endpoints
         if (endpoints.isNotEmpty()) {
             stickyHeader {
-                Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = tokens.canvasBg.copy(alpha = 0.94f)
+                ) {
                     Row(
                         modifier = Modifier.padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            "Endpoints (${endpoints.size})",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.ExtraBold,
+                        SectionTitle(
+                            title = "Endpoints (${endpoints.size})",
                             modifier = Modifier.weight(1f)
                         )
                         if (isLoading) {
-                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color = tokens.brandPrimary
+                            )
                         }
                     }
                 }
@@ -322,44 +500,65 @@ private fun EndpointsTab(
             }
         } else {
             item {
-                Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                    Text("No endpoint metrics recorded yet", color = MaterialTheme.colorScheme.outline)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(32.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "No endpoint metrics recorded yet",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = tokens.subtitleInk
+                    )
                 }
             }
+        }
+
+        item {
+            Spacer(Modifier.navigationBarsPadding())
         }
     }
 }
 
 @Composable
 private fun MetricsSummaryCard(summary: MetricSummary?, serverTime: String) {
-    ElevatedCard(
-        shape = RoundedCornerShape(28.dp),
+    val tokens = LocalHostelTokens.current
+    Surface(
+        shape = ShapeHeroCard,
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer
-        )
+        color = tokens.cardSurface,
+        border = BorderStroke(1.dp, tokens.cardBorder)
     ) {
         Column(Modifier.padding(20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    Icons.Default.MonitorHeart,
-                    contentDescription = null,
-                    modifier = Modifier.size(32.dp),
-                    tint = MaterialTheme.colorScheme.onSecondaryContainer
-                )
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(ShapeInnerSlot)
+                        .background(tokens.brandContainerActive),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.MonitorHeart,
+                        contentDescription = null,
+                        modifier = Modifier.size(22.dp),
+                        tint = tokens.onBrandContainerActive
+                    )
+                }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        "ENDPOINT METRICS",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Black,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.7f)
+                        text = "ENDPOINT METRICS",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = tokens.brandPrimary
                     )
                     if (serverTime.isNotEmpty()) {
                         Text(
-                            serverTime,
+                            text = serverTime,
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.5f)
+                            color = tokens.subtitleInk
                         )
                     }
                 }
@@ -369,13 +568,32 @@ private fun MetricsSummaryCard(summary: MetricSummary?, serverTime: String) {
                 Spacer(Modifier.height(16.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    MetricStat("Endpoints", summary.totalEndpoints.toString(), Color(0xFF5C6BC0))
-                    MetricStat("Total Calls", formatCount(summary.totalCalls), Color(0xFF26A69A))
-                    MetricStat("Avg Time", "${summary.overallAvgTimeMillis.toInt()}ms", Color(0xFFFF7043))
-                    MetricStat("Errors", summary.totalErrors.toString(), 
-                        if (summary.totalErrors > 0) MaterialTheme.colorScheme.error else Color(0xFF66BB6A))
+                    MetricStat(
+                        label = "Endpoints",
+                        value = summary.totalEndpoints.toString(),
+                        color = tokens.brandPrimary,
+                        modifier = Modifier.weight(1f)
+                    )
+                    MetricStat(
+                        label = "Calls",
+                        value = formatCount(summary.totalCalls),
+                        color = tokens.successInk,
+                        modifier = Modifier.weight(1f)
+                    )
+                    MetricStat(
+                        label = "Avg Time",
+                        value = "${summary.overallAvgTimeMillis.toInt()}ms",
+                        color = tokens.warningInk,
+                        modifier = Modifier.weight(1f)
+                    )
+                    MetricStat(
+                        label = "Errors",
+                        value = summary.totalErrors.toString(),
+                        color = if (summary.totalErrors > 0) tokens.scoreCoralInk else tokens.successInk,
+                        modifier = Modifier.weight(1f)
+                    )
                 }
             }
         }
@@ -383,136 +601,161 @@ private fun MetricsSummaryCard(summary: MetricSummary?, serverTime: String) {
 }
 
 @Composable
-private fun MetricStat(label: String, value: String, color: Color) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            value,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.ExtraBold,
-            color = color
-        )
-        Text(
-            label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.6f)
-        )
+private fun MetricStat(
+    label: String,
+    value: String,
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    val tokens = LocalHostelTokens.current
+    Surface(
+        modifier = modifier,
+        shape = ShapeInnerSlot,
+        color = tokens.tonalWellFill
+    ) {
+        Column(
+            modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = color,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = tokens.subtitleInk,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
 @Composable
 private fun EndpointMetricItem(metric: EndpointMetricSummary) {
+    val tokens = LocalHostelTokens.current
     val errorRate = if (metric.invocationCount > 0) {
         (metric.errorCount.toFloat() / metric.invocationCount.toFloat()) * 100f
     } else 0f
-    
-    val healthColor = when {
-        errorRate > 20f || metric.avgTimeMillis > 2000 -> MaterialTheme.colorScheme.error
-        errorRate > 5f || metric.avgTimeMillis > 1000 -> Color(0xFFFFC107)
-        else -> Color(0xFF4CAF50)
+
+    val (healthBg, healthFg) = when {
+        errorRate > 20f || metric.avgTimeMillis > 2000 -> tokens.scoreCoralBg to tokens.scoreCoralInk
+        errorRate > 5f || metric.avgTimeMillis > 1000 -> tokens.warningBg to tokens.warningInk
+        else -> tokens.successBg to tokens.successInk
     }
 
-    Card(
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.2f))
+        shape = ShapeBentoTile,
+        color = tokens.cardSurface,
+        border = BorderStroke(1.dp, tokens.cardBorder)
     ) {
-        Column(Modifier.padding(14.dp)) {
+        Column(Modifier.padding(16.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Endpoint name
                 Column(Modifier.weight(1f)) {
                     Text(
-                        metric.endpoint.substringAfterLast("."),
+                        text = metric.endpoint.substringAfterLast("."),
+                        style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
+                        color = tokens.headingInk,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        metric.endpoint,
+                        text = metric.endpoint,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                        color = tokens.subtitleInk,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                
-                // Error rate badge
+
                 if (errorRate > 0f) {
+                    Spacer(Modifier.width(8.dp))
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = healthColor.copy(alpha = 0.15f)
+                        shape = ShapePill,
+                        color = healthBg
                     ) {
                         Text(
-                            "${"%.1f".format(errorRate)}% err",
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                            text = "${"%.1f".format(errorRate)}% err",
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
-                            color = healthColor
+                            color = healthFg
                         )
                     }
                 }
             }
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
 
-            // Metric rows
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        formatCount(metric.invocationCount),
+                        text = formatCount(metric.invocationCount),
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp,
-                        color = MaterialTheme.colorScheme.primary
+                        color = tokens.brandPrimary
                     )
-                    Text("Calls", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Calls", style = MaterialTheme.typography.labelSmall, color = tokens.subtitleInk)
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        "${metric.avgTimeMillis.toInt()}ms",
+                        text = "${metric.avgTimeMillis.toInt()}ms",
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp,
-                        color = if (metric.avgTimeMillis > 1000) Color(0xFFFF7043) else Color(0xFF66BB6A)
+                        color = if (metric.avgTimeMillis > 1000) tokens.warningInk else tokens.successInk
                     )
-                    Text("Avg", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Avg", style = MaterialTheme.typography.labelSmall, color = tokens.subtitleInk)
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        "${metric.maxTimeMillis.toInt()}ms",
+                        text = "${metric.maxTimeMillis.toInt()}ms",
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp,
-                        color = Color(0xFFFF7043)
+                        color = tokens.warningInk
                     )
-                    Text("Max", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Max", style = MaterialTheme.typography.labelSmall, color = tokens.subtitleInk)
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        metric.errorCount.toString(),
+                        text = metric.errorCount.toString(),
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp,
-                        color = if (metric.errorCount > 0) MaterialTheme.colorScheme.error else Color(0xFF66BB6A)
+                        color = if (metric.errorCount > 0) tokens.scoreCoralInk else tokens.successInk
                     )
-                    Text("Errors", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Errors", style = MaterialTheme.typography.labelSmall, color = tokens.subtitleInk)
                 }
             }
 
-            // Invocation bar
             if (metric.invocationCount > 0) {
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(10.dp))
                 Box(
-                    modifier = Modifier.fillMaxWidth().height(4.dp)
-                        .background(MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(5.dp)
+                        .clip(CircleShape)
+                        .background(tokens.tonalWellFill)
                 ) {
                     val cap = 1000f
-                    val width = (metric.invocationCount.toFloat() / cap).coerceIn(0f, 1f)
+                    val width = (metric.invocationCount.toFloat() / cap).coerceIn(0.05f, 1f)
                     Box(
-                        modifier = Modifier.fillMaxWidth(width).fillMaxHeight()
-                            .background(healthColor, CircleShape)
+                        modifier = Modifier
+                            .fillMaxWidth(width)
+                            .fillMaxHeight()
+                            .clip(CircleShape)
+                            .background(healthFg)
                     )
                 }
             }
@@ -528,116 +771,127 @@ private fun formatCount(count: Long): String {
     }
 }
 
-// ═══════════════════════════════════════════════════════════════
-// TAB 3: OPERATIONS (Enhanced)
-// ═══════════════════════════════════════════════════════════════
-
 @Composable
 private fun OperationsTab(
     viewModel: DeveloperConsoleViewModel,
     systemStatus: SystemStatusResponse?
 ) {
+    val tokens = LocalHostelTokens.current
     val scrollState = rememberScrollState()
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .widthIn(max = 760.dp)
             .verticalScroll(scrollState)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // -- Database Operations Section --
-        Text(
-            "Database Operations",
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        SectionTitle(title = "Database Operations")
 
         OperationCard(
             title = "Database Snapshot",
             description = "Triggers an immediate snapshot of the current system state for auditing and backups.",
-            icon = Icons.Default.CameraAlt,
-            color = Color(0xFF673AB7),
+            icon = Icons.Rounded.CameraAlt,
+            bgColor = tokens.brandContainerActive,
+            fgColor = tokens.onBrandContainerActive,
+            testTag = "dev_op_snapshot_button",
             onAction = { viewModel.triggerSnapshot() }
         )
 
         OperationCard(
             title = "Reset Metrics",
             description = "Clears all accumulated endpoint performance metrics from the monitoring system.",
-            icon = Icons.Default.DeleteSweep,
-            color = Color(0xFFE91E63),
+            icon = Icons.Rounded.DeleteSweep,
+            bgColor = tokens.scoreCoralBg,
+            fgColor = tokens.scoreCoralInk,
+            testTag = "dev_op_reset_metrics_button",
             onAction = { viewModel.resetMonitorMetrics() }
         )
 
-        // -- System Control Section --
-        Text(
-            "System Control",
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 8.dp)
-        )
+        Spacer(Modifier.height(4.dp))
+        SectionTitle(title = "System Control")
 
-        // System Lock/Unlock Card
         SystemLockCard(
             isLocked = systemStatus?.isAppLocked == true,
             lockMessage = systemStatus?.lockMessage,
-            onToggleLock = { locked -> viewModel.updateSystemLock(locked, if (locked) "System is under maintenance. Please try again later." else null) },
+            onToggleLock = { locked ->
+                viewModel.updateSystemLock(
+                    locked,
+                    if (locked) "System is under maintenance. Please try again later." else null
+                )
+            },
             onRefreshStatus = { viewModel.fetchSystemStatus() }
         )
 
         OperationCard(
             title = "Refresh Endpoint Metrics",
             description = "Fetch the latest endpoint performance data from the monitoring server.",
-            icon = Icons.Default.Refresh,
-            color = Color(0xFF2196F3),
+            icon = Icons.Rounded.Refresh,
+            bgColor = tokens.tonalWellFill,
+            fgColor = tokens.brandPrimary,
+            testTag = "dev_op_refresh_metrics_button",
             onAction = { viewModel.fetchMonitorMetrics() }
         )
 
-        // -- Push Notifications Section --
-        Text(
-            "Push Reminders",
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 8.dp)
-        )
+        Spacer(Modifier.height(4.dp))
+        SectionTitle(title = "Push Reminders")
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
             ReminderButton(
                 index = 1,
                 label = "Eve Ping",
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("dev_op_reminder_1"),
                 onClick = { viewModel.triggerReminder(1) }
             )
             ReminderButton(
                 index = 2,
                 label = "Unverified",
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("dev_op_reminder_2"),
                 onClick = { viewModel.triggerReminder(2) }
             )
             ReminderButton(
                 index = 3,
                 label = "Final",
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("dev_op_reminder_3"),
                 onClick = { viewModel.triggerReminder(3) }
             )
         }
 
-        Spacer(Modifier.height(16.dp))
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = ShapeInnerSlot,
+            color = tokens.scoreCoralBg,
+            border = BorderStroke(1.dp, tokens.scoreCoralInk.copy(alpha = 0.25f))
+        ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = "Technical Warning",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = tokens.scoreCoralInk,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "These operations execute directly on the production environment. Verify current system load before triggering mass notifications or system-wide changes.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = tokens.bodyInk
+                )
+            }
+        }
 
-        // -- Warning --
-        Text(
-            "Technical Warning",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.error,
-            fontWeight = FontWeight.Bold
-        )
-        Text(
-            "These operations execute directly on the production environment. Ensure you have verified the current system load before triggering mass notifications or system-wide changes.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        Spacer(Modifier.height(20.dp))
     }
 }
 
@@ -648,155 +902,259 @@ private fun SystemLockCard(
     onToggleLock: (Boolean) -> Unit,
     onRefreshStatus: () -> Unit
 ) {
-    val color = if (isLocked) MaterialTheme.colorScheme.error else Color(0xFF4CAF50)
-    val icon = if (isLocked) Icons.Default.Lock else Icons.Default.LockOpen
+    val tokens = LocalHostelTokens.current
+    val bg = if (isLocked) tokens.scoreCoralBg else tokens.successBg
+    val fg = if (isLocked) tokens.scoreCoralInk else tokens.successInk
+    val icon = if (isLocked) Icons.Rounded.Lock else Icons.Rounded.LockOpen
     val statusText = if (isLocked) "System is LOCKED" else "System is ACTIVE"
 
-    Card(
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = color.copy(alpha = 0.05f)),
-        border = androidx.compose.foundation.BorderStroke(1.dp, color.copy(alpha = 0.15f))
+        shape = ShapeBentoTile,
+        color = tokens.cardSurface,
+        border = BorderStroke(1.dp, fg.copy(alpha = 0.35f))
     ) {
-        Column(Modifier.padding(16.dp)) {
+        Column(Modifier.padding(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    Modifier.size(48.dp).background(color.copy(alpha = 0.1f), CircleShape),
+                    modifier = Modifier
+                        .size(46.dp)
+                        .clip(ShapeInnerSlot)
+                        .background(bg),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(24.dp))
+                    Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(22.dp))
                 }
-                Spacer(Modifier.width(16.dp))
+                Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("System Lock", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     Text(
-                        statusText,
+                        text = "System Lock",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = tokens.headingInk
+                    )
+                    Text(
+                        text = statusText,
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.Bold,
-                        color = color
+                        color = fg
                     )
-                    if (isLocked && lockMessage != null) {
+                    if (isLocked && !lockMessage.isNullOrBlank()) {
                         Text(
-                            lockMessage,
+                            text = lockMessage,
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = tokens.subtitleInk,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
-                IconButton(onClick = onRefreshStatus) {
-                    Icon(Icons.Default.Refresh, contentDescription = "Refresh status", modifier = Modifier.size(20.dp))
+                IconButton(
+                    onClick = onRefreshStatus,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("dev_op_refresh_lock_status")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Refresh,
+                        contentDescription = "Refresh status",
+                        tint = tokens.brandPrimary,
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
             }
-            
-            Spacer(Modifier.height(12.dp))
-            
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                if (isLocked) {
-                    Button(
-                        onClick = { onToggleLock(false) },
-                        modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4CAF50)),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Icon(Icons.Default.LockOpen, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Unlock System", maxLines = 1)
-                    }
+
+            Spacer(Modifier.height(14.dp))
+
+            Button(
+                onClick = { onToggleLock(!isLocked) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .testTag("dev_op_toggle_lock_button"),
+                colors = if (isLocked) {
+                    ButtonDefaults.buttonColors(
+                        containerColor = tokens.brandPrimary,
+                        contentColor = tokens.onBrandPrimary
+                    )
                 } else {
-                    Button(
-                        onClick = { onToggleLock(true) },
-                        modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Icon(Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Lock System", maxLines = 1)
-                    }
-                }
+                    ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    )
+                },
+                shape = ShapePill
+            ) {
+                Icon(
+                    imageVector = if (isLocked) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = if (isLocked) "Unlock System" else "Lock System",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
+                )
             }
         }
     }
 }
-
-// ═══════════════════════════════════════════════════════════════
-// SHARED COMPONENTS
-// ═══════════════════════════════════════════════════════════════
 
 @Composable
 private fun StatusToast(state: DeveloperConsoleUiState, onDismiss: () -> Unit) {
-    val (color, msg) = when (state) {
-        is DeveloperConsoleUiState.Success -> MaterialTheme.colorScheme.primary to state.message
-        is DeveloperConsoleUiState.Error -> MaterialTheme.colorScheme.error to state.message
-        else -> MaterialTheme.colorScheme.secondary to ""
+    val tokens = LocalHostelTokens.current
+    val (bg, fg, msg) = when (state) {
+        is DeveloperConsoleUiState.Success -> Triple(tokens.successBg, tokens.successInk, state.message)
+        is DeveloperConsoleUiState.Error -> Triple(tokens.scoreCoralBg, tokens.scoreCoralInk, state.message)
+        else -> Triple(tokens.tonalWellFill, tokens.brandPrimary, "")
     }
 
     Surface(
-        color = color.copy(alpha = 0.1f),
+        color = bg,
+        shape = ShapeInnerSlot,
         modifier = Modifier.fillMaxWidth(),
-        border = androidx.compose.foundation.BorderStroke(1.dp, color.copy(alpha = 0.2f))
+        border = BorderStroke(1.dp, fg.copy(alpha = 0.28f))
     ) {
         Row(
-            Modifier.padding(12.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
-                if (state is DeveloperConsoleUiState.Success) Icons.Default.CheckCircle else Icons.Default.Error,
+                imageVector = if (state is DeveloperConsoleUiState.Success) Icons.Rounded.CheckCircle else Icons.Rounded.Error,
                 contentDescription = null,
-                tint = color,
+                tint = fg,
                 modifier = Modifier.size(20.dp)
             )
-            Spacer(Modifier.width(12.dp))
-            Text(msg, style = MaterialTheme.typography.bodySmall, color = color, modifier = Modifier.weight(1f))
-            IconButton(onClick = onDismiss, modifier = Modifier.size(24.dp)) {
-                Icon(Icons.Default.Close, contentDescription = "Close", tint = color, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = msg,
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.Medium,
+                color = fg,
+                modifier = Modifier.weight(1f)
+            )
+            IconButton(
+                onClick = onDismiss,
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .testTag("dev_metrics_toast_dismiss")
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = "Dismiss notification",
+                    tint = fg,
+                    modifier = Modifier.size(18.dp)
+                )
             }
         }
     }
 }
 
 @Composable
-private fun ReminderButton(index: Int, label: String, modifier: Modifier, onClick: () -> Unit) {
-    FilledTonalButton(
+private fun ReminderButton(
+    index: Int,
+    label: String,
+    modifier: Modifier,
+    onClick: () -> Unit
+) {
+    val tokens = LocalHostelTokens.current
+    Surface(
         onClick = onClick,
-        modifier = modifier,
-        shape = RoundedCornerShape(12.dp),
-        contentPadding = PaddingValues(8.dp)
+        modifier = modifier.minimumInteractiveComponentSize(),
+        shape = ShapeInnerSlot,
+        color = tokens.tonalWellFill,
+        border = BorderStroke(1.dp, tokens.cardBorder)
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("#$index", style = MaterialTheme.typography.labelSmall)
-            Text(label, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+        Column(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = "#$index",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = tokens.brandPrimary
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.Bold,
+                color = tokens.headingInk,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
 
 @Composable
-private fun OperationCard(title: String, description: String, icon: ImageVector, color: Color, onAction: () -> Unit) {
-    Card(
+private fun OperationCard(
+    title: String,
+    description: String,
+    icon: ImageVector,
+    bgColor: Color,
+    fgColor: Color,
+    testTag: String,
+    onAction: () -> Unit
+) {
+    val tokens = LocalHostelTokens.current
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = color.copy(alpha = 0.05f)),
-        border = androidx.compose.foundation.BorderStroke(1.dp, color.copy(alpha = 0.1f))
+        shape = ShapeBentoTile,
+        color = tokens.cardSurface,
+        border = BorderStroke(1.dp, tokens.cardBorder)
     ) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Box(
-                Modifier.size(48.dp).background(color.copy(alpha = 0.1f), CircleShape),
+                modifier = Modifier
+                    .size(46.dp)
+                    .clip(ShapeInnerSlot)
+                    .background(bgColor),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(icon, contentDescription = null, tint = color)
+                Icon(icon, contentDescription = null, tint = fgColor, modifier = Modifier.size(22.dp))
             }
-            Spacer(Modifier.width(16.dp))
+            Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(title, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = tokens.headingInk
+                )
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = tokens.subtitleInk
+                )
             }
-            IconButton(onClick = onAction) {
-                Icon(Icons.Default.PlayArrow, contentDescription = "Trigger", tint = color)
+            Spacer(Modifier.width(8.dp))
+            IconButton(
+                onClick = onAction,
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .testTag(testTag)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(bgColor),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.PlayArrow,
+                        contentDescription = "Trigger $title",
+                        tint = fgColor,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
         }
     }
@@ -804,45 +1162,55 @@ private fun OperationCard(title: String, description: String, icon: ImageVector,
 
 @Composable
 private fun LatencySummaryCard(healthMap: Map<String, ServerHealthStatus>) {
+    val tokens = LocalHostelTokens.current
     val latencies = healthMap.values.filterIsInstance<ServerHealthStatus.Up>().map { it.latencyMs }
     val avgLatency = if (latencies.isNotEmpty()) latencies.average().toInt() else 0
     val bestLatency = if (latencies.isNotEmpty()) latencies.minOrNull() ?: 0 else 0
 
-    ElevatedCard(
-        shape = RoundedCornerShape(28.dp),
+    Surface(
+        shape = ShapeHeroCard,
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer
-        )
+        color = tokens.brandContainerActive,
+        border = BorderStroke(1.dp, tokens.cardBorder)
     ) {
         Row(
-            modifier = Modifier.padding(24.dp).fillMaxWidth(),
+            modifier = Modifier
+                .padding(22.dp)
+                .fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                Icons.Default.Speed,
-                contentDescription = null,
-                modifier = Modifier.size(48.dp),
-                tint = MaterialTheme.colorScheme.primary
-            )
-            Spacer(Modifier.width(20.dp))
-            Column {
+            Box(
+                modifier = Modifier
+                    .size(56.dp)
+                    .clip(ShapeInnerSlot)
+                    .background(tokens.cardSurface.copy(alpha = 0.65f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Speed,
+                    contentDescription = null,
+                    modifier = Modifier.size(30.dp),
+                    tint = tokens.brandPrimary
+                )
+            }
+            Spacer(Modifier.width(16.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    "NETWORK AVERAGE",
+                    text = "NETWORK AVERAGE",
                     style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Black,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
+                    fontWeight = FontWeight.Bold,
+                    color = tokens.onBrandContainerActive.copy(alpha = 0.78f)
                 )
                 Text(
-                    "${avgLatency}ms",
+                    text = "${avgLatency}ms",
                     style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                    fontWeight = FontWeight.Bold,
+                    color = tokens.onBrandContainerActive
                 )
                 Text(
-                    "Best Node: ${bestLatency}ms",
+                    text = "Best Node: ${bestLatency}ms",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                    color = tokens.onBrandContainerActive.copy(alpha = 0.85f)
                 )
             }
         }
@@ -851,21 +1219,23 @@ private fun LatencySummaryCard(healthMap: Map<String, ServerHealthStatus>) {
 
 @Composable
 private fun MetricNodeItem(url: String, status: ServerHealthStatus) {
+    val tokens = LocalHostelTokens.current
     val upStatus = status as? ServerHealthStatus.Up
     val latency = upStatus?.latencyMs ?: -1L
     val version = upStatus?.version ?: "..."
-    
+
     val color = when {
-        latency < 0 -> MaterialTheme.colorScheme.outline
-        latency < 200 -> Color(0xFF4CAF50)
-        latency < 500 -> Color(0xFFFFC107)
-        else -> MaterialTheme.colorScheme.error
+        latency < 0 -> tokens.subtitleInk
+        latency < 200 -> tokens.successInk
+        latency < 500 -> tokens.warningInk
+        else -> tokens.scoreCoralInk
     }
 
-    Card(
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.2f))
+        shape = ShapeBentoTile,
+        color = tokens.cardSurface,
+        border = BorderStroke(1.dp, tokens.cardBorder)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -874,52 +1244,55 @@ private fun MetricNodeItem(url: String, status: ServerHealthStatus) {
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    url.substringAfter("https://").substringBefore("/").uppercase(),
-                    fontWeight = FontWeight.Black,
-                    fontSize = 13.sp,
-                    letterSpacing = 0.5.sp,
-                    color = if (latency > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                    text = url.substringAfter("https://").substringBefore("/").uppercase(),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = if (latency > 0) tokens.brandPrimary else tokens.headingInk,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
-                
+
                 Text(
-                    if (latency > 0) "${latency}ms" else if (status is ServerHealthStatus.Checking) "..." else "DOWN",
+                    text = if (latency > 0) "${latency}ms" else if (status is ServerHealthStatus.Checking) "..." else "DOWN",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Black,
+                    fontWeight = FontWeight.Bold,
                     color = color
                 )
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
 
             Box(
-                modifier = Modifier.fillMaxWidth().height(6.dp).background(MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(CircleShape)
+                    .background(tokens.tonalWellFill)
             ) {
                 if (latency > 0) {
-                    val progress = (latency.toFloat() / 1000f).coerceIn(0.1f, 1f)
-                    Box(modifier = Modifier.fillMaxWidth(progress).fillMaxHeight().background(color, CircleShape))
+                    val progress = (latency.toFloat() / 1000f).coerceIn(0.08f, 1f)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(progress)
+                            .fillMaxHeight()
+                            .clip(CircleShape)
+                            .background(color)
+                    )
                 }
             }
 
             if (latency > 0) {
-                Spacer(Modifier.height(12.dp))
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+                Spacer(Modifier.height(10.dp))
+                HorizontalDivider(color = tokens.dividerHairline)
                 Spacer(Modifier.height(8.dp))
-                
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        Icons.Default.Code,
-                        contentDescription = null,
-                        modifier = Modifier.size(14.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        "Build Version: $version",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
-                    )
-                }
+
+                Text(
+                    text = "Build Version: $version",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = tokens.subtitleInk
+                )
             }
         }
     }
@@ -927,11 +1300,31 @@ private fun MetricNodeItem(url: String, status: ServerHealthStatus) {
 
 @Composable
 private fun EmptyTelemetryView() {
-    Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(Icons.Default.CloudOff, contentDescription = null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.outline)
-            Spacer(Modifier.height(16.dp))
-            Text("No telemetry data yet", color = MaterialTheme.colorScheme.outline)
+    val tokens = LocalHostelTokens.current
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = ShapeBentoTile,
+        color = tokens.cardSurface,
+        border = BorderStroke(1.dp, tokens.cardBorder)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(36.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.CloudOff,
+                contentDescription = null,
+                modifier = Modifier.size(44.dp),
+                tint = tokens.subtitleInk
+            )
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = "No telemetry data yet",
+                style = MaterialTheme.typography.bodyLarge,
+                color = tokens.subtitleInk
+            )
         }
     }
 }

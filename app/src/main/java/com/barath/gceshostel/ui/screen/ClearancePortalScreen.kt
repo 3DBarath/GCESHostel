@@ -14,12 +14,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
+import com.barath.gceshostel.ui.theme.LocalHostelTokens
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -29,10 +29,10 @@ fun ClearancePortalScreen(
     allowedHost: String,
     onNavigateBack: () -> Unit
 ) {
+    val tokens = LocalHostelTokens.current
     var isLoading by remember { mutableStateOf(false) }
     var webView: WebView? by remember { mutableStateOf(null) }
 
-    // File Chooser state
     var filePathCallback by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }
 
     val filePickerLauncher = rememberLauncherForActivityResult(
@@ -49,24 +49,24 @@ fun ClearancePortalScreen(
         filePathCallback = null
     }
 
-    // Intercept back actions
     BackHandler(enabled = webView != null && webView!!.canGoBack()) {
         webView?.goBack()
     }
 
     Scaffold(
-//        topBar = {
-//            NavBackTopBar(
-//                title = title,
-//                onNavBack = {
-//                    if (webView != null && webView!!.canGoBack()) {
-//                        webView?.goBack()
-//                    } else {
-//                        onNavigateBack()
-//                    }
-//                }
-//            ).invoke()
-//        }
+        containerColor = tokens.canvasBg,
+        topBar = {
+            NavBackTopBar(
+                title = title,
+                onNavBack = {
+                    if (webView != null && webView!!.canGoBack()) {
+                        webView?.goBack()
+                    } else {
+                        onNavigateBack()
+                    }
+                }
+            ).invoke()
+        }
     ) { innerPadding ->
         Box(
             modifier = Modifier
@@ -76,10 +76,11 @@ fun ClearancePortalScreen(
             ClearanceWebContainer(
                 url = url,
                 allowedHost = allowedHost,
+                modifier = Modifier.fillMaxSize(),
                 onLoadingStateChange = { isLoading = it },
                 onWebViewCreated = { webView = it },
                 onShowFileChooser = { callback, params ->
-                    filePathCallback?.onReceiveValue(null) // Cancel existing
+                    filePathCallback?.onReceiveValue(null)
                     filePathCallback = callback
 
                     val mimeTypes = params.acceptTypes
@@ -97,8 +98,8 @@ fun ClearancePortalScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .align(Alignment.TopCenter),
-                    color = MaterialTheme.colorScheme.primary,
-                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                    color = tokens.brandPrimary,
+                    trackColor = tokens.tonalWellFill
                 )
             }
         }
@@ -130,16 +131,11 @@ fun ClearanceWebContainer(
                     loadWithOverviewMode = true
                     useWideViewPort = true
                     allowFileAccess = true
-
-                    // Force mobile view by overriding User Agent
                     userAgentString =
                         "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Mobile Safari/537.36"
-
-                    // Support for responsive layouts
                     layoutAlgorithm = android.webkit.WebSettings.LayoutAlgorithm.TEXT_AUTOSIZING
                 }
 
-                // Hide horizontal scrollbar to fix "waggy" feel
                 isHorizontalScrollBarEnabled = false
                 isVerticalScrollBarEnabled = true
 

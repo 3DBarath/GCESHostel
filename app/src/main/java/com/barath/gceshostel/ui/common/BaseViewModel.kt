@@ -34,8 +34,10 @@ abstract class BaseViewModel<T> : ViewModel() {
                 _uiState.value = UiState.Success(result)
             } catch (e: Exception) {
                 if (e !is java.io.IOException) {
-                    FirebaseCrashlytics.getInstance().log("ViewModel: Unexpected anomaly in launchWithState pour ${this@BaseViewModel.javaClass.simpleName}: ${e.message}")
-                    FirebaseCrashlytics.getInstance().recordException(e)
+                    runCatching {
+                        FirebaseCrashlytics.getInstance().log("ViewModel: Unexpected anomaly in launchWithState pour ${this@BaseViewModel.javaClass.simpleName}: ${e.message}")
+                        FirebaseCrashlytics.getInstance().recordException(e)
+                    }
                 }
                 
                 _uiState.value = UiState.Error(
@@ -51,8 +53,10 @@ abstract class BaseViewModel<T> : ViewModel() {
 
     protected fun launch(block: suspend () -> Unit) {
         val exceptionHandler = CoroutineExceptionHandler { _, throwable ->
-            FirebaseCrashlytics.getInstance().log("Concurrency: Uncaught coroutine exception in ${this@BaseViewModel.javaClass.simpleName}")
-            FirebaseCrashlytics.getInstance().recordException(throwable)
+            runCatching {
+                FirebaseCrashlytics.getInstance().log("Concurrency: Uncaught coroutine exception in ${this@BaseViewModel.javaClass.simpleName}")
+                FirebaseCrashlytics.getInstance().recordException(throwable)
+            }
         }
         viewModelScope.launch(exceptionHandler) {
             block()

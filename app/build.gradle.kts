@@ -5,9 +5,10 @@ plugins {
     alias(libs.plugins.hilt)
     alias(libs.plugins.ksp)
     kotlin("plugin.serialization") version "2.2.0"
-    id("com.google.gms.google-services")
-    id("com.google.firebase.crashlytics")
-    id("com.google.firebase.firebase-perf")
+    // Stripped for migration: google-services.json is not present in repository
+    // id("com.google.gms.google-services")
+    // id("com.google.firebase.crashlytics")
+    // id("com.google.firebase.firebase-perf")
 }
 
 android {
@@ -25,6 +26,12 @@ android {
     }
 
     signingConfigs {
+        create("debugConfig") {
+            storeFile = file("${rootDir}/debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
         create("release") {
             storeFile = file("/home/barath/.android/keystore/key.jks")
             storePassword = "gceskeybar"
@@ -47,6 +54,7 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro")
         }
         debug {
+            signingConfig = signingConfigs.getByName("debugConfig")
             applicationIdSuffix = ".debug"
             buildConfigField("String", "API_BASE_URL", "\"https://hostel-api.gces.net.in/\"")
             buildConfigField(
@@ -113,15 +121,13 @@ dependencies {
     implementation(libs.logging.interceptor)
     implementation(libs.retrofit.serializer)
     implementation(platform("com.google.firebase:firebase-bom:34.8.0"))
-    implementation("com.google.firebase:firebase-perf")
-    implementation("com.google.firebase:firebase-analytics")
-
+    // Stripped firebase-perf and firebase-analytics (require google-services.json)
     implementation("com.google.firebase:firebase-crashlytics")
     implementation("com.google.firebase:firebase-messaging")
+    implementation("androidx.localbroadcastmanager:localbroadcastmanager:1.1.0")
 
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 
     implementation(libs.coil.compose)
     implementation(libs.androidx.graphics.shapes)
-    implementation(libs.androidx.ui.text.google.fonts)
 }

@@ -1,12 +1,11 @@
 package com.barath.gceshostel.ui.components
 
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -15,19 +14,24 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.barath.gceshostel.ui.theme.LocalHostelTokens
+import com.barath.gceshostel.ui.theme.ShapeBentoTile
 
 @Composable
 fun shimmerBrush(): Brush {
+    val tokens = LocalHostelTokens.current
+    val base = tokens.tonalWellFill
+    val highlight = tokens.cardSurface
     val shimmerColors = listOf(
-        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-        MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
-        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+        base.copy(alpha = 0.85f),
+        highlight.copy(alpha = 0.95f),
+        base.copy(alpha = 0.85f)
     )
 
     val transition = rememberInfiniteTransition(label = "shimmer")
     val translateAnim by transition.animateFloat(
         initialValue = 0f,
-        targetValue = 1000f,
+        targetValue = 1100f,
         animationSpec = infiniteRepeatable(
             animation = tween(durationMillis = 1200, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
@@ -37,8 +41,8 @@ fun shimmerBrush(): Brush {
 
     return Brush.linearGradient(
         colors = shimmerColors,
-        start = Offset(translateAnim - 200f, 0f),
-        end = Offset(translateAnim, 0f)
+        start = Offset(translateAnim - 240f, 0f),
+        end = Offset(translateAnim, 80f)
     )
 }
 
@@ -62,16 +66,15 @@ fun SkeletonCard(
     lines: Int = 3,
     hasTitle: Boolean = true
 ) {
-    Card(
+    val tokens = LocalHostelTokens.current
+    Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        shape = ShapeBentoTile,
+        color = tokens.cardSurface,
+        border = BorderStroke(1.dp, tokens.cardBorder)
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             if (hasTitle) {

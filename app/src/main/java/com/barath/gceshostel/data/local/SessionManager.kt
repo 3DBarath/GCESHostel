@@ -444,8 +444,10 @@ class SessionManager @Inject constructor(
                 it[MENU_VERSION] = menuVersion
             }
         } catch (e: Exception) {
-            FirebaseCrashlytics.getInstance().log("Persistence: Failed to save weekly menu data")
-            FirebaseCrashlytics.getInstance().recordException(e)
+            runCatching {
+                FirebaseCrashlytics.getInstance().log("Persistence: Failed to save weekly menu data")
+                FirebaseCrashlytics.getInstance().recordException(e)
+            }
             e.printStackTrace()
         }
     }
@@ -477,7 +479,7 @@ class SessionManager @Inject constructor(
             try {
                 json.decodeFromString<List<WeeklyMenuDto>>(jsonString)
             } catch (e: Exception) {
-                FirebaseCrashlytics.getInstance().recordException(e)
+                runCatching { FirebaseCrashlytics.getInstance().recordException(e) }
                 null
             }
         }
@@ -507,8 +509,10 @@ class SessionManager @Inject constructor(
                 it[ANALYTICS_DATA] = jsonString
             }
         } catch (e: Exception) {
-            FirebaseCrashlytics.getInstance().log("Persistence: Failed to save food analytics data")
-            FirebaseCrashlytics.getInstance().recordException(e)
+            runCatching {
+                FirebaseCrashlytics.getInstance().log("Persistence: Failed to save food analytics data")
+                FirebaseCrashlytics.getInstance().recordException(e)
+            }
             e.printStackTrace()
         }
     }
@@ -520,7 +524,7 @@ class SessionManager @Inject constructor(
             try {
                 json.decodeFromString<List<com.barath.common.dto.FoodAnalyticsDTO>>(jsonString)
             } catch (e: Exception) {
-                FirebaseCrashlytics.getInstance().recordException(e)
+                runCatching { FirebaseCrashlytics.getInstance().recordException(e) }
                 null
             }
         }
@@ -542,8 +546,10 @@ class SessionManager @Inject constructor(
                 it[WEEKLY_PLAN_DATA] = jsonString
             }
         } catch (e: Exception) {
-            FirebaseCrashlytics.getInstance().log("Persistence: Failed to save weekly diet plan")
-            FirebaseCrashlytics.getInstance().recordException(e)
+            runCatching {
+                FirebaseCrashlytics.getInstance().log("Persistence: Failed to save weekly diet plan")
+                FirebaseCrashlytics.getInstance().recordException(e)
+            }
             e.printStackTrace()
         }
     }
@@ -555,7 +561,7 @@ class SessionManager @Inject constructor(
             try {
                 json.decodeFromString<com.barath.common.dto.WeeklyDietPlanRequest>(jsonString)
             } catch (e: Exception) {
-                FirebaseCrashlytics.getInstance().recordException(e)
+                runCatching { FirebaseCrashlytics.getInstance().recordException(e) }
                 null
             }
         }
@@ -572,8 +578,10 @@ class SessionManager @Inject constructor(
                 prefs[longPreferencesKey("cache_ttl_$key")] = expiresAt
             }
         } catch (e: Exception) {
-            FirebaseCrashlytics.getInstance().log("Persistence: Global Cache write failed for key: $key")
-            FirebaseCrashlytics.getInstance().recordException(e)
+            runCatching {
+                FirebaseCrashlytics.getInstance().log("Persistence: Global Cache write failed for key: $key")
+                FirebaseCrashlytics.getInstance().recordException(e)
+            }
             e.printStackTrace()
         }
     }
@@ -589,7 +597,7 @@ class SessionManager @Inject constructor(
                 null
             }
         } catch (e: Exception) {
-            FirebaseCrashlytics.getInstance().recordException(e)
+            runCatching { FirebaseCrashlytics.getInstance().recordException(e) }
             null
         }
     }.distinctUntilChanged()

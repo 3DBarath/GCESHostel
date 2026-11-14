@@ -1,9 +1,11 @@
 package com.barath.gceshostel.ui.screen
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -12,12 +14,22 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.barath.common.data.AdminLevel
 import com.barath.common.dto.ManagedStudentDTO
 import com.barath.gceshostel.ui.components.BulkDisableClassDialog
+import com.barath.gceshostel.ui.components.ExpressiveCard
 import com.barath.gceshostel.ui.components.LoadingButton
+import com.barath.gceshostel.ui.theme.LocalHostelTokens
+import com.barath.gceshostel.ui.theme.ShapeBentoTile
+import com.barath.gceshostel.ui.theme.ShapeInnerSlot
+import com.barath.gceshostel.ui.theme.ShapePill
+import com.barath.gceshostel.ui.util.formatDisplayId
 import com.barath.gceshostel.ui.viewmodel.StudentDirectoryUiState
 import com.barath.gceshostel.ui.viewmodel.StudentDirectoryViewModel
 import com.barath.gceshostel.ui.viewmodel.ViewScope
@@ -30,59 +42,103 @@ fun StudentsTab(
     isHead: Boolean,
     onEditStudent: (String) -> Unit
 ) {
+    val tokens = LocalHostelTokens.current
+    var deptInput by remember { mutableStateOf("") }
+    var yearInput by remember { mutableStateOf("") }
+
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(16.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .imePadding(),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth()
+            ExpressiveCard(
+                onClick = null,
+                modifier = Modifier.fillMaxWidth(),
+                containerColor = tokens.cardSurface
             ) {
-                var deptInput by remember { mutableStateOf("") }
-                var yearInput by remember { mutableStateOf("") }
-
-                OutlinedTextField(
-                    value = deptInput,
-                    onValueChange = { deptInput = it.uppercase() },
-                    label = { Text("Dept") },
-                    modifier = Modifier.weight(1f),
-                    singleLine = true
-                )
-                OutlinedTextField(
-                    value = yearInput,
-                    onValueChange = { yearInput = it },
-                    label = { Text("Year") },
-                    modifier = Modifier.weight(1f),
-                    singleLine = true
-                )
-                LoadingButton(
-                    onClick = {
-                        viewModel.updateFilters(
-                            if (deptInput.isBlank()) null else deptInput,
-                            yearInput.toIntOrNull()
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        OutlinedTextField(
+                            value = deptInput,
+                            onValueChange = { deptInput = it.uppercase() },
+                            label = { Text("Dept") },
+                            shape = ShapeInnerSlot,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = tokens.brandPrimary,
+                                unfocusedBorderColor = tokens.cardBorder,
+                                focusedLabelColor = tokens.brandPrimary,
+                                unfocusedLabelColor = tokens.subtitleInk
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("students_tab_dept_input"),
+                            singleLine = true
                         )
-                    },
-                    modifier = Modifier.align(Alignment.CenterVertically),
-                    loading = uiState.isLoading
-                ) {
-                    Text("Apply")
+                        OutlinedTextField(
+                            value = yearInput,
+                            onValueChange = { yearInput = it },
+                            label = { Text("Year") },
+                            shape = ShapeInnerSlot,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = tokens.brandPrimary,
+                                unfocusedBorderColor = tokens.cardBorder,
+                                focusedLabelColor = tokens.brandPrimary,
+                                unfocusedLabelColor = tokens.subtitleInk
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("students_tab_year_input"),
+                            singleLine = true
+                        )
+                        LoadingButton(
+                            onClick = {
+                                viewModel.updateFilters(
+                                    if (deptInput.isBlank()) null else deptInput,
+                                    yearInput.toIntOrNull()
+                                )
+                            },
+                            modifier = Modifier
+                                .defaultMinSize(minHeight = 52.dp)
+                                .testTag("students_tab_apply_filter"),
+                            shape = ShapeInnerSlot,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = tokens.brandPrimary,
+                                contentColor = tokens.onBrandPrimary
+                            ),
+                            loading = uiState.isLoading
+                        ) {
+                            Text("Apply", fontWeight = FontWeight.Bold)
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = uiState.searchQuery,
+                        onValueChange = { viewModel.onSearchQueryChanged(it) },
+                        label = { Text("Search RegNo or Name") },
+                        shape = ShapePill,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = tokens.brandPrimary,
+                            unfocusedBorderColor = tokens.cardBorder,
+                            focusedLabelColor = tokens.brandPrimary,
+                            unfocusedLabelColor = tokens.subtitleInk
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("students_tab_search_input"),
+                        leadingIcon = {
+                            Icon(Icons.Default.Search, contentDescription = null, tint = tokens.brandPrimary)
+                        },
+                        singleLine = true
+                    )
                 }
             }
-
-
-            OutlinedTextField(
-                value = uiState.searchQuery,
-                onValueChange = { viewModel.onSearchQueryChanged(it) },
-                label = { Text("Search RegNo/Name") },
-                modifier = Modifier.fillMaxWidth(),
-                leadingIcon = { Icon(Icons.Default.Search, null) },
-                singleLine = true
-            )
-
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -92,42 +148,57 @@ fun StudentsTab(
                 Text(
                     "Students (${uiState.students.size})",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    color = tokens.headingInk
                 )
                 if (isHead) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         Text(
                             text = if (uiState.viewScope == ViewScope.GLOBAL) "My Hostel" else "My Class",
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
+                            color = tokens.brandPrimary
                         )
                         Switch(
                             checked = uiState.viewScope == ViewScope.GLOBAL,
                             onCheckedChange = { isGlobal ->
                                 viewModel.setScope(if (isGlobal) ViewScope.GLOBAL else ViewScope.MY_CLASS)
                             },
-                            modifier = Modifier.padding(start = 8.dp)
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = tokens.onBrandPrimary,
+                                checkedTrackColor = tokens.brandPrimary
+                            ),
+                            modifier = Modifier.testTag("students_tab_scope_switch")
                         )
                     }
                 }
 
                 if (uiState.students.isNotEmpty() && isHead) {
-                    TextButton(onClick = {
-                        if (uiState.isSelectionMode) {
-                            viewModel.clearSelection()
-                        } else {
-                            viewModel.selectAll()
-                        }
-                    }) {
-                        Text(if (uiState.isSelectionMode) "Clear" else "Select All")
+                    TextButton(
+                        onClick = {
+                            if (uiState.isSelectionMode) {
+                                viewModel.clearSelection()
+                            } else {
+                                viewModel.selectAll()
+                            }
+                        },
+                        modifier = Modifier.testTag("students_tab_select_all_button")
+                    ) {
+                        Text(
+                            if (uiState.isSelectionMode) "Clear" else "Select All",
+                            fontWeight = FontWeight.Bold,
+                            color = tokens.brandPrimary
+                        )
                     }
                 }
             }
 
-
             LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(bottom = 96.dp),
                 modifier = Modifier.weight(1f)
             ) {
                 items(
@@ -148,41 +219,49 @@ fun StudentsTab(
             }
         }
 
-
         val showDeleteOption = uiState.userRole == "DEV_ADMIN" || uiState.userRole == "STAFF"
         if (uiState.isSelectionMode && uiState.selectedStudents.isNotEmpty() && isHead && showDeleteOption) {
-            Card(
+            Surface(
                 modifier = Modifier
                     .fillMaxWidth()
                     .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
                     .padding(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+                shape = ShapeBentoTile,
+                color = tokens.cardSurface,
+                border = BorderStroke(1.dp, tokens.cardBorder),
+                shadowElevation = 8.dp
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         "${uiState.selectedStudents.size} selected",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        color = tokens.headingInk
                     )
-                    com.barath.gceshostel.ui.components.LoadingButton(
+                    LoadingButton(
                         onClick = { viewModel.deleteSelected() },
                         loading = uiState.isLoading,
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                        shape = ShapePill,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = tokens.scoreCoralInk,
+                            contentColor = tokens.onBrandPrimary
+                        ),
+                        modifier = Modifier.testTag("students_tab_delete_selected_button")
                     ) {
                         Icon(Icons.Default.Delete, null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Delete Selected")
+                        Spacer(Modifier.width(6.dp))
+                        Text("Delete Selected", fontWeight = FontWeight.Bold)
                     }
                 }
             }
         }
-
 
         if (uiState.showBulkDisableClassDialog) {
             BulkDisableClassDialog(
@@ -206,91 +285,116 @@ private fun StudentItemWithCheckbox(
     onToggleSelection: () -> Unit,
     onEdit: (() -> Unit)? = null
 ) {
-    Card(
+    val tokens = LocalHostelTokens.current
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = if (isSelected)
-                MaterialTheme.colorScheme.primaryContainer
-            else
-                MaterialTheme.colorScheme.surfaceVariant
+        shape = ShapeBentoTile,
+        color = if (isSelected) tokens.brandContainerActive else tokens.cardSurface,
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (isSelected) tokens.brandPrimary.copy(alpha = 0.55f) else tokens.cardBorder
         )
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
+                .padding(horizontal = 12.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Checkbox(
                 checked = isSelected,
-                onCheckedChange = { onToggleSelection() }
+                onCheckedChange = { onToggleSelection() },
+                colors = CheckboxDefaults.colors(
+                    checkedColor = tokens.brandPrimary,
+                    checkmarkColor = tokens.onBrandPrimary
+                )
             )
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(start = 8.dp)
+                    .padding(horizontal = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Text(
                     student.name,
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Medium
+                    fontWeight = FontWeight.Bold,
+                    color = if (isSelected) tokens.onBrandContainerActive else tokens.headingInk,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
-                val displayId = com.barath.gceshostel.ui.util.formatDisplayId(student.registerNumber, student.id)
+                val displayId = formatDisplayId(student.registerNumber, student.id)
                 if (displayId.isNotBlank()) {
                     Text(
                         displayId,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                        color = tokens.subtitleInk
                     )
                 }
+                Text(
+                    "${student.dept} · Year ${student.year}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = tokens.subtitleInk
+                )
             }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(student.dept, style = MaterialTheme.typography.labelSmall)
-                Text("Year ${student.year}", style = MaterialTheme.typography.labelSmall)
-
-
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
                 val level = AdminLevel.fromString(student.adminLevel ?: "")
                 if (level != AdminLevel.NONE) {
-                    Surface(
-                        shape = RoundedCornerShape(4.dp),
-                        color = when (level) {
-                            AdminLevel.HEAD, AdminLevel.DEV_ADMIN -> MaterialTheme.colorScheme.tertiaryContainer
-                            AdminLevel.HEAD_DEPT -> MaterialTheme.colorScheme.primaryContainer
-                            AdminLevel.NORMAL -> MaterialTheme.colorScheme.secondaryContainer
-                            else -> MaterialTheme.colorScheme.surfaceVariant
-                        },
-                        modifier = Modifier.padding(vertical = 2.dp)
-                    ) {
+                    val (badgeBg, badgeInk) = when (level) {
+                        AdminLevel.HEAD, AdminLevel.DEV_ADMIN -> tokens.committeeGoldBg to tokens.committeeGoldInk
+                        AdminLevel.HEAD_DEPT -> tokens.brandContainerActive to tokens.onBrandContainerActive
+                        else -> tokens.tonalWellFill to tokens.brandPrimary
+                    }
+                    Surface(shape = ShapePill, color = badgeBg) {
                         Text(
                             text = level.displayName,
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
-                            color = when (level) {
-                                AdminLevel.HEAD, AdminLevel.DEV_ADMIN -> MaterialTheme.colorScheme.onTertiaryContainer
-                                AdminLevel.HEAD_DEPT -> MaterialTheme.colorScheme.onPrimaryContainer
-                                AdminLevel.NORMAL -> MaterialTheme.colorScheme.onSecondaryContainer
-                                else -> MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            color = badgeInk,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
                 }
 
                 if (!student.isProfileComplete) {
-                    Text(
-                        "Incomplete",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.error
-                    )
+                    Surface(shape = ShapePill, color = tokens.scoreCoralBg) {
+                        Text(
+                            "Incomplete",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = tokens.scoreCoralInk,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        )
+                    }
                 }
+
                 if (onEdit != null) {
-                    IconButton(onClick = onEdit, modifier = Modifier.size(24.dp)) {
-                        Icon(Icons.Filled.Edit, "Edit", tint = MaterialTheme.colorScheme.primary)
+                    IconButton(
+                        onClick = onEdit,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("students_tab_edit_${student.id}")
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(tokens.tonalWellFill),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Filled.Edit,
+                                contentDescription = "Edit student",
+                                tint = tokens.brandPrimary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
                 }
             }
         }
     }
 }
-
-

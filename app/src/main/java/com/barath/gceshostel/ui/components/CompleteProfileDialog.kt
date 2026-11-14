@@ -1,6 +1,7 @@
 package com.barath.gceshostel.ui.components
 
 import android.util.Log
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -8,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -17,6 +19,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.barath.gceshostel.data.local.SessionManager
 import com.barath.gceshostel.domain.repository.AdminRepository
+import com.barath.gceshostel.ui.theme.LocalHostelTokens
+import com.barath.gceshostel.ui.theme.ShapeHeroCard
+import com.barath.gceshostel.ui.theme.ShapePill
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -52,13 +57,13 @@ class CompleteProfileViewModel @Inject constructor(
     }
 }
 
-
 @Composable
 fun CompleteProfileDialog(
     userId: String,
     onComplete: () -> Unit,
     viewModel: CompleteProfileViewModel = hiltViewModel()
 ) {
+    val tokens = LocalHostelTokens.current
     var nameInput by remember { mutableStateOf("") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
@@ -70,37 +75,35 @@ fun CompleteProfileDialog(
             dismissOnClickOutside = false
         )
     ) {
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface
-            ),
-            elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = ShapeHeroCard,
+            color = tokens.cardSurface,
+            border = BorderStroke(1.dp, tokens.cardBorder),
+            shadowElevation = 10.dp
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Text(
-                    "Welcome!",
+                    "Complete Your Profile",
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
+                    color = tokens.headingInk
                 )
 
                 Text(
-                    "Please enter your full name to complete your profile and continue.",
+                    "Please enter your full name to personalize your hostel portal and continue.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = tokens.subtitleInk,
+                    textAlign = TextAlign.Center
                 )
 
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(4.dp))
 
                 OutlinedTextField(
                     value = nameInput,
@@ -112,10 +115,11 @@ fun CompleteProfileDialog(
                     placeholder = { Text("Enter your full name") },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
                     enabled = !isLoading,
                     isError = errorMessage != null,
                     supportingText = if (errorMessage != null) {
-                        { Text(errorMessage!!, color = MaterialTheme.colorScheme.error) }
+                        { Text(errorMessage!!, color = tokens.scoreCoralInk) }
                     } else null
                 )
 
@@ -137,15 +141,20 @@ fun CompleteProfileDialog(
                     },
                     modifier = Modifier.fillMaxWidth(),
                     loading = isLoading,
-                    shape = RoundedCornerShape(12.dp)
+                    shape = ShapePill,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = tokens.brandPrimary,
+                        contentColor = tokens.onBrandPrimary
+                    )
                 ) {
                     Text("Continue", style = MaterialTheme.typography.labelLarge)
                 }
 
                 Text(
-                    "You cannot dismiss this dialog until you complete your profile.",
+                    "Required before accessing the dashboard.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                    color = tokens.subtitleInk,
+                    textAlign = TextAlign.Center
                 )
             }
         }

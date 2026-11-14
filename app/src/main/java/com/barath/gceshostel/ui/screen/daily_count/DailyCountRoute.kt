@@ -3,6 +3,7 @@ package com.barath.gceshostel.ui.screen.daily_count
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -12,11 +13,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -30,6 +33,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -39,8 +43,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -48,27 +54,13 @@ import com.barath.common.dto.WeeklyDietPlanRequest
 import com.barath.gceshostel.ui.components.LoadingButton
 import com.barath.gceshostel.ui.theme.GCESHostelTheme
 import com.barath.gceshostel.ui.theme.LocalHostelTokens
+import com.barath.gceshostel.ui.theme.ShapeHeroCard
+import com.barath.gceshostel.ui.theme.ShapeInnerSlot
+import com.barath.gceshostel.ui.theme.ShapePill
 
-// =========================================================================
-// 1. STATIC GEOMETRY TOKENS (Performance Guardrail: Pre-allocated instances)
-// =========================================================================
 private val SheetTopShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-private val InnerSlotShape = RoundedCornerShape(16.dp)
 private val MealPillShape = RoundedCornerShape(12.dp)
-private val CapsuleShape = RoundedCornerShape(100.dp)
 
-/**
- * WeeklyPlanDialog:
- * Studio-grade modal sheet replacing generic Android alert checkboxes with tactile meal pills.
- *
- * RATIONALE — TACTILE PILL FEEDBACK & PALETTE TOKENS:
- * - Centralized palette access via [LocalHostelTokens.current], applying high-key daylight luminance.
- * - Active meal pills shift to ActivePillBg (#CBE6FF boys, #FFD8E6 girls) with BrandPrimary ink.
- * - Skipped pills rest in TonalSurface (#E3F1FA boys, #FCE4EE girls) with SubtitleInk.
- * - Spring-physics color shifts provide Duolingo-grade responsive feedback on every touch.
- * - Zero 1dp wireframe borders: high-luminance borderless tonal contrast only.
- * - Derived active meal calculations and change flags are remembered to prevent recomposition churn.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WeeklyPlanDialog(
@@ -108,7 +100,6 @@ fun WeeklyPlanDialog(
     var sunLn by remember(initialPlan) { mutableStateOf(initialPlan?.sun_ln ?: false) }
     var sunDn by remember(initialPlan) { mutableStateOf(initialPlan?.sun_dn ?: false) }
 
-    // Derived active count remembered across state changes
     val activeMealCount = remember(
         monBf, monLn, monDn,
         tueBf, tueLn, tueDn,
@@ -129,7 +120,6 @@ fun WeeklyPlanDialog(
         ).count { it }
     }
 
-    // Derived check for user modifications
     val isChanged = remember(
         initialPlan,
         monBf, monLn, monDn,
@@ -155,32 +145,34 @@ fun WeeklyPlanDialog(
         sheetState = sheetState,
         shape = SheetTopShape,
         containerColor = tokens.cardSurface,
-        dragHandle = { BottomSheetDefaults.DragHandle(color = tokens.subtitleInk.copy(alpha = 0.3f)) }
+        dragHandle = { BottomSheetDefaults.DragHandle(color = tokens.subtitleInk.copy(alpha = 0.35f)) }
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .widthIn(max = 600.dp)
+                .navigationBarsPadding()
+                .imePadding()
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Sheet Header with Dining Medallion & Typographic Scale
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
-                        .clip(InnerSlotShape)
-                        .background(tokens.blobAccentPrimary),
+                        .size(46.dp)
+                        .clip(ShapeInnerSlot)
+                        .background(tokens.tonalWellFill),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.RestaurantMenu,
                         contentDescription = null,
                         tint = tokens.brandPrimary,
-                        modifier = Modifier.size(24.dp)
+                        modifier = Modifier.size(22.dp)
                     )
                 }
 
@@ -190,7 +182,7 @@ fun WeeklyPlanDialog(
                     Text(
                         text = "Weekly Diet Routine",
                         style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.Bold,
                         color = tokens.headingInk
                     )
                     Text(
@@ -200,76 +192,84 @@ fun WeeklyPlanDialog(
                     )
                 }
 
-                // Active counter badge
                 Surface(
-                    shape = CapsuleShape,
-                    color = tokens.tonalWellFill
+                    shape = ShapePill,
+                    color = tokens.tonalWellFill,
+                    border = BorderStroke(1.dp, tokens.cardBorder)
                 ) {
                     Text(
                         text = "$activeMealCount/21",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.ExtraBold,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
                         color = tokens.brandPrimary,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                     )
                 }
             }
 
-            // Quick Batch Presets Row
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Surface(
-                    shape = CapsuleShape,
-                    color = tokens.tonalWellFill,
-                    modifier = Modifier.clickable {
-                        monBf = true; monLn = true; monDn = true
-                        tueBf = true; tueLn = true; tueDn = true
-                        wedBf = true; wedLn = true; wedDn = true
-                        thuBf = true; thuLn = true; thuDn = true
-                        friBf = true; friLn = true; friDn = true
-                        satBf = true; satLn = true; satDn = true
-                        sunBf = true; sunLn = true; sunDn = true
-                    }
+                    shape = ShapePill,
+                    color = tokens.brandContainerActive,
+                    border = BorderStroke(1.dp, tokens.brandPrimary.copy(alpha = 0.25f)),
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .clip(ShapePill)
+                        .testTag("weekly_plan_opt_in_all")
+                        .clickable(role = Role.Button) {
+                            monBf = true; monLn = true; monDn = true
+                            tueBf = true; tueLn = true; tueDn = true
+                            wedBf = true; wedLn = true; wedDn = true
+                            thuBf = true; thuLn = true; thuDn = true
+                            friBf = true; friLn = true; friDn = true
+                            satBf = true; satLn = true; satDn = true
+                            sunBf = true; sunLn = true; sunDn = true
+                        }
                 ) {
                     Text(
                         text = "Opt In All",
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
-                        color = tokens.brandPrimary,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                        color = tokens.onBrandContainerActive,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
                     )
                 }
 
                 Surface(
-                    shape = CapsuleShape,
+                    shape = ShapePill,
                     color = tokens.tonalWellFill,
-                    modifier = Modifier.clickable {
-                        monBf = false; monLn = false; monDn = false
-                        tueBf = false; tueLn = false; tueDn = false
-                        wedBf = false; wedLn = false; wedDn = false
-                        thuBf = false; thuLn = false; thuDn = false
-                        friBf = false; friLn = false; friDn = false
-                        satBf = false; satLn = false; satDn = false
-                        sunBf = false; sunLn = false; sunDn = false
-                    }
+                    border = BorderStroke(1.dp, tokens.cardBorder),
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .clip(ShapePill)
+                        .testTag("weekly_plan_clear_all")
+                        .clickable(role = Role.Button) {
+                            monBf = false; monLn = false; monDn = false
+                            tueBf = false; tueLn = false; tueDn = false
+                            wedBf = false; wedLn = false; wedDn = false
+                            thuBf = false; thuLn = false; thuDn = false
+                            friBf = false; friLn = false; friDn = false
+                            satBf = false; satLn = false; satDn = false
+                            sunBf = false; sunLn = false; sunDn = false
+                        }
                 ) {
                     Text(
                         text = "Clear All",
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
                         color = tokens.subtitleInk,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
                     )
                 }
             }
 
-            // Matrix Column Header
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                    .padding(horizontal = 12.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
@@ -278,40 +278,26 @@ fun WeeklyPlanDialog(
                     fontWeight = FontWeight.Bold,
                     color = tokens.subtitleInk,
                     modifier = Modifier.weight(1f),
-                    letterSpacing = 1.sp
+                    letterSpacing = 0.8.sp
                 )
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "BREAKFAST",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = tokens.subtitleInk,
-                        modifier = Modifier.width(52.dp),
-                        letterSpacing = 0.5.sp
-                    )
-                    Text(
-                        text = "LUNCH",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = tokens.subtitleInk,
-                        modifier = Modifier.width(52.dp),
-                        letterSpacing = 0.5.sp
-                    )
-                    Text(
-                        text = "DINNER",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = tokens.subtitleInk,
-                        modifier = Modifier.width(52.dp),
-                        letterSpacing = 0.5.sp
-                    )
+                    listOf("BF", "LN", "DN").forEach { meal ->
+                        Text(
+                            text = meal,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = tokens.subtitleInk,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.width(54.dp),
+                            letterSpacing = 0.5.sp
+                        )
+                    }
                 }
             }
 
-            // Days Matrix (Mon - Sun)
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -355,19 +341,21 @@ fun WeeklyPlanDialog(
                 }
             }
 
-            Spacer(Modifier.height(4.dp))
-
-            // Action Buttons
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 TextButton(
                     onClick = onDismiss,
                     enabled = !isLoading,
-                    modifier = Modifier.weight(1f),
-                    shape = CapsuleShape,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("weekly_plan_cancel_button"),
+                    shape = ShapePill,
                     colors = ButtonDefaults.textButtonColors(
                         containerColor = tokens.tonalWellFill,
                         contentColor = tokens.subtitleInk
@@ -393,11 +381,14 @@ fun WeeklyPlanDialog(
                     },
                     loading = isLoading,
                     enabled = isChanged,
-                    modifier = Modifier.weight(1.5f),
-                    shape = CapsuleShape,
+                    modifier = Modifier
+                        .weight(1.5f)
+                        .height(48.dp)
+                        .testTag("weekly_plan_save_button"),
+                    shape = ShapePill,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = tokens.brandPrimary,
-                        contentColor = Color.White
+                        contentColor = tokens.onBrandPrimary
                     )
                 ) {
                     Text("Save Routine", fontWeight = FontWeight.Bold)
@@ -407,11 +398,6 @@ fun WeeklyPlanDialog(
     }
 }
 
-/**
- * DayRow:
- * Encloses day name and an inline row of 3 tactile meal toggle pills (BF, LN, DN).
- * High-luminance contrast borderless well with tactile feedback.
- */
 @Composable
 fun DayRow(
     dayName: String,
@@ -425,13 +411,14 @@ fun DayRow(
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = InnerSlotShape,
-        color = tokens.canvasBg
+        shape = ShapeInnerSlot,
+        color = tokens.canvasBg,
+        border = BorderStroke(1.dp, tokens.cardBorder)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = 14.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
@@ -444,8 +431,8 @@ fun DayRow(
                 Text(
                     text = dayCode,
                     style = MaterialTheme.typography.labelSmall,
-                    color = tokens.subtitleInk.copy(alpha = 0.7f),
-                    letterSpacing = 1.sp
+                    color = tokens.subtitleInk,
+                    letterSpacing = 0.8.sp
                 )
             }
 
@@ -453,16 +440,19 @@ fun DayRow(
                 TactileMealPill(
                     label = "BF",
                     isActive = bf,
+                    tag = "pill_${dayCode.lowercase()}_bf",
                     onClick = { onChange(!bf, ln, dn) }
                 )
                 TactileMealPill(
                     label = "LN",
                     isActive = ln,
+                    tag = "pill_${dayCode.lowercase()}_ln",
                     onClick = { onChange(bf, !ln, dn) }
                 )
                 TactileMealPill(
                     label = "DN",
                     isActive = dn,
+                    tag = "pill_${dayCode.lowercase()}_dn",
                     onClick = { onChange(bf, ln, !dn) }
                 )
             }
@@ -470,20 +460,15 @@ fun DayRow(
     }
 }
 
-/**
- * TactileMealPill:
- * Soft rounded toggle pill indicating active and skipped meal states.
- * Borderless high-luminance contrast with Duolingo-grade spring-physics animation.
- */
 @Composable
 private fun TactileMealPill(
     label: String,
     isActive: Boolean,
+    tag: String,
     onClick: () -> Unit
 ) {
     val tokens = LocalHostelTokens.current
 
-    // Spring physics spec (400f damping, MediumLow stiffness)
     val pillBgColor by animateColorAsState(
         targetValue = if (isActive) tokens.brandContainerActive else tokens.tonalWellFill,
         animationSpec = spring(
@@ -494,7 +479,7 @@ private fun TactileMealPill(
     )
 
     val pillInkColor by animateColorAsState(
-        targetValue = if (isActive) tokens.brandPrimary else tokens.subtitleInk.copy(alpha = 0.6f),
+        targetValue = if (isActive) tokens.onBrandContainerActive else tokens.subtitleInk,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMediumLow
@@ -504,16 +489,18 @@ private fun TactileMealPill(
 
     Box(
         modifier = Modifier
-            .width(52.dp)
-            .height(38.dp)
+            .minimumInteractiveComponentSize()
+            .width(54.dp)
+            .height(42.dp)
             .clip(MealPillShape)
             .background(pillBgColor)
-            .clickable(onClick = onClick),
+            .testTag(tag)
+            .clickable(role = Role.Checkbox, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp)
+            horizontalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             if (isActive) {
                 Icon(
@@ -525,21 +512,22 @@ private fun TactileMealPill(
             }
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = if (isActive) FontWeight.ExtraBold else FontWeight.Medium,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
                 color = pillInkColor
             )
         }
     }
 }
 
-// =========================================================================
-// 2. DAYLIGHT PREVIEW
-// =========================================================================
-@Preview(name = "Weekly Routine Day Row - Daylight", showBackground = true)
+@Preview(name = "Weekly Routine Day Row Light", showBackground = true)
+@Preview(
+    name = "Weekly Routine Day Row Dark", showBackground = true,
+    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES
+)
 @Composable
 fun DayRowPreview() {
-    GCESHostelTheme(darkTheme = false) {
+    GCESHostelTheme {
         Box(
             modifier = Modifier
                 .background(LocalHostelTokens.current.cardSurface)

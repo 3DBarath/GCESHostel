@@ -3,8 +3,9 @@ package com.barath.gceshostel.ui.screen.status
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,15 +13,14 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -38,16 +38,13 @@ import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -57,14 +54,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Matrix
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.asComposePath
-import androidx.compose.ui.graphics.drawscope.Fill
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -73,13 +66,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.graphics.shapes.CornerRounding
-import androidx.graphics.shapes.RoundedPolygon
-import androidx.graphics.shapes.star
-import androidx.graphics.shapes.toPath
-import com.barath.common.data.Student
 import com.barath.common.dto.DailyStatusResponse
 import com.barath.common.dto.WeeklyDietPlanRequest
+import com.barath.gceshostel.ui.components.HostelAmbientBackdrop
 import com.barath.gceshostel.ui.components.LoadingButton
 import com.barath.gceshostel.ui.screen.LocalOnBack
 import com.barath.gceshostel.ui.screen.NavBackTopBar
@@ -88,31 +77,14 @@ import com.barath.gceshostel.ui.screen.menu.parseMenuText
 import com.barath.gceshostel.ui.theme.GCESHostelTheme
 import com.barath.gceshostel.ui.theme.HostelPaletteTokens
 import com.barath.gceshostel.ui.theme.LocalHostelTokens
+import com.barath.gceshostel.ui.theme.ShapeHeroCard
+import com.barath.gceshostel.ui.theme.ShapeInnerSlot
+import com.barath.gceshostel.ui.theme.ShapePill
 
-// =========================================================================
-// 1. STATIC GEOMETRY TOKENS (Performance Guardrail: Pre-allocated instances)
-// =========================================================================
-private val BentoCardShape = RoundedCornerShape(28.dp)
-private val InnerSlotShape = RoundedCornerShape(16.dp)
-private val CapsuleShape = RoundedCornerShape(100.dp)
+private val BentoCardShape = ShapeHeroCard
+private val InnerSlotShape = ShapeInnerSlot
+private val CapsuleShape = ShapePill
 private val MealSelectorPillShape = RoundedCornerShape(18.dp)
-private val DecorativeSquircleShape = RoundedCornerShape(24.dp)
-
-private val ScallopedBackdropPolygon = RoundedPolygon.star(
-    numVerticesPerRadius = 12,
-    innerRadius = 0.75f,
-    rounding = CornerRounding(radius = 0.45f)
-)
-
-private val ScallopedMedallionPolygon = RoundedPolygon.star(
-    numVerticesPerRadius = 14,
-    innerRadius = 0.82f,
-    rounding = CornerRounding(radius = 0.4f)
-)
-
-// Semantic Absent Tokens
-private val AbsentContainer = Color(0xFFFEF3C7)
-private val AbsentInk = Color(0xFFB45309)
 
 // =========================================================================
 // 2. ENTRY POINT & ROUTE
@@ -168,36 +140,31 @@ fun MyStatusScreen(
     val canPostAttendance = uiState.user?.permission?.attendanceCap?.canPost == true
     val canEnterMealCount = uiState.user?.permission?.countPermission?.canEnter == true
 
-    Scaffold(
-        topBar = NavBackTopBar("Attendance & Routine", LocalOnBack.current),
-        containerColor = Color.Transparent
-    ) { padding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(tokens.canvasBg)
-        ) {
-            // Expressive Daylight Backdrop: Layered organic blobs pinned to upper corners
-            StatusDaylightBackdrop(tokens = tokens)
+    Box(modifier = Modifier.fillMaxSize()) {
+        HostelAmbientBackdrop(tokens = tokens)
 
+        Scaffold(
+            topBar = NavBackTopBar("Attendance & Routine", LocalOnBack.current),
+            containerColor = Color.Transparent
+        ) { padding ->
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(padding)
+                    .padding(padding),
+                contentAlignment = Alignment.TopCenter
             ) {
                 val isWideViewport = maxWidth >= 680.dp
 
                 if (isWideViewport) {
-                    // Expanded Landscape / Tablet Layout: Dual-Column Bento Grid
                     Row(
                         modifier = Modifier
+                            .widthIn(max = 1040.dp)
                             .fillMaxSize()
                             .padding(horizontal = 24.dp, vertical = 16.dp)
                             .verticalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(24.dp),
                         verticalAlignment = Alignment.Top
                     ) {
-                        // Left Column: Presence Sanctuary & Advisories
                         Column(
                             modifier = Modifier.weight(1f),
                             verticalArrangement = Arrangement.spacedBy(18.dp)
@@ -219,7 +186,6 @@ fun MyStatusScreen(
                             }
                         }
 
-                        // Right Column: Tomorrow's Dining Bento & Weekly Routine
                         Column(
                             modifier = Modifier.weight(1.2f),
                             verticalArrangement = Arrangement.spacedBy(18.dp)
@@ -242,9 +208,9 @@ fun MyStatusScreen(
                         }
                     }
                 } else {
-                    // Compact Phone Layout: Seamless Vertical Sanctuary Stack
                     Column(
                         modifier = Modifier
+                            .widthIn(max = 640.dp)
                             .fillMaxSize()
                             .verticalScroll(rememberScrollState())
                             .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -345,38 +311,32 @@ private fun TomorrowDiningBentoCard(
     val hasConfirmed = uiState.hasConfirmedToday
     val canEdit = uiState.canEdit
 
-    ElevatedCard(
+    Surface(
         modifier = modifier.fillMaxWidth(),
         shape = BentoCardShape,
-        colors = CardDefaults.elevatedCardColors(containerColor = tokens.cardSurface),
-        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 6.dp)
+        color = tokens.cardSurface,
+        tonalElevation = 1.dp,
+        shadowElevation = if (tokens.isDark) 0.dp else 3.dp,
+        border = BorderStroke(1.dp, tokens.cardBorder)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(22.dp),
+                .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Header Row: Title & Active Summary Stamp
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = uiState.dailyStatus?.plan_label ?: "Tomorrow's Dining",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = tokens.headingInk
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = "Auto-synced from routine • Tap to toggle",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = tokens.subtitleInk
-                    )
-                }
+                Text(
+                    text = uiState.dailyStatus?.plan_label ?: "Tomorrow's Dining",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = tokens.headingInk,
+                    modifier = Modifier.weight(1f)
+                )
 
                 Surface(
                     shape = CapsuleShape,
@@ -446,40 +406,6 @@ private fun TomorrowDiningBentoCard(
                     )
                 }
 
-                // Collapsed Metadata Layer: Clean summary of planned menu items
-                Surface(
-                    shape = InnerSlotShape,
-                    color = tokens.tonalWellFill.copy(alpha = 0.5f),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Info,
-                            contentDescription = null,
-                            tint = tokens.brandPrimary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            text = if (activeCount == 0) "No meals planned for tomorrow"
-                            else "Planned: " + listOfNotNull(
-                                if (bf) "BF ($bfItem)" else null,
-                                if (ln) "LN ($lnItem)" else null,
-                                if (dn) "DN ($dnItem)" else null
-                            ).joinToString(" • "),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = tokens.subtitleInk,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-
                 // Action Controls: Confirm / Edit State with Friendly Limit Handling
                 if (!hasConfirmed || isEditing) {
                     val isChanged = bf != (status?.next_day_bf ?: false) ||
@@ -491,11 +417,13 @@ private fun TomorrowDiningBentoCard(
                         onClick = { onUpdateDaily(bf, ln, dn) },
                         loading = uiState.planLoading,
                         enabled = isEnabled,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("status_confirm_plan_button"),
                         shape = CapsuleShape,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = tokens.brandPrimary,
-                            contentColor = Color.White
+                            contentColor = tokens.onBrandPrimary
                         )
                     ) {
                         Text(
@@ -516,7 +444,10 @@ private fun TomorrowDiningBentoCard(
                             Surface(
                                 shape = CapsuleShape,
                                 color = tokens.tonalWellFill,
-                                modifier = Modifier.weight(1f)
+                                border = BorderStroke(1.dp, tokens.cardBorder),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .defaultMinSize(minHeight = 44.dp)
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
@@ -541,20 +472,22 @@ private fun TomorrowDiningBentoCard(
 
                             if (canEdit) {
                                 Surface(
+                                    onClick = { isEditing = true },
                                     shape = CapsuleShape,
                                     color = tokens.brandContainerActive,
                                     modifier = Modifier
-                                        .clickable { isEditing = true }
+                                        .defaultMinSize(minHeight = 44.dp)
+                                        .testTag("status_edit_plan_button")
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.Center
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.Edit,
-                                            contentDescription = "Edit",
-                                            tint = tokens.brandPrimary,
+                                            contentDescription = "Edit plan",
+                                            tint = tokens.onBrandContainerActive,
                                             modifier = Modifier.size(16.dp)
                                         )
                                         Spacer(Modifier.width(6.dp))
@@ -562,7 +495,7 @@ private fun TomorrowDiningBentoCard(
                                             text = "Edit",
                                             style = MaterialTheme.typography.labelMedium,
                                             fontWeight = FontWeight.Bold,
-                                            color = tokens.brandPrimary
+                                            color = tokens.onBrandContainerActive
                                         )
                                     }
                                 }
@@ -577,23 +510,24 @@ private fun TomorrowDiningBentoCard(
                             Text(
                                 text = "Daily updates used: ${uiState.confirmationCount}/5",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (!canEdit) AbsentInk else tokens.subtitleInk
+                                color = if (!canEdit) tokens.warningInk else tokens.subtitleInk
                             )
                         }
 
                         if (!canEdit) {
                             Surface(
                                 shape = InnerSlotShape,
-                                color = AbsentContainer,
+                                color = tokens.warningBg,
+                                border = BorderStroke(1.dp, tokens.warningInk.copy(alpha = 0.25f)),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
                                     text = "Daily update limit reached (5/5). Resets automatically tomorrow.",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = AbsentInk,
+                                    color = tokens.warningInk,
                                     fontWeight = FontWeight.Medium,
                                     textAlign = TextAlign.Center,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                                 )
                             }
                         }
@@ -622,7 +556,7 @@ private fun MealColumnPill(
     modifier: Modifier = Modifier
 ) {
     val pillBgColor by animateColorAsState(
-        targetValue = if (isActive) tokens.brandContainerActive else tokens.tonalWellFill.copy(alpha = 0.55f),
+        targetValue = if (isActive) tokens.brandContainerActive else tokens.tonalWellFill,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMediumLow
@@ -631,7 +565,7 @@ private fun MealColumnPill(
     )
 
     val pillInkColor by animateColorAsState(
-        targetValue = if (isActive) tokens.brandPrimary else tokens.subtitleInk.copy(alpha = 0.65f),
+        targetValue = if (isActive) tokens.brandPrimary else tokens.subtitleInk.copy(alpha = 0.75f),
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMediumLow
@@ -639,10 +573,20 @@ private fun MealColumnPill(
         label = "mealPillInk"
     )
 
+    val pillBorderColor by animateColorAsState(
+        targetValue = if (isActive) tokens.brandPrimary.copy(alpha = 0.45f) else tokens.cardBorder,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "mealPillBorder"
+    )
+
     Box(
         modifier = modifier
             .clip(MealSelectorPillShape)
             .background(pillBgColor)
+            .border(1.dp, pillBorderColor, MealSelectorPillShape)
             .clickable(enabled = isEnabled, onClick = onClick)
             .padding(vertical = 12.dp, horizontal = 8.dp),
         contentAlignment = Alignment.Center
@@ -688,7 +632,7 @@ private fun MealColumnPill(
                     Icon(
                         imageVector = if (isActive) Icons.Default.Check else Icons.Default.Close,
                         contentDescription = null,
-                        tint = if (isActive) Color.White else tokens.subtitleInk.copy(alpha = 0.7f),
+                        tint = if (isActive) tokens.onBrandPrimary else tokens.subtitleInk.copy(alpha = 0.7f),
                         modifier = Modifier.size(10.dp)
                     )
                     Text(
@@ -696,7 +640,7 @@ private fun MealColumnPill(
                         style = MaterialTheme.typography.labelSmall,
                         fontSize = 9.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = if (isActive) Color.White else tokens.subtitleInk.copy(alpha = 0.7f)
+                        color = if (isActive) tokens.onBrandPrimary else tokens.subtitleInk.copy(alpha = 0.7f)
                     )
                 }
             }
@@ -727,17 +671,19 @@ private fun WeeklyRoutineTriggerCard(
 ) {
     val isLimitReached = weeklyUpdateCount >= 5
 
-    ElevatedCard(
+    Surface(
         modifier = modifier.fillMaxWidth(),
         shape = BentoCardShape,
-        colors = CardDefaults.elevatedCardColors(containerColor = tokens.cardSurface),
-        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 6.dp)
+        color = tokens.cardSurface,
+        tonalElevation = 1.dp,
+        shadowElevation = if (tokens.isDark) 0.dp else 2.dp,
+        border = BorderStroke(1.dp, tokens.cardBorder)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -745,55 +691,59 @@ private fun WeeklyRoutineTriggerCard(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(46.dp)
+                        .size(42.dp)
                         .clip(InnerSlotShape)
-                        .background(tokens.blobAccentPrimary),
+                        .background(tokens.tonalWellFill),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.DateRange,
                         contentDescription = null,
                         tint = tokens.brandPrimary,
-                        modifier = Modifier.size(22.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                 }
 
-                Spacer(Modifier.width(14.dp))
+                Spacer(Modifier.width(12.dp))
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Weekly Diet Routine",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.Bold,
                         color = tokens.headingInk
                     )
                     Text(
-                        text = "Configure default recurring meals (Mon–Sun)",
-                        style = MaterialTheme.typography.bodySmall,
+                        text = "Mon – Sun",
+                        style = MaterialTheme.typography.labelMedium,
                         color = tokens.subtitleInk
                     )
                 }
 
                 Surface(
+                    onClick = onOpenWeeklyRoutine,
+                    enabled = !isLimitReached,
                     shape = CapsuleShape,
                     color = if (isLimitReached) tokens.tonalWellFill else tokens.brandPrimary,
-                    modifier = Modifier.clickable(enabled = !isLimitReached, onClick = onOpenWeeklyRoutine)
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 40.dp)
+                        .testTag("status_configure_weekly_button")
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
                             text = "Configure",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
-                            color = if (isLimitReached) tokens.subtitleInk.copy(alpha = 0.5f) else Color.White
+                            color = if (isLimitReached) tokens.subtitleInk.copy(alpha = 0.5f) else tokens.onBrandPrimary
                         )
                         Spacer(Modifier.width(2.dp))
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                             contentDescription = null,
-                            tint = if (isLimitReached) tokens.subtitleInk.copy(alpha = 0.5f) else Color.White,
+                            tint = if (isLimitReached) tokens.subtitleInk.copy(alpha = 0.5f) else tokens.onBrandPrimary,
                             modifier = Modifier.size(16.dp)
                         )
                     }
@@ -808,7 +758,7 @@ private fun WeeklyRoutineTriggerCard(
                 Text(
                     text = "Weekly updates used: $weeklyUpdateCount/5",
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (isLimitReached) AbsentInk else tokens.subtitleInk
+                    color = if (isLimitReached) tokens.warningInk else tokens.subtitleInk
                 )
 
                 if (isLimitReached) {
@@ -816,7 +766,7 @@ private fun WeeklyRoutineTriggerCard(
                         text = "Weekly limit reached",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
-                        color = AbsentInk
+                        color = tokens.warningInk
                     )
                 }
             }
@@ -824,26 +774,18 @@ private fun WeeklyRoutineTriggerCard(
     }
 }
 
-// =========================================================================
-// 5. SOFT PERMISSION ADVISORY CARD (Zero punitive red-alert wireframes)
-// =========================================================================
-/**
- * Soft Permission Advisory:
- * When student permissions restrict attendance or count updates, render a warm, friendly
- * pastel bento container with a soft lock medallion and polite advisory copy.
- */
 @Composable
 private fun SoftPermissionAdvisoryCard(
     tokens: HostelPaletteTokens,
     modifier: Modifier = Modifier
 ) {
-    ElevatedCard(
+    Surface(
         modifier = modifier
             .fillMaxWidth()
             .padding(vertical = 12.dp),
         shape = BentoCardShape,
-        colors = CardDefaults.elevatedCardColors(containerColor = tokens.cardSurface),
-        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 6.dp)
+        color = tokens.cardSurface,
+        border = BorderStroke(1.dp, tokens.cardBorder)
     ) {
         Column(
             modifier = Modifier
@@ -852,12 +794,11 @@ private fun SoftPermissionAdvisoryCard(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Soft lock medallion in BlobAccentPrimary (gentle pastel halo)
             Box(
                 modifier = Modifier
                     .size(72.dp)
                     .clip(CircleShape)
-                    .background(tokens.blobAccentPrimary),
+                    .background(tokens.tonalWellFill),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -887,10 +828,6 @@ private fun SoftPermissionAdvisoryCard(
     }
 }
 
-/**
- * Informational card when attendance is currently 'Away', advising the student
- * that dining plan adjustments unlock upon toggling back to 'At Hostel'.
- */
 @Composable
 private fun DiningPausedAdvisoryCard(
     tokens: HostelPaletteTokens,
@@ -899,6 +836,7 @@ private fun DiningPausedAdvisoryCard(
     Surface(
         shape = BentoCardShape,
         color = tokens.tonalWellFill,
+        border = BorderStroke(1.dp, tokens.cardBorder),
         modifier = modifier.fillMaxWidth()
     ) {
         Row(
@@ -924,66 +862,13 @@ private fun DiningPausedAdvisoryCard(
 
             Spacer(Modifier.width(14.dp))
 
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Dining Plan Paused While Away",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = tokens.headingInk
-                )
-                Text(
-                    text = "Swipe status above to 'At Hostel' to manage tomorrow's meals.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = tokens.subtitleInk
-                )
-            }
+            Text(
+                text = "Meals paused while away",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = tokens.headingInk
+            )
         }
-    }
-}
-
-// =========================================================================
-// 6. EXPRESSIVE DAYLIGHT BACKDROP (Pinned corner halos)
-// =========================================================================
-@Composable
-private fun StatusDaylightBackdrop(
-    tokens: HostelPaletteTokens,
-    modifier: Modifier = Modifier
-) {
-    val rawPolygonPath = remember { ScallopedBackdropPolygon.toPath().asComposePath() }
-
-    Box(modifier = modifier.fillMaxSize()) {
-        // Scalloped Cookie Halo Blob in BlobAccentPrimary on Top-Left
-        Canvas(
-            modifier = Modifier
-                .size(260.dp)
-                .offset(x = (-50).dp, y = (-30).dp)
-                .graphicsLayer { clip = false }
-        ) {
-            val sizePx = size.minDimension * 1.15f
-            val left = (size.width - sizePx) / 2f
-            val top = (size.height - sizePx) / 2f
-
-            val matrix = Matrix().apply {
-                translate(left, top)
-                scale(sizePx, sizePx)
-            }
-            val finalPath = Path().apply {
-                addPath(rawPolygonPath)
-                transform(matrix)
-            }
-            drawPath(path = finalPath, color = tokens.blobAccentPrimary.copy(alpha = 0.85f), style = Fill)
-        }
-
-        // Tilted squircle in BlobAccentSecondary on Top-Right rotated 14deg
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .size(140.dp)
-                .offset(x = 30.dp, y = 10.dp)
-                .rotate(14f)
-                .clip(DecorativeSquircleShape)
-                .background(tokens.blobAccentSecondary.copy(alpha = 0.75f))
-        )
     }
 }
 

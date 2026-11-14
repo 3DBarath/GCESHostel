@@ -11,10 +11,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 
 val DarkColorScheme = darkColorScheme(
-
     primary            = MaleDarkPrimary,
     onPrimary          = MaleDarkOnPrimary,
     primaryContainer   = MaleDarkPrimaryContainer,
@@ -56,11 +56,9 @@ val DarkColorScheme = darkColorScheme(
     surfaceContainerHighest  = MaleDarkSurfaceContainerHighest,
     surfaceContainerLow      = MaleDarkSurfaceContainerLow,
     surfaceContainerLowest   = MaleDarkSurfaceContainerLowest,
-
 )
 
 val LightColorScheme = lightColorScheme(
-
     primary            = MaleLightPrimary,
     onPrimary          = MaleLightOnPrimary,
     primaryContainer   = MaleLightPrimaryContainer,
@@ -103,7 +101,6 @@ val LightColorScheme = lightColorScheme(
     surfaceContainerLow      = MaleLightSurfaceContainerLow,
     surfaceContainerLowest   = MaleLightSurfaceContainerLowest,
 )
-
 
 val FemaleDarkColorScheme = darkColorScheme(
     primary            = FemaleDarkPrimary,
@@ -193,7 +190,48 @@ val FemaleLightColorScheme = lightColorScheme(
     surfaceContainerLowest   = FemaleLightSurfaceContainerLowest,
 )
 
-val LocalHostelTokens = staticCompositionLocalOf { BoysCeruleanPalette }
+val LocalHostelTokens = staticCompositionLocalOf { BoysCeruleanLightPalette }
+
+/**
+ * Generates matching HostelPaletteTokens from any arbitrary CustomTheme ColorScheme so custom
+ * themes seamlessly share the same bento elevation, border, and surface hierarchy as built-in modes.
+ */
+fun buildCustomHostelTokens(colorScheme: ColorScheme, isDark: Boolean): HostelPaletteTokens {
+    val lightTintedCanvas = lerp(colorScheme.surfaceContainerLow, colorScheme.primaryContainer, 0.36f)
+    val lightTonalWell = lerp(colorScheme.surfaceContainerLowest, colorScheme.primaryContainer, 0.52f)
+    val lightCardBorder = lerp(colorScheme.outlineVariant, colorScheme.primary, 0.24f)
+
+    return HostelPaletteTokens(
+        isDark = isDark,
+        canvasBg = if (isDark) colorScheme.background else lightTintedCanvas,
+        canvasElevated = colorScheme.surfaceContainerLow,
+        blobAccentPrimary = colorScheme.primaryContainer.copy(alpha = if (isDark) 0.55f else 0.90f),
+        blobAccentSecondary = colorScheme.secondaryContainer.copy(alpha = if (isDark) 0.45f else 0.80f),
+        cardSurface = if (isDark) colorScheme.surfaceContainer else Color.White,
+        cardBorder = if (isDark) colorScheme.outlineVariant else lightCardBorder,
+        tonalWellFill = if (isDark) colorScheme.surfaceContainerHigh else lightTonalWell,
+        dividerHairline = colorScheme.outlineVariant.copy(alpha = 0.7f),
+        brandPrimary = colorScheme.primary,
+        onBrandPrimary = colorScheme.onPrimary,
+        brandContainerActive = colorScheme.primaryContainer,
+        onBrandContainerActive = colorScheme.onPrimaryContainer,
+        headingInk = colorScheme.onBackground,
+        bodyInk = colorScheme.onSurface.copy(alpha = 0.90f),
+        subtitleInk = colorScheme.onSurfaceVariant,
+        crestGoldHalo = if (isDark) Color(0xFF4A3712) else Color(0xFFF3C668),
+        committeeGoldBg = if (isDark) Color(0xFF3A2B0E) else Color(0xFFFDEAB5),
+        committeeGoldBorder = if (isDark) Color(0xFFF0BE52) else Color(0xFFD9A02E),
+        committeeGoldInk = if (isDark) Color(0xFFFFE39F) else Color(0xFF523400),
+        scoreCoralBg = if (isDark) Color(0xFF42191D) else Color(0xFFFFD8D6),
+        scoreCoralInk = if (isDark) Color(0xFFFFA5A5) else Color(0xFFB81D24),
+        successBg = if (isDark) Color(0xFF123624) else Color(0xFFCCF2DC),
+        successInk = if (isDark) Color(0xFF7BE3A9) else Color(0xFF075E33),
+        warningBg = if (isDark) Color(0xFF3E2D0F) else Color(0xFFFEE9B2),
+        warningInk = if (isDark) Color(0xFFFCD36A) else Color(0xFF914700),
+        lockedChipBg = colorScheme.surfaceContainerHighest,
+        lockedChipInk = colorScheme.onSurfaceVariant
+    )
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -201,24 +239,28 @@ fun GCESHostelTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     isFemale: Boolean = false,
     dynamicColor: Boolean = false,
+    customColorScheme: ColorScheme? = null,
     content: @Composable () -> Unit
 ) {
     val colorScheme = when {
+        customColorScheme != null -> customColorScheme
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             val context = LocalContext.current
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
-
-
         isFemale && darkTheme -> FemaleDarkColorScheme
         isFemale && !darkTheme -> FemaleLightColorScheme
-
-
         darkTheme -> DarkColorScheme
         else -> LightColorScheme
     }
 
-    val hostelTokens = if (isFemale) GirlsBlossomPalette else BoysCeruleanPalette
+    val hostelTokens = when {
+        customColorScheme != null -> buildCustomHostelTokens(customColorScheme, darkTheme)
+        isFemale && darkTheme -> GirlsBlossomDarkPalette
+        isFemale && !darkTheme -> GirlsBlossomLightPalette
+        darkTheme -> BoysCeruleanDarkPalette
+        else -> BoysCeruleanLightPalette
+    }
 
     CompositionLocalProvider(LocalHostelTokens provides hostelTokens) {
         MaterialTheme(

@@ -19,7 +19,7 @@ class AnnouncementRepository @Inject constructor(
                 Result.failure(Exception(response.message ?: "Unknown Error"))
             }
         } catch (e: Exception) {
-            FirebaseCrashlytics.getInstance().recordException(e)
+            runCatching { FirebaseCrashlytics.getInstance().recordException(e) }
             Result.failure(e)
         }
     }
@@ -33,7 +33,7 @@ class AnnouncementRepository @Inject constructor(
                 Result.failure(Exception(response.message ?: "Unknown Error"))
             }
         } catch (e: Exception) {
-            FirebaseCrashlytics.getInstance().recordException(e)
+            runCatching { FirebaseCrashlytics.getInstance().recordException(e) }
             Result.failure(e)
         }
     }
@@ -47,7 +47,7 @@ class AnnouncementRepository @Inject constructor(
                 Result.failure(Exception(response.message ?: "Unknown Error"))
             }
         } catch (e: Exception) {
-            FirebaseCrashlytics.getInstance().recordException(e)
+            runCatching { FirebaseCrashlytics.getInstance().recordException(e) }
             Result.failure(e)
         }
     }

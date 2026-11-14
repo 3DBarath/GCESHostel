@@ -11,15 +11,16 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apartment
@@ -43,6 +44,7 @@ import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
@@ -56,45 +58,22 @@ import androidx.graphics.shapes.toPath
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.data.Student
+import com.barath.gceshostel.ui.components.HostelAmbientBackdrop
 import com.barath.gceshostel.ui.screen.LocalOnBack
 import com.barath.gceshostel.ui.screen.NavBackTopBar
 import com.barath.gceshostel.ui.theme.GCESHostelTheme
-import com.barath.gceshostel.ui.theme.HostelPaletteTokens
 import com.barath.gceshostel.ui.theme.LocalHostelTokens
+import com.barath.gceshostel.ui.theme.ShapeHeroCard
+import com.barath.gceshostel.ui.theme.ShapePill
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-// =========================================================================
-// 1. GEOMETRY TOKENS & STABLE SHAPES (Performance Guardrail: Pre-allocated)
-// =========================================================================
-private val PresenceHeroCardShape = RoundedCornerShape(32.dp)
-private val ToggleTrackShape = RoundedCornerShape(100.dp)
-private val ToggleThumbShape = CircleShape
-private val GuidancePillShape = RoundedCornerShape(100.dp)
-private val DecorativeSquircleShape = RoundedCornerShape(28.dp)
-
-/**
- * 14-point organic scalloped medallion polygon for the presence status icon halo.
- * Designed with soft inner radius and corner rounding to produce a high-craft squircle silhouette.
- */
 private val ScallopedMedallionPolygon = RoundedPolygon.star(
     numVerticesPerRadius = 14,
     innerRadius = 0.82f,
     rounding = CornerRounding(radius = 0.4f)
 )
 
-/**
- * 12-point scalloped backdrop polygon providing gentle high-key daylight luminance.
- */
-private val ScallopedBackdropPolygon = RoundedPolygon.star(
-    numVerticesPerRadius = 12,
-    innerRadius = 0.75f,
-    rounding = CornerRounding(radius = 0.45f)
-)
-
-// =========================================================================
-// 2. ROUTE & ENTRY POINT
-// =========================================================================
 @Composable
 fun AttendanceRoute(
     onShowToast: (String) -> Unit,
@@ -123,26 +102,23 @@ fun AttendanceRoute(
                 }
             )
         } else {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            val tokens = LocalHostelTokens.current
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(tokens.canvasBg),
+                contentAlignment = Alignment.Center
+            ) {
                 Text(
                     text = "Access Denied",
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.error
+                    color = tokens.scoreCoralInk
                 )
             }
         }
     }
 }
 
-// =========================================================================
-// 3. MAIN ATTENDANCE SCREEN
-// =========================================================================
-/**
- * M3 Expressive Daylight Presence Sanctuary:
- * - Expressive Daylight Backdrop over CanvasBg with layered organic pastel blobs
- * - Elevated 32dp Bento Hero Card in pure white with soft 8dp ambient elevation
- * - Borderless tonal guidance pill below the hero card
- */
 @Composable
 fun AttendanceScreen(
     uiState: AttendanceUiState,
@@ -153,19 +129,13 @@ fun AttendanceScreen(
     val tokens = LocalHostelTokens.current
     val isCompactHeight = windowSizeClass?.heightSizeClass == WindowHeightSizeClass.Compact
 
-    Scaffold(
-        topBar = NavBackTopBar("Attendance", onNavBack = LocalOnBack.current),
-        containerColor = Color.Transparent
-    ) { padding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(tokens.canvasBg)
-        ) {
-            // Layered Expressive Daylight Backdrop Blobs pinned to upper corners
-            ExpressiveDaylightBackdrop(tokens = tokens)
+    Box(modifier = Modifier.fillMaxSize()) {
+        HostelAmbientBackdrop(tokens = tokens)
 
-            // Main Content Area
+        Scaffold(
+            topBar = NavBackTopBar("Attendance", onNavBack = LocalOnBack.current),
+            containerColor = Color.Transparent
+        ) { padding ->
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = if (isCompactHeight) Arrangement.spacedBy(12.dp) else Arrangement.Center,
@@ -182,26 +152,22 @@ fun AttendanceScreen(
                     Spacer(Modifier.weight(0.4f))
                 }
 
-                // Daylight Presence Bento Card (32dp rounded card, CardPure fill, 8dp ambient elevation, 24dp padding)
-                ElevatedCard(
-                    shape = PresenceHeroCardShape,
-                    colors = CardDefaults.elevatedCardColors(
-                        containerColor = tokens.cardSurface
-                    ),
-                    elevation = CardDefaults.elevatedCardElevation(
-                        defaultElevation = 8.dp
-                    ),
+                Surface(
+                    shape = ShapeHeroCard,
+                    color = tokens.cardSurface,
+                    tonalElevation = 1.dp,
+                    shadowElevation = if (tokens.isDark) 0.dp else 3.dp,
+                    border = BorderStroke(1.dp, tokens.cardBorder),
                     modifier = Modifier
+                        .widthIn(max = 460.dp)
                         .fillMaxWidth()
-                        .wrapContentWidth(Alignment.CenterHorizontally)
-                        .widthIn(max = 440.dp)
                 ) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(if (isCompactHeight) 16.dp else 24.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(if (isCompactHeight) 16.dp else 24.dp)
+                            .padding(if (isCompactHeight) 18.dp else 26.dp)
                     ) {
                         Header(
                             isPresent = isPresent,
@@ -217,19 +183,6 @@ fun AttendanceScreen(
                     }
                 }
 
-                if (isCompactHeight) {
-                    Spacer(Modifier.height(8.dp))
-                } else {
-                    Spacer(Modifier.height(20.dp))
-                }
-
-                // Tactile Guidance Chip in borderless pill container
-                TactileGuidanceChip(
-                    isPresent = isPresent,
-                    subtitleInk = tokens.subtitleInk,
-                    tonalFill = tokens.tonalWellFill
-                )
-
                 if (!isCompactHeight) {
                     Spacer(Modifier.weight(0.6f))
                 }
@@ -238,26 +191,6 @@ fun AttendanceScreen(
     }
 }
 
-// =========================================================================
-// 4. HEADER: SCALLOPED PRESENCE MEDALLION & REFINED TYPOGRAPHY
-// =========================================================================
-/**
- * Header Section:
- * - Scalloped Presence Medallion: 14-point organic squircle rotated -14deg.
- * - Smooth color animation between PresentHalo and warm sunset AbsentHalo (never punitive error red).
- * - ExtraBold Display Scale Presence status with all-caps spaced date stamp in SubtitleInk.
- *
- * RATIONALE — COLOR TOKEN MAPPINGS:
- * - Present State:
- *   - Halo: tokens.blobAccentPrimary (Cerulean #D8EEFE in Boys, Blossom #FCE0EC in Girls).
- *   - Container: tokens.tonalWellFill (TonalSurface #E3F1FA in Boys, #FCE4EE in Girls).
- *   - Ink: tokens.brandPrimary (#00668A in Boys, #9C1D56 in Girls).
- * - Absent / Leave State:
- *   - Halo: AbsentHalo (#FDE68A) warm sunset amber pastel.
- *   - Container: AbsentContainer (#FEF3C7) warm sunset amber container.
- *   - Ink: AbsentInk (#B45309) warm sunset amber ink.
- *   Leaving campus or visiting home is a standard lifestyle event, not an application error.
- */
 @Composable
 fun Header(isPresent: Boolean, todayDate: String, compact: Boolean = false) {
     val tokens = LocalHostelTokens.current
@@ -266,11 +199,10 @@ fun Header(isPresent: Boolean, todayDate: String, compact: Boolean = false) {
     val presentContainer = tokens.tonalWellFill
     val presentInk = tokens.brandPrimary
 
-    val absentHalo = Color(0xFFFDE68A)
-    val absentContainer = Color(0xFFFEF3C7)
-    val absentInk = Color(0xFFB45309)
+    val absentHalo = tokens.crestGoldHalo
+    val absentContainer = tokens.warningBg
+    val absentInk = tokens.warningInk
 
-    // Spring-physics color transitions (smooth 400f damping)
     val animatedHaloColor by animateColorAsState(
         targetValue = if (isPresent) presentHalo else absentHalo,
         animationSpec = spring(
@@ -298,20 +230,16 @@ fun Header(isPresent: Boolean, todayDate: String, compact: Boolean = false) {
 
     val medallionSize = if (compact) 88.dp else 116.dp
     val iconSize = if (compact) 40.dp else 52.dp
-
-    // Path caching across recompositions to guarantee zero-overhead rendering
     val rawMedallionPath = remember { ScallopedMedallionPolygon.toPath().asComposePath() }
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 16.dp)
     ) {
-        // Scalloped Presence Medallion
         Box(
             modifier = Modifier.size(medallionSize),
             contentAlignment = Alignment.Center
         ) {
-            // 14-point organic squircle rotated -14deg
             Canvas(
                 modifier = Modifier
                     .fillMaxSize()
@@ -333,12 +261,11 @@ fun Header(isPresent: Boolean, todayDate: String, compact: Boolean = false) {
                 drawPath(path = finalPath, color = animatedHaloColor, style = Fill)
             }
 
-            // Inner soft container glow
             Box(
                 modifier = Modifier
                     .size(iconSize + 20.dp)
                     .clip(CircleShape)
-                    .background(animatedContainerColor.copy(alpha = 0.75f)),
+                    .background(animatedContainerColor.copy(alpha = 0.85f)),
                 contentAlignment = Alignment.Center
             ) {
                 AnimatedContent(
@@ -366,74 +293,27 @@ fun Header(isPresent: Boolean, todayDate: String, compact: Boolean = false) {
             }
         }
 
-        // Refined Presence Typography
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp)
         ) {
-            // All-caps spaced date stamp in SubtitleInk
             Text(
-                text = todayDate.uppercase(),
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 2.sp,
+                text = todayDate,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Medium,
                 color = tokens.subtitleInk
             )
 
-            // Confident ExtraBold display status scale
             Text(
-                text = if (isPresent) "AT HOSTEL" else "AT HOME",
+                text = if (isPresent) "At Hostel" else "At Home",
                 style = if (compact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.Bold,
                 color = animatedInkColor
             )
-
-            // Tactile presence confirmation pill
-            Surface(
-                shape = GuidancePillShape,
-                color = animatedContainerColor.copy(alpha = 0.85f)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(7.dp)
-                            .clip(CircleShape)
-                            .background(animatedInkColor)
-                    )
-                    Text(
-                        text = if (isPresent) "Currently on Campus" else "Signed Out • Away",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = animatedInkColor
-                    )
-                }
-            }
         }
     }
 }
 
-// =========================================================================
-// 5. TACTILE DUAL-ENDPOINT TOGGLE TRACK (SWIPE-TO-TOGGLE)
-// =========================================================================
-/**
- * Tactile Dual-Endpoint Toggle Track with Spring-Damped Thumb Physics:
- * - 100dp capsule track well colored with TonalSurface (#E3F1FA boys, #FCE4EE girls).
- * - Subtle resting glyphs at each endpoint: Home on the left, Hostel on the right.
- * - Directional prompt microcopy in SubtitleInk.
- * - Spring-damped interactive thumb snapping with physical mass and momentum.
- *
- * RATIONALE — SPRING PHYSICS PARAMETERS:
- * - DampingRatioMediumBouncy (0.75f): Encodes Duolingo tactile physics, providing an inviting,
- *   organic snap with subtle tactile rebound without unsettling oscillations.
- * - StiffnessMediumLow (200f/400f): Encodes Apple Health & Fitness switch controls, creating a
- *   deliberate, high-end sensation of weight and inertia when moving between states.
- * - Phase-Deferred Offset: State value read strictly within Modifier.offset { IntOffset(...) } lambda,
- *   completely deferring layout execution and eliminating continuous card recompositions during drag.
- */
 @Composable
 fun SwipeToToggle(isPresent: Boolean, isLoading: Boolean, onToggle: (Boolean) -> Unit) {
     val tokens = LocalHostelTokens.current
@@ -449,7 +329,7 @@ fun SwipeToToggle(isPresent: Boolean, isLoading: Boolean, onToggle: (Boolean) ->
     }
 
     val presentInk = tokens.brandPrimary
-    val absentInk = Color(0xFFB45309)
+    val absentInk = tokens.warningInk
 
     val animatedThumbColor by animateColorAsState(
         targetValue = if (isPresent) presentInk else absentInk,
@@ -476,7 +356,6 @@ fun SwipeToToggle(isPresent: Boolean, isLoading: Boolean, onToggle: (Boolean) ->
         val coroutineScope = rememberCoroutineScope()
         var isInitialized by remember { mutableStateOf(false) }
 
-        // Initial alignment and reactive server updates without jarring slide-ins on screen open
         LaunchedEffect(isPresent, endX) {
             if (endX > 0f) {
                 val targetX = if (isPresent) endX else 0f
@@ -492,16 +371,16 @@ fun SwipeToToggle(isPresent: Boolean, isLoading: Boolean, onToggle: (Boolean) ->
             }
         }
 
-        // Outer Toggle Track: 100dp capsule well in TonalSurface (borderless)
         Box(
             modifier = Modifier
                 .width(trackWidth)
                 .height(height)
-                .clip(ToggleTrackShape)
+                .clip(ShapePill)
                 .background(tokens.tonalWellFill)
+                .border(1.dp, tokens.cardBorder, ShapePill)
                 .padding(padding)
+                .testTag("attendance_swipe_toggle")
         ) {
-            // Subtle resting endpoint glyph: Left (Home)
             Box(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
@@ -512,12 +391,11 @@ fun SwipeToToggle(isPresent: Boolean, isLoading: Boolean, onToggle: (Boolean) ->
                 Icon(
                     imageVector = Icons.Default.Home,
                     contentDescription = "Home Endpoint",
-                    tint = tokens.subtitleInk.copy(alpha = 0.35f),
+                    tint = tokens.subtitleInk.copy(alpha = 0.4f),
                     modifier = Modifier.size(20.dp)
                 )
             }
 
-            // Subtle resting endpoint glyph: Right (Hostel)
             Box(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
@@ -528,12 +406,11 @@ fun SwipeToToggle(isPresent: Boolean, isLoading: Boolean, onToggle: (Boolean) ->
                 Icon(
                     imageVector = Icons.Default.Apartment,
                     contentDescription = "Hostel Endpoint",
-                    tint = tokens.subtitleInk.copy(alpha = 0.35f),
+                    tint = tokens.subtitleInk.copy(alpha = 0.4f),
                     modifier = Modifier.size(20.dp)
                 )
             }
 
-            // Directional Track Prompt Microcopy
             Box(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
@@ -541,27 +418,25 @@ fun SwipeToToggle(isPresent: Boolean, isLoading: Boolean, onToggle: (Boolean) ->
                 if (!isLoading) {
                     Text(
                         text = if (isPresent) "SLIDE TO LEAVE" else "SLIDE TO ENTER",
-                        color = tokens.subtitleInk.copy(alpha = 0.55f),
+                        color = tokens.subtitleInk.copy(alpha = 0.7f),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = 2.sp
+                        letterSpacing = 1.6.sp
                     )
                 }
             }
 
-            // Interactive Spring-Damped Thumb:
-            // Phase-deferred lambda offset completely avoids recomposing parent card during gestures
             Box(
                 modifier = Modifier
                     .offset { IntOffset(animatableX.value.roundToInt(), 0) }
                     .size(thumbSize)
                     .shadow(
                         elevation = 6.dp,
-                        shape = ToggleThumbShape,
+                        shape = CircleShape,
                         ambientColor = animatedThumbColor.copy(alpha = 0.35f),
                         spotColor = animatedThumbColor.copy(alpha = 0.25f)
                     )
-                    .clip(ToggleThumbShape)
+                    .clip(CircleShape)
                     .background(animatedThumbColor)
                     .draggable(
                         enabled = !isLoading && endX > 0f,
@@ -577,7 +452,6 @@ fun SwipeToToggle(isPresent: Boolean, isLoading: Boolean, onToggle: (Boolean) ->
                                 val targetState = animatableX.value > threshold
                                 val targetX = if (targetState) endX else 0f
 
-                                // Spring-physics snap on release
                                 animatableX.animateTo(
                                     targetValue = targetX,
                                     initialVelocity = velocity,
@@ -594,7 +468,7 @@ fun SwipeToToggle(isPresent: Boolean, isLoading: Boolean, onToggle: (Boolean) ->
             ) {
                 if (isLoading) {
                     CircularProgressIndicator(
-                        color = Color.White,
+                        color = tokens.onBrandPrimary,
                         strokeWidth = 2.5.dp,
                         modifier = Modifier.size(24.dp)
                     )
@@ -609,7 +483,7 @@ fun SwipeToToggle(isPresent: Boolean, isLoading: Boolean, onToggle: (Boolean) ->
                         Icon(
                             imageVector = if (checked) Icons.Default.KeyboardDoubleArrowLeft else Icons.Default.KeyboardDoubleArrowRight,
                             contentDescription = if (checked) "Slide to leave" else "Slide to enter",
-                            tint = Color.White,
+                            tint = tokens.onBrandPrimary,
                             modifier = Modifier.size(28.dp)
                         )
                     }
@@ -619,22 +493,18 @@ fun SwipeToToggle(isPresent: Boolean, isLoading: Boolean, onToggle: (Boolean) ->
     }
 }
 
-// =========================================================================
-// 6. TACTILE GUIDANCE CHIP
-// =========================================================================
-/**
- * Reassuring directional guidance chip placed in a borderless pill container below the card.
- */
 @Composable
 fun TactileGuidanceChip(
     isPresent: Boolean,
     subtitleInk: Color,
     tonalFill: Color,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    borderColor: Color = tonalFill
 ) {
     Surface(
-        shape = GuidancePillShape,
-        color = tonalFill.copy(alpha = 0.65f),
+        shape = ShapePill,
+        color = tonalFill.copy(alpha = 0.78f),
+        border = BorderStroke(1.dp, borderColor),
         modifier = modifier
     ) {
         Row(
@@ -645,7 +515,7 @@ fun TactileGuidanceChip(
             Icon(
                 imageVector = Icons.Default.Info,
                 contentDescription = null,
-                tint = subtitleInk.copy(alpha = 0.7f),
+                tint = subtitleInk.copy(alpha = 0.8f),
                 modifier = Modifier.size(16.dp)
             )
             Text(
@@ -659,55 +529,6 @@ fun TactileGuidanceChip(
     }
 }
 
-// =========================================================================
-// 7. EXPRESSIVE DAYLIGHT BACKDROP (Soft layered organic blobs)
-// =========================================================================
-@Composable
-private fun ExpressiveDaylightBackdrop(
-    tokens: HostelPaletteTokens,
-    modifier: Modifier = Modifier
-) {
-    val rawPolygonPath = remember { ScallopedBackdropPolygon.toPath().asComposePath() }
-
-    Box(modifier = modifier.fillMaxSize()) {
-        // Scalloped Halo Blob on Top-Left in BlobAccentPrimary
-        Canvas(
-            modifier = Modifier
-                .size(280.dp)
-                .offset(x = (-60).dp, y = (-40).dp)
-                .graphicsLayer { clip = false }
-        ) {
-            val sizePx = size.minDimension * 1.2f
-            val left = size.width / 2f - sizePx / 2f
-            val top = size.height / 2f - sizePx / 2f
-
-            val matrix = Matrix().apply {
-                translate(left, top)
-                scale(sizePx, sizePx)
-            }
-            val finalPath = Path().apply {
-                addPath(rawPolygonPath)
-                transform(matrix)
-            }
-            drawPath(path = finalPath, color = tokens.blobAccentPrimary.copy(alpha = 0.85f), style = Fill)
-        }
-
-        // Tilted Squircle Blob on Top-Right in BlobAccentSecondary rotated -14deg
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .offset(x = 40.dp, y = 20.dp)
-                .size(180.dp)
-                .rotate(-14f)
-                .clip(DecorativeSquircleShape)
-                .background(tokens.blobAccentSecondary.copy(alpha = 0.75f))
-        )
-    }
-}
-
-// =========================================================================
-// 8. PREVIEWS
-// =========================================================================
 @Composable
 @Preview(name = "Present State - Daylight", showBackground = true)
 fun AttendanceScreenPresentPreview() {

@@ -86,14 +86,14 @@ suspend fun <T> safeApiCall(
             if (code == 401) return Result.failure(ApiException(code, "Session expired. Please login again.", e))
             if (code == 429) return Result.failure(handle429(e))
             if (code >= 500 && currentRetry < MAX_RETRIES) { currentRetry++; delay(retryDelay(currentRetry)); continue }
-            if (code >= 500) { FirebaseCrashlytics.getInstance().log("Network: Server error ($code) during API call"); FirebaseCrashlytics.getInstance().recordException(e) }
+            if (code >= 500) { runCatching { FirebaseCrashlytics.getInstance().log("Network: Server error ($code) during API call"); FirebaseCrashlytics.getInstance().recordException(e) } }
             return Result.failure(ApiException(code, parseErrorBody(e), e))
         } catch (e: IOException) {
             if (currentRetry < MAX_RETRIES) { currentRetry++; delay(retryDelay(currentRetry)); continue }
             return Result.failure(NetworkException("Please check your internet connection.", e))
         } catch (e: Exception) {
             if (e is CancellationException) throw e
-            FirebaseCrashlytics.getInstance().log("Network: Unexpected exception during API call: ${e.message}"); FirebaseCrashlytics.getInstance().recordException(e)
+            runCatching { FirebaseCrashlytics.getInstance().log("Network: Unexpected exception during API call: ${e.message}"); FirebaseCrashlytics.getInstance().recordException(e) }
             return Result.failure(Exception(e.message ?: "An unexpected error occurred. Please try again.", e))
         }
     }
@@ -147,7 +147,7 @@ suspend fun <T> safeApiRequest(
             return Result.failure(Exception("Please check your internet connection."))
         } catch (e: Exception) {
             if (e is CancellationException) throw e
-            FirebaseCrashlytics.getInstance().log("Network: Unexpected exception during safeApiRequest: ${e.message}"); FirebaseCrashlytics.getInstance().recordException(e)
+            runCatching { FirebaseCrashlytics.getInstance().log("Network: Unexpected exception during safeApiRequest: ${e.message}"); FirebaseCrashlytics.getInstance().recordException(e) }
             return Result.failure(Exception(e.message ?: "An unexpected error occurred. Please try again."))
         }
     }
@@ -183,7 +183,7 @@ suspend fun safeApiMessage(
             return Result.failure(Exception("Please check your internet connection."))
         } catch (e: Exception) {
             if (e is CancellationException) throw e
-            FirebaseCrashlytics.getInstance().log("Network: Unexpected exception during safeApiMessage: ${e.message}"); FirebaseCrashlytics.getInstance().recordException(e)
+            runCatching { FirebaseCrashlytics.getInstance().log("Network: Unexpected exception during safeApiMessage: ${e.message}"); FirebaseCrashlytics.getInstance().recordException(e) }
             return Result.failure(Exception(e.message ?: "An unexpected error occurred. Please try again."))
         }
     }

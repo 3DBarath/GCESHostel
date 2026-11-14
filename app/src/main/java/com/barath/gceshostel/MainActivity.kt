@@ -148,10 +148,10 @@ class MainActivity : ComponentActivity() {
                                 }
 
                                 if (themeOverride is com.barath.gceshostel.ui.theme.ThemeOverride.CustomTheme) {
-                                    MaterialTheme(
-                                        colorScheme = (themeOverride as com.barath.gceshostel.ui.theme.ThemeOverride.CustomTheme).colorScheme,
-                                        typography = com.barath.gceshostel.ui.theme.Typography,
-                                        shapes = com.barath.gceshostel.ui.theme.AppShapes
+                                    val custom = themeOverride as com.barath.gceshostel.ui.theme.ThemeOverride.CustomTheme
+                                    GCESHostelTheme(
+                                        darkTheme = custom.isDark,
+                                        customColorScheme = custom.colorScheme
                                     ) {
                                         mainAppContent()
                                     }
@@ -227,11 +227,13 @@ class MainActivity : ComponentActivity() {
 }
 
 fun notificationSubscribe() {
-    com.google.firebase.messaging.FirebaseMessaging.getInstance().subscribeToTopic("menu_updates").addOnFailureListener {
-        com.google.firebase.crashlytics.FirebaseCrashlytics.getInstance().recordException(it)
-    }
-    com.google.firebase.messaging.FirebaseMessaging.getInstance().subscribeToTopic("announcements_all").addOnFailureListener {
-        com.google.firebase.crashlytics.FirebaseCrashlytics.getInstance().recordException(it)
+    runCatching {
+        com.google.firebase.messaging.FirebaseMessaging.getInstance().subscribeToTopic("menu_updates").addOnFailureListener {
+            runCatching { com.google.firebase.crashlytics.FirebaseCrashlytics.getInstance().recordException(it) }
+        }
+        com.google.firebase.messaging.FirebaseMessaging.getInstance().subscribeToTopic("announcements_all").addOnFailureListener {
+            runCatching { com.google.firebase.crashlytics.FirebaseCrashlytics.getInstance().recordException(it) }
+        }
     }
 }
 
@@ -300,44 +302,62 @@ fun PermissionRequiredScreen(
     onGrantClick: () -> Unit,
     onOpenSettingsClick: () -> Unit
 ) {
+    val tokens = com.barath.gceshostel.ui.theme.LocalHostelTokens.current
     Surface(
         modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
+        color = tokens.canvasBg
     ) {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+                .safeDrawingPadding()
+                .padding(horizontal = 24.dp, vertical = 16.dp),
+            contentAlignment = Alignment.Center
         ) {
-            Text(
-                text = "Notifications Required",
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-            Text(
-                text = "This app requires notifications to alert you about Tokens, Food Count, Community, Hostel Menu updates. You cannot use the app without this permission.",
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.bodyLarge
-            )
-            Spacer(modifier = Modifier.height(32.dp))
-
-            Button(onClick = onGrantClick) {
-                Text("Allow Notifications")
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Text(
-                text = "Button not working? Enable manually in Settings:",
-                style = MaterialTheme.typography.bodySmall,
-                textAlign = TextAlign.Center
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Button(onClick = onOpenSettingsClick) {
-                Text("Open Settings")
+            Surface(
+                modifier = Modifier.widthIn(max = 460.dp).fillMaxWidth(),
+                shape = com.barath.gceshostel.ui.theme.ShapeHeroCard,
+                color = tokens.cardSurface,
+                border = androidx.compose.foundation.BorderStroke(1.dp, tokens.cardBorder),
+                shadowElevation = 6.dp
+            ) {
+                Column(
+                    modifier = Modifier.padding(28.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Text(
+                        text = "Notifications Required",
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = tokens.headingInk,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = "Enable notifications to receive meal reminders, mess menu updates, token confirmations, and hostel announcements.",
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = tokens.subtitleInk
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Button(
+                        onClick = onGrantClick,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        shape = com.barath.gceshostel.ui.theme.ShapePill,
+                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                            containerColor = tokens.brandPrimary,
+                            contentColor = tokens.onBrandPrimary
+                        )
+                    ) {
+                        Text("Allow Notifications", style = MaterialTheme.typography.labelLarge)
+                    }
+                    androidx.compose.material3.OutlinedButton(
+                        onClick = onOpenSettingsClick,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        shape = com.barath.gceshostel.ui.theme.ShapePill
+                    ) {
+                        Text("Open App Settings", style = MaterialTheme.typography.labelLarge)
+                    }
+                }
             }
         }
     }

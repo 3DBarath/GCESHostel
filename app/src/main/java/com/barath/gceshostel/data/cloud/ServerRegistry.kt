@@ -90,8 +90,10 @@ class ServerRegistry @Inject constructor(
                         }
                     }
                 } catch (e: Exception) {
-                    com.google.firebase.crashlytics.FirebaseCrashlytics.getInstance().log("Sentinel: Critical error in Resurrector loop!")
-                    com.google.firebase.crashlytics.FirebaseCrashlytics.getInstance().recordException(e)
+                    runCatching {
+                        com.google.firebase.crashlytics.FirebaseCrashlytics.getInstance().log("Sentinel: Critical error in Resurrector loop!")
+                        com.google.firebase.crashlytics.FirebaseCrashlytics.getInstance().recordException(e)
+                    }
                     Log.e("ServerRegistry", "Sentinel: Critical error in Resurrector loop! (${e.message}). Protecting Sentinel...")
                 }
             }
@@ -117,7 +119,9 @@ class ServerRegistry @Inject constructor(
             }
             response.close()
         } catch (e: Exception) {
-            com.google.firebase.crashlytics.FirebaseCrashlytics.getInstance().log("Sentinel: Scout unreachable for $url: ${e.message}")
+            runCatching {
+                com.google.firebase.crashlytics.FirebaseCrashlytics.getInstance().log("Sentinel: Scout unreachable for $url: ${e.message}")
+            }
             Log.e("ServerRegistry", "Sentinel: Server $url still unreachable (${e.message}). Penalty renewed.")
             quarantinedUrls[url] = System.currentTimeMillis() // Renew 3m penalty
         }
@@ -145,7 +149,7 @@ class ServerRegistry @Inject constructor(
                 ?: allUrls.randomOrNull()
             
             val logMessage = "ServerRegistry: All nodes quarantined. Falling back to: $leastRecentlyFailed"
-            com.google.firebase.crashlytics.FirebaseCrashlytics.getInstance().log(logMessage)
+            runCatching { com.google.firebase.crashlytics.FirebaseCrashlytics.getInstance().log(logMessage) }
             
             Log.w("ServerRegistry", logMessage)
             listOfNotNull(leastRecentlyFailed)

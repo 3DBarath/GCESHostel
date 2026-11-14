@@ -1,12 +1,15 @@
 package com.barath.gceshostel.ui.screen
 
+import android.content.res.Configuration
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.School
@@ -14,37 +17,40 @@ import androidx.compose.material3.*
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.*
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
-import androidx.core.view.drawToBitmap
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.barath.common.data.*
-import com.barath.gceshostel.Screen
-import com.barath.gceshostel.ui.components.SkeletonCard
-import com.barath.gceshostel.ui.theme.AppShapes
-import com.barath.gceshostel.ui.theme.GCESHostelTheme
-import com.barath.gceshostel.ui.theme.RevealMode
-import com.barath.gceshostel.ui.theme.ThemeTransitionController
-import com.barath.gceshostel.ui.viewmodel.ProfileViewmodel
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.barath.common.data.*
+import com.barath.common.dto.AdminLogEntryDTO
 import com.barath.gceshostel.ui.components.AdminBadge
-import com.barath.gceshostel.ui.components.ColorPickerDialog
-import com.barath.gceshostel.ui.components.ProfileItem
+import com.barath.gceshostel.ui.components.HostelAmbientBackdrop
+import com.barath.gceshostel.ui.components.HostelEmblemMedallion
 import com.barath.gceshostel.ui.components.SectionTitle
+import com.barath.gceshostel.ui.components.SkeletonCard
+import com.barath.gceshostel.ui.theme.DisplayFontFamily
+import com.barath.gceshostel.ui.theme.GCESHostelTheme
+import com.barath.gceshostel.ui.theme.HostelPaletteTokens
+import com.barath.gceshostel.ui.theme.LocalHostelTokens
+import com.barath.gceshostel.ui.theme.ShapeBentoTile
+import com.barath.gceshostel.ui.theme.ShapeHeroCard
+import com.barath.gceshostel.ui.theme.ShapeInnerSlot
+import com.barath.gceshostel.ui.theme.ShapePill
+import com.barath.gceshostel.ui.util.formatDisplayId
+import com.barath.gceshostel.ui.viewmodel.ProfileViewmodel
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 
 @Composable
 fun ProfileRoute(
@@ -56,20 +62,30 @@ fun ProfileRoute(
     windowSizeClass: WindowSizeClass
 ) {
     val userUiState by viewModel.userUiState.collectAsStateWithLifecycle()
-    val currentTheme by viewModel.themeOverride.collectAsStateWithLifecycle()
     val auditLogs by viewModel.auditLogs.collectAsStateWithLifecycle()
     val logsLoading by viewModel.logsLoading.collectAsStateWithLifecycle()
+    val tokens = LocalHostelTokens.current
+    val innerPadding = LocalInnerPadding.current
 
     if (userUiState.loading) {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .background(tokens.canvasBg)
         ) {
-            SkeletonCard(lines = 2, hasTitle = false)
-            SkeletonCard(lines = 3)
-            SkeletonCard(lines = 2)
+            HostelAmbientBackdrop(tokens = tokens)
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 16.dp)
+                    .padding(bottom = innerPadding.calculateBottomPadding()),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                SkeletonCard(lines = 2, hasTitle = false)
+                SkeletonCard(lines = 3)
+                SkeletonCard(lines = 2)
+            }
         }
     } else if (userUiState.user != null) {
         ProfileScreen(
@@ -89,38 +105,43 @@ fun ProfileRoute(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .background(tokens.canvasBg)
+                .statusBarsPadding()
+                .padding(bottom = innerPadding.calculateBottomPadding())
                 .padding(24.dp),
             contentAlignment = Alignment.Center
         ) {
-            ElevatedCard(
-                colors = CardDefaults.elevatedCardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                ),
-                shape = AppShapes.large,
-                modifier = Modifier.fillMaxWidth()
+            HostelAmbientBackdrop(tokens = tokens)
+            Surface(
+                shape = ShapeHeroCard,
+                color = tokens.cardSurface,
+                border = BorderStroke(1.dp, tokens.cardBorder),
+                modifier = Modifier
+                    .widthIn(max = 460.dp)
+                    .fillMaxWidth()
             ) {
                 Column(
-                    modifier = Modifier.padding(24.dp),
+                    modifier = Modifier.padding(28.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.LockReset,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(48.dp)
+                    HostelEmblemMedallion(
+                        backgroundColor = tokens.scoreCoralBg,
+                        iconTint = tokens.scoreCoralInk,
+                        icon = Icons.Default.LockReset,
+                        size = 84.dp,
+                        iconSize = 36.dp
                     )
                     Text(
                         text = "Session Expired",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = tokens.headingInk
                     )
                     Text(
                         text = "Your login session has expired or profile details are unavailable. Please log in again to continue.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        color = tokens.subtitleInk,
+                        textAlign = TextAlign.Center
                     )
                     Button(
                         onClick = {
@@ -128,14 +149,18 @@ fun ProfileRoute(
                             onShowToast("Logged out successfully")
                         },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.error
+                            containerColor = MaterialTheme.colorScheme.error,
+                            contentColor = MaterialTheme.colorScheme.onError
                         ),
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp)
+                            .testTag("profile_relogin_button"),
+                        shape = ShapeInnerSlot
                     ) {
                         Icon(Icons.Default.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Log Out & Re-login")
+                        Text("Log Out & Re-login", style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }
@@ -147,7 +172,7 @@ fun ProfileRoute(
 @Composable
 fun ProfileScreen(
     user: User,
-    auditLogs: List<com.barath.common.dto.AdminLogEntryDTO>,
+    auditLogs: List<AdminLogEntryDTO>,
     logsLoading: Boolean,
     onFetchLogs: () -> Unit,
     onClearLog: (Long) -> Unit,
@@ -158,7 +183,9 @@ fun ProfileScreen(
     onNavigateToSettings: () -> Unit = {},
     windowSizeClass: WindowSizeClass
 ) {
-    val padding = LocalInnerPadding.current
+    val tokens = LocalHostelTokens.current
+    val innerPadding = LocalInnerPadding.current
+    val bottomClearance = innerPadding.calculateBottomPadding() + 20.dp
     val isExpanded = windowSizeClass.widthSizeClass != WindowWidthSizeClass.Compact
     var showBottomSheet by remember { mutableStateOf(false) }
 
@@ -170,8 +197,8 @@ fun ProfileScreen(
         ModalBottomSheet(
             onDismissRequest = { showBottomSheet = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            dragHandle = { BottomSheetDefaults.DragHandle() }
+            containerColor = tokens.cardSurface,
+            dragHandle = { BottomSheetDefaults.DragHandle(color = tokens.cardBorder) }
         ) {
             AuditLogsSheetContent(
                 logs = auditLogs,
@@ -181,474 +208,554 @@ fun ProfileScreen(
         }
     }
 
-    Scaffold(
-        topBar = { },
-        containerColor = MaterialTheme.colorScheme.background
-    ) { innerPadding ->
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(tokens.canvasBg),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        HostelAmbientBackdrop(tokens = tokens)
+
         if (isExpanded) {
             Row(
                 modifier = Modifier
+                    .widthIn(max = 980.dp)
                     .fillMaxSize()
-                    .padding(innerPadding)
-                    .padding(padding)
+                    .statusBarsPadding()
                     .padding(horizontal = 24.dp),
-                horizontalArrangement = Arrangement.spacedBy(32.dp)
+                horizontalArrangement = Arrangement.spacedBy(28.dp)
             ) {
-                // Left Column: Header
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(24.dp),
+                        .verticalScroll(rememberScrollState())
+                        .padding(top = 16.dp, bottom = bottomClearance),
+                    verticalArrangement = Arrangement.spacedBy(20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Spacer(Modifier.height(24.dp))
-                    ProfileHeader(
-                        user = user
-                    )
+                    ProfileTopRow(tokens = tokens, onNavigateToSettings = onNavigateToSettings)
+                    ProfileHeader(user = user)
                 }
 
-                // Right Column: Details + Actions
                 Column(
                     modifier = Modifier
-                        .weight(1.5f)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(24.dp)
+                        .weight(1.45f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(top = 16.dp, bottom = bottomClearance),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    Spacer(Modifier.height(24.dp))
                     ProfileDetailsSection(
                         user = user,
                         auditLogs = auditLogs,
                         onNavigateToDeveloperConsole = onNavigateToDeveloperConsole,
-                        onNavigateToSettings = onNavigateToSettings,
+                        onNavigateToClearancePortal = onNavigateToClearancePortal,
                         onShowAuditLogs = { showBottomSheet = true }
                     )
 
-                    ClearancePortalCard(onNavigateToClearancePortal)
-
-
-                    OutlinedButton(
+                    ProfileLogoutButton(
                         onClick = {
                             onLogout()
                             onShowToast("Logged out successfully")
-                        },
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = MaterialTheme.colorScheme.error
-                        ),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.error),
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Icon(Icons.Default.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Logout")
-                    }
-                    Spacer(Modifier.height(24.dp))
+                        }
+                    )
                 }
             }
         } else {
             Column(
                 modifier = Modifier
+                    .widthIn(max = 600.dp)
                     .fillMaxSize()
-                    .padding(innerPadding)
-                    .padding(padding)
-
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(24.dp),
+                    .statusBarsPadding()
+                    .padding(horizontal = 20.dp)
+                    .padding(top = 12.dp, bottom = bottomClearance),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                ProfileHeader(
-                    user = user
-                )
+                ProfileTopRow(tokens = tokens, onNavigateToSettings = onNavigateToSettings)
 
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                ProfileHeader(user = user)
 
                 ProfileDetailsSection(
                     user = user,
                     auditLogs = auditLogs,
                     onNavigateToDeveloperConsole = onNavigateToDeveloperConsole,
-                    onNavigateToSettings = onNavigateToSettings,
+                    onNavigateToClearancePortal = onNavigateToClearancePortal,
                     onShowAuditLogs = { showBottomSheet = true }
                 )
 
-                ClearancePortalCard(onNavigateToClearancePortal)
-
-
-                OutlinedButton(
+                ProfileLogoutButton(
                     onClick = {
                         onLogout()
                         onShowToast("Logged out successfully")
-                    },
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = MaterialTheme.colorScheme.error
-                    ),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.error),
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Icon(Icons.Default.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Logout")
-                }
-
-                Spacer(Modifier.height(24.dp))
+                    }
+                )
             }
         }
     }
 }
 
-/**
- * ProfileHeader:
- * - Overlapping Avatar Medallion with B avatar (96dp circle, ActivePillBg fill, 36sp ExtraBold BrandPrimary initial).
- * - 3dp CommitteeGoldBorder ring and soft halo shadow.
- * - Compact CapsuleShape Mess Committee badge (CommitteeGoldBg, 1dp CommitteeGoldBorder, shield-check icon + 13sp Bold CommitteeGoldInk) tightly centered below user name.
- */
+@Composable
+private fun ProfileTopRow(
+    tokens: HostelPaletteTokens,
+    onNavigateToSettings: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = "My Profile",
+            style = MaterialTheme.typography.headlineSmall.copy(
+                fontFamily = DisplayFontFamily,
+                fontWeight = FontWeight.Bold
+            ),
+            color = tokens.headingInk
+        )
+
+        Surface(
+            onClick = onNavigateToSettings,
+            shape = CircleShape,
+            color = tokens.cardSurface,
+            shadowElevation = if (tokens.isDark) 0.dp else 2.dp,
+            border = BorderStroke(1.dp, tokens.cardBorder),
+            modifier = Modifier
+                .size(44.dp)
+                .testTag("profile_top_settings_button")
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Default.Settings,
+                    contentDescription = "Open Settings",
+                    tint = tokens.brandPrimary,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileLogoutButton(onClick: () -> Unit) {
+    val tokens = LocalHostelTokens.current
+    Button(
+        onClick = onClick,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = tokens.scoreCoralBg,
+            contentColor = tokens.scoreCoralInk
+        ),
+        border = BorderStroke(1.dp, tokens.scoreCoralInk.copy(alpha = 0.25f)),
+        elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(52.dp)
+            .testTag("profile_logout_button"),
+        shape = ShapeBentoTile
+    ) {
+        Icon(Icons.Default.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text("Logout", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ProfileHeader(
     user: User,
     modifier: Modifier = Modifier
 ) {
-    val tokens = com.barath.gceshostel.ui.theme.LocalHostelTokens.current
+    val tokens = LocalHostelTokens.current
     val adminLevel = (user as? Student)?.admin_level
+    val isPrivileged = adminLevel != null && adminLevel != AdminLevel.NONE
+    val displayId = formatDisplayId((user as? Student)?.registerNumber?.toString(), user.id).ifBlank { "N/A" }
 
-    Column(
+    Surface(
         modifier = modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        shape = ShapeHeroCard,
+        color = tokens.cardSurface,
+        tonalElevation = 1.dp,
+        shadowElevation = if (tokens.isDark) 0.dp else 3.dp,
+        border = BorderStroke(1.dp, tokens.cardBorder)
     ) {
-        // Overlapping Avatar Medallion (96dp circle, ActivePillBg fill, 3dp CommitteeGoldBorder)
-        Box(
-            modifier = Modifier
-                .size(96.dp)
-                .shadow(
-                    elevation = 12.dp,
-                    shape = CircleShape,
-                    ambientColor = tokens.brandPrimary.copy(alpha = 0.08f),
-                    spotColor = tokens.committeeGoldBorder.copy(alpha = 0.35f)
-                )
-                .border(
-                    width = 3.dp,
-                    color = tokens.committeeGoldBorder,
-                    shape = CircleShape
-                )
-                .clip(CircleShape)
-                .background(tokens.brandContainerActive),
-            contentAlignment = Alignment.Center
-        ) {
-            val initial = user.name.firstOrNull()?.uppercaseChar() ?: 'U'
-            Text(
-                text = initial.toString(),
-                style = androidx.compose.ui.text.TextStyle(
-                    fontSize = 36.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = tokens.brandPrimary
-                )
+        Box(modifier = Modifier.fillMaxWidth()) {
+            // Subtle top ambient gradient band
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(104.dp)
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                (if (isPrivileged) tokens.committeeGoldBg else tokens.brandContainerActive)
+                                    .copy(alpha = if (tokens.isDark) 0.28f else 0.55f),
+                                Color.Transparent
+                            )
+                        )
+                    )
             )
-        }
 
-        // User Full Name
-        Text(
-            text = user.name,
-            style = androidx.compose.ui.text.TextStyle(
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = (-0.02).sp,
-                color = tokens.headingInk
-            )
-        )
-
-        // Compact Mess Committee / Role Badge
-        if (adminLevel != null && adminLevel != AdminLevel.NONE) {
-            AdminBadge(adminLevel)
-        } else {
-            Surface(
-                shape = RoundedCornerShape(100.dp),
-                color = tokens.tonalWellFill,
-                border = androidx.compose.foundation.BorderStroke(1.dp, tokens.tonalWellFill)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Text(
-                    text = if (user is Student) "Student" else (user as? com.barath.common.data.Staff)?.role?.displayName ?: "Staff",
-                    style = androidx.compose.ui.text.TextStyle(
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = tokens.subtitleInk
-                    ),
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(68.dp)
+                            .border(
+                                width = 2.dp,
+                                color = if (isPrivileged) tokens.committeeGoldBorder else tokens.crestGoldHalo,
+                                shape = CircleShape
+                            )
+                            .clip(CircleShape)
+                            .background(tokens.brandPrimary),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        val initial = user.name.firstOrNull()?.uppercaseChar() ?: 'U'
+                        Text(
+                            text = initial.toString(),
+                            style = MaterialTheme.typography.headlineMedium.copy(
+                                fontFamily = DisplayFontFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = tokens.onBrandPrimary
+                        )
+                    }
+
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = user.name,
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontFamily = DisplayFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 22.sp
+                            ),
+                            color = tokens.headingInk,
+                            maxLines = 2
+                        )
+
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            if (isPrivileged) {
+                                AdminBadge(adminLevel!!)
+                            } else {
+                                Surface(
+                                    shape = ShapePill,
+                                    color = tokens.tonalWellFill,
+                                    border = BorderStroke(1.dp, tokens.cardBorder)
+                                ) {
+                                    Text(
+                                        text = if (user is Student) "Student" else (user as? Staff)?.role?.displayName ?: "Staff",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                        color = tokens.subtitleInk,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                    )
+                                }
+                            }
+
+                            if (user is Student) {
+                                Surface(
+                                    shape = ShapePill,
+                                    color = if (user.attendance) tokens.successBg else tokens.warningBg
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(6.dp)
+                                                .clip(CircleShape)
+                                                .background(if (user.attendance) tokens.successInk else tokens.warningInk)
+                                        )
+                                        Text(
+                                            text = if (user.attendance) "Mess Active" else "At Home",
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                            color = if (user.attendance) tokens.successInk else tokens.warningInk
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Embedded Campus ID Tray
+                Surface(
+                    shape = ShapeInnerSlot,
+                    color = tokens.tonalWellFill,
+                    border = BorderStroke(1.dp, tokens.dividerHairline),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 11.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.AccountCircle,
+                                    contentDescription = null,
+                                    tint = tokens.brandPrimary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = if (user is Student) "Register Number" else "User ID",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = tokens.subtitleInk
+                                )
+                            }
+                            Text(
+                                text = displayId,
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontFamily = FontFamily.Monospace,
+                                    fontFeatureSettings = "tnum",
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = tokens.headingInk
+                            )
+                        }
+
+                        HorizontalDivider(color = tokens.dividerHairline, thickness = 1.dp)
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Min)
+                        ) {
+                            val leftLabel = if (user is Student) "Department" else "Role"
+                            val leftValue = if (user is Student) {
+                                user.dept?.takeIf { it.isNotBlank() } ?: "—"
+                            } else {
+                                (user as? Staff)?.role?.displayName ?: "Staff"
+                            }
+                            val rightLabel = if (user is Student) "Year" else "Hostel"
+                            val rightValue = if (user is Student) {
+                                user.year?.let { if (it > 0) "Year $it" else "—" } ?: "—"
+                            } else {
+                                (user as? Staff)?.gender?.name?.lowercase()?.replaceFirstChar { it.uppercase() } ?: "All"
+                            }
+
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(horizontal = 14.dp, vertical = 11.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = leftLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = tokens.subtitleInk
+                                )
+                                Text(
+                                    text = leftValue,
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = tokens.headingInk
+                                )
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .width(1.dp)
+                                    .fillMaxHeight()
+                                    .background(tokens.dividerHairline)
+                            )
+
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(horizontal = 14.dp, vertical = 11.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = rightLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = tokens.subtitleInk
+                                )
+                                Text(
+                                    text = rightValue,
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = tokens.headingInk
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ProfileDetailsSection(
+    user: User,
+    auditLogs: List<AdminLogEntryDTO>,
+    onNavigateToDeveloperConsole: () -> Unit,
+    onNavigateToClearancePortal: () -> Unit,
+    onShowAuditLogs: () -> Unit
+) {
+    val tokens = LocalHostelTokens.current
+    val u = user as? Student
+    val isDevAdmin = u != null && u.admin_level == AdminLevel.DEV_ADMIN
+    val showAuditLogs = user is Student && auditLogs.isNotEmpty()
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionTitle("Services & Tools")
+
+        ProfileSectionGroup(tokens = tokens) {
+            ProfileNavRow(
+                icon = Icons.Default.School,
+                title = "No Due Clearance Portal",
+                tokens = tokens,
+                iconContainerColor = tokens.brandContainerActive,
+                iconTint = tokens.onBrandContainerActive,
+                onClick = onNavigateToClearancePortal,
+                modifier = Modifier.testTag("profile_clearance_portal_row")
+            )
+
+            if (showAuditLogs) {
+                HorizontalDivider(
+                    color = tokens.dividerHairline,
+                    thickness = 1.dp,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+                ProfileNavRow(
+                    icon = Icons.Default.History,
+                    title = "Profile Edit History",
+                    tokens = tokens,
+                    iconContainerColor = tokens.committeeGoldBg,
+                    iconTint = tokens.committeeGoldInk,
+                    trailingBadge = auditLogs.size.toString(),
+                    onClick = onShowAuditLogs,
+                    modifier = Modifier.testTag("profile_audit_logs_row")
+                )
+            }
+
+            if (isDevAdmin) {
+                HorizontalDivider(
+                    color = tokens.dividerHairline,
+                    thickness = 1.dp,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+                ProfileNavRow(
+                    icon = Icons.Default.DeveloperMode,
+                    title = "Developer Console",
+                    tokens = tokens,
+                    iconContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                    iconTint = MaterialTheme.colorScheme.onTertiaryContainer,
+                    onClick = onNavigateToDeveloperConsole,
+                    modifier = Modifier.testTag("profile_dev_console_row")
                 )
             }
         }
     }
 }
 
-/**
- * ProfileDetailsSection:
- * - Replaces "| System" and "| Personal Information" pipe headers with uppercase eyebrow labels (12sp Bold, +0.10em tracking).
- * - Unified Bento Settings & Metadata Groups in elevated CardPure Bento containers (HeroCardShape 28dp) with 1dp hairline dividers.
- * - Register Number in tabular monospace and Department grouped neatly.
- */
 @Composable
-fun ProfileDetailsSection(
-    user: User,
-    auditLogs: List<com.barath.common.dto.AdminLogEntryDTO>,
-    onNavigateToDeveloperConsole: () -> Unit,
-    onNavigateToSettings: () -> Unit,
-    onShowAuditLogs: () -> Unit
+private fun ProfileNavRow(
+    icon: ImageVector,
+    title: String,
+    tokens: HostelPaletteTokens,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    trailingBadge: String? = null,
+    iconContainerColor: Color = tokens.tonalWellFill,
+    iconTint: Color = tokens.brandPrimary
 ) {
-    val tokens = com.barath.gceshostel.ui.theme.LocalHostelTokens.current
-
-    // ─── System Section
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionTitle("System")
-
-        ProfileSectionGroup(tokens = tokens) {
-            // App Settings
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable {
-                        // [TODO: Agent A — wire navigation callback]
-                        onNavigateToSettings()
-                    }
-                    .padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(tokens.tonalWellFill),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Settings,
-                        contentDescription = null,
-                        tint = tokens.brandPrimary,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-                Spacer(Modifier.width(14.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "App Settings",
-                        style = androidx.compose.ui.text.TextStyle(
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = tokens.headingInk
-                        )
-                    )
-                    Text(
-                        text = "Theme, Notifications, and more",
-                        style = androidx.compose.ui.text.TextStyle(
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Normal,
-                            color = tokens.subtitleInk
-                        )
-                    )
-                }
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowForwardIos,
-                    contentDescription = null,
-                    tint = tokens.subtitleInk.copy(alpha = 0.6f),
-                    modifier = Modifier.size(14.dp)
-                )
-            }
-
-            // Profile Edit History
-            if (user is Student && auditLogs.isNotEmpty()) {
-                HorizontalDivider(
-                    color = tokens.tonalWellFill,
-                    thickness = 1.dp,
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            // [TODO: Agent A — wire navigation callback]
-                            onShowAuditLogs()
-                        }
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(42.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(tokens.tonalWellFill),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.History,
-                            contentDescription = null,
-                            tint = tokens.brandPrimary,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                    Spacer(Modifier.width(14.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Profile Edit History",
-                            style = androidx.compose.ui.text.TextStyle(
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = tokens.headingInk
-                            )
-                        )
-                        Text(
-                            text = "View who edited your meal plan or details",
-                            style = androidx.compose.ui.text.TextStyle(
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Normal,
-                                color = tokens.subtitleInk
-                            )
-                        )
-                    }
-                    Icon(
-                        Icons.AutoMirrored.Filled.ArrowForwardIos,
-                        contentDescription = null,
-                        tint = tokens.subtitleInk.copy(alpha = 0.6f),
-                        modifier = Modifier.size(14.dp)
-                    )
-                }
-            }
-        }
-    }
-
-    // ─── Personal Information Section
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionTitle("Personal Information")
-
-        ProfileSectionGroup(tokens = tokens) {
-            // Register Number / User ID in tabular monospace
-            ProfileItemRow(
-                icon = Icons.Outlined.AccountCircle,
-                label = if (user is Student) "Register Number" else "User ID",
-                value = com.barath.gceshostel.ui.util.formatDisplayId((user as? Student)?.registerNumber?.toString(), user.id).ifBlank { "N/A" },
-                tokens = tokens,
-                isMonospace = true
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 60.dp)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(ShapeInnerSlot)
+                .background(iconContainerColor),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(20.dp)
             )
-
-            if (user is Student) {
-                HorizontalDivider(
-                    color = tokens.tonalWellFill,
-                    thickness = 1.dp,
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                )
-                ProfileItemRow(
-                    icon = Icons.Outlined.School,
-                    label = "Department",
-                    value = user.dept ?: "N/A",
-                    tokens = tokens
-                )
-                HorizontalDivider(
-                    color = tokens.tonalWellFill,
-                    thickness = 1.dp,
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                )
-                ProfileItemRow(
-                    icon = Icons.Default.CalendarToday,
-                    label = "Year",
-                    value = user.year?.toString() ?: "N/A",
-                    tokens = tokens
-                )
-            } else if (user is Staff) {
-                HorizontalDivider(
-                    color = tokens.tonalWellFill,
-                    thickness = 1.dp,
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                )
-                ProfileItemRow(
-                    icon = Icons.Default.Work,
-                    label = "Role",
-                    value = (user as? com.barath.common.data.Staff)?.role?.displayName ?: "Staff",
-                    tokens = tokens
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = tokens.headingInk
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = tokens.subtitleInk
                 )
             }
         }
-    }
-
-    // ─── Admin Console (Dev Admin)
-    val u = user as? Student
-    if (u != null && u.admin_level == AdminLevel.DEV_ADMIN) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SectionTitle("Admin Console")
-
-            ProfileSectionGroup(tokens = tokens) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onNavigateToDeveloperConsole() }
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(42.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(tokens.brandContainerActive),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.DeveloperMode,
-                            contentDescription = null,
-                            tint = tokens.brandPrimary,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                    Spacer(Modifier.width(14.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Developer Console",
-                            style = androidx.compose.ui.text.TextStyle(
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = tokens.headingInk
-                            )
-                        )
-                        Text(
-                            text = "Live Configure App Settings",
-                            style = androidx.compose.ui.text.TextStyle(
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Normal,
-                                color = tokens.subtitleInk
-                            )
-                        )
-                    }
-                    Icon(
-                        Icons.AutoMirrored.Filled.ArrowForwardIos,
-                        contentDescription = null,
-                        tint = tokens.subtitleInk.copy(alpha = 0.6f),
-                        modifier = Modifier.size(14.dp)
-                    )
-                }
+        if (!trailingBadge.isNullOrBlank()) {
+            Surface(
+                shape = ShapePill,
+                color = tokens.tonalWellFill,
+                border = BorderStroke(1.dp, tokens.cardBorder),
+                modifier = Modifier.padding(end = 8.dp)
+            ) {
+                Text(
+                    text = trailingBadge,
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    color = tokens.brandPrimary,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                )
             }
         }
+        Icon(
+            Icons.AutoMirrored.Filled.ArrowForwardIos,
+            contentDescription = null,
+            tint = tokens.subtitleInk.copy(alpha = 0.6f),
+            modifier = Modifier.size(14.dp)
+        )
     }
 }
 
 @Composable
 fun ProfileSectionGroup(
-    tokens: com.barath.gceshostel.ui.theme.HostelPaletteTokens,
+    tokens: HostelPaletteTokens,
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .shadow(
-                elevation = 8.dp,
-                shape = RoundedCornerShape(28.dp),
-                ambientColor = tokens.brandPrimary.copy(alpha = 0.04f),
-                spotColor = tokens.brandPrimary.copy(alpha = 0.08f)
-            )
-            .border(
-                width = 1.5.dp,
-                color = Color.White.copy(alpha = 0.9f),
-                shape = RoundedCornerShape(28.dp)
-            ),
-        shape = RoundedCornerShape(28.dp),
-        color = tokens.cardSurface
+        modifier = modifier.fillMaxWidth(),
+        shape = ShapeHeroCard,
+        color = tokens.cardSurface,
+        tonalElevation = 1.dp,
+        shadowElevation = if (tokens.isDark) 0.dp else 2.dp,
+        border = BorderStroke(1.dp, tokens.cardBorder)
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
@@ -662,7 +769,7 @@ fun ProfileItemRow(
     icon: ImageVector,
     label: String,
     value: String,
-    tokens: com.barath.gceshostel.ui.theme.HostelPaletteTokens,
+    tokens: HostelPaletteTokens,
     modifier: Modifier = Modifier,
     isMonospace: Boolean = false
 ) {
@@ -675,7 +782,7 @@ fun ProfileItemRow(
         Box(
             modifier = Modifier
                 .size(42.dp)
-                .clip(RoundedCornerShape(14.dp))
+                .clip(ShapeInnerSlot)
                 .background(tokens.tonalWellFill),
             contentAlignment = Alignment.Center
         ) {
@@ -683,87 +790,61 @@ fun ProfileItemRow(
                 imageVector = icon,
                 contentDescription = null,
                 tint = tokens.brandPrimary,
-                modifier = Modifier.size(22.dp)
+                modifier = Modifier.size(21.dp)
             )
         }
         Spacer(Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = label,
-                style = androidx.compose.ui.text.TextStyle(
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = tokens.subtitleInk
-                )
+                style = MaterialTheme.typography.labelMedium,
+                color = tokens.subtitleInk
             )
+            Spacer(Modifier.height(2.dp))
             Text(
                 text = value,
-                style = androidx.compose.ui.text.TextStyle(
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    fontFamily = if (isMonospace) androidx.compose.ui.text.font.FontFamily.Monospace else null,
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontFamily = if (isMonospace) FontFamily.Monospace else null,
                     fontFeatureSettings = if (isMonospace) "tnum" else null,
-                    color = tokens.headingInk
-                )
+                    fontWeight = FontWeight.SemiBold
+                ),
+                color = tokens.headingInk
             )
         }
     }
 }
 
-
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ClearancePortalCard(onNavigateToClearancePortal: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    val tokens = LocalHostelTokens.current
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionTitle("University Services")
 
-        ElevatedCard(
-            onClick = onNavigateToClearancePortal,
-            colors = CardDefaults.elevatedCardColors(
-                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-            ),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Row(
-                modifier = Modifier.padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.Default.School, contentDescription = null)
-                Spacer(Modifier.width(16.dp))
-                Column {
-                    Text(
-                        "No Due Clearance Portal",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        "Access the official clearance portal",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
-                    )
-                }
-                Spacer(Modifier.weight(1f))
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowForwardIos,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp)
-                )
-            }
+        ProfileSectionGroup(tokens = tokens) {
+            ProfileNavRow(
+                icon = Icons.Default.School,
+                title = "No Due Clearance Portal",
+                tokens = tokens,
+                iconContainerColor = tokens.brandContainerActive,
+                iconTint = tokens.onBrandContainerActive,
+                onClick = onNavigateToClearancePortal,
+                modifier = Modifier.testTag("profile_clearance_portal_row")
+            )
         }
     }
 }
 
-// ─── Previews ─────────────────────────────────────────────────────────────────
-
 @Preview(name = "Profile Header Light", showBackground = true)
-@Preview(name = "Profile Header Dark", showBackground = true,
-    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
+@Preview(
+    name = "Profile Header Dark",
+    showBackground = true,
+    uiMode = Configuration.UI_MODE_NIGHT_YES
+)
 @Composable
 private fun ProfileHeaderPreview() {
     GCESHostelTheme {
         Surface(
-            color = MaterialTheme.colorScheme.background,
+            color = LocalHostelTokens.current.canvasBg,
             modifier = Modifier.padding(24.dp)
         ) {
             ProfileHeader(
@@ -783,13 +864,16 @@ private fun ProfileHeaderPreview() {
 }
 
 @Preview(name = "Section Titles Light", showBackground = true)
-@Preview(name = "Section Titles Dark", showBackground = true,
-    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
+@Preview(
+    name = "Section Titles Dark",
+    showBackground = true,
+    uiMode = Configuration.UI_MODE_NIGHT_YES
+)
 @Composable
 private fun SectionTitlePreview() {
     GCESHostelTheme {
         Surface(
-            color = MaterialTheme.colorScheme.background,
+            color = LocalHostelTokens.current.canvasBg,
             modifier = Modifier.padding(16.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -802,60 +886,39 @@ private fun SectionTitlePreview() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AuditLogsSheetContent(
-    logs: List<com.barath.common.dto.AdminLogEntryDTO>,
+    logs: List<AdminLogEntryDTO>,
     loading: Boolean,
     onClearLog: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val tokens = LocalHostelTokens.current
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .navigationBarsPadding()
             .padding(horizontal = 24.dp)
-            .padding(bottom = 32.dp),
+            .padding(bottom = 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Header Icon
-        Box(
-            modifier = Modifier
-                .padding(top = 16.dp)
-                .size(64.dp)
-                .background(
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    shape = CircleShape
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Default.History,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier.size(32.dp)
-            )
-        }
+        HostelEmblemMedallion(
+            backgroundColor = tokens.brandContainerActive,
+            iconTint = tokens.onBrandContainerActive,
+            icon = Icons.Default.History,
+            size = 72.dp,
+            iconSize = 30.dp
+        )
 
-        // Title & Description
         Text(
             text = "Profile Edit History",
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onBackground
+            style = MaterialTheme.typography.headlineSmall,
+            color = tokens.headingInk
         )
 
-        Text(
-            text = "Logs of all modifications made to your profile or diet plans by hostel admins and department representatives.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            modifier = Modifier.padding(horizontal = 8.dp)
-        )
+        HorizontalDivider(color = tokens.dividerHairline)
 
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-
-        // Content
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -863,21 +926,10 @@ fun AuditLogsSheetContent(
             contentAlignment = Alignment.Center
         ) {
             if (loading) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(vertical = 24.dp)
-                ) {
-                    CircularProgressIndicator(
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(36.dp)
-                    )
-                    Text(
-                        text = "Fetching activity logs...",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                CircularProgressIndicator(
+                    color = tokens.brandPrimary,
+                    modifier = Modifier.size(32.dp)
+                )
             } else if (logs.isEmpty()) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -887,25 +939,17 @@ fun AuditLogsSheetContent(
                     Icon(
                         imageVector = Icons.Default.Shield,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                        modifier = Modifier.size(48.dp)
+                        tint = tokens.subtitleInk.copy(alpha = 0.5f),
+                        modifier = Modifier.size(40.dp)
                     )
                     Text(
-                        text = "No Modification Logs",
+                        text = "No modification logs",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        text = "Any edits made to your meal preferences or attendance by an administrator will appear here.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 16.dp)
+                        color = tokens.subtitleInk
                     )
                 }
             } else {
-                androidx.compose.foundation.lazy.LazyColumn(
+                LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -968,10 +1012,11 @@ private data class LogDetails(
 
 @Composable
 fun AuditLogItem(
-    log: com.barath.common.dto.AdminLogEntryDTO,
+    log: AdminLogEntryDTO,
     onClearLog: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val tokens = LocalHostelTokens.current
     val actorWithRole = log.message.substringAfterLast(" by ", "")
     val actorName = actorWithRole.substringBefore(" (", actorWithRole).trim()
     val rawRole = actorWithRole.substringAfter(" (", "").removeSuffix(")").trim()
@@ -1039,13 +1084,13 @@ fun AuditLogItem(
     var isExpanded by remember { mutableStateOf(false) }
     val isExpandable = details.before != null
 
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
-        ),
-        shape = AppShapes.medium,
+    Surface(
+        color = tokens.tonalWellFill,
+        shape = ShapeBentoTile,
+        border = BorderStroke(1.dp, tokens.cardBorder),
         modifier = modifier
             .fillMaxWidth()
+            .clip(ShapeBentoTile)
             .then(
                 if (isExpandable) {
                     Modifier.clickable { isExpanded = !isExpanded }
@@ -1055,36 +1100,29 @@ fun AuditLogItem(
             )
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // Log Action Type Icon
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier
                         .size(40.dp)
-                        .background(
-                            color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                            shape = CircleShape
-                        ),
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(tokens.cardSurface),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = details.icon,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = tokens.brandPrimary,
                         modifier = Modifier.size(20.dp)
                     )
                 }
 
-                Spacer(Modifier.width(16.dp))
+                Spacer(Modifier.width(14.dp))
 
-                // Text info
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = details.title,
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = tokens.headingInk
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
@@ -1096,7 +1134,7 @@ fun AuditLogItem(
                             }
                         },
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+                        color = tokens.subtitleInk
                     )
                 }
 
@@ -1104,61 +1142,55 @@ fun AuditLogItem(
                     Icon(
                         imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                         contentDescription = if (isExpanded) "Collapse" else "Expand",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(24.dp)
+                        tint = tokens.subtitleInk,
+                        modifier = Modifier.size(22.dp)
                     )
-                    Spacer(Modifier.width(8.dp))
                 }
 
                 if (log.canClear) {
                     IconButton(
                         onClick = { onClearLog(log.id) },
-                        colors = IconButtonDefaults.iconButtonColors(
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                        ),
-                        modifier = Modifier.size(32.dp)
+                        modifier = Modifier.minimumInteractiveComponentSize()
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
                             contentDescription = "Acknowledge Log",
-                            modifier = Modifier.size(16.dp)
+                            tint = tokens.subtitleInk,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }
             }
 
-            AnimatedVisibility(
-                visible = isExpanded && isExpandable
-            ) {
+            AnimatedVisibility(visible = isExpanded && isExpandable) {
                 Column {
                     Spacer(Modifier.height(12.dp))
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+                    HorizontalDivider(color = tokens.dividerHairline)
                     Spacer(Modifier.height(12.dp))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "BEFORE",
                                 style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                                color = tokens.subtitleInk
                             )
                             Spacer(Modifier.height(2.dp))
                             Text(
                                 text = details.before ?: "",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = tokens.bodyInk
                             )
                         }
 
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                            tint = tokens.subtitleInk,
                             modifier = Modifier.size(16.dp)
                         )
 
@@ -1166,15 +1198,14 @@ fun AuditLogItem(
                             Text(
                                 text = "AFTER",
                                 style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)
+                                color = tokens.brandPrimary
                             )
                             Spacer(Modifier.height(2.dp))
                             Text(
                                 text = details.after ?: "",
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.primary
+                                color = tokens.brandPrimary
                             )
                         }
                     }
@@ -1184,8 +1215,8 @@ fun AuditLogItem(
             Spacer(Modifier.height(8.dp))
             val displayTime = remember(log.timestamp) {
                 try {
-                    val parsed = java.time.LocalDateTime.parse(log.timestamp)
-                    val formatter = java.time.format.DateTimeFormatter.ofPattern("MMM dd, yyyy - hh:mm a")
+                    val parsed = LocalDateTime.parse(log.timestamp)
+                    val formatter = DateTimeFormatter.ofPattern("MMM dd, yyyy - hh:mm a")
                     parsed.format(formatter)
                 } catch (e: Exception) {
                     log.timestamp
@@ -1194,7 +1225,7 @@ fun AuditLogItem(
             Text(
                 text = displayTime,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                color = tokens.subtitleInk.copy(alpha = 0.75f),
                 modifier = Modifier.align(Alignment.End)
             )
         }

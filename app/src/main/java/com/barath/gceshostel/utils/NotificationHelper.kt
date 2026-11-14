@@ -206,25 +206,29 @@ object NotificationHelper {
     }
 
     fun subscribeToTopic(topic: String) {
-        FirebaseMessaging.getInstance().subscribeToTopic(topic)
-            .addOnCompleteListener { task ->
-                if (task.isSuccessful) {
-                    println("Successfully subscribed to topic: $topic")
-                } else {
-                    println("Failed to subscribe to topic: $topic")
+        runCatching {
+            FirebaseMessaging.getInstance().subscribeToTopic(topic)
+                .addOnCompleteListener { task ->
+                    if (task.isSuccessful) {
+                        println("Successfully subscribed to topic: $topic")
+                    } else {
+                        println("Failed to subscribe to topic: $topic")
+                    }
                 }
-            }
+        }
     }
 
     fun unsubscribeFromTopic(topic: String) {
-        FirebaseMessaging.getInstance().unsubscribeFromTopic(topic)
-            .addOnCompleteListener { task ->
-                if (task.isSuccessful) {
-                    println("Successfully unsubscribed from topic: $topic")
-                } else {
-                    println("Failed to unsubscribe from topic: $topic")
+        runCatching {
+            FirebaseMessaging.getInstance().unsubscribeFromTopic(topic)
+                .addOnCompleteListener { task ->
+                    if (task.isSuccessful) {
+                        println("Successfully unsubscribed from topic: $topic")
+                    } else {
+                        println("Failed to unsubscribe from topic: $topic")
+                    }
                 }
-            }
+        }
     }
 
     fun createNotificationChannel(context: Context) {

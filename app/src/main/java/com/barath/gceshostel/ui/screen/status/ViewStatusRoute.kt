@@ -1,61 +1,76 @@
 package com.barath.gceshostel.ui.screen.status
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.*
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import androidx.compose.material3.windowsizeclass.WindowHeightSizeClass
+import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.barath.common.data.Student
-import com.barath.common.data.Staff
-import com.barath.common.data.AdminLevel
-import com.barath.common.dto.DailyMessStatsDto
-import com.barath.common.dto.SQLAttendance
-import com.barath.common.dto.TokenStatsResponse
-import com.barath.common.dto.TokenStatsItem
-import com.barath.common.dto.SQLToken
-import com.barath.gceshostel.ui.components.ExpressiveCard
-import com.barath.gceshostel.ui.screen.LocalOnBack
-import com.barath.gceshostel.ui.screen.NavBackTopBar
-import java.text.SimpleDateFormat
-import java.util.Locale
-import java.util.Date
-import java.util.TimeZone
-import com.barath.gceshostel.ui.theme.AppShapes
-import androidx.compose.material3.windowsizeclass.WindowHeightSizeClass
-import androidx.compose.material3.windowsizeclass.WindowSizeClass
-
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.barath.common.data.AdminLevel
+import com.barath.common.data.Staff
+import com.barath.common.data.Student
+import com.barath.common.dto.DailyMessStatsDto
+import com.barath.common.dto.MealWastageEntry
+import com.barath.common.dto.MessWastageDto
+import com.barath.common.dto.MessWastageRequest
+import com.barath.common.dto.SQLAttendance
+import com.barath.common.dto.SQLToken
+import com.barath.common.dto.TokenStatsItem
+import com.barath.common.dto.TokenStatsResponse
+import com.barath.gceshostel.ui.components.ExpressiveButton
+import com.barath.gceshostel.ui.components.ExpressiveCard
+import com.barath.gceshostel.ui.components.HostelAmbientBackdrop
+import com.barath.gceshostel.ui.components.PolygonLoader
+import com.barath.gceshostel.ui.screen.LocalOnBack
+import com.barath.gceshostel.ui.screen.NavBackTopBar
+import com.barath.gceshostel.ui.theme.LocalHostelTokens
+import com.barath.gceshostel.ui.theme.ShapeBentoTile
+import com.barath.gceshostel.ui.theme.ShapeHeroCard
+import com.barath.gceshostel.ui.theme.ShapeInnerSlot
+import com.barath.gceshostel.ui.theme.ShapePill
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -64,6 +79,7 @@ fun ViewStatusRoute(
     windowSizeClass: WindowSizeClass? = null,
     viewModel: ViewStatusViewModel = hiltViewModel()
 ) {
+    val tokens = LocalHostelTokens.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val user by viewModel.user.collectAsStateWithLifecycle()
     val isCompactHeight = windowSizeClass?.heightSizeClass == WindowHeightSizeClass.Compact
@@ -105,65 +121,95 @@ fun ViewStatusRoute(
             onSelectClass = { target -> viewModel.selectClassForSubscribers(target) }
         )
     } else {
-        Scaffold(
-            topBar = NavBackTopBar("View Status", LocalOnBack.current) {
-                IconButton(onClick = { viewModel.refreshCurrentTab(onShowToast) }) {
-                    Icon(Icons.Filled.Refresh, "Refresh")
-                }
-            },
-            containerColor = MaterialTheme.colorScheme.background
-        ) { padding ->
-            Column(
-                modifier = Modifier
-                    .padding(padding)
-                    .fillMaxWidth()
-            ) {
-                // Custom pill tab row
-                StatusTabRow(
-                    tabs = tabs,
-                    selectedTab = safeTab,
-                    onTabChanged = { viewModel.onTabChanged(it) }
-                )
+        Box(modifier = Modifier.fillMaxSize()) {
+            HostelAmbientBackdrop(tokens = tokens)
 
-                when (tabs.getOrNull(safeTab)) {
-                    "Attendance" -> AttendanceTabContent(
-                        attendanceData = uiState.attendanceData,
-                        date = uiState.attendanceDate,
-                        dayOfWeek = uiState.attendanceDayOfWeek,
-                        isLoading = uiState.attendanceLoading,
-                        error = uiState.attendanceError,
-                        onRetry = { viewModel.loadAttendanceData(onShowToast) },
-                        isCompactHeight = isCompactHeight
-                    )
-                    "Food Count" -> FoodCountTabContent(
-                        stats = uiState.countStats,
-                        isLoading = uiState.countLoading,
-                        error = uiState.countError,
-                        selectedDate = uiState.countDate,
-                        onDateSelected = { viewModel.loadCountStats(it) },
-                        onRetry = { viewModel.loadCountStats() },
-                        canEdit = run {
-                            val u = user
-                            u is Student && (u.admin_level == AdminLevel.HEAD || u.admin_level == AdminLevel.DEV_ADMIN)
-                        },
-                        wastage = uiState.wastage,
-                        wastageLoading = uiState.wastageLoading,
-                        wastageSaving = uiState.wastageSaving,
-                        onLoadWastage = { date -> viewModel.loadWastage(date, onShowToast) },
-                        onSaveWastage = { req, onDone -> viewModel.saveWastage(req, onShowToast, onDone) }
-                    )
-                    "Token Count" -> TokenCountTabContent(
-                        stats = uiState.tokenStats,
-                        isLoading = uiState.tokenLoading,
-                        error = uiState.tokenError,
-                        subscribers = uiState.subscribers,
-                        subscribersLoading = uiState.subscribersLoading,
-                        user = user,
-                        selectedDate = uiState.tokenDate,
-                        onDateSelected = { viewModel.loadTokenStats(it) },
-                        onOpenBreakdown = { token -> onTokenBreakdown(token, user, viewModel) },
-                        onRetry = { viewModel.loadTokenStats() }
-                    )
+            Scaffold(
+                topBar = NavBackTopBar("View Status", LocalOnBack.current) {
+                    IconButton(
+                        onClick = { viewModel.refreshCurrentTab(onShowToast) },
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("status_refresh_button")
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(tokens.tonalWellFill),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Filled.Refresh,
+                                contentDescription = "Refresh status",
+                                tint = tokens.brandPrimary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                },
+                containerColor = Color.Transparent
+            ) { padding ->
+                Box(
+                    modifier = Modifier
+                        .padding(padding)
+                        .fillMaxSize(),
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .widthIn(max = 760.dp)
+                            .fillMaxSize()
+                    ) {
+                        StatusTabRow(
+                            tabs = tabs,
+                            selectedTab = safeTab,
+                            onTabChanged = { viewModel.onTabChanged(it) }
+                        )
+
+                        when (tabs.getOrNull(safeTab)) {
+                            "Attendance" -> AttendanceTabContent(
+                                attendanceData = uiState.attendanceData,
+                                date = uiState.attendanceDate,
+                                dayOfWeek = uiState.attendanceDayOfWeek,
+                                isLoading = uiState.attendanceLoading,
+                                error = uiState.attendanceError,
+                                onRetry = { viewModel.loadAttendanceData(onShowToast) },
+                                isCompactHeight = isCompactHeight
+                            )
+
+                            "Food Count" -> FoodCountTabContent(
+                                stats = uiState.countStats,
+                                isLoading = uiState.countLoading,
+                                error = uiState.countError,
+                                selectedDate = uiState.countDate,
+                                onDateSelected = { viewModel.loadCountStats(it) },
+                                onRetry = { viewModel.loadCountStats() },
+                                canEdit = run {
+                                    val u = user
+                                    u is Student && (u.admin_level == AdminLevel.HEAD || u.admin_level == AdminLevel.DEV_ADMIN)
+                                },
+                                wastage = uiState.wastage,
+                                wastageLoading = uiState.wastageLoading,
+                                wastageSaving = uiState.wastageSaving,
+                                onLoadWastage = { date -> viewModel.loadWastage(date, onShowToast) },
+                                onSaveWastage = { req, onDone -> viewModel.saveWastage(req, onShowToast, onDone) }
+                            )
+
+                            "Token Count" -> TokenCountTabContent(
+                                stats = uiState.tokenStats,
+                                isLoading = uiState.tokenLoading,
+                                error = uiState.tokenError,
+                                subscribers = uiState.subscribers,
+                                subscribersLoading = uiState.subscribersLoading,
+                                user = user,
+                                selectedDate = uiState.tokenDate,
+                                onDateSelected = { viewModel.loadTokenStats(it) },
+                                onOpenBreakdown = { token -> onTokenBreakdown(token, user, viewModel) },
+                                onRetry = { viewModel.loadTokenStats() }
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -171,35 +217,48 @@ fun ViewStatusRoute(
 }
 
 @Composable
-private fun StatusTabRow(tabs: List<String>, selectedTab: Int, onTabChanged: (Int) -> Unit) {
-    Row(
+private fun StatusTabRow(
+    tabs: List<String>,
+    selectedTab: Int,
+    onTabChanged: (Int) -> Unit
+) {
+    val tokens = LocalHostelTokens.current
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp)
-            .clip(RoundedCornerShape(50))
-            .background(MaterialTheme.colorScheme.surfaceContainer),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        shape = ShapePill,
+        color = tokens.cardSurface,
+        border = BorderStroke(1.dp, tokens.cardBorder)
     ) {
-        tabs.forEachIndexed { index, title ->
-            val isSelected = selectedTab == index
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(50))
-                    .background(
-                        if (isSelected) MaterialTheme.colorScheme.primary
-                        else Color.Transparent
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            tabs.forEachIndexed { index, title ->
+                val isSelected = selectedTab == index
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = 44.dp)
+                        .clip(ShapePill)
+                        .background(if (isSelected) tokens.brandContainerActive else Color.Transparent)
+                        .testTag("status_tab_${title.lowercase().replace(" ", "_")}")
+                        .clickable(role = Role.Tab) { onTabChanged(index) }
+                        .padding(horizontal = 10.dp, vertical = 10.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        color = if (isSelected) tokens.onBrandContainerActive else tokens.subtitleInk,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
-                    .clickable { onTabChanged(index) }
-                    .padding(vertical = 10.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary
-                    else MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                }
             }
         }
     }
@@ -220,9 +279,10 @@ fun AttendanceTabContent(
     onRetry: () -> Unit,
     isCompactHeight: Boolean = false
 ) {
+    val tokens = LocalHostelTokens.current
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         when {
-            isLoading -> CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+            isLoading -> PolygonLoader(color = tokens.brandPrimary)
             error != null -> ErrorState(onRetry)
 
             else -> {
@@ -235,7 +295,6 @@ fun AttendanceTabContent(
                     else validData.filter { it.gender.equals(selectedGender, ignoreCase = true) }
                 }
 
-                // Use derivedStateOf for lazy computation — only computes when read during composition
                 val stats by remember(filteredData) {
                     derivedStateOf {
                         val presentTotal = filteredData.sumOf { it.presentCount }
@@ -262,31 +321,57 @@ fun AttendanceTabContent(
                 }
 
                 LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 6.dp,
+                        bottom = 28.dp
+                    ),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // Gender filter chips
                     item {
                         LazyRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            contentPadding = PaddingValues(bottom = 4.dp)
+                            contentPadding = PaddingValues(vertical = 2.dp)
                         ) {
                             items(options, key = { it }) { option ->
+                                val selected = selectedGender == option
                                 FilterChip(
-                                    selected = selectedGender == option,
+                                    selected = selected,
                                     onClick = { selectedGender = option },
-                                    label = { Text(option) },
-                                    leadingIcon = if (selectedGender == option) {
-                                        { Icon(Icons.Default.Check, null, modifier = Modifier.size(14.dp)) }
+                                    modifier = Modifier
+                                        .defaultMinSize(minHeight = 40.dp)
+                                        .testTag("attendance_gender_filter_${option.lowercase()}"),
+                                    shape = ShapePill,
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        containerColor = tokens.cardSurface,
+                                        labelColor = tokens.bodyInk,
+                                        selectedContainerColor = tokens.brandContainerActive,
+                                        selectedLabelColor = tokens.onBrandContainerActive,
+                                        selectedLeadingIconColor = tokens.onBrandContainerActive
+                                    ),
+                                    border = FilterChipDefaults.filterChipBorder(
+                                        enabled = true,
+                                        selected = selected,
+                                        borderColor = tokens.cardBorder,
+                                        selectedBorderColor = tokens.brandPrimary.copy(alpha = 0.45f)
+                                    ),
+                                    label = {
+                                        Text(
+                                            option,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                        )
+                                    },
+                                    leadingIcon = if (selected) {
+                                        { Icon(Icons.Default.Check, null, modifier = Modifier.size(16.dp)) }
                                     } else null
                                 )
                             }
                         }
                     }
 
-                    // Hero stats with radial arc
                     item {
                         AttendanceHeroCard(
                             present = stats.present,
@@ -298,19 +383,24 @@ fun AttendanceTabContent(
                         )
                     }
 
-                    // Year breakdown cards
-                    stats.byYearAndDept.entries.sortedBy { it.key }.forEach { (year, depts) ->
+                    if (stats.byYearAndDept.isEmpty()) {
                         item {
-                            YearAttendanceCard(
-                                year = year,
-                                yearTotal = stats.byYear[year] ?: 0,
-                                departments = depts,
-                                totalStudents = stats.present
-                            )
+                            EmptyState("No attendance records available")
+                        }
+                    } else {
+                        stats.byYearAndDept.entries.sortedBy { it.key }.forEach { (year, depts) ->
+                            item(key = "year_$year") {
+                                YearAttendanceCard(
+                                    year = year,
+                                    yearTotal = stats.byYear[year] ?: 0,
+                                    departments = depts,
+                                    totalStudents = stats.present
+                                )
+                            }
                         }
                     }
 
-                    item { Spacer(Modifier.height(16.dp)) }
+                    item { Spacer(Modifier.navigationBarsPadding()) }
                 }
             }
         }
@@ -326,52 +416,61 @@ fun AttendanceHeroCard(
     dayOfWeek: String = "",
     compact: Boolean = false
 ) {
-    val percentage = if (total > 0) present.toFloat() / total else 0f
+    val tokens = LocalHostelTokens.current
+    val percentage = if (total > 0) (present.toFloat() / total).coerceIn(0f, 1f) else 0f
     val animatedPct by animateFloatAsState(
         targetValue = percentage,
-        animationSpec = tween(1000, easing = FastOutSlowInEasing),
+        animationSpec = tween(900, easing = FastOutSlowInEasing),
         label = "pct"
     )
 
-    val primaryColor = MaterialTheme.colorScheme.primary
-    val trackColor = MaterialTheme.colorScheme.surfaceVariant
+    val primaryColor = tokens.brandPrimary
+    val trackColor = tokens.tonalWellFill
 
-    val healthColor = when {
-        percentage >= 0.75f -> MaterialTheme.colorScheme.secondary
-        percentage >= 0.5f -> MaterialTheme.colorScheme.tertiary
-        else -> MaterialTheme.colorScheme.error
+    val (badgeBg, badgeInk, badgeLabel) = when {
+        percentage >= 0.75f -> Triple(tokens.successBg, tokens.successInk, "High Occupancy")
+        percentage >= 0.5f -> Triple(tokens.warningBg, tokens.warningInk, "Moderate Occupancy")
+        else -> Triple(tokens.scoreCoralBg, tokens.scoreCoralInk, "Low Occupancy")
     }
 
-    Card(
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-        shape = AppShapes.extraLarge
+        color = tokens.cardSurface,
+        shape = ShapeHeroCard,
+        border = BorderStroke(1.dp, tokens.cardBorder)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(24.dp),
+                .padding(horizontal = 22.dp, vertical = 22.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 Text(
                     label.uppercase(),
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
-                    letterSpacing = 1.sp
+                    color = tokens.subtitleInk,
+                    letterSpacing = 0.8.sp,
+                    fontWeight = FontWeight.Bold
                 )
-                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     Text(
                         present.toString(),
                         style = MaterialTheme.typography.displayMedium,
                         fontWeight = FontWeight.Black,
-                        color = MaterialTheme.colorScheme.primary
+                        color = tokens.brandPrimary
                     )
                     Text(
                         "/ $total",
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.5f),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = tokens.subtitleInk,
                         modifier = Modifier.padding(bottom = 6.dp)
                     )
                 }
@@ -379,33 +478,29 @@ fun AttendanceHeroCard(
                     Text(
                         text = "$dayOfWeek, $date",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(bottom = 4.dp)
+                        color = tokens.bodyInk,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
                 Surface(
-                    color = healthColor.copy(alpha = 0.15f),
-                    shape = RoundedCornerShape(50)
+                    color = badgeBg,
+                    shape = ShapePill
                 ) {
                     Text(
-                        text = when {
-                            percentage >= 0.75f -> "✓ High Occupancy"
-                            percentage >= 0.5f -> "~ Moderate"
-                            else -> "⚠ Low Occupancy"
-                        },
+                        text = badgeLabel,
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
-                        color = healthColor,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        color = badgeInk,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                     )
                 }
             }
 
-            // Radial arc progress
+            Spacer(Modifier.width(12.dp))
+
             Box(
                 modifier = Modifier
-                    .size(if (compact) 70.dp else 90.dp)
+                    .size(if (compact) 76.dp else 94.dp)
                     .drawBehind {
                         val strokeWidth = 10.dp.toPx()
                         val sweepAngle = animatedPct * 270f
@@ -430,7 +525,7 @@ fun AttendanceHeroCard(
                     "${(percentage * 100).toInt()}%",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Black,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                    color = tokens.headingInk
                 )
             }
         }
@@ -440,52 +535,79 @@ fun AttendanceHeroCard(
 data class DeptAttendanceStats(val present: Int, val capacity: Int)
 
 @Composable
-fun YearAttendanceCard(year: Int, yearTotal: Int, departments: Map<String, DeptAttendanceStats>, totalStudents: Int) {
-    val yearLabel = when (year) { 1 -> "1st Year"; 2 -> "2nd Year"; 3 -> "3rd Year"; 4 -> "4th Year"; else -> "Year $year" }
+fun YearAttendanceCard(
+    year: Int,
+    yearTotal: Int,
+    departments: Map<String, DeptAttendanceStats>,
+    totalStudents: Int
+) {
+    val tokens = LocalHostelTokens.current
+    val yearLabel = when (year) {
+        1 -> "1st Year"
+        2 -> "2nd Year"
+        3 -> "3rd Year"
+        4 -> "4th Year"
+        else -> "Year $year"
+    }
     val yearIcon: ImageVector = when (year) {
-        1 -> Icons.Filled.LooksOne; 2 -> Icons.Filled.LooksTwo; 3 -> Icons.Filled.Looks3; 4 -> Icons.Filled.Looks4
+        1 -> Icons.Filled.LooksOne
+        2 -> Icons.Filled.LooksTwo
+        3 -> Icons.Filled.Looks3
+        4 -> Icons.Filled.Looks4
         else -> Icons.Filled.School
     }
     val yearPct = if (totalStudents > 0) yearTotal.toFloat() / totalStudents else 0f
 
     ExpressiveCard(
-        onClick = {},
+        onClick = null,
         modifier = Modifier.fillMaxWidth(),
-        containerColor = MaterialTheme.colorScheme.surfaceContainer
+        containerColor = tokens.cardSurface
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primaryContainer),
+                        .size(42.dp)
+                        .clip(ShapeInnerSlot)
+                        .background(tokens.tonalWellFill),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        yearIcon, null,
+                        yearIcon,
+                        contentDescription = null,
                         modifier = Modifier.size(22.dp),
-                        tint = MaterialTheme.colorScheme.primary
+                        tint = tokens.brandPrimary
                     )
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(yearLabel, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(
-                        "${(yearPct * 100).toInt()}% of total",
+                        yearLabel,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = tokens.headingInk
+                    )
+                    Text(
+                        "${(yearPct * 100).toInt()}% of present students",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = tokens.subtitleInk
                     )
                 }
-                Text(
-                    yearTotal.toString(),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Black,
-                    color = MaterialTheme.colorScheme.primary
-                )
+                Surface(
+                    color = tokens.brandContainerActive,
+                    shape = ShapePill
+                ) {
+                    Text(
+                        yearTotal.toString(),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Black,
+                        color = tokens.onBrandContainerActive,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                    )
+                }
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+            HorizontalDivider(color = tokens.dividerHairline)
 
             departments.entries.sortedByDescending { it.value.present }.forEach { (dept, deptStats) ->
                 DepartmentRow(dept, deptStats.present, deptStats.capacity)
@@ -496,34 +618,45 @@ fun YearAttendanceCard(year: Int, yearTotal: Int, departments: Map<String, DeptA
 
 @Composable
 fun DepartmentRow(department: String, count: Int, capacity: Int) {
-    val percentage = if (capacity > 0) count.toFloat() / capacity else 0f
+    val tokens = LocalHostelTokens.current
+    val percentage = if (capacity > 0) (count.toFloat() / capacity).coerceIn(0f, 1f) else 0f
     val animPct by animateFloatAsState(
         targetValue = percentage,
         animationSpec = tween(800, easing = FastOutSlowInEasing),
         label = "deptPct"
     )
-    val primary = MaterialTheme.colorScheme.primary
 
-    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically) {
-            Text(department, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                department,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = tokens.bodyInk
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 Text(
                     "${(percentage * 100).toInt()}%",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MaterialTheme.typography.labelMedium,
+                    color = tokens.subtitleInk
                 )
                 Surface(
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    shape = RoundedCornerShape(6.dp)
+                    color = tokens.tonalWellFill,
+                    shape = ShapeInnerSlot
                 ) {
                     Text(
-                        count.toString(),
+                        "$count / $capacity",
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        color = tokens.brandPrimary,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
                     )
                 }
             }
@@ -531,18 +664,21 @@ fun DepartmentRow(department: String, count: Int, capacity: Int) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(6.dp)
-                .clip(RoundedCornerShape(3.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .height(7.dp)
+                .clip(ShapePill)
+                .background(tokens.tonalWellFill)
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth(animPct)
                     .fillMaxHeight()
-                    .clip(RoundedCornerShape(3.dp))
+                    .clip(ShapePill)
                     .background(
                         Brush.horizontalGradient(
-                            colors = listOf(primary.copy(alpha = 0.6f), primary)
+                            colors = listOf(
+                                tokens.brandPrimary.copy(alpha = 0.65f),
+                                tokens.brandPrimary
+                            )
                         )
                     )
             )
@@ -564,12 +700,13 @@ fun FoodCountTabContent(
     onDateSelected: (String?) -> Unit = {},
     onRetry: () -> Unit,
     canEdit: Boolean = false,
-    wastage: com.barath.common.dto.MessWastageDto? = null,
+    wastage: MessWastageDto? = null,
     wastageLoading: Boolean = false,
     wastageSaving: Boolean = false,
     onLoadWastage: (String) -> Unit = {},
-    onSaveWastage: (com.barath.common.dto.MessWastageRequest, () -> Unit) -> Unit = { _, _ -> }
+    onSaveWastage: (MessWastageRequest, () -> Unit) -> Unit = { _, _ -> }
 ) {
+    val tokens = LocalHostelTokens.current
     var showDatePicker by remember { mutableStateOf(false) }
     var showWastageDialog by remember { mutableStateOf(false) }
 
@@ -620,84 +757,111 @@ fun FoodCountTabContent(
     val isNextEnabled = currentTargetDateStr < maxAllowedDateStr && error == null
 
     Column(modifier = Modifier.fillMaxSize()) {
-        // Always render Date Navigation Controls at the top
-        Row(
+        Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            shape = ShapeBentoTile,
+            color = tokens.cardSurface,
+            border = BorderStroke(1.dp, tokens.cardBorder)
         ) {
             Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 14.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.weight(1f)
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Icon(Icons.Filled.Restaurant, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                Text(
-                    text = getDayOfWeekName(currentTargetDateStr),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                // Previous day button
-                IconButton(
-                    onClick = {
-                        val nextDate = offsetDateString(currentTargetDateStr, -1)
-                        onDateSelected(nextDate)
-                    },
-                    modifier = Modifier.size(36.dp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f)
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.ChevronLeft,
-                        contentDescription = "Previous Day",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-
-                // Next day button - disabled if beyond maximum available date or if error
-                IconButton(
-                    onClick = {
-                        val nextDate = offsetDateString(currentTargetDateStr, 1)
-                        onDateSelected(nextDate)
-                    },
-                    enabled = isNextEnabled,
-                    modifier = Modifier.size(36.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.ChevronRight,
-                        contentDescription = "Next Day",
-                        tint = if (isNextEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-
-                // Calendar date picker button
-                IconButton(onClick = { showDatePicker = true }, modifier = Modifier.size(36.dp)) {
-                    Icon(
-                        imageVector = Icons.Filled.DateRange,
-                        contentDescription = "Select Date",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-
-                // Clear custom date button
-                if (selectedDate != null) {
-                    IconButton(onClick = { onDateSelected(null) }, modifier = Modifier.size(36.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(tokens.tonalWellFill),
+                        contentAlignment = Alignment.Center
+                    ) {
                         Icon(
-                            imageVector = Icons.Filled.Close,
-                            contentDescription = "Clear Custom Date",
-                            tint = MaterialTheme.colorScheme.error,
+                            Icons.Filled.Restaurant,
+                            contentDescription = null,
+                            tint = tokens.brandPrimary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Column {
+                        Text(
+                            text = getDayOfWeekName(currentTargetDateStr),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = tokens.headingInk
+                        )
+                        Text(
+                            text = currentTargetDateStr,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = tokens.subtitleInk
+                        )
+                    }
+                }
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = { onDateSelected(offsetDateString(currentTargetDateStr, -1)) },
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("food_prev_day_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.ChevronLeft,
+                            contentDescription = "Previous Day",
+                            tint = tokens.brandPrimary
+                        )
+                    }
+
+                    IconButton(
+                        onClick = { onDateSelected(offsetDateString(currentTargetDateStr, 1)) },
+                        enabled = isNextEnabled,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("food_next_day_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.ChevronRight,
+                            contentDescription = "Next Day",
+                            tint = if (isNextEnabled) tokens.brandPrimary else tokens.subtitleInk.copy(alpha = 0.35f)
+                        )
+                    }
+
+                    IconButton(
+                        onClick = { showDatePicker = true },
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("food_pick_date_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.DateRange,
+                            contentDescription = "Select Date",
+                            tint = tokens.brandPrimary,
                             modifier = Modifier.size(20.dp)
                         )
+                    }
+
+                    if (selectedDate != null) {
+                        IconButton(
+                            onClick = { onDateSelected(null) },
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("food_clear_date_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Close,
+                                contentDescription = "Clear Custom Date",
+                                tint = tokens.scoreCoralInk,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -705,32 +869,55 @@ fun FoodCountTabContent(
 
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             when {
-                isLoading -> CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                isLoading -> PolygonLoader(color = tokens.brandPrimary)
                 error != null -> {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.padding(24.dp)
                     ) {
-                        Icon(Icons.Filled.CloudOff, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(48.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(64.dp)
+                                .clip(CircleShape)
+                                .background(tokens.scoreCoralBg),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Filled.CloudOff,
+                                contentDescription = null,
+                                tint = tokens.scoreCoralInk,
+                                modifier = Modifier.size(32.dp)
+                            )
+                        }
                         Text(
                             text = "No food count data available for $currentTargetDateStr",
                             style = MaterialTheme.typography.bodyLarge,
                             fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = tokens.subtitleInk,
+                            textAlign = TextAlign.Center
                         )
-                        FilledTonalButton(onClick = onRetry) { Text("Retry") }
+                        ExpressiveButton(
+                            onClick = onRetry,
+                            shape = ShapePill
+                        ) {
+                            Text("Retry", fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
-                stats != null -> FoodCountContent(stats = stats, canEdit = canEdit, onOpenWastage = { showWastageDialog = true })
+
+                stats != null -> FoodCountContent(
+                    stats = stats,
+                    canEdit = canEdit,
+                    onOpenWastage = { showWastageDialog = true }
+                )
+
                 else -> EmptyState("No food count data available for $currentTargetDateStr")
             }
         }
     }
 
     if (showWastageDialog) {
-        // Wastage/shortage is recorded for the current day, so the dialog always
-        // opens on today regardless of which date the Food Count tab is viewing.
         val todayStr = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(System.currentTimeMillis())) }
         WastageDialog(
             initialDate = todayStr,
@@ -750,6 +937,7 @@ fun FoodCountContent(
     canEdit: Boolean = false,
     onOpenWastage: () -> Unit = {}
 ) {
+    val tokens = LocalHostelTokens.current
     data class MealData(
         val name: String,
         val icon: ImageVector,
@@ -760,6 +948,7 @@ fun FoodCountContent(
         val wastageType: String = "NONE",
         val wastageQty: Int = 0
     )
+
     val meals = listOf(
         MealData("Breakfast", Icons.Filled.FreeBreakfast, stats.total_bf, stats.male_bf, stats.female_bf, stats.male_bf_verified, stats.female_bf_verified, stats.male_bf_auto, stats.female_bf_auto, stats.bf_wastage_type, stats.bf_wastage_qty),
         MealData("Lunch", Icons.Filled.LunchDining, stats.total_ln, stats.male_ln, stats.female_ln, stats.male_ln_verified, stats.female_ln_verified, stats.male_ln_auto, stats.female_ln_auto, stats.ln_wastage_type, stats.ln_wastage_qty),
@@ -769,25 +958,49 @@ fun FoodCountContent(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = 8.dp,
+            bottom = 28.dp
+        ),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-
         if (canEdit) {
             item {
-                FilledTonalButton(
+                Surface(
                     onClick = onOpenWastage,
-                    modifier = Modifier.fillMaxWidth(),
-                    contentPadding = PaddingValues(vertical = 14.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 52.dp)
+                        .testTag("enter_wastage_button"),
+                    shape = ShapeBentoTile,
+                    color = tokens.brandContainerActive,
+                    border = BorderStroke(1.dp, tokens.brandPrimary.copy(alpha = 0.25f))
                 ) {
-                    Icon(Icons.Filled.EditNote, null, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Enter Food Wastage / Shortage", fontWeight = FontWeight.Bold)
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            Icons.Filled.EditNote,
+                            contentDescription = null,
+                            tint = tokens.onBrandContainerActive,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            "Enter Food Wastage / Shortage",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = tokens.onBrandContainerActive
+                        )
+                    }
                 }
             }
         }
 
-        // Grand total hero
         item {
             FoodHeroCard(
                 grandTotal = grandTotal,
@@ -797,30 +1010,37 @@ fun FoodCountContent(
             )
         }
 
-        // Unverified alert
         if (stats.total_unverified > 0) {
             item {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
-                    shape = AppShapes.large
+                Surface(
+                    color = tokens.warningBg,
+                    shape = ShapeBentoTile,
+                    border = BorderStroke(1.dp, tokens.warningInk.copy(alpha = 0.22f))
                 ) {
                     Row(
-                        modifier = Modifier.padding(14.dp).fillMaxWidth(),
+                        modifier = Modifier
+                            .padding(14.dp)
+                            .fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Icon(Icons.Filled.Info, null, tint = MaterialTheme.colorScheme.onTertiaryContainer, modifier = Modifier.size(18.dp))
+                        Icon(
+                            Icons.Filled.Info,
+                            contentDescription = null,
+                            tint = tokens.warningInk,
+                            modifier = Modifier.size(20.dp)
+                        )
                         Text(
                             "${stats.total_unverified} students pending verification",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onTertiaryContainer
+                            fontWeight = FontWeight.SemiBold,
+                            color = tokens.warningInk
                         )
                     }
                 }
             }
         }
 
-        // Individual meal cards
         items(meals, key = { it.name }) { meal ->
             MealDetailCard(
                 mealName = meal.name,
@@ -838,7 +1058,7 @@ fun FoodCountContent(
             )
         }
 
-        item { Spacer(Modifier.height(16.dp)) }
+        item { Spacer(Modifier.navigationBarsPadding()) }
     }
 }
 
@@ -846,13 +1066,14 @@ fun FoodCountContent(
 @Composable
 fun WastageDialog(
     initialDate: String,
-    wastage: com.barath.common.dto.MessWastageDto?,
+    wastage: MessWastageDto?,
     isLoading: Boolean,
     isSaving: Boolean,
     onDateChanged: (String) -> Unit,
-    onSave: (com.barath.common.dto.MessWastageRequest, () -> Unit) -> Unit,
+    onSave: (MessWastageRequest, () -> Unit) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val tokens = LocalHostelTokens.current
     var dialogDate by remember { mutableStateOf(initialDate) }
     var showDatePicker by remember { mutableStateOf(false) }
     var bfType by remember { mutableStateOf("NONE") }
@@ -868,20 +1089,22 @@ fun WastageDialog(
             timeZone = TimeZone.getTimeZone("UTC")
         }
     }
-    // ponytail: wastage is record-only for today/past; yyyy-MM-dd compares lexicographically
     val todayStr = remember { utcFormat.format(Date(System.currentTimeMillis())) }
     val isFutureDate = dialogDate > todayStr
     LaunchedEffect(wastage) {
         if (wastage != null && wastage.date == dialogDate) {
-            bfType = wastage.breakfast.type; bfQty = wastage.breakfast.qty.takeIf { it > 0 }?.toString() ?: ""
-            lnType = wastage.lunch.type; lnQty = wastage.lunch.qty.takeIf { it > 0 }?.toString() ?: ""
-            dnType = wastage.dinner.type; dnQty = wastage.dinner.qty.takeIf { it > 0 }?.toString() ?: ""
+            bfType = wastage.breakfast.type
+            bfQty = wastage.breakfast.qty.takeIf { it > 0 }?.toString() ?: ""
+            lnType = wastage.lunch.type
+            lnQty = wastage.lunch.qty.takeIf { it > 0 }?.toString() ?: ""
+            dnType = wastage.dinner.type
+            dnQty = wastage.dinner.qty.takeIf { it > 0 }?.toString() ?: ""
         }
     }
 
     if (showDatePicker) {
         val todayUtcMidnight = remember { utcFormat.parse(todayStr)?.time ?: System.currentTimeMillis() }
-        val datePickerState = androidx.compose.material3.rememberDatePickerState(
+        val datePickerState = rememberDatePickerState(
             initialSelectedDateMillis = try {
                 utcFormat.parse(dialogDate)?.time
             } catch (e: Exception) {
@@ -912,118 +1135,140 @@ fun WastageDialog(
 
     Dialog(
         onDismissRequest = { if (!isSaving) onDismiss() },
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.background
-        ) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                Row(
+        Box(modifier = Modifier.fillMaxSize()) {
+            HostelAmbientBackdrop(tokens = tokens)
+
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .imePadding(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .widthIn(max = 680.dp)
+                        .fillMaxSize()
                 ) {
-                    IconButton(onClick = { if (!isSaving) onDismiss() }) {
-                        Icon(Icons.Filled.Close, "Close")
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            "Wastage / Shortage",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            "$dialogDate • ${getDayOfWeekName(dialogDate)}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                    IconButton(onClick = { showDatePicker = true }) {
-                        Icon(
-                            Icons.Filled.DateRange,
-                            "Choose day",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-                }
-                HorizontalDivider()
-
-                if (isLoading) {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-                    }
-                } else {
-                    LazyColumn(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth(),
-                        contentPadding = PaddingValues(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        item {
-                            WastageMealSection(
-                                title = "Breakfast",
-                                icon = Icons.Filled.FreeBreakfast,
-                                type = bfType,
-                                onTypeChange = { bfType = it },
-                                qty = bfQty,
-                                onQtyChange = { bfQty = it.filter(Char::isDigit).take(5) },
-                                enabled = !isSaving
-                            )
-                        }
-                        item {
-                            WastageMealSection(
-                                title = "Lunch",
-                                icon = Icons.Filled.LunchDining,
-                                type = lnType,
-                                onTypeChange = { lnType = it },
-                                qty = lnQty,
-                                onQtyChange = { lnQty = it.filter(Char::isDigit).take(5) },
-                                enabled = !isSaving
-                            )
-                        }
-                        item {
-                            WastageMealSection(
-                                title = "Dinner",
-                                icon = Icons.Filled.DinnerDining,
-                                type = dnType,
-                                onTypeChange = { dnType = it },
-                                qty = dnQty,
-                                onQtyChange = { dnQty = it.filter(Char::isDigit).take(5) },
-                                enabled = !isSaving
-                            )
-                        }
-                    }
-
-                    Button(
-                        onClick = {
-                            onSave(
-                                com.barath.common.dto.MessWastageRequest(
-                                    date = dialogDate,
-                                    breakfast = com.barath.common.dto.MealWastageEntry(bfType, bfQty.toIntOrNull() ?: 0),
-                                    lunch = com.barath.common.dto.MealWastageEntry(lnType, lnQty.toIntOrNull() ?: 0),
-                                    dinner = com.barath.common.dto.MealWastageEntry(dnType, dnQty.toIntOrNull() ?: 0)
-                                ),
-                                onDismiss
-                            )
-                        },
-                        enabled = !isSaving && !isFutureDate,
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(16.dp)
-                            .height(52.dp)
+                            .padding(horizontal = 8.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if (isSaving) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                color = MaterialTheme.colorScheme.onPrimary,
-                                strokeWidth = 2.dp
+                        IconButton(
+                            onClick = { if (!isSaving) onDismiss() },
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("wastage_close_button")
+                        ) {
+                            Icon(
+                                Icons.Filled.Close,
+                                contentDescription = "Close",
+                                tint = tokens.headingInk
                             )
-                        } else {
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                "Wastage / Shortage",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = tokens.headingInk
+                            )
+                            Text(
+                                "$dialogDate • ${getDayOfWeekName(dialogDate)}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = tokens.brandPrimary,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        IconButton(
+                            onClick = { showDatePicker = true },
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("wastage_date_picker_button")
+                        ) {
+                            Icon(
+                                Icons.Filled.DateRange,
+                                contentDescription = "Choose day",
+                                tint = tokens.brandPrimary,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                    }
+                    HorizontalDivider(color = tokens.dividerHairline)
+
+                    if (isLoading) {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            PolygonLoader(color = tokens.brandPrimary)
+                        }
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth(),
+                            contentPadding = PaddingValues(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            item {
+                                WastageMealSection(
+                                    title = "Breakfast",
+                                    icon = Icons.Filled.FreeBreakfast,
+                                    type = bfType,
+                                    onTypeChange = { bfType = it },
+                                    qty = bfQty,
+                                    onQtyChange = { bfQty = it.filter(Char::isDigit).take(5) },
+                                    enabled = !isSaving
+                                )
+                            }
+                            item {
+                                WastageMealSection(
+                                    title = "Lunch",
+                                    icon = Icons.Filled.LunchDining,
+                                    type = lnType,
+                                    onTypeChange = { lnType = it },
+                                    qty = lnQty,
+                                    onQtyChange = { lnQty = it.filter(Char::isDigit).take(5) },
+                                    enabled = !isSaving
+                                )
+                            }
+                            item {
+                                WastageMealSection(
+                                    title = "Dinner",
+                                    icon = Icons.Filled.DinnerDining,
+                                    type = dnType,
+                                    onTypeChange = { dnType = it },
+                                    qty = dnQty,
+                                    onQtyChange = { dnQty = it.filter(Char::isDigit).take(5) },
+                                    enabled = !isSaving
+                                )
+                            }
+                        }
+
+                        ExpressiveButton(
+                            onClick = {
+                                onSave(
+                                    MessWastageRequest(
+                                        date = dialogDate,
+                                        breakfast = MealWastageEntry(bfType, bfQty.toIntOrNull() ?: 0),
+                                        lunch = MealWastageEntry(lnType, lnQty.toIntOrNull() ?: 0),
+                                        dinner = MealWastageEntry(dnType, dnQty.toIntOrNull() ?: 0)
+                                    ),
+                                    onDismiss
+                                )
+                            },
+                            enabled = !isFutureDate,
+                            loading = isSaving,
+                            shape = ShapePill,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp)
+                                .height(52.dp)
+                                .testTag("wastage_save_button")
+                        ) {
                             Text("Save for $dialogDate", fontWeight = FontWeight.Bold)
                         }
                     }
@@ -1044,35 +1289,57 @@ fun WastageMealSection(
     onQtyChange: (String) -> Unit,
     enabled: Boolean
 ) {
+    val tokens = LocalHostelTokens.current
     ExpressiveCard(
-        onClick = {},
+        onClick = null,
         modifier = Modifier.fillMaxWidth(),
-        containerColor = MaterialTheme.colorScheme.surfaceContainer
+        containerColor = tokens.cardSurface
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier
                         .size(40.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primaryContainer),
+                        .clip(ShapeInnerSlot)
+                        .background(tokens.tonalWellFill),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                    Icon(icon, null, tint = tokens.brandPrimary, modifier = Modifier.size(20.dp))
                 }
                 Spacer(Modifier.width(12.dp))
-                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = tokens.headingInk
+                )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("NONE", "WASTAGE", "SHORTAGE").forEach { option ->
+                    val selected = type == option
                     FilterChip(
-                        selected = type == option,
+                        selected = selected,
                         onClick = { onTypeChange(option) },
                         enabled = enabled,
+                        shape = ShapePill,
+                        modifier = Modifier.defaultMinSize(minHeight = 40.dp),
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = tokens.tonalWellFill,
+                            labelColor = tokens.bodyInk,
+                            selectedContainerColor = tokens.brandContainerActive,
+                            selectedLabelColor = tokens.onBrandContainerActive
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = enabled,
+                            selected = selected,
+                            borderColor = tokens.cardBorder,
+                            selectedBorderColor = tokens.brandPrimary.copy(alpha = 0.4f)
+                        ),
                         label = {
                             Text(
                                 option.lowercase().replaceFirstChar { it.uppercase() },
-                                style = MaterialTheme.typography.labelMedium
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                             )
                         }
                     )
@@ -1086,6 +1353,13 @@ fun WastageMealSection(
                     label = { Text(if (type == "WASTAGE") "Wasted plates" else "Short plates") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
+                    shape = ShapeInnerSlot,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = tokens.brandPrimary,
+                        unfocusedBorderColor = tokens.cardBorder,
+                        focusedLabelColor = tokens.brandPrimary,
+                        unfocusedLabelColor = tokens.subtitleInk
+                    ),
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -1100,34 +1374,45 @@ fun FoodHeroCard(
     planDate: String = "",
     meals: List<Any>
 ) {
-    Card(
+    val tokens = LocalHostelTokens.current
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-        shape = AppShapes.extraLarge
+        color = tokens.cardSurface,
+        shape = ShapeHeroCard,
+        border = BorderStroke(1.dp, tokens.cardBorder)
     ) {
         Column(
-            modifier = Modifier.padding(24.dp).fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             val dayName = getDayOfWeekName(planDate.ifBlank { planLabel }).uppercase()
             val labelText = if (dayName.isNotBlank()) "TOTAL MEALS FOR $dayName" else "TOTAL MEALS TODAY"
-            Text(
-                labelText,
-                style = MaterialTheme.typography.labelMedium,
-                letterSpacing = 1.sp,
-                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
-            )
+            Surface(
+                color = tokens.tonalWellFill,
+                shape = ShapePill
+            ) {
+                Text(
+                    labelText,
+                    style = MaterialTheme.typography.labelMedium,
+                    letterSpacing = 0.8.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = tokens.brandPrimary,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                )
+            }
             Text(
                 grandTotal.toString(),
                 style = MaterialTheme.typography.displayLarge,
                 fontWeight = FontWeight.Black,
-                color = MaterialTheme.colorScheme.primary
+                color = tokens.headingInk
             )
             Text(
                 "across breakfast, lunch & dinner",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.6f)
+                color = tokens.subtitleInk
             )
         }
     }
@@ -1145,40 +1430,44 @@ fun MealDetailCard(
     wastageType: String = "NONE",
     wastageQty: Int = 0
 ) {
-    val mealPct = if (grandTotal > 0) total.toFloat() / grandTotal else 0f
+    val tokens = LocalHostelTokens.current
+    val mealPct = if (grandTotal > 0) (total.toFloat() / grandTotal).coerceIn(0f, 1f) else 0f
     val animMealPct by animateFloatAsState(
         targetValue = mealPct,
         animationSpec = tween(900, easing = FastOutSlowInEasing),
         label = "mealPct"
     )
-    val primary = MaterialTheme.colorScheme.primary
-    val secondary = MaterialTheme.colorScheme.secondary
 
     ExpressiveCard(
-        onClick = {},
+        onClick = null,
         modifier = Modifier.fillMaxWidth(),
-        containerColor = MaterialTheme.colorScheme.surfaceContainer
+        containerColor = tokens.cardSurface
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            // Header
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier
                         .size(44.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primaryContainer),
+                        .clip(ShapeInnerSlot)
+                        .background(tokens.tonalWellFill),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+                    Icon(icon, null, tint = tokens.brandPrimary, modifier = Modifier.size(22.dp))
                 }
                 Spacer(Modifier.width(12.dp))
-                Text(mealName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                Surface(color = MaterialTheme.colorScheme.primary, shape = RoundedCornerShape(10.dp)) {
+                Text(
+                    mealName,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = tokens.headingInk,
+                    modifier = Modifier.weight(1f)
+                )
+                Surface(color = tokens.brandPrimary, shape = ShapePill) {
                     Text(
                         total.toString(),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Black,
-                        color = MaterialTheme.colorScheme.onPrimary,
+                        color = tokens.onBrandPrimary,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp)
                     )
                 }
@@ -1187,71 +1476,71 @@ fun MealDetailCard(
             if (wastageType == "WASTAGE" || wastageType == "SHORTAGE") {
                 val isWastage = wastageType == "WASTAGE"
                 Surface(
-                    color = if (isWastage) MaterialTheme.colorScheme.errorContainer
-                    else MaterialTheme.colorScheme.tertiaryContainer,
-                    shape = RoundedCornerShape(8.dp)
+                    color = if (isWastage) tokens.scoreCoralBg else tokens.warningBg,
+                    shape = ShapeInnerSlot
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Icon(
                             if (isWastage) Icons.Filled.DeleteOutline else Icons.Filled.WarningAmber,
-                            null,
+                            contentDescription = null,
                             modifier = Modifier.size(16.dp),
-                            tint = if (isWastage) MaterialTheme.colorScheme.onErrorContainer
-                            else MaterialTheme.colorScheme.onTertiaryContainer
+                            tint = if (isWastage) tokens.scoreCoralInk else tokens.warningInk
                         )
                         Text(
                             if (isWastage) "Wastage: $wastageQty" else "Shortage: $wastageQty",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
-                            color = if (isWastage) MaterialTheme.colorScheme.onErrorContainer
-                            else MaterialTheme.colorScheme.onTertiaryContainer
+                            color = if (isWastage) tokens.scoreCoralInk else tokens.warningInk
                         )
                     }
                 }
             }
 
-            // Share bar
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(
-                        "${(mealPct * 100).toInt()}% of daily total",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(
+                    "${(mealPct * 100).toInt()}% of daily total",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = tokens.subtitleInk
+                )
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(6.dp)
-                        .clip(RoundedCornerShape(3.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .height(7.dp)
+                        .clip(ShapePill)
+                        .background(tokens.tonalWellFill)
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth(animMealPct)
                             .fillMaxHeight()
-                            .clip(RoundedCornerShape(3.dp))
-                            .background(Brush.horizontalGradient(listOf(primary.copy(alpha = 0.5f), primary)))
+                            .clip(ShapePill)
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(tokens.brandPrimary.copy(alpha = 0.6f), tokens.brandPrimary)
+                                )
+                            )
                     )
                 }
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+            HorizontalDivider(color = tokens.dividerHairline)
 
-            // Male / Female breakdown
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 GenderMealChip(
                     label = "Male",
                     icon = Icons.Filled.Male,
                     count = male,
                     verified = maleVerified,
                     auto = maleAuto,
-                    color = MaterialTheme.colorScheme.primary,
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    color = tokens.brandPrimary,
+                    containerColor = tokens.tonalWellFill,
                     modifier = Modifier.weight(1f)
                 )
                 GenderMealChip(
@@ -1260,8 +1549,8 @@ fun MealDetailCard(
                     count = female,
                     verified = femaleVerified,
                     auto = femaleAuto,
-                    color = MaterialTheme.colorScheme.primary,
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    color = tokens.brandPrimary,
+                    containerColor = tokens.tonalWellFill,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -1280,24 +1569,39 @@ fun GenderMealChip(
     containerColor: Color,
     modifier: Modifier = Modifier
 ) {
+    val tokens = LocalHostelTokens.current
     Surface(
         modifier = modifier,
         color = containerColor,
-        shape = RoundedCornerShape(14.dp)
+        shape = ShapeInnerSlot,
+        border = BorderStroke(1.dp, tokens.cardBorder)
     ) {
         Column(
             modifier = Modifier.padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Icon(icon, null, tint = color, modifier = Modifier.size(14.dp))
-                Text(label, style = MaterialTheme.typography.labelSmall, color = color, fontWeight = FontWeight.Bold)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Icon(icon, null, tint = color, modifier = Modifier.size(15.dp))
+                Text(
+                    label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = color,
+                    fontWeight = FontWeight.Bold
+                )
             }
-            Text(count.toString(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, color = color)
             Text(
-                "✓ $verified  Auto $auto",
+                count.toString(),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Black,
+                color = tokens.headingInk
+            )
+            Text(
+                "Verified $verified · Auto $auto",
                 style = MaterialTheme.typography.labelSmall,
-                color = color.copy(alpha = 0.7f)
+                color = tokens.subtitleInk
             )
         }
     }
@@ -1309,18 +1613,66 @@ fun GenderMealChip(
 
 @Composable
 private fun ErrorState(onRetry: () -> Unit) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Icon(Icons.Filled.CloudOff, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(48.dp))
-        Text("Something went wrong", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        FilledTonalButton(onClick = onRetry) { Text("Retry") }
+    val tokens = LocalHostelTokens.current
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.padding(24.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(64.dp)
+                .clip(CircleShape)
+                .background(tokens.scoreCoralBg),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                Icons.Filled.CloudOff,
+                contentDescription = null,
+                tint = tokens.scoreCoralInk,
+                modifier = Modifier.size(32.dp)
+            )
+        }
+        Text(
+            "Something went wrong",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = tokens.headingInk
+        )
+        ExpressiveButton(onClick = onRetry, shape = ShapePill) {
+            Text("Retry", fontWeight = FontWeight.Bold)
+        }
     }
 }
 
 @Composable
 private fun EmptyState(message: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Icon(Icons.Filled.Inbox, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(48.dp))
-        Text(message, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val tokens = LocalHostelTokens.current
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.padding(28.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(64.dp)
+                .clip(CircleShape)
+                .background(tokens.tonalWellFill),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                Icons.Filled.Inbox,
+                contentDescription = null,
+                tint = tokens.brandPrimary,
+                modifier = Modifier.size(30.dp)
+            )
+        }
+        Text(
+            message,
+            style = MaterialTheme.typography.bodyLarge,
+            color = tokens.subtitleInk,
+            textAlign = TextAlign.Center
+        )
     }
 }
 
@@ -1342,6 +1694,7 @@ fun TokenCountTabContent(
     onOpenBreakdown: (TokenStatsItem) -> Unit,
     onRetry: () -> Unit
 ) {
+    val tokens = LocalHostelTokens.current
     var showDatePicker by remember { mutableStateOf(false) }
 
     if (showDatePicker) {
@@ -1355,7 +1708,7 @@ fun TokenCountTabContent(
                 } catch (e: Exception) {
                     null
                 }
-            } ?: System.currentTimeMillis() // Default to today
+            } ?: System.currentTimeMillis()
         )
 
         DatePickerDialog(
@@ -1383,7 +1736,7 @@ fun TokenCountTabContent(
 
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         when {
-            isLoading -> CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+            isLoading -> PolygonLoader(color = tokens.brandPrimary)
             error != null -> ErrorState(onRetry)
             stats != null -> TokenCountContent(
                 stats = stats,
@@ -1407,6 +1760,7 @@ fun TokenCountContent(
     onClearDate: () -> Unit,
     onOpenBreakdown: (TokenStatsItem) -> Unit
 ) {
+    val tokens = LocalHostelTokens.current
     val isStaff = user is Staff
     val displayedStats = if (isStaff) {
         stats.stats.filter { !it.tokenName.contains("egg", ignoreCase = true) }
@@ -1414,99 +1768,142 @@ fun TokenCountContent(
         stats.stats
     }
     val grandTotal = displayedStats.sumOf { it.totalCount }
+    val dayTitle = getDayOfWeekName(if (stats.date.isNotBlank()) stats.date else stats.dayName)
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = 4.dp,
+            bottom = 28.dp
+        ),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Plan label + date + calendar selection button
         item {
-            Row(
+            Surface(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                shape = ShapeBentoTile,
+                color = tokens.cardSurface,
+                border = BorderStroke(1.dp, tokens.cardBorder)
             ) {
                 Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 14.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.weight(1f)
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Icon(
-                        Icons.Filled.Restaurant,
-                        null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = getDayOfWeekName(if (stats.date.isNotBlank()) stats.date else stats.dayName),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    if (selectedDate != null) {
-                        IconButton(onClick = onClearDate, modifier = Modifier.size(36.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(tokens.tonalWellFill),
+                            contentAlignment = Alignment.Center
+                        ) {
                             Icon(
-                                imageVector = Icons.Filled.Close,
-                                contentDescription = "Clear Custom Date",
-                                tint = MaterialTheme.colorScheme.error,
+                                Icons.Filled.Restaurant,
+                                contentDescription = null,
+                                tint = tokens.brandPrimary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Column {
+                            Text(
+                                text = dayTitle.ifBlank { "Tokens" },
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = tokens.headingInk
+                            )
+                            if (stats.date.isNotBlank()) {
+                                Text(
+                                    text = stats.date,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = tokens.subtitleInk
+                                )
+                            }
+                        }
+                    }
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (selectedDate != null) {
+                            IconButton(
+                                onClick = onClearDate,
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("token_clear_date_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Close,
+                                    contentDescription = "Clear Custom Date",
+                                    tint = tokens.scoreCoralInk,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                        IconButton(
+                            onClick = onDateClick,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("token_pick_date_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.DateRange,
+                                contentDescription = "Select Date",
+                                tint = tokens.brandPrimary,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
                     }
-                    IconButton(onClick = onDateClick, modifier = Modifier.size(36.dp)) {
-                        Icon(
-                            imageVector = Icons.Filled.DateRange,
-                            contentDescription = "Select Date",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
                 }
             }
         }
 
-        // Hero summary
         item {
-            Card(
+            Surface(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                shape = AppShapes.extraLarge
+                color = tokens.cardSurface,
+                shape = ShapeHeroCard,
+                border = BorderStroke(1.dp, tokens.cardBorder)
             ) {
                 Column(
-                    modifier = Modifier.padding(24.dp).fillMaxWidth(),
+                    modifier = Modifier
+                        .padding(horizontal = 24.dp, vertical = 22.dp)
+                        .fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    val dayName = getDayOfWeekName(if (stats.date.isNotBlank()) stats.date else stats.dayName).uppercase()
-                    Text(
-                        if (dayName.isNotBlank()) "TOTAL ACTIVE TOKENS FOR $dayName" else "TOTAL ACTIVE TOKENS",
-                        style = MaterialTheme.typography.labelMedium,
-                        letterSpacing = 1.sp,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
-                    )
+                    val dayName = dayTitle.uppercase()
+                    Surface(color = tokens.tonalWellFill, shape = ShapePill) {
+                        Text(
+                            if (dayName.isNotBlank()) "TOTAL ACTIVE TOKENS FOR $dayName" else "TOTAL ACTIVE TOKENS",
+                            style = MaterialTheme.typography.labelMedium,
+                            letterSpacing = 0.8.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = tokens.brandPrimary,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                        )
+                    }
                     Text(
                         grandTotal.toString(),
                         style = MaterialTheme.typography.displayLarge,
                         fontWeight = FontWeight.Black,
-                        color = MaterialTheme.colorScheme.primary
+                        color = tokens.headingInk
                     )
                     Text(
                         text = if (dayName.isNotBlank()) "subscribed for $dayName's menu items" else "subscribed for menu items",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.6f)
+                        color = tokens.subtitleInk
                     )
                 }
             }
         }
 
-        // Token list cards
         items(displayedStats, key = { it.tokenName }) { tokenStat ->
             TokenDetailCard(
                 stat = tokenStat,
@@ -1514,6 +1911,8 @@ fun TokenCountContent(
                 onOpenBreakdown = onOpenBreakdown
             )
         }
+
+        item { Spacer(Modifier.navigationBarsPadding()) }
     }
 }
 
@@ -1523,26 +1922,27 @@ fun TokenDetailCard(
     user: com.barath.common.data.User?,
     onOpenBreakdown: (TokenStatsItem) -> Unit
 ) {
+    val tokens = LocalHostelTokens.current
     var expandedYear by remember { mutableStateOf<Int?>(null) }
 
     ExpressiveCard(
-        onClick = {},
+        onClick = null,
         modifier = Modifier.fillMaxWidth(),
-        containerColor = MaterialTheme.colorScheme.surfaceContainer
+        containerColor = tokens.cardSurface
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            // Header
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier
                         .size(44.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primaryContainer),
+                        .clip(ShapeInnerSlot)
+                        .background(tokens.tonalWellFill),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        Icons.Filled.ConfirmationNumber, null,
-                        tint = MaterialTheme.colorScheme.primary,
+                        Icons.Filled.ConfirmationNumber,
+                        contentDescription = null,
+                        tint = tokens.brandPrimary,
                         modifier = Modifier.size(22.dp)
                     )
                 }
@@ -1551,65 +1951,96 @@ fun TokenDetailCard(
                     stat.tokenName,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
+                    color = tokens.headingInk,
                     modifier = Modifier.weight(1f)
                 )
-                Surface(color = MaterialTheme.colorScheme.primary, shape = RoundedCornerShape(10.dp)) {
+                Surface(color = tokens.brandPrimary, shape = ShapePill) {
                     Text(
                         stat.totalCount.toString(),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Black,
-                        color = MaterialTheme.colorScheme.onPrimary,
+                        color = tokens.onBrandPrimary,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp)
                     )
                 }
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+            HorizontalDivider(color = tokens.dividerHairline)
 
-            // Male / Female breakdown
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 Surface(
                     modifier = Modifier.weight(1f),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    shape = RoundedCornerShape(14.dp)
+                    color = tokens.tonalWellFill,
+                    shape = ShapeInnerSlot,
+                    border = BorderStroke(1.dp, tokens.cardBorder)
                 ) {
                     Column(
                         modifier = Modifier.padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Icon(Icons.Filled.Male, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
-                            Text("Male", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(Icons.Filled.Male, null, tint = tokens.brandPrimary, modifier = Modifier.size(14.dp))
+                            Text(
+                                "Male",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = tokens.brandPrimary,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
-                        Text(stat.maleCount.toString(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
+                        Text(
+                            stat.maleCount.toString(),
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Black,
+                            color = tokens.headingInk
+                        )
                     }
                 }
                 Surface(
                     modifier = Modifier.weight(1f),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    shape = RoundedCornerShape(14.dp)
+                    color = tokens.tonalWellFill,
+                    shape = ShapeInnerSlot,
+                    border = BorderStroke(1.dp, tokens.cardBorder)
                 ) {
                     Column(
                         modifier = Modifier.padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Icon(Icons.Filled.Female, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
-                            Text("Female", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(Icons.Filled.Female, null, tint = tokens.brandPrimary, modifier = Modifier.size(14.dp))
+                            Text(
+                                "Female",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = tokens.brandPrimary,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
-                        Text(stat.femaleCount.toString(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
+                        Text(
+                            stat.femaleCount.toString(),
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Black,
+                            color = tokens.headingInk
+                        )
                     }
                 }
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+            HorizontalDivider(color = tokens.dividerHairline)
 
-            // Year Breakdown
             Text(
-                "YEAR BREAKDOWN",
-                style = MaterialTheme.typography.labelMedium,
+                "YEAR BREAKDOWN (TAP TO EXPAND)",
+                style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+                letterSpacing = 0.7.sp,
+                color = tokens.subtitleInk
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1617,20 +2048,29 @@ fun TokenDetailCard(
             ) {
                 listOf(1, 2, 3, 4).forEach { year ->
                     val count = stat.yearBreakdown[year] ?: 0L
-                    val yearLabel = when (year) { 1 -> "1st"; 2 -> "2nd"; 3 -> "3rd"; 4 -> "4th"; else -> "${year}th" }
+                    val yearLabel = when (year) {
+                        1 -> "1st"
+                        2 -> "2nd"
+                        3 -> "3rd"
+                        4 -> "4th"
+                        else -> "${year}th"
+                    }
                     val isExpanded = expandedYear == year
-                    Card(
+                    Surface(
+                        onClick = { expandedYear = if (isExpanded) null else year },
                         modifier = Modifier
                             .weight(1f)
-                            .clickable { expandedYear = if (isExpanded) null else year },
-                        colors = CardDefaults.cardColors(
-                            containerColor = if (isExpanded)
-                                MaterialTheme.colorScheme.primaryContainer
-                            else MaterialTheme.colorScheme.surfaceContainerHigh
+                            .defaultMinSize(minHeight = 58.dp)
+                            .testTag("token_year_${stat.tokenName}_$year"),
+                        shape = ShapeInnerSlot,
+                        color = if (isExpanded) tokens.brandContainerActive else tokens.tonalWellFill,
+                        border = BorderStroke(
+                            width = 1.dp,
+                            color = if (isExpanded) tokens.brandPrimary.copy(alpha = 0.5f) else tokens.cardBorder
                         )
                     ) {
                         Column(
-                            modifier = Modifier.padding(8.dp),
+                            modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
@@ -1638,15 +2078,14 @@ fun TokenDetailCard(
                                 yearLabel,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
-                                color = if (isExpanded) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                                color = if (isExpanded) tokens.onBrandContainerActive else tokens.subtitleInk
                             )
                             Text(
                                 count.toString(),
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
+                                fontWeight = FontWeight.Black,
+                                color = if (isExpanded) tokens.onBrandContainerActive else tokens.headingInk
                             )
-
                         }
                     }
                 }
@@ -1668,49 +2107,53 @@ fun TokenDetailCard(
                         }
                         .sortedByDescending { it.second }
 
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                            .padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = ShapeInnerSlot,
+                        color = tokens.tonalWellFill,
+                        border = BorderStroke(1.dp, tokens.cardBorder)
                     ) {
-                        Text(
-                            "Department Breakdown",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        if (deptBreakdown.isEmpty()) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             Text(
-                                "No department data for this year",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                "Department Breakdown",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = tokens.brandPrimary
                             )
-                        } else {
-                            deptBreakdown.forEach { (dept, count) ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        dept,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                    Surface(
-                                        color = MaterialTheme.colorScheme.primaryContainer,
-                                        shape = RoundedCornerShape(6.dp)
+                            if (deptBreakdown.isEmpty()) {
+                                Text(
+                                    "No department data for this year",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = tokens.subtitleInk
+                                )
+                            } else {
+                                deptBreakdown.forEach { (dept, count) ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
-                                            count.toString(),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                            dept,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.Medium,
+                                            color = tokens.headingInk
                                         )
+                                        Surface(
+                                            color = tokens.brandContainerActive,
+                                            shape = ShapePill
+                                        ) {
+                                            Text(
+                                                count.toString(),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                color = tokens.onBrandContainerActive,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -1719,19 +2162,22 @@ fun TokenDetailCard(
                 }
             }
 
-            // View Class Breakdown Button (visible for HEAD, DEV_ADMIN, HEAD_DEPT, NORMAL)
             val canAccessBreakdown = if (user is Student) {
                 user.admin_level != AdminLevel.NONE
             } else false
 
             if (canAccessBreakdown) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                HorizontalDivider(color = tokens.dividerHairline)
 
                 Surface(
                     onClick = { onOpenBreakdown(stat) },
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    modifier = Modifier.fillMaxWidth()
+                    shape = ShapeInnerSlot,
+                    color = tokens.brandContainerActive,
+                    border = BorderStroke(1.dp, tokens.brandPrimary.copy(alpha = 0.25f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 52.dp)
+                        .testTag("view_class_breakdown_${stat.tokenName}")
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
@@ -1745,20 +2191,20 @@ fun TokenDetailCard(
                             Icon(
                                 Icons.Filled.Class,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                tint = tokens.onBrandContainerActive,
                                 modifier = Modifier.size(20.dp)
                             )
                             Text(
                                 "View Class Breakdown",
-                                style = MaterialTheme.typography.titleMedium,
+                                style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                                color = tokens.onBrandContainerActive
                             )
                         }
                         Icon(
                             Icons.Filled.ChevronRight,
                             contentDescription = "View Breakdown",
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            tint = tokens.onBrandContainerActive,
                             modifier = Modifier.size(22.dp)
                         )
                     }
@@ -1773,7 +2219,6 @@ private fun onTokenBreakdown(
     user: com.barath.common.data.User?,
     viewModel: ViewStatusViewModel
 ) {
-    // HEAD_DEPT / NORMAL see only their own class — open their subscriber list directly.
     if (user is Student && (user.admin_level == AdminLevel.HEAD_DEPT || user.admin_level == AdminLevel.NORMAL)) {
         val count = token.classBreakdown["${user.year} ${user.dept}"]
         if (count != null) {
@@ -1789,7 +2234,6 @@ private fun onTokenBreakdown(
             return
         }
     }
-    // HEAD / DEV_ADMIN (and any user without a scoped class) get the full class breakdown screen.
     viewModel.selectTokenForBreakdown(token)
 }
 
@@ -1814,6 +2258,7 @@ fun ClassBreakdownFullScreen(
     onBack: () -> Unit,
     onSelectClass: (ClassSubscribersTarget) -> Unit
 ) {
+    val tokens = LocalHostelTokens.current
     BackHandler(onBack = onBack)
 
     val accessibleEntries = remember(tokenStat, user) {
@@ -1831,149 +2276,166 @@ fun ClassBreakdownFullScreen(
 
     val totalAccessibleCount = accessibleEntries.sumOf { it.second }
 
-    Scaffold(
-        topBar = NavBackTopBar(
-            title = "${tokenStat.tokenName} - Class Breakdown",
-            onNavBack = onBack
-        ),
-        containerColor = MaterialTheme.colorScheme.background
-    ) { padding ->
-        LazyColumn(
-            modifier = Modifier
-                .padding(padding)
-                .fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            // Hero summary
-            item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                    shape = AppShapes.extraLarge
+    Box(modifier = Modifier.fillMaxSize()) {
+        HostelAmbientBackdrop(tokens = tokens)
+
+        Scaffold(
+            topBar = NavBackTopBar(
+                title = "${tokenStat.tokenName} Breakdown",
+                onNavBack = onBack
+            ),
+            containerColor = Color.Transparent
+        ) { padding ->
+            Box(
+                modifier = Modifier
+                    .padding(padding)
+                    .fillMaxSize(),
+                contentAlignment = Alignment.TopCenter
+            ) {
+                LazyColumn(
+                    modifier = Modifier
+                        .widthIn(max = 760.dp)
+                        .fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 12.dp,
+                        bottom = 28.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.padding(24.dp).fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            "ACCESSIBLE SUBSCRIBERS",
-                            style = MaterialTheme.typography.labelSmall,
-                            letterSpacing = 1.sp,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
-                        )
-                        Text(
-                            totalAccessibleCount.toString(),
-                            style = MaterialTheme.typography.displayMedium,
-                            fontWeight = FontWeight.Black,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Text(
-                            "across ${accessibleEntries.size} accessible class(es)",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.6f)
-                        )
-                    }
-                }
-            }
-
-            if (accessibleEntries.isEmpty()) {
-                item {
-                    Box(
-                        modifier = Modifier.fillMaxWidth().padding(32.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            "No class breakdown available for your permission scope",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            } else {
-                items(accessibleEntries, key = { it.first.first }) { (triple, count) ->
-                    val (classKey, year, dept) = triple
-                    val label = classLabel(year, dept)
-
-                    ExpressiveCard(
-                        onClick = {
-                            onSelectClass(
-                                ClassSubscribersTarget(
-                                    tokenName = tokenStat.tokenName,
-                                    classKey = classKey,
-                                    year = year,
-                                    dept = dept,
-                                    count = count
-                                )
-                            )
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                    item {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            color = tokens.cardSurface,
+                            shape = ShapeHeroCard,
+                            border = BorderStroke(1.dp, tokens.cardBorder)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            Column(
+                                modifier = Modifier
+                                    .padding(22.dp)
+                                    .fillMaxWidth(),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(40.dp)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.secondaryContainer),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        Icons.Filled.School,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                                Column {
+                                Surface(color = tokens.tonalWellFill, shape = ShapePill) {
                                     Text(
-                                        text = label,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Text(
-                                        text = "$dept Department • Year $year",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Surface(
-                                    color = MaterialTheme.colorScheme.primary,
-                                    shape = RoundedCornerShape(10.dp)
-                                ) {
-                                    Text(
-                                        text = count.toString(),
-                                        style = MaterialTheme.typography.titleMedium,
+                                        "ACCESSIBLE SUBSCRIBERS",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        letterSpacing = 0.8.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onPrimary,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                                        color = tokens.brandPrimary,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                                     )
                                 }
-                                Icon(
-                                    imageVector = Icons.Filled.ChevronRight,
-                                    contentDescription = "Open Subscribers",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                Text(
+                                    totalAccessibleCount.toString(),
+                                    style = MaterialTheme.typography.displayMedium,
+                                    fontWeight = FontWeight.Black,
+                                    color = tokens.headingInk
+                                )
+                                Text(
+                                    "across ${accessibleEntries.size} accessible class(es)",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = tokens.subtitleInk
                                 )
                             }
                         }
                     }
+
+                    if (accessibleEntries.isEmpty()) {
+                        item {
+                            EmptyState("No class breakdown available for your permission scope")
+                        }
+                    } else {
+                        items(accessibleEntries, key = { it.first.first }) { (triple, count) ->
+                            val (classKey, year, dept) = triple
+                            val label = classLabel(year, dept)
+
+                            ExpressiveCard(
+                                onClick = {
+                                    onSelectClass(
+                                        ClassSubscribersTarget(
+                                            tokenName = tokenStat.tokenName,
+                                            classKey = classKey,
+                                            year = year,
+                                            dept = dept,
+                                            count = count
+                                        )
+                                    )
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("class_breakdown_${year}_$dept"),
+                                containerColor = tokens.cardSurface
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(42.dp)
+                                                .clip(ShapeInnerSlot)
+                                                .background(tokens.tonalWellFill),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                Icons.Filled.School,
+                                                contentDescription = null,
+                                                tint = tokens.brandPrimary,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
+                                        Column {
+                                            Text(
+                                                text = label,
+                                                style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                color = tokens.headingInk
+                                            )
+                                            Text(
+                                                text = "$dept Department · Year $year",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = tokens.subtitleInk
+                                            )
+                                        }
+                                    }
+
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Surface(
+                                            color = tokens.brandPrimary,
+                                            shape = ShapePill
+                                        ) {
+                                            Text(
+                                                text = count.toString(),
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = tokens.onBrandPrimary,
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                                            )
+                                        }
+                                        Icon(
+                                            imageVector = Icons.Filled.ChevronRight,
+                                            contentDescription = "Open Subscribers",
+                                            tint = tokens.subtitleInk
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    item { Spacer(Modifier.navigationBarsPadding()) }
                 }
             }
         }
@@ -1990,6 +2452,7 @@ fun ClassSubscribersFullScreen(
     userGender: String = "",
     onBack: () -> Unit
 ) {
+    val tokens = LocalHostelTokens.current
     BackHandler(onBack = onBack)
 
     val cacheKey = "${target.tokenName}_${target.year}_${target.dept}_${userGender}_${selectedDate ?: ""}"
@@ -2002,136 +2465,146 @@ fun ClassSubscribersFullScreen(
             .keys
     }
 
-    Scaffold(
-        topBar = NavBackTopBar(
-            title = "$classTitle - ${target.tokenName}",
-            onNavBack = onBack
-        ),
-        containerColor = MaterialTheme.colorScheme.background
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .padding(padding)
-                .fillMaxSize()
-        ) {
-            // Subscriber count header
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                shape = AppShapes.large
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        Icons.Filled.People,
-                        null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = "Subscribers",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Surface(
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Text(
-                            text = "${items.size} Subscribers",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                        )
-                    }
-                }
-            }
+    Box(modifier = Modifier.fillMaxSize()) {
+        HostelAmbientBackdrop(tokens = tokens)
 
-            Spacer(Modifier.height(12.dp))
-
+        Scaffold(
+            topBar = NavBackTopBar(
+                title = "$classTitle · ${target.tokenName}",
+                onNavBack = onBack
+            ),
+            containerColor = Color.Transparent
+        ) { padding ->
             Box(
                 modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                contentAlignment = Alignment.Center
+                    .padding(padding)
+                    .fillMaxSize(),
+                contentAlignment = Alignment.TopCenter
             ) {
-                when {
-                    isLoading -> {
-                        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-                    }
-                    items.isEmpty() -> {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                Column(
+                    modifier = Modifier
+                        .widthIn(max = 760.dp)
+                        .fillMaxSize()
+                ) {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 6.dp),
+                        color = tokens.cardSurface,
+                        shape = ShapeBentoTile,
+                        border = BorderStroke(1.dp, tokens.cardBorder)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Icon(
-                                Icons.Filled.Inbox,
-                                null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(48.dp)
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(tokens.tonalWellFill),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Filled.People,
+                                    contentDescription = null,
+                                    tint = tokens.brandPrimary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                             Text(
-                                "No subscribers found for this class",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                text = "Subscribers",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = tokens.headingInk,
+                                modifier = Modifier.weight(1f)
                             )
+                            Surface(
+                                color = tokens.brandContainerActive,
+                                shape = ShapePill
+                            ) {
+                                Text(
+                                    text = "${items.size} Total",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = tokens.onBrandContainerActive,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                )
+                            }
                         }
                     }
-                    else -> {
-                        LazyColumn(
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            itemsIndexed(items, key = { idx, item -> "${item.name}-${item.registerNumber ?: idx}-$idx" }) { idx, item ->
-                                val isDuplicate = duplicateNames.contains(item.name.trim().lowercase())
-                                Surface(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    color = MaterialTheme.colorScheme.surfaceContainer,
-                                    shape = RoundedCornerShape(12.dp)
+
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        when {
+                            isLoading -> PolygonLoader(color = tokens.brandPrimary)
+                            items.isEmpty() -> EmptyState("No subscribers found for this class")
+                            else -> {
+                                LazyColumn(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentPadding = PaddingValues(
+                                        start = 16.dp,
+                                        end = 16.dp,
+                                        top = 8.dp,
+                                        bottom = 28.dp
+                                    ),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Row(
-                                        modifier = Modifier.padding(14.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(32.dp)
-                                                .clip(CircleShape)
-                                                .background(MaterialTheme.colorScheme.primaryContainer),
-                                            contentAlignment = Alignment.Center
+                                    itemsIndexed(
+                                        items,
+                                        key = { idx, item -> "${item.name}-${item.registerNumber ?: idx}-$idx" }
+                                    ) { idx, item ->
+                                        val isDuplicate = duplicateNames.contains(item.name.trim().lowercase())
+                                        Surface(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            color = tokens.cardSurface,
+                                            shape = ShapeBentoTile,
+                                            border = BorderStroke(1.dp, tokens.cardBorder)
                                         ) {
-                                            Text(
-                                                text = "${idx + 1}",
-                                                style = MaterialTheme.typography.labelMedium,
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.primary
-                                            )
-                                        }
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = item.name,
-                                                style = MaterialTheme.typography.bodyLarge,
-                                                fontWeight = FontWeight.Medium
-                                            )
-                                            if (isDuplicate && !item.registerNumber.isNullOrBlank()) {
-                                                Text(
-                                                    text = item.registerNumber!!,
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                                                    fontSize = 11.sp
-                                                )
+                                            Row(
+                                                modifier = Modifier.padding(14.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(34.dp)
+                                                        .clip(CircleShape)
+                                                        .background(tokens.tonalWellFill),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Text(
+                                                        text = "${idx + 1}",
+                                                        style = MaterialTheme.typography.labelLarge,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = tokens.brandPrimary
+                                                    )
+                                                }
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        text = item.name,
+                                                        style = MaterialTheme.typography.bodyLarge,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = tokens.headingInk
+                                                    )
+                                                    if (isDuplicate && !item.registerNumber.isNullOrBlank()) {
+                                                        Text(
+                                                            text = item.registerNumber!!,
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = tokens.subtitleInk
+                                                        )
+                                                    }
+                                                }
                                             }
                                         }
                                     }
+
+                                    item { Spacer(Modifier.navigationBarsPadding()) }
                                 }
                             }
                         }

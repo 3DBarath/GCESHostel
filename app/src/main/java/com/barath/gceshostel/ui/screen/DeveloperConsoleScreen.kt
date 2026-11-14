@@ -1,34 +1,96 @@
 package com.barath.gceshostel.ui.screen
 
-import androidx.compose.animation.*
-import androidx.compose.animation.core.*
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CloudUpload
+import androidx.compose.material.icons.rounded.Dns
+import androidx.compose.material.icons.rounded.Error
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorType
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.gceshostel.BuildConfig
 import com.barath.gceshostel.domain.usecase.developer.ServerHealthStatus
+import com.barath.gceshostel.ui.components.HostelAmbientBackdrop
 import com.barath.gceshostel.ui.components.LoadingButton
+import com.barath.gceshostel.ui.components.SectionTitle
 import com.barath.gceshostel.ui.components.SyncStatusCard
+import com.barath.gceshostel.ui.theme.LocalHostelTokens
+import com.barath.gceshostel.ui.theme.ShapeBentoTile
+import com.barath.gceshostel.ui.theme.ShapeHeroCard
+import com.barath.gceshostel.ui.theme.ShapeInnerSlot
+import com.barath.gceshostel.ui.theme.ShapePill
 import com.barath.gceshostel.ui.viewmodel.DeveloperConsoleUiState
 import com.barath.gceshostel.ui.viewmodel.DeveloperConsoleViewModel
 
@@ -38,160 +100,292 @@ fun VersionControlScreen(
     onNavigateBack: () -> Unit,
     viewModel: DeveloperConsoleViewModel = hiltViewModel()
 ) {
+    val tokens = LocalHostelTokens.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var minVersionInput by remember { mutableStateOf("") }
     var inputError by remember { mutableStateOf<String?>(null) }
     val scrollState = rememberScrollState()
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("App Distribution", fontWeight = FontWeight.Black) },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                }
+    Box(modifier = Modifier.fillMaxSize()) {
+        HostelAmbientBackdrop(tokens = tokens)
+
+        Scaffold(
+            containerColor = Color.Transparent,
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            topBar = NavBackTopBar(
+                title = "App Distribution",
+                onNavBack = onNavigateBack
             )
-        }
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(scrollState)
-                .padding(horizontal = 16.dp, vertical = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp)
-        ) {
-            // Version Comparison Card
-            ElevatedCard(
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.elevatedCardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp)
-                )
+        ) { padding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding),
+                contentAlignment = Alignment.TopCenter
             ) {
-                Column(Modifier.padding(20.dp)) {
-                    Row(
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .widthIn(max = 680.dp)
+                        .verticalScroll(scrollState)
+                        .navigationBarsPadding()
+                        .imePadding()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(18.dp)
+                ) {
+                    Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        shape = ShapeHeroCard,
+                        color = tokens.cardSurface,
+                        border = BorderStroke(1.dp, tokens.cardBorder)
                     ) {
-                        VersionBadge(label = "INSTALLED", version = BuildConfig.VERSION_NAME, color = MaterialTheme.colorScheme.primary)
-                        Icon(Icons.Default.ArrowForward, contentDescription = null, tint = MaterialTheme.colorScheme.outlineVariant)
-                        VersionBadge(
-                            label = "TARGET",
-                            version = if (minVersionInput.isBlank()) "—" else minVersionInput,
-                            color = if (minVersionInput.isBlank()) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.tertiary
-                        )
-                    }
+                        Column(modifier = Modifier.padding(20.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                VersionBadge(
+                                    label = "INSTALLED",
+                                    version = BuildConfig.VERSION_NAME,
+                                    containerColor = tokens.brandContainerActive,
+                                    contentColor = tokens.onBrandContainerActive,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                    contentDescription = null,
+                                    tint = tokens.subtitleInk,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                VersionBadge(
+                                    label = "TARGET",
+                                    version = if (minVersionInput.isBlank()) "—" else minVersionInput,
+                                    containerColor = if (minVersionInput.isBlank()) tokens.tonalWellFill else tokens.committeeGoldBg,
+                                    contentColor = if (minVersionInput.isBlank()) tokens.subtitleInk else tokens.committeeGoldInk,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
 
-                    Spacer(Modifier.height(20.dp))
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
-                    Spacer(Modifier.height(16.dp))
-                    
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Shield, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            "Safety Check: Changes affect all users immediately.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
+                            Spacer(Modifier.height(16.dp))
+                            HorizontalDivider(color = tokens.dividerHairline)
+                            Spacer(Modifier.height(14.dp))
 
-            // Input Section
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Update Target Version", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp))
-                OutlinedTextField(
-                    value = minVersionInput,
-                    onValueChange = { input ->
-                        if (input.all { it.isDigit() || it == '.' }) {
-                            minVersionInput = input
-                            inputError = null
-                        }
-                    },
-                    placeholder = { Text("e.g. 1.1.0") },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    isError = inputError != null,
-                    supportingText = { if (inputError != null) Text(inputError!!) },
-                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal
-                    ),
-                    trailingIcon = {
-                        if (minVersionInput.isNotEmpty()) {
-                            IconButton(onClick = { minVersionInput = "" }) {
-                                Icon(Icons.Default.Close, contentDescription = "Clear")
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Shield,
+                                    contentDescription = null,
+                                    tint = tokens.brandPrimary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = "Safety Check: Minimum version changes apply to all clients immediately.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = tokens.subtitleInk
+                                )
                             }
                         }
                     }
-                )
-            }
 
-            LoadingButton(
-                onClick = {
-                    val error = validateVersion(minVersionInput, BuildConfig.VERSION_NAME)
-                    if (error != null) {
-                        inputError = error
-                    } else {
-                        viewModel.updateAppMinVersion(minVersionInput)
+                    SectionTitle(title = "Minimum Required Version")
+
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = ShapeBentoTile,
+                        color = tokens.cardSurface,
+                        border = BorderStroke(1.dp, tokens.cardBorder)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = minVersionInput,
+                                onValueChange = { input ->
+                                    if (input.all { it.isDigit() || it == '.' }) {
+                                        minVersionInput = input
+                                        inputError = null
+                                    }
+                                },
+                                label = { Text("Target Version") },
+                                placeholder = { Text("e.g. 1.1.0") },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("version_control_input"),
+                                shape = ShapeInnerSlot,
+                                singleLine = true,
+                                isError = inputError != null,
+                                supportingText = {
+                                    inputError?.let {
+                                        Text(it, color = tokens.scoreCoralInk)
+                                    }
+                                },
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = tokens.brandPrimary,
+                                    unfocusedBorderColor = tokens.cardBorder,
+                                    focusedLabelColor = tokens.brandPrimary,
+                                    unfocusedLabelColor = tokens.subtitleInk,
+                                    focusedTextColor = tokens.headingInk,
+                                    unfocusedTextColor = tokens.headingInk,
+                                    cursorColor = tokens.brandPrimary
+                                ),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                trailingIcon = {
+                                    if (minVersionInput.isNotEmpty()) {
+                                        IconButton(
+                                            onClick = { minVersionInput = "" },
+                                            modifier = Modifier.minimumInteractiveComponentSize()
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Close,
+                                                contentDescription = "Clear version input",
+                                                tint = tokens.subtitleInk
+                                            )
+                                        }
+                                    }
+                                }
+                            )
+
+                            LoadingButton(
+                                onClick = {
+                                    val error = validateVersion(minVersionInput, BuildConfig.VERSION_NAME)
+                                    if (error != null) {
+                                        inputError = error
+                                    } else {
+                                        viewModel.updateAppMinVersion(minVersionInput)
+                                    }
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(54.dp)
+                                    .testTag("version_control_push_button"),
+                                enabled = minVersionInput.isNotBlank(),
+                                loading = uiState is DeveloperConsoleUiState.Loading,
+                                shape = ShapePill,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = tokens.brandPrimary,
+                                    contentColor = tokens.onBrandPrimary
+                                )
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.CloudUpload,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(Modifier.width(10.dp))
+                                    Text(
+                                        text = "Push Update to Server",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
                     }
-                },
-                modifier = Modifier.fillMaxWidth().height(60.dp),
-                enabled = minVersionInput.isNotBlank(),
-                loading = uiState is DeveloperConsoleUiState.Loading,
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.CloudUpload, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(12.dp))
-                    Text("Push Update to Server", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                }
-            }
 
-            // Status Messages
-            AnimatedVisibility(
-                visible = uiState !is DeveloperConsoleUiState.Idle && uiState !is DeveloperConsoleUiState.Loading,
-                enter = fadeIn() + slideInVertically(),
-                exit = fadeOut()
-            ) {
-                StatusAlert(uiState)
+                    AnimatedVisibility(
+                        visible = uiState !is DeveloperConsoleUiState.Idle && uiState !is DeveloperConsoleUiState.Loading,
+                        enter = fadeIn() + slideInVertically(),
+                        exit = fadeOut()
+                    ) {
+                        StatusAlert(uiState)
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun VersionBadge(label: String, version: String, color: Color) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black, color = color.copy(alpha = 0.6f))
-        Text(version, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold, color = color)
+private fun VersionBadge(
+    label: String,
+    version: String,
+    containerColor: Color,
+    contentColor: Color,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier,
+        shape = ShapeInnerSlot,
+        color = containerColor
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = contentColor.copy(alpha = 0.78f)
+            )
+            Text(
+                text = version,
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                color = contentColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
 @Composable
 private fun StatusAlert(state: DeveloperConsoleUiState) {
-    val (message, color, icon) = when (state) {
-        is DeveloperConsoleUiState.Success -> Triple(state.message, MaterialTheme.colorScheme.primary, Icons.Default.CheckCircle)
-        is DeveloperConsoleUiState.Error -> Triple(state.message, MaterialTheme.colorScheme.error, Icons.Default.Error)
-        else -> Triple("", Color.Transparent, Icons.Default.Info)
+    val tokens = LocalHostelTokens.current
+    val (message, bg, fg, icon) = when (state) {
+        is DeveloperConsoleUiState.Success -> Quadruple(
+            state.message,
+            tokens.successBg,
+            tokens.successInk,
+            Icons.Rounded.CheckCircle
+        )
+        is DeveloperConsoleUiState.Error -> Quadruple(
+            state.message,
+            tokens.scoreCoralBg,
+            tokens.scoreCoralInk,
+            Icons.Rounded.Error
+        )
+        else -> Quadruple(
+            "",
+            tokens.tonalWellFill,
+            tokens.subtitleInk,
+            Icons.Rounded.Info
+        )
     }
 
     Surface(
-        color = color.copy(alpha = 0.08f),
-        shape = RoundedCornerShape(16.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, color.copy(alpha = 0.2f)),
+        color = bg,
+        shape = ShapeBentoTile,
+        border = BorderStroke(1.dp, fg.copy(alpha = 0.25f)),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, contentDescription = null, tint = color)
-            Spacer(Modifier.width(16.dp))
-            Text(message, color = color, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text = message,
+                color = fg,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium
+            )
         }
     }
 }
+
+private data class Quadruple<A, B, C, D>(
+    val first: A,
+    val second: B,
+    val third: C,
+    val fourth: D
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -199,6 +393,7 @@ fun ServerEnvironmentScreen(
     onNavigateBack: () -> Unit,
     viewModel: DeveloperConsoleViewModel = hiltViewModel()
 ) {
+    val tokens = LocalHostelTokens.current
     val manualServerUrl by viewModel.manualServerUrl.collectAsStateWithLifecycle()
     val disabledServers by viewModel.disabledServers.collectAsStateWithLifecycle()
     val serverHealthMap by viewModel.serverHealthMap.collectAsStateWithLifecycle()
@@ -214,15 +409,15 @@ fun ServerEnvironmentScreen(
         viewModel.fetchSyncStatus()
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Environment Manager", fontWeight = FontWeight.Black) },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                },
+    Box(modifier = Modifier.fillMaxSize()) {
+        HostelAmbientBackdrop(tokens = tokens)
+
+        Scaffold(
+            containerColor = Color.Transparent,
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            topBar = NavBackTopBar(
+                title = "Environment Manager",
+                onNavBack = onNavigateBack,
                 actions = {
                     val infiniteTransition = rememberInfiniteTransition(label = "sync")
                     val rotation by infiniteTransition.animateFloat(
@@ -234,68 +429,83 @@ fun ServerEnvironmentScreen(
                         ),
                         label = "rotation"
                     )
-                    
-                    IconButton(onClick = { viewModel.checkAllServers() }) {
-                        Icon(
-                            Icons.Default.Sync, 
-                            contentDescription = "Sync Health",
-                            modifier = if (isCheckingHealth) Modifier.rotate(rotation) else Modifier
-                        )
+
+                    IconButton(
+                        onClick = { viewModel.checkAllServers() },
+                        modifier = Modifier
+                            .padding(end = 4.dp)
+                            .minimumInteractiveComponentSize()
+                            .testTag("env_sync_health_button")
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(tokens.tonalWellFill),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Sync,
+                                contentDescription = "Sync server health",
+                                tint = tokens.brandPrimary,
+                                modifier = Modifier
+                                    .size(20.dp)
+                                    .then(if (isCheckingHealth) Modifier.rotate(rotation) else Modifier)
+                            )
+                        }
                     }
                 }
             )
-        }
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(scrollState)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            // High Level Summary
-            HealthSummaryHeader(serverHealthMap, allServers)
+        ) { padding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding),
+                contentAlignment = Alignment.TopCenter
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .widthIn(max = 760.dp)
+                        .verticalScroll(scrollState)
+                        .navigationBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    HealthSummaryHeader(serverHealthMap, allServers)
 
-            // DB Sync internal cron dashboard
-            SyncStatusCard(
-                syncStatus = syncStatus,
-                isLoading = isLoadingSync,
-                isTriggering = isTriggeringSync,
-                onRefresh = { viewModel.fetchSyncStatus(full = true) },
-                onTrigger = { viewModel.triggerSync() },
-                onRepair = { viewModel.repairSync() },
-                onHardSync = { dir -> viewModel.hardSync(dir) }
-            )
+                    SyncStatusCard(
+                        syncStatus = syncStatus,
+                        isLoading = isLoadingSync,
+                        isTriggering = isTriggeringSync,
+                        onRefresh = { viewModel.fetchSyncStatus(full = true) },
+                        onTrigger = { viewModel.triggerSync() },
+                        onRepair = { viewModel.repairSync() },
+                        onHardSync = { dir -> viewModel.hardSync(dir) }
+                    )
 
-            // Unified Active Dropdown
-            ActiveEnvironmentDropdown(
-                manualUrl = manualServerUrl,
-                allServers = allServers,
-                onSelectNode = { viewModel.selectServer(it) }
-            )
+                    ActiveEnvironmentDropdown(
+                        manualUrl = manualServerUrl,
+                        allServers = allServers,
+                        onSelectNode = { viewModel.selectServer(it) }
+                    )
 
-            Spacer(Modifier.height(8.dp))
-            
-            Text(
-                "Health & Deployment Pool",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.ExtraBold,
-                modifier = Modifier.padding(start = 4.dp)
-            )
+                    Spacer(Modifier.height(4.dp))
+                    SectionTitle(title = "Health & Deployment Pool")
 
-            // Manual Servers List (Streamlined)
-            allServers.forEach { url ->
-                ServerInventoryItem(
-                    url = url,
-                    isActive = manualServerUrl == url,
-                    isEnabled = !disabledServers.contains(url),
-                    health = serverHealthMap[url] ?: ServerHealthStatus.Checking,
-                    onTogglePool = { viewModel.toggleServerAllowed(url, it) }
-                )
+                    allServers.forEach { url ->
+                        ServerInventoryItem(
+                            url = url,
+                            isActive = manualServerUrl == url,
+                            isEnabled = !disabledServers.contains(url),
+                            health = serverHealthMap[url] ?: ServerHealthStatus.Checking,
+                            onTogglePool = { viewModel.toggleServerAllowed(url, it) }
+                        )
+                    }
+
+                    Spacer(Modifier.height(20.dp))
+                }
             }
-            
-            Spacer(Modifier.height(32.dp))
         }
     }
 }
@@ -307,51 +517,58 @@ private fun ActiveEnvironmentDropdown(
     allServers: List<String>,
     onSelectNode: (String?) -> Unit
 ) {
+    val tokens = LocalHostelTokens.current
     var expanded by remember { mutableStateOf(false) }
-    
-    val brush = Brush.linearGradient(
-        colors = if (manualUrl == null) 
-            listOf(Color(0xFF6200EE), Color(0xFF9162E4)) 
-        else 
-            listOf(MaterialTheme.colorScheme.secondary, Color(0xFF607D8B))
-    )
+
+    val isAutomatic = manualUrl == null
+    val cardColor = if (isAutomatic) tokens.brandPrimary else tokens.cardSurface
+    val labelColor = if (isAutomatic) tokens.onBrandPrimary.copy(alpha = 0.78f) else tokens.subtitleInk
+    val valueColor = if (isAutomatic) tokens.onBrandPrimary else tokens.headingInk
+    val border = if (isAutomatic) null else BorderStroke(1.5.dp, tokens.brandPrimary)
 
     ExposedDropdownMenuBox(
         expanded = expanded,
         onExpandedChange = { expanded = it },
         modifier = Modifier.fillMaxWidth()
     ) {
-        Card(
-            modifier = Modifier.menuAnchor(),
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.Transparent)
+        Surface(
+            onClick = { expanded = !expanded },
+            modifier = Modifier
+                .fillMaxWidth()
+                .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                .minimumInteractiveComponentSize()
+                .testTag("env_active_node_dropdown"),
+            shape = ShapeBentoTile,
+            color = cardColor,
+            border = border
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(brush)
                     .padding(horizontal = 20.dp, vertical = 18.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        "CURRENTLY BROADCASTING TO",
+                        text = "CURRENTLY BROADCASTING TO",
                         style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Black,
-                        color = Color.White.copy(alpha = 0.7f)
+                        fontWeight = FontWeight.Bold,
+                        color = labelColor
                     )
+                    Spacer(Modifier.height(2.dp))
                     Text(
-                        manualUrl ?: "Automatic Failover Pool",
+                        text = manualUrl ?: "Automatic Failover Pool",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                        maxLines = 1
+                        color = valueColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 Icon(
-                    if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                    contentDescription = null,
-                    tint = Color.White
+                    imageVector = if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                    contentDescription = "Select server environment",
+                    tint = valueColor
                 )
             }
         }
@@ -359,29 +576,53 @@ private fun ActiveEnvironmentDropdown(
         ExposedDropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            modifier = Modifier.background(MaterialTheme.colorScheme.surface)
+            modifier = Modifier.background(tokens.cardSurface)
         ) {
             DropdownMenuItem(
-                text = { Text("Automatic Failover (Recommended)", fontWeight = FontWeight.Bold) },
+                text = {
+                    Text(
+                        text = "Automatic Failover (Recommended)",
+                        fontWeight = FontWeight.Bold,
+                        color = tokens.headingInk
+                    )
+                },
                 onClick = {
                     onSelectNode(null)
                     expanded = false
                 },
-                leadingIcon = { Icon(Icons.Default.Bolt, contentDescription = null, tint = MaterialTheme.colorScheme.primary) }
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Rounded.Bolt,
+                        contentDescription = null,
+                        tint = tokens.brandPrimary
+                    )
+                },
+                trailingIcon = if (manualUrl == null) {
+                    { Icon(Icons.Rounded.Check, contentDescription = null, tint = tokens.brandPrimary) }
+                } else null
             )
-            
-            HorizontalDivider(Modifier.padding(vertical = 4.dp))
-            
+
+            HorizontalDivider(
+                color = tokens.dividerHairline,
+                modifier = Modifier.padding(vertical = 4.dp)
+            )
+
             allServers.forEach { url ->
                 DropdownMenuItem(
-                    text = { Text(url) },
+                    text = { Text(url, color = tokens.bodyInk) },
                     onClick = {
                         onSelectNode(url)
                         expanded = false
                     },
-                    leadingIcon = { Icon(Icons.Default.Dns, contentDescription = null) },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Rounded.Dns,
+                            contentDescription = null,
+                            tint = tokens.subtitleInk
+                        )
+                    },
                     trailingIcon = if (manualUrl == url) {
-                        { Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary) }
+                        { Icon(Icons.Rounded.Check, contentDescription = null, tint = tokens.brandPrimary) }
                     } else null
                 )
             }
@@ -394,48 +635,68 @@ private fun HealthSummaryHeader(
     healthMap: Map<String, ServerHealthStatus>,
     allServers: List<String>
 ) {
+    val tokens = LocalHostelTokens.current
     val onlineCount = healthMap.values.count { it is ServerHealthStatus.Up }
     val totalCount = allServers.size
-    val isChecking = healthMap.values.any { it is ServerHealthStatus.Checking }
+    val isChecking = healthMap.values.any { it is ServerHealthStatus.Checking } || healthMap.isEmpty()
+    val allOnline = totalCount > 0 && onlineCount == totalCount && !isChecking
 
-    Card(
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (onlineCount == totalCount && !isChecking) 
-                Color(0xFF1B5E20).copy(alpha = 0.05f) 
-            else 
-                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-        ),
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+    val containerColor = when {
+        allOnline -> tokens.successBg
+        isChecking -> tokens.cardSurface
+        else -> tokens.warningBg
+    }
+    val statusTextColor = when {
+        allOnline -> tokens.successInk
+        isChecking -> tokens.brandPrimary
+        else -> tokens.warningInk
+    }
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = ShapeHeroCard,
+        color = containerColor,
+        border = BorderStroke(
+            1.dp,
+            if (allOnline) tokens.successInk.copy(alpha = 0.25f) else tokens.cardBorder
+        )
     ) {
         Row(
-            modifier = Modifier.padding(18.dp).fillMaxWidth(),
+            modifier = Modifier
+                .padding(20.dp)
+                .fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Column {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    if (isChecking) "SYNCING NODES..." else if (onlineCount == totalCount) "SYSTEM OPTIMAL" else "ENVIRONMENT DEGRADED",
+                    text = when {
+                        isChecking -> "SYNCING NODES..."
+                        allOnline -> "SYSTEM OPTIMAL"
+                        else -> "ENVIRONMENT DEGRADED"
+                    },
                     style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Black,
-                    color = if (onlineCount == totalCount && !isChecking) Color(0xFF2E7D32) else MaterialTheme.colorScheme.onSurfaceVariant
+                    fontWeight = FontWeight.Bold,
+                    color = statusTextColor
                 )
                 Text(
-                    "$onlineCount of $totalCount Nodes Online",
+                    text = "$onlineCount of $totalCount Nodes Online",
                     style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.ExtraBold
+                    fontWeight = FontWeight.Bold,
+                    color = tokens.headingInk
                 )
             }
-            StatusPulse(isChecking = isChecking, allOnline = onlineCount == totalCount)
+            StatusPulse(isChecking = isChecking, allOnline = allOnline)
         }
     }
 }
 
 @Composable
 private fun StatusPulse(isChecking: Boolean, allOnline: Boolean) {
+    val tokens = LocalHostelTokens.current
     val infiniteTransition = rememberInfiniteTransition(label = "pulse")
     val alpha by infiniteTransition.animateFloat(
-        initialValue = 0.4f,
+        initialValue = 0.35f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
             animation = tween(800, easing = LinearEasing),
@@ -444,15 +705,17 @@ private fun StatusPulse(isChecking: Boolean, allOnline: Boolean) {
         label = "alpha"
     )
 
+    val dotColor = when {
+        isChecking -> tokens.brandPrimary
+        allOnline -> tokens.successInk
+        else -> tokens.scoreCoralInk
+    }
+
     Box(
         modifier = Modifier
-            .size(10.dp)
+            .size(14.dp)
             .background(
-                color = when {
-                    isChecking -> MaterialTheme.colorScheme.primary
-                    allOnline -> Color(0xFF4CAF50)
-                    else -> MaterialTheme.colorScheme.error
-                }.copy(alpha = if (isChecking) alpha else 1f),
+                color = dotColor.copy(alpha = if (isChecking) alpha else 1f),
                 shape = CircleShape
             )
     )
@@ -466,41 +729,82 @@ fun ServerInventoryItem(
     health: ServerHealthStatus,
     onTogglePool: (Boolean) -> Unit
 ) {
-    ElevatedCard(
+    val tokens = LocalHostelTokens.current
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = if (isActive) MaterialTheme.colorScheme.surfaceColorAtElevation(8.dp) else MaterialTheme.colorScheme.surface
+        shape = ShapeBentoTile,
+        color = if (isActive) tokens.brandContainerActive.copy(alpha = 0.35f) else tokens.cardSurface,
+        border = BorderStroke(
+            width = if (isActive) 1.5.dp else 1.dp,
+            color = if (isActive) tokens.brandPrimary else tokens.cardBorder
         )
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 Text(
-                    url.substringAfter("https://").substringBefore("/").uppercase(),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Black,
-                    color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    text = url.substringAfter("https://").substringBefore("/").uppercase(),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = if (isActive) tokens.brandPrimary else tokens.headingInk,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     StatusChip(health)
                     if (isActive) {
-                        Spacer(Modifier.width(8.dp))
-                        Text("ACTIVE", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
+                        Surface(
+                            shape = ShapePill,
+                            color = tokens.brandContainerActive
+                        ) {
+                            Text(
+                                text = "ACTIVE",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = tokens.onBrandContainerActive,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
                     }
                     if (!isEnabled) {
-                        Spacer(Modifier.width(8.dp))
-                        Text("MUTED", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                        Surface(
+                            shape = ShapePill,
+                            color = tokens.scoreCoralBg
+                        ) {
+                            Text(
+                                text = "MUTED",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = tokens.scoreCoralInk,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
                     }
                 }
             }
-            
+
+            Spacer(Modifier.width(12.dp))
+
             Switch(
                 checked = isEnabled,
                 onCheckedChange = onTogglePool,
-                modifier = Modifier.scale(0.75f)
+                modifier = Modifier.minimumInteractiveComponentSize(),
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = tokens.onBrandPrimary,
+                    checkedTrackColor = tokens.brandPrimary,
+                    uncheckedThumbColor = tokens.subtitleInk,
+                    uncheckedTrackColor = tokens.tonalWellFill
+                )
             )
         }
     }
@@ -508,45 +812,46 @@ fun ServerInventoryItem(
 
 @Composable
 private fun StatusChip(health: ServerHealthStatus) {
-    val (color, text) = when (health) {
-        is ServerHealthStatus.Up -> Color(0xFF4CAF50) to "Online"
-        is ServerHealthStatus.Down -> MaterialTheme.colorScheme.error to "Offline"
-        is ServerHealthStatus.Checking -> MaterialTheme.colorScheme.outline to "Syncing"
+    val tokens = LocalHostelTokens.current
+    val (bg, fg, text) = when (health) {
+        is ServerHealthStatus.Up -> Triple(tokens.successBg, tokens.successInk, "Online")
+        is ServerHealthStatus.Down -> Triple(tokens.scoreCoralBg, tokens.scoreCoralInk, "Offline")
+        is ServerHealthStatus.Checking -> Triple(tokens.lockedChipBg, tokens.lockedChipInk, "Syncing")
     }
 
     Surface(
-        color = color.copy(alpha = 0.08f),
-        shape = RoundedCornerShape(6.dp)
+        color = bg,
+        shape = ShapePill
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+        ) {
             Text(
-                text.uppercase(),
+                text = text.uppercase(),
                 style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Black,
-                color = color,
-                fontSize = 9.sp
+                fontWeight = FontWeight.Bold,
+                color = fg
             )
             if (health is ServerHealthStatus.Up) {
                 health.version?.let { version ->
                     Spacer(Modifier.width(6.dp))
-                    Box(Modifier.size(1.dp, 8.dp).background(color.copy(alpha = 0.3f)))
+                    Box(Modifier.size(1.dp, 10.dp).background(fg.copy(alpha = 0.35f)))
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        version,
+                        text = version,
                         style = MaterialTheme.typography.labelSmall,
-                        fontSize = 8.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = color.copy(alpha = 0.8f)
+                        fontWeight = FontWeight.SemiBold,
+                        color = fg
                     )
                 }
                 Spacer(Modifier.width(6.dp))
-                Box(Modifier.size(1.dp, 8.dp).background(color.copy(alpha = 0.3f)))
+                Box(Modifier.size(1.dp, 10.dp).background(fg.copy(alpha = 0.35f)))
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    "${health.latencyMs}ms",
+                    text = "${health.latencyMs}ms",
                     style = MaterialTheme.typography.labelSmall,
-                    fontSize = 8.sp,
-                    color = color.copy(alpha = 0.7f)
+                    color = fg
                 )
             }
         }
@@ -555,23 +860,23 @@ private fun StatusChip(health: ServerHealthStatus) {
 
 private fun validateVersion(input: String, current: String): String? {
     if (input.isBlank()) return "Version cannot be empty"
-    
+
     val inputParts = input.split(".").mapNotNull { it.toIntOrNull() }
     val currentParts = current.split(".").mapNotNull { it.toIntOrNull() }
-    
+
     if (inputParts.isEmpty()) return "Invalid version format"
 
     val maxLength = maxOf(inputParts.size, currentParts.size)
     for (i in 0 until maxLength) {
         val inPart = inputParts.getOrElse(i) { 0 }
         val curPart = currentParts.getOrElse(i) { 0 }
-        
+
         if (inPart > curPart) {
             return "Version cannot be higher than installed version ($current)"
         } else if (inPart < curPart) {
-            return null // Safe
+            return null
         }
     }
-    
-    return null // Versions are equal, which is safe
+
+    return null
 }

@@ -4,11 +4,11 @@ import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -26,7 +26,10 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -41,11 +44,11 @@ import com.barath.gceshostel.NavGraph
 import com.barath.gceshostel.Screen
 import com.barath.gceshostel.ui.components.RateLimitIndicator
 import com.barath.gceshostel.ui.theme.LocalHostelTokens
+import com.barath.gceshostel.ui.theme.ShapePill
 import com.barath.gceshostel.ui.viewmodel.MainViewModel
 
 val LocalInnerPadding = compositionLocalOf { PaddingValues(0.dp) }
 val LocalOnBack = compositionLocalOf { {} }
-
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -53,13 +56,13 @@ fun MainApp(
     windowSizeClass: WindowSizeClass,
     deepLinkDestination: String? = null
 ) {
+    val tokens = LocalHostelTokens.current
     val viewmodel: MainViewModel = hiltViewModel()
     val startDestination by viewmodel.startDestination.collectAsStateWithLifecycle()
     val user by viewmodel.user.collectAsStateWithLifecycle()
     val navController = rememberNavController()
     val context = LocalContext.current
 
-    // Defer ViewModel initialization so it doesn't block the first frame
     LaunchedEffect(Unit) {
         viewmodel.initialize()
     }
@@ -89,7 +92,6 @@ fun MainApp(
         { message -> Toast.makeText(context, message, Toast.LENGTH_SHORT).show() }
     }
 
-
     var showProfileDialog by remember { mutableStateOf(false) }
     LaunchedEffect(user) {
         val currentUser = user
@@ -98,10 +100,6 @@ fun MainApp(
         }
     }
 
-    // Deep links (FCM "screen" data / TARGET_SCREEN extra) are routed here. We must wait
-    // until the NavHost has actually attached its graph before navigating — otherwise we
-    // hit "Navigation graph has not been set". We check navController.graph != null and
-    // currentBackStackEntry != null to guarantee the graph is attached before navigating.
     var consumedDeepLink by remember(deepLinkDestination) { mutableStateOf<String?>(null) }
     LaunchedEffect(deepLinkDestination, currentBackStackEntry) {
         val dest = deepLinkDestination
@@ -115,18 +113,13 @@ fun MainApp(
         }
     }
 
-    // React to session termination: MainViewModel.startDestination is isLogged+isExpired
-    // combined (Login vs SessionExpired vs Home). NavHost's startDestination is
-    // immutable, so we navigate imperatively. The SessionExpired destination is
-    // the _real_ expiry UI — ProfileRoute's null-user fallback is kept only as
-    // a legacy guard and now auto-redirects.
     var previousDestination by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(startDestination) {
         val dest = startDestination ?: return@LaunchedEffect
         val prev = previousDestination
         if (prev == null) {
             previousDestination = dest
-            return@LaunchedEffect // cold start — NavHost already has correct start
+            return@LaunchedEffect
         }
         if (prev == dest) return@LaunchedEffect
         if (dest != Screen.Login.route && dest != Screen.SessionExpired.route) {
@@ -138,8 +131,6 @@ fun MainApp(
             previousDestination = dest
             return@LaunchedEffect
         }
-        // Guard: graph must be attached (process recreation race with AppLifecycleObserver).
-        // Don't advance previousDestination so the transition retries next frame.
         if (navController.currentBackStackEntry == null) return@LaunchedEffect
         previousDestination = dest
         navController.navigate(dest) {
@@ -151,7 +142,11 @@ fun MainApp(
     val isExpanded = windowSizeClass.widthSizeClass != WindowWidthSizeClass.Compact
 
     if (startDestination != null) {
-        Row(Modifier.fillMaxSize()) {
+        Row(
+            Modifier
+                .fillMaxSize()
+                .background(tokens.canvasBg)
+        ) {
             if (isExpanded) {
                 AppNavRail(
                     isVisible = currentRoute in showBottomBar,
@@ -162,6 +157,8 @@ fun MainApp(
             }
 
             Scaffold(
+                containerColor = tokens.canvasBg,
+                contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 bottomBar = {
                     if (!isExpanded) {
                         AppBottomBar(
@@ -171,20 +168,28 @@ fun MainApp(
                             onNav = onNavBottomBar
                         )
                     }
-                },
+                }
             ) { innerPadding ->
-                RateLimitIndicator()
+                Box(modifier = Modifier.fillMaxSize()) {
+                    CompositionLocalProvider(
+                        LocalInnerPadding provides innerPadding,
+                        LocalOnBack provides onBack
+                    ) {
+                        NavGraph(
+                            navController = navController,
+                            startDestination = startDestination!!,
+                            onShowToast = onShowToast,
+                            windowSizeClass = windowSizeClass
+                        )
+                    }
 
-                CompositionLocalProvider(
-                    LocalInnerPadding provides innerPadding,
-                    LocalOnBack provides onBack
-                ) {
-                    NavGraph(
-                        navController = navController,
-                        startDestination = startDestination!!,
-                        onShowToast = onShowToast,
-                        windowSizeClass = windowSizeClass
-                    )
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .statusBarsPadding()
+                    ) {
+                        RateLimitIndicator()
+                    }
                 }
             }
         }
@@ -192,12 +197,10 @@ fun MainApp(
         Box(
             Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
+                .background(tokens.canvasBg)
         )
     }
 }
-
-private val DockCapsuleShape = RoundedCornerShape(100.dp)
 
 @Composable
 fun AppBottomBar(isVisible: Boolean, currentRoute: String, user: User?, onNav: (String) -> Unit) {
@@ -211,9 +214,8 @@ fun AppBottomBar(isVisible: Boolean, currentRoute: String, user: User?, onNav: (
 
 /**
  * Shared Floating Capsule Navigation Dock.
- * - Floating CardPure container (CapsuleShape, 68dp height, 20dp horizontal margin, 12dp bottom offset, 1.5dp white border, soft ambient shadow).
- * - Sliding ActivePillBg capsule behind the active destination driven by spring physics (dampingRatio = 0.72f, stiffness = 480f).
- * - Spring translation offset evaluated strictly in graphicsLayer to eliminate relayouts.
+ * Clean theme-coherent cardSurface + cardBorder (works seamlessly in Light, Dark, and Custom themes),
+ * sliding active pill indicator, 64dp height, proper Material ripple, and >=48dp touch slots.
  */
 @Composable
 fun FloatingHostelDock(
@@ -240,8 +242,8 @@ fun FloatingHostelDock(
         animatedIndex.animateTo(
             targetValue = activeIndex.toFloat(),
             animationSpec = spring(
-                dampingRatio = 0.72f,
-                stiffness = 480f
+                dampingRatio = 0.78f,
+                stiffness = 460f
             )
         )
     }
@@ -250,33 +252,25 @@ fun FloatingHostelDock(
         Box(
             modifier = modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 12.dp)
-                .navigationBarsPadding(),
+                .navigationBarsPadding()
+                .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 2.dp),
             contentAlignment = Alignment.Center
         ) {
             Surface(
                 modifier = Modifier
+                    .widthIn(max = 440.dp)
                     .fillMaxWidth()
-                    .height(68.dp)
-                    .shadow(
-                        elevation = 16.dp,
-                        shape = DockCapsuleShape,
-                        ambientColor = tokens.brandPrimary.copy(alpha = 0.08f),
-                        spotColor = tokens.brandPrimary.copy(alpha = 0.12f)
-                    )
-                    .border(
-                        width = 1.5.dp,
-                        color = Color.White.copy(alpha = 0.9f),
-                        shape = DockCapsuleShape
-                    ),
-                shape = DockCapsuleShape,
-                color = tokens.cardSurface
+                    .height(60.dp),
+                shape = ShapePill,
+                color = tokens.cardSurface,
+                tonalElevation = 3.dp,
+                shadowElevation = 4.dp,
+                border = BorderStroke(1.dp, tokens.cardBorder)
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(6.dp)
+                        .padding(5.dp)
                 ) {
                     // Sliding Active Pill Capsule
                     Box(
@@ -286,26 +280,29 @@ fun FloatingHostelDock(
                             .graphicsLayer {
                                 translationX = animatedIndex.value * size.width
                             }
-                            .clip(DockCapsuleShape)
+                            .clip(ShapePill)
                             .background(tokens.brandContainerActive)
                     )
 
-                    // Navigation Destinations Row
                     Row(
                         modifier = Modifier.fillMaxSize(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         items.forEachIndexed { index, (screen, name, icon) ->
                             val isSelected = activeIndex == index
+                            val contentTint = if (isSelected) {
+                                tokens.onBrandContainerActive
+                            } else {
+                                tokens.subtitleInk
+                            }
+
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxHeight()
-                                    .clip(DockCapsuleShape)
-                                    .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null
-                                    ) { onNav(screen) },
+                                    .clip(ShapePill)
+                                    .testTag("nav_dock_$screen")
+                                    .clickable(role = Role.Tab) { onNav(screen) },
                                 contentAlignment = Alignment.Center
                             ) {
                                 Row(
@@ -315,17 +312,19 @@ fun FloatingHostelDock(
                                     Icon(
                                         imageVector = icon,
                                         contentDescription = name,
-                                        tint = if (isSelected) tokens.brandPrimary else tokens.subtitleInk,
-                                        modifier = Modifier.size(22.dp)
+                                        tint = contentTint,
+                                        modifier = Modifier.size(20.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
                                         text = name,
-                                        style = androidx.compose.ui.text.TextStyle(
+                                        style = MaterialTheme.typography.labelLarge.copy(
                                             fontSize = 13.sp,
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (isSelected) tokens.brandPrimary else tokens.subtitleInk
-                                        )
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                        ),
+                                        color = contentTint,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 }
                             }
@@ -337,12 +336,13 @@ fun FloatingHostelDock(
     }
 }
 
-
 @Composable
 fun AppNavRail(isVisible: Boolean, currentRoute: String, user: User?, onNav: (String) -> Unit) {
+    val tokens = LocalHostelTokens.current
     AnimatedVisibility(visible = isVisible) {
         NavigationRail(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
+            containerColor = tokens.cardSurface,
+            contentColor = tokens.headingInk
         ) {
             val items = remember(user) {
                 listOf(
@@ -357,11 +357,19 @@ fun AppNavRail(isVisible: Boolean, currentRoute: String, user: User?, onNav: (St
                     selected = screen == currentRoute,
                     onClick = { onNav(screen) },
                     icon = { Icon(icon, name) },
-                    label = { Text(name) },
+                    label = {
+                        Text(
+                            text = name,
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    },
+                    modifier = Modifier.testTag("nav_rail_$screen"),
                     colors = NavigationRailItemDefaults.colors(
-                        selectedIconColor = MaterialTheme.colorScheme.primary,
-                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                        indicatorColor = Color.Transparent
+                        selectedIconColor = tokens.onBrandContainerActive,
+                        selectedTextColor = tokens.brandPrimary,
+                        indicatorColor = tokens.brandContainerActive,
+                        unselectedIconColor = tokens.subtitleInk,
+                        unselectedTextColor = tokens.subtitleInk
                     )
                 )
                 Spacer(Modifier.height(12.dp))
@@ -378,22 +386,52 @@ fun NavBackTopBar(
     onNavBack: () -> Unit,
     actions: @Composable RowScope.() -> Unit = {}
 ): @Composable (() -> Unit) {
+    val tokens = LocalHostelTokens.current
     return {
-            CenterAlignedTopAppBar(
-                title = { Text(text = title, style = MaterialTheme.typography.titleLarge) },
-                navigationIcon = {
-                    IconButton(onClick = onNavBack) {
-                        Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                actions = actions,
-                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-                    containerColor = Color.Transparent,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    actionIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer
+        CenterAlignedTopAppBar(
+            title = {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = tokens.headingInk,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
+            },
+            navigationIcon = {
+                IconButton(
+                    onClick = onNavBack,
+                    modifier = Modifier
+                        .padding(start = 4.dp)
+                        .minimumInteractiveComponentSize()
+                        .testTag("nav_back_button")
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(tokens.tonalWellFill),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back",
+                            tint = tokens.brandPrimary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+            },
+            actions = actions,
+            colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                containerColor = Color.Transparent,
+                scrolledContainerColor = tokens.canvasBg.copy(alpha = 0.94f),
+                titleContentColor = tokens.headingInk,
+                navigationIconContentColor = tokens.brandPrimary,
+                actionIconContentColor = tokens.brandPrimary
             )
+        )
     }
 }
 

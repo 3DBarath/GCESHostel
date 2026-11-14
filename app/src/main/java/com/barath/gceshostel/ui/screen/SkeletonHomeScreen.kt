@@ -1,182 +1,169 @@
 package com.barath.gceshostel.ui.screen
 
-import androidx.compose.animation.core.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.barath.gceshostel.ui.components.HostelAmbientBackdrop
+import com.barath.gceshostel.ui.components.ShimmerBox
+import com.barath.gceshostel.ui.components.shimmerBrush
+import com.barath.gceshostel.ui.theme.LocalHostelTokens
+import com.barath.gceshostel.ui.theme.ShapeBentoTile
+import com.barath.gceshostel.ui.theme.ShapeHeroCard
+import com.barath.gceshostel.ui.theme.ShapeInnerSlot
 
 @Composable
 fun SkeletonHomeScreen() {
+    val tokens = LocalHostelTokens.current
+    val innerPadding = LocalInnerPadding.current
+    val bottomPadding = innerPadding.calculateBottomPadding() + 16.dp
 
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(2),
-        contentPadding = PaddingValues(
-            top = 16.dp,
-            bottom = 100.dp,
-            start = 16.dp,
-            end = 16.dp
-        ),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        modifier = Modifier.fillMaxSize()
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(tokens.canvasBg),
+        contentAlignment = Alignment.TopCenter
     ) {
+        HostelAmbientBackdrop(tokens = tokens)
 
-
-        item(span = { GridItemSpan(2) }) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(180.dp)
-            ) {
-
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(2),
+            contentPadding = PaddingValues(
+                start = 20.dp,
+                end = 20.dp,
+                top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 14.dp,
+                bottom = bottomPadding
+            ),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .widthIn(max = 760.dp)
+        ) {
+            // Greeting Header Skeleton
+            item(span = { GridItemSpan(2) }) {
                 Column(
                     modifier = Modifier
-                        .align(androidx.compose.ui.Alignment.BottomStart)
-                        .padding(16.dp)
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-
-                    Box(
-                        modifier = Modifier
-                            .width(100.dp)
-                            .height(32.dp)
-                            .padding(bottom = 8.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .shimmerEffect()
-                    )
-
-                    Box(
-                        modifier = Modifier
-                            .width(180.dp)
-                            .height(48.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .shimmerEffect()
-                    )
-                }
-            }
-        }
-
-
-
-        item(span = { GridItemSpan(2) }) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(Color.LightGray.copy(alpha = 0.1f))
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .width(150.dp)
-                            .height(24.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .shimmerEffect()
-                    )
-                    Box(
-                        modifier = Modifier
-                            .size(24.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .shimmerEffect()
-                    )
-                }
-
-
-                repeat(3) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            ShimmerBox(modifier = Modifier.width(110.dp), height = 16.dp, cornerRadius = 6.dp)
+                            ShimmerBox(modifier = Modifier.width(170.dp), height = 32.dp, cornerRadius = 8.dp)
+                        }
                         Box(
                             modifier = Modifier
-                                .width(80.dp)
-                                .height(20.dp)
-                                .clip(RoundedCornerShape(4.dp))
-                                .shimmerEffect()
-                        )
-                        Box(
-                            modifier = Modifier
-                                .width(40.dp)
-                                .height(20.dp)
-                                .clip(RoundedCornerShape(4.dp))
-                                .shimmerEffect()
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(shimmerBrush())
                         )
                     }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ShimmerBox(modifier = Modifier.width(90.dp), height = 28.dp, cornerRadius = 14.dp)
+                        ShimmerBox(modifier = Modifier.width(100.dp), height = 28.dp, cornerRadius = 14.dp)
+                    }
                 }
+            }
 
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+            // Hero Meal Card Skeleton
+            item(span = { GridItemSpan(2) }) {
+                Surface(
+                    shape = ShapeHeroCard,
+                    color = tokens.cardSurface,
+                    tonalElevation = 1.dp,
+                    shadowElevation = if (tokens.isDark) 0.dp else 3.dp,
+                    border = BorderStroke(1.dp, tokens.cardBorder),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    repeat(3) {
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(40.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .shimmerEffect()
-                        )
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                ShimmerBox(modifier = Modifier.size(40.dp), height = 40.dp, cornerRadius = 12.dp)
+                                ShimmerBox(modifier = Modifier.width(126.dp), height = 22.dp)
+                            }
+                            ShimmerBox(modifier = Modifier.width(86.dp), height = 34.dp, cornerRadius = 17.dp)
+                        }
+
+                        Surface(
+                            shape = ShapeInnerSlot,
+                            color = tokens.tonalWellFill,
+                            border = BorderStroke(1.dp, tokens.dividerHairline),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column {
+                                repeat(3) { idx ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 14.dp, vertical = 16.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        ShimmerBox(modifier = Modifier.width(96.dp), height = 16.dp)
+                                        ShimmerBox(modifier = Modifier.width(56.dp), height = 24.dp, cornerRadius = 12.dp)
+                                    }
+                                    if (idx < 2) {
+                                        HorizontalDivider(
+                                            color = tokens.dividerHairline,
+                                            modifier = Modifier.padding(horizontal = 14.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Quick Action Skeleton Tiles
+            items(6) {
+                Surface(
+                    shape = ShapeBentoTile,
+                    color = tokens.cardSurface,
+                    tonalElevation = 1.dp,
+                    shadowElevation = if (tokens.isDark) 0.dp else 2.dp,
+                    border = BorderStroke(1.dp, tokens.cardBorder),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(100.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        ShimmerBox(modifier = Modifier.size(40.dp), height = 40.dp, cornerRadius = 12.dp)
+                        ShimmerBox(modifier = Modifier.fillMaxWidth(0.65f), height = 16.dp)
                     }
                 }
             }
         }
-
-
-
-        items(6) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(140.dp)
-                    .clip(RoundedCornerShape(24.dp))
-                    .shimmerEffect()
-            )
-        }
     }
-}
-
-fun Modifier.shimmerEffect(): Modifier = this.composed {
-    val transition = rememberInfiniteTransition()
-    val translateAnim = transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1000f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(
-                durationMillis = 1000,
-                easing = LinearEasing
-            ),
-            repeatMode = RepeatMode.Restart
-        )
-    )
-
-    val shimmerColors = listOf(
-        Color.LightGray.copy(alpha = 0.6f),
-        Color.LightGray.copy(alpha = 0.2f),
-        Color.LightGray.copy(alpha = 0.6f),
-    )
-
-    val brush = Brush.linearGradient(
-        colors = shimmerColors,
-        start = Offset.Zero,
-        end = Offset(x = translateAnim.value, y = translateAnim.value)
-    )
-
-    background(brush = brush)
 }

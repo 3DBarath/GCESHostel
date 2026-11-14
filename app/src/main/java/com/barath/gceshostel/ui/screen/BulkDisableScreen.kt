@@ -1,20 +1,71 @@
 package com.barath.gceshostel.ui.screen
 
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.rounded.AdminPanelSettings
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.LockOpen
+import androidx.compose.material.icons.rounded.ManageAccounts
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.barath.common.data.Student
 import com.barath.common.dto.DisableOption
 import com.barath.gceshostel.ui.common.UiState
-import androidx.compose.material3.Scaffold
+import com.barath.gceshostel.ui.components.BulkDisableForm
+import com.barath.gceshostel.ui.components.HostelAmbientBackdrop
 import com.barath.gceshostel.ui.components.LoadingButton
+import com.barath.gceshostel.ui.components.SectionTitle
+import com.barath.gceshostel.ui.theme.LocalHostelTokens
+import com.barath.gceshostel.ui.theme.ShapeBentoTile
+import com.barath.gceshostel.ui.theme.ShapeInnerSlot
+import com.barath.gceshostel.ui.theme.ShapePill
 import com.barath.gceshostel.ui.viewmodel.BulkActionViewModel
 import com.barath.gceshostel.ui.viewmodel.MainViewModel
 
@@ -26,35 +77,30 @@ fun BulkDisableScreen(
     viewModel: BulkActionViewModel = hiltViewModel(),
     mainViewModel: MainViewModel = hiltViewModel()
 ) {
+    val tokens = LocalHostelTokens.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val systemStatus by mainViewModel.systemStatus.collectAsStateWithLifecycle()
     val user by mainViewModel.user.collectAsStateWithLifecycle()
     val scrollState = rememberScrollState()
 
     var isAllDepartments by remember { mutableStateOf(false) }
-
     var dept by remember { mutableStateOf("") }
     var year by remember { mutableStateOf("") }
     var isEnabled by remember { mutableStateOf(false) }
     var disableOption by remember { mutableStateOf(DisableOption.UNTIL_CHANGED) }
     var customDateIso by remember { mutableStateOf<String?>(null) }
     var reason by remember { mutableStateOf("") }
-    
+
     var isAppLocked by remember { mutableStateOf(false) }
     var lockMessage by remember { mutableStateOf("") }
-    
+    var showDatePicker by remember { mutableStateOf(false) }
+
     LaunchedEffect(systemStatus) {
         systemStatus?.let {
             isAppLocked = it.isAppLocked
             lockMessage = it.lockMessage ?: ""
         }
     }
-
-    var showDatePicker by remember { mutableStateOf(false) }
-    val datePickerState = rememberDatePickerState(
-        initialSelectedDateMillis = System.currentTimeMillis() + 86400000
-    )
-
 
     LaunchedEffect(uiState) {
         when (uiState) {
@@ -69,189 +115,358 @@ fun BulkDisableScreen(
         }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Bulk User Management") },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                )
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = tokens.brandPrimary,
+        unfocusedBorderColor = tokens.cardBorder,
+        focusedLabelColor = tokens.brandPrimary,
+        unfocusedLabelColor = tokens.subtitleInk,
+        focusedTextColor = tokens.headingInk,
+        unfocusedTextColor = tokens.headingInk,
+        cursorColor = tokens.brandPrimary
+    )
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        HostelAmbientBackdrop(tokens = tokens)
+
+        Scaffold(
+            containerColor = Color.Transparent,
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            topBar = NavBackTopBar(
+                title = "Bulk User Management",
+                onNavBack = onNavigateBack
             )
-        }
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(scrollState)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
-        ) {
-
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                )
-            ) {
-                Column(Modifier.padding(16.dp)) {
-                    com.barath.gceshostel.ui.components.BulkDisableForm(
-                        isEnabled = isEnabled,
-                        onEnabledChange = { isEnabled = it },
-                        disableOption = disableOption,
-                        onDisableOptionChange = { disableOption = it },
-                        customDateIso = customDateIso,
-                        onCustomDateChange = { customDateIso = it },
-                        reason = reason,
-                        onReasonChange = { reason = it },
-                        showDatePicker = showDatePicker,
-                        onShowDatePickerChange = { showDatePicker = it }
-                    )
-                }
-            }
-
-            OutlinedTextField(
-                value = year,
-                onValueChange = { if (it.all { char -> char.isDigit() }) year = it },
-                label = { Text("Year") },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true
-            )
-
-            Row(
-                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        ) { padding ->
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp)
+                    .fillMaxSize()
+                    .padding(padding),
+                contentAlignment = Alignment.TopCenter
             ) {
-                Checkbox(
-                    checked = isAllDepartments,
-                    onCheckedChange = { isAllDepartments = it }
-                )
-                Text(
-                    text = "All Departments",
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.padding(start = 8.dp)
-                )
-            }
-
-            if (!isAllDepartments) {
-                OutlinedTextField(
-                    value = dept,
-                    onValueChange = { dept = it },
-                    label = { Text("Department") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
-                )
-            }
-
-            Spacer(Modifier.height(16.dp))
-
-            LoadingButton(
-                onClick = {
-                    val yearInt = year.toIntOrNull()
-                    if (yearInt == null) {
-                        onShowToast("Please enter a valid year")
-                        return@LoadingButton
-                    }
-                    if (!isAllDepartments && dept.isBlank()) {
-                        onShowToast("Please enter a department")
-                        return@LoadingButton
-                    }
-
-                    if (!isEnabled && disableOption == DisableOption.CUSTOM && customDateIso == null) {
-                        onShowToast("Please select a date")
-                        return@LoadingButton
-                    }
-
-                    if (!isAllDepartments) {
-                        viewModel.disableClass(
-                            dept = dept,
-                            year = yearInt,
-                            enabled = isEnabled,
-                            disableOption = if (!isEnabled) disableOption else null,
-                            customDate = if (!isEnabled) customDateIso else null,
-                            reason = reason.ifBlank { null }
-                        )
-                    } else {
-                        viewModel.disableYear(
-                            year = yearInt,
-                            enabled = isEnabled,
-                            disableOption = if (!isEnabled) disableOption else null,
-                            customDate = if (!isEnabled) customDateIso else null,
-                            reason = reason.ifBlank { null }
-                        )
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-                loading = uiState is UiState.Loading
-            ) {
-                Text(if (!isAllDepartments) "Update Class Status" else "Update Year Status")
-            }
-
-            if ((user as? com.barath.common.data.Student)?.admin_level?.name == "DEV_ADMIN") {
-                Spacer(Modifier.height(24.dp))
-                HorizontalDivider()
-                Spacer(Modifier.height(16.dp))
-                
-                Text(
-                    text = "Global App Lock (DEV_ADMIN ONLY)",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.error
-                )
-
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer
-                    )
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .widthIn(max = 680.dp)
+                        .verticalScroll(scrollState)
+                        .navigationBarsPadding()
+                        .imePadding()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    Column(Modifier.padding(16.dp)) {
-                        Row(
-                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                text = if (isAppLocked) "App is LOCKED" else "App is UNLOCKED",
-                                color = MaterialTheme.colorScheme.onErrorContainer,
-                                style = MaterialTheme.typography.bodyLarge
-                            )
-                            Switch(
-                                checked = isAppLocked,
-                                onCheckedChange = { isAppLocked = it }
-                            )
-                        }
-                        
-                        Spacer(Modifier.height(16.dp))
-                        
-                        OutlinedTextField(
-                            value = lockMessage,
-                            onValueChange = { lockMessage = it },
-                            label = { Text("Lock Message") },
-                            modifier = Modifier.fillMaxWidth(),
-                            minLines = 3
-                        )
-                        
-                        Spacer(Modifier.height(16.dp))
+                    SectionTitle(title = "Access Status & Schedule")
 
-                        LoadingButton(
-                            onClick = {
-                                viewModel.updateSystemLock(isAppLocked, lockMessage.ifBlank { null })
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            loading = uiState is UiState.Loading,
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                        ) {
-                            Text("Apply Global Lock Settings")
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = ShapeBentoTile,
+                        color = tokens.cardSurface,
+                        border = BorderStroke(1.dp, tokens.cardBorder)
+                    ) {
+                        Column(modifier = Modifier.padding(18.dp)) {
+                            BulkDisableForm(
+                                isEnabled = isEnabled,
+                                onEnabledChange = { isEnabled = it },
+                                disableOption = disableOption,
+                                onDisableOptionChange = { disableOption = it },
+                                customDateIso = customDateIso,
+                                onCustomDateChange = { customDateIso = it },
+                                reason = reason,
+                                onReasonChange = { reason = it },
+                                showDatePicker = showDatePicker,
+                                onShowDatePickerChange = { showDatePicker = it }
+                            )
                         }
                     }
+
+                    SectionTitle(title = "Target Cohort")
+
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = ShapeBentoTile,
+                        color = tokens.cardSurface,
+                        border = BorderStroke(1.dp, tokens.cardBorder)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(ShapeInnerSlot)
+                                        .background(tokens.tonalWellFill),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.ManageAccounts,
+                                        contentDescription = null,
+                                        tint = tokens.brandPrimary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                Column {
+                                    Text(
+                                        text = "Cohort Scope",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = tokens.headingInk
+                                    )
+                                    Text(
+                                        text = "Apply status updates by year or department",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = tokens.subtitleInk
+                                    )
+                                }
+                            }
+
+                            OutlinedTextField(
+                                value = year,
+                                onValueChange = { if (it.all { char -> char.isDigit() }) year = it },
+                                label = { Text("Year") },
+                                placeholder = { Text("e.g., 1, 2, 3, or 4") },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("bulk_disable_year_input"),
+                                shape = ShapeInnerSlot,
+                                colors = fieldColors,
+                                singleLine = true
+                            )
+
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(ShapeInnerSlot)
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("bulk_disable_all_depts_row")
+                                    .clickable { isAllDepartments = !isAllDepartments },
+                                shape = ShapeInnerSlot,
+                                color = if (isAllDepartments) tokens.brandContainerActive else tokens.tonalWellFill,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (isAllDepartments) tokens.brandPrimary else tokens.cardBorder
+                                )
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                                ) {
+                                    Checkbox(
+                                        checked = isAllDepartments,
+                                        onCheckedChange = null,
+                                        colors = CheckboxDefaults.colors(
+                                            checkedColor = tokens.brandPrimary,
+                                            checkmarkColor = tokens.onBrandPrimary,
+                                            uncheckedColor = tokens.subtitleInk
+                                        )
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Column {
+                                        Text(
+                                            text = "All Departments",
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (isAllDepartments) tokens.onBrandContainerActive else tokens.headingInk
+                                        )
+                                        Text(
+                                            text = "Applies across every department in this year",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = if (isAllDepartments) tokens.onBrandContainerActive.copy(alpha = 0.8f) else tokens.subtitleInk
+                                        )
+                                    }
+                                }
+                            }
+
+                            if (!isAllDepartments) {
+                                OutlinedTextField(
+                                    value = dept,
+                                    onValueChange = { dept = it.uppercase() },
+                                    label = { Text("Department") },
+                                    placeholder = { Text("e.g., CSE, ECE, MECH") },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("bulk_disable_dept_input"),
+                                    shape = ShapeInnerSlot,
+                                    colors = fieldColors,
+                                    singleLine = true
+                                )
+                            }
+
+                            LoadingButton(
+                                onClick = {
+                                    val yearInt = year.toIntOrNull()
+                                    if (yearInt == null) {
+                                        onShowToast("Please enter a valid year")
+                                        return@LoadingButton
+                                    }
+                                    if (!isAllDepartments && dept.isBlank()) {
+                                        onShowToast("Please enter a department")
+                                        return@LoadingButton
+                                    }
+
+                                    if (!isEnabled && disableOption == DisableOption.CUSTOM && customDateIso == null) {
+                                        onShowToast("Please select a date")
+                                        return@LoadingButton
+                                    }
+
+                                    if (!isAllDepartments) {
+                                        viewModel.disableClass(
+                                            dept = dept,
+                                            year = yearInt,
+                                            enabled = isEnabled,
+                                            disableOption = if (!isEnabled) disableOption else null,
+                                            customDate = if (!isEnabled) customDateIso else null,
+                                            reason = reason.ifBlank { null }
+                                        )
+                                    } else {
+                                        viewModel.disableYear(
+                                            year = yearInt,
+                                            enabled = isEnabled,
+                                            disableOption = if (!isEnabled) disableOption else null,
+                                            customDate = if (!isEnabled) customDateIso else null,
+                                            reason = reason.ifBlank { null }
+                                        )
+                                    }
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(52.dp)
+                                    .testTag("bulk_disable_submit_button"),
+                                shape = ShapePill,
+                                loading = uiState is UiState.Loading,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = tokens.brandPrimary,
+                                    contentColor = tokens.onBrandPrimary
+                                )
+                            ) {
+                                Text(
+                                    text = if (!isAllDepartments) "Update Class Status" else "Update Year Status",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+
+                    if ((user as? Student)?.admin_level?.name == "DEV_ADMIN") {
+                        Spacer(Modifier.height(4.dp))
+                        HorizontalDivider(color = tokens.dividerHairline)
+                        Spacer(Modifier.height(4.dp))
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AdminPanelSettings,
+                                contentDescription = null,
+                                tint = tokens.scoreCoralInk,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = "GLOBAL APP LOCK (DEV_ADMIN ONLY)",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = tokens.scoreCoralInk
+                            )
+                        }
+
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = ShapeBentoTile,
+                            color = tokens.scoreCoralBg,
+                            border = BorderStroke(1.dp, tokens.scoreCoralInk.copy(alpha = 0.35f))
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(18.dp),
+                                verticalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isAppLocked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
+                                            contentDescription = null,
+                                            tint = tokens.scoreCoralInk,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                        Column {
+                                            Text(
+                                                text = if (isAppLocked) "App is LOCKED" else "App is UNLOCKED",
+                                                color = tokens.scoreCoralInk,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                            Text(
+                                                text = if (isAppLocked) "Student access is currently restricted" else "Normal access active",
+                                                color = tokens.bodyInk,
+                                                style = MaterialTheme.typography.bodySmall
+                                            )
+                                        }
+                                    }
+                                    Switch(
+                                        checked = isAppLocked,
+                                        onCheckedChange = { isAppLocked = it },
+                                        modifier = Modifier.testTag("bulk_global_lock_switch"),
+                                        colors = SwitchDefaults.colors(
+                                            checkedThumbColor = MaterialTheme.colorScheme.onError,
+                                            checkedTrackColor = MaterialTheme.colorScheme.error,
+                                            uncheckedThumbColor = tokens.subtitleInk,
+                                            uncheckedTrackColor = tokens.cardSurface
+                                        )
+                                    )
+                                }
+
+                                OutlinedTextField(
+                                    value = lockMessage,
+                                    onValueChange = { lockMessage = it },
+                                    label = { Text("Lock Message") },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("bulk_global_lock_message_input"),
+                                    shape = ShapeInnerSlot,
+                                    colors = fieldColors,
+                                    minLines = 3
+                                )
+
+                                LoadingButton(
+                                    onClick = {
+                                        viewModel.updateSystemLock(isAppLocked, lockMessage.ifBlank { null })
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(52.dp)
+                                        .testTag("bulk_global_lock_apply_button"),
+                                    shape = ShapePill,
+                                    loading = uiState is UiState.Loading,
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.error,
+                                        contentColor = MaterialTheme.colorScheme.onError
+                                    )
+                                ) {
+                                    Text(
+                                        text = "Apply Global Lock Settings",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(20.dp))
                 }
             }
-            Spacer(Modifier.height(32.dp))
         }
     }
 }

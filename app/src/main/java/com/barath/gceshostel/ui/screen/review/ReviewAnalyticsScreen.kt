@@ -40,28 +40,35 @@ import com.barath.common.dto.FoodAnalyticsDTO
 import com.barath.gceshostel.ui.components.ExpressiveCard
 import androidx.compose.material3.Scaffold
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import com.barath.gceshostel.ui.components.StaggeredItem
 import com.barath.gceshostel.ui.screen.LocalInnerPadding
 import com.barath.gceshostel.ui.screen.menu.parseMenuText
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asComposePath
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.graphics.shapes.CornerRounding
 import androidx.graphics.shapes.RoundedPolygon
 import androidx.graphics.shapes.star
 import androidx.graphics.shapes.toPath
+import com.barath.gceshostel.ui.components.HostelAmbientBackdrop
 import com.barath.gceshostel.ui.theme.HostelPaletteTokens
 import com.barath.gceshostel.ui.theme.LocalHostelTokens
+import com.barath.gceshostel.ui.theme.ShapeBentoTile
+import com.barath.gceshostel.ui.theme.ShapeInnerSlot
+import com.barath.gceshostel.ui.theme.ShapePill
 import kotlinx.coroutines.launch
 
 private val BentoTileShape = RoundedCornerShape(24.dp)
@@ -178,133 +185,174 @@ fun ReviewAnalyticsScreen(
     onRangePreviousMonth: () -> Unit = {},
     windowSizeClass: WindowSizeClass
 ) {
+    val tokens = LocalHostelTokens.current
     var selectedTab by remember { mutableIntStateOf(0) }
     val tabs = listOf("Weekly View", "Performance")
+    val bottomClearance = LocalInnerPadding.current.calculateBottomPadding() + 24.dp
 
-    Scaffold(
-        topBar = {
-            Column(
-                modifier = Modifier
-                    .background(MaterialTheme.colorScheme.background)
-                    .padding(top = LocalInnerPadding.current.calculateTopPadding())
-                    .padding(horizontal = 20.dp, vertical = 16.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text(
-                            "Mess Review",
-                            style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                        if (selectedTab == 1) {
-                            val formatter = java.time.format.DateTimeFormatter.ofPattern("MMM dd")
-                            val dateRangeText = "${uiState.selectedStartDate.format(formatter)} - ${
-                                uiState.selectedEndDate.format(formatter)
-                            }"
-                            Text(
-                                dateRangeText,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(top = 4.dp)
-                            )
-                        }
-                    }
+    Box(modifier = Modifier.fillMaxSize()) {
+        HostelAmbientBackdrop(tokens = tokens)
 
-                    if (selectedTab == 1) {
-                        IconButton(
-                            onClick = { onDateClick(DatePickerType.START) },
-                            colors = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.primary)
-                        ) {
-                            Icon(Icons.Default.DateRange, contentDescription = "Select Date Range")
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(20.dp))
-
-                // Unified CapsuleShape Tonal Pill Switcher: Weekly View / Performance
-                val pillTokens = com.barath.gceshostel.ui.theme.LocalHostelTokens.current
-                val tabIndexProgress = remember { androidx.compose.animation.core.Animatable(selectedTab.toFloat()) }
-                LaunchedEffect(selectedTab) {
-                    tabIndexProgress.animateTo(
-                        targetValue = selectedTab.toFloat(),
-                        animationSpec = androidx.compose.animation.core.spring(
-                            dampingRatio = 0.72f,
-                            stiffness = 480f
-                        )
-                    )
-                }
-
+        Scaffold(
+            containerColor = Color.Transparent,
+            topBar = {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp)
-                        .clip(RoundedCornerShape(100.dp))
-                        .background(pillTokens.tonalWellFill)
-                        .padding(4.dp)
+                        .background(tokens.canvasBg.copy(alpha = 0.90f))
+                        .statusBarsPadding(),
+                    contentAlignment = Alignment.Center
                 ) {
-                    // Sliding Active Thumb
-                    Box(
+                    Column(
                         modifier = Modifier
-                            .fillMaxHeight()
-                            .fillMaxWidth(0.5f)
-                            .graphicsLayer {
-                                translationX = tabIndexProgress.value * size.width
+                            .widthIn(max = 920.dp)
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 14.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text(
+                                    "Mess Review",
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = tokens.headingInk
+                                )
+                                if (selectedTab == 1) {
+                                    val formatter = java.time.format.DateTimeFormatter.ofPattern("MMM dd")
+                                    val dateRangeText = "${uiState.selectedStartDate.format(formatter)} - ${
+                                        uiState.selectedEndDate.format(formatter)
+                                    }"
+                                    Text(
+                                        dateRangeText,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = tokens.brandPrimary,
+                                        modifier = Modifier.padding(top = 2.dp)
+                                    )
+                                }
                             }
-                            .clip(RoundedCornerShape(100.dp))
-                            .background(pillTokens.brandPrimary)
-                    )
 
-                    Row(modifier = Modifier.fillMaxSize()) {
-                        tabs.forEachIndexed { index, title ->
-                            val isSelected = selectedTab == index
+                            if (selectedTab == 1) {
+                                IconButton(
+                                    onClick = { onDateClick(DatePickerType.START) },
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("analytics_date_range_button")
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .clip(CircleShape)
+                                            .background(tokens.tonalWellFill)
+                                            .border(1.dp, tokens.cardBorder, CircleShape),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            Icons.Default.DateRange,
+                                            contentDescription = "Select Date Range",
+                                            tint = tokens.brandPrimary,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Spacer(Modifier.height(14.dp))
+
+                        val tabIndexProgress = remember { androidx.compose.animation.core.Animatable(selectedTab.toFloat()) }
+                        LaunchedEffect(selectedTab) {
+                            tabIndexProgress.animateTo(
+                                targetValue = selectedTab.toFloat(),
+                                animationSpec = androidx.compose.animation.core.spring(
+                                    dampingRatio = 0.74f,
+                                    stiffness = 460f
+                                )
+                            )
+                        }
+
+                        Surface(
+                            shape = ShapePill,
+                            color = tokens.tonalWellFill,
+                            border = BorderStroke(1.dp, tokens.cardBorder),
+                            modifier = Modifier
+                                .widthIn(max = 600.dp)
+                                .fillMaxWidth()
+                                .height(48.dp)
+                        ) {
                             Box(
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
-                                    .clip(RoundedCornerShape(100.dp))
-                                    .clickable(
-                                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                                        indication = null
-                                    ) { selectedTab = index },
-                                contentAlignment = Alignment.Center
+                                    .fillMaxSize()
+                                    .padding(4.dp)
                             ) {
-                                Text(
-                                    text = title,
-                                    style = androidx.compose.ui.text.TextStyle(
-                                        fontSize = 14.sp,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (isSelected) Color.White else pillTokens.subtitleInk
-                                    )
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxHeight()
+                                        .fillMaxWidth(0.5f)
+                                        .graphicsLayer {
+                                            translationX = tabIndexProgress.value * size.width
+                                        }
+                                        .clip(ShapePill)
+                                        .background(tokens.brandPrimary)
                                 )
+
+                                Row(modifier = Modifier.fillMaxSize()) {
+                                    tabs.forEachIndexed { index, title ->
+                                        val isSelected = selectedTab == index
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .fillMaxHeight()
+                                                .clip(ShapePill)
+                                                .testTag("analytics_tab_$index")
+                                                .clickable(role = Role.Tab) { selectedTab = index },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = title,
+                                                style = MaterialTheme.typography.labelLarge.copy(
+                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                                ),
+                                                color = if (isSelected) tokens.onBrandPrimary else tokens.subtitleInk
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
-        }
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .padding(innerPadding)
-                .padding(bottom = LocalInnerPadding.current.calculateBottomPadding())
-        ) {
-            when (selectedTab) {
-                0 -> WeeklyPlanView(uiState)
-                1 -> PerformanceDashboard(
-                    uiState = uiState,
-                    onDateClick = onDateClick,
-                    onRange7Days = onRange7Days,
-                    onRange30Days = onRange30Days,
-                    onRangeThisMonth = onRangeThisMonth,
-                    onRangePreviousWeek = onRangePreviousWeek,
-                    onRangePreviousMonth = onRangePreviousMonth
-                )
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(top = innerPadding.calculateTopPadding()),
+                contentAlignment = Alignment.TopCenter
+            ) {
+                Box(
+                    modifier = Modifier
+                        .widthIn(max = 920.dp)
+                        .fillMaxSize()
+                ) {
+                    when (selectedTab) {
+                        0 -> WeeklyPlanView(uiState = uiState, bottomClearance = bottomClearance)
+                        1 -> PerformanceDashboard(
+                            uiState = uiState,
+                            onDateClick = onDateClick,
+                            onRange7Days = onRange7Days,
+                            onRange30Days = onRange30Days,
+                            onRangeThisMonth = onRangeThisMonth,
+                            onRangePreviousWeek = onRangePreviousWeek,
+                            onRangePreviousMonth = onRangePreviousMonth,
+                            bottomClearance = bottomClearance
+                        )
+                    }
+                }
             }
         }
     }
@@ -312,72 +360,102 @@ fun ReviewAnalyticsScreen(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun WeeklyPlanView(uiState: AnalyticsUiState) {
+fun WeeklyPlanView(
+    uiState: AnalyticsUiState,
+    bottomClearance: Dp = 100.dp
+) {
+    val tokens = LocalHostelTokens.current
     if (uiState.isLoading && uiState.analytics.isEmpty()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator()
+            CircularProgressIndicator(color = tokens.brandPrimary)
         }
         return
     }
 
-    val tokens = com.barath.gceshostel.ui.theme.LocalHostelTokens.current
     val days = remember { listOf("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY") }
-    
-    val currentDayIndex = remember { 
-        val today = java.time.LocalDate.now().dayOfWeek.value - 1 // 1=Monday -> 0=Index
+
+    val currentDayIndex = remember {
+        val today = java.time.LocalDate.now().dayOfWeek.value - 1
         today.coerceIn(0, 6)
     }
-    
+
     val dayPagerState = rememberPagerState(
         initialPage = currentDayIndex,
         pageCount = { days.size }
     )
+    val selectedDayIndex by remember { derivedStateOf { dayPagerState.targetPage } }
     val scope = rememberCoroutineScope()
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(tokens.canvasBg)
-    ) {
-        // M T W T F S S Day Strip
+    Column(modifier = Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             days.forEachIndexed { index, title ->
-                val isSelected = dayPagerState.currentPage == index
+                val isSelected = selectedDayIndex == index
                 val isToday = currentDayIndex == index
 
-                // Spring scale transition on day selection
-                val scale by androidx.compose.animation.core.animateFloatAsState(
-                    targetValue = if (isSelected) 1.04f else 1f,
-                    animationSpec = androidx.compose.animation.core.spring(
-                        dampingRatio = 0.72f,
-                        stiffness = 480f
+                val scale by animateFloatAsState(
+                    targetValue = if (isSelected) 1.03f else 1f,
+                    animationSpec = spring(
+                        dampingRatio = 0.8f,
+                        stiffness = Spring.StiffnessMedium
                     ),
                     label = "DayPillScale"
                 )
+                val pillBg by animateColorAsState(
+                    targetValue = if (isSelected) tokens.brandPrimary else tokens.cardSurface,
+                    animationSpec = tween(durationMillis = 180),
+                    label = "DayPillBg"
+                )
+                val letterColor by animateColorAsState(
+                    targetValue = if (isSelected) tokens.onBrandPrimary else tokens.headingInk,
+                    animationSpec = tween(durationMillis = 180),
+                    label = "DayPillLetter"
+                )
+                val labelColor by animateColorAsState(
+                    targetValue = if (isSelected) {
+                        tokens.onBrandPrimary.copy(alpha = 0.85f)
+                    } else {
+                        tokens.subtitleInk
+                    },
+                    animationSpec = tween(durationMillis = 180),
+                    label = "DayPillLabel"
+                )
 
                 Surface(
-                    onClick = { scope.launch { dayPagerState.animateScrollToPage(index) } },
+                    onClick = {
+                        if (dayPagerState.targetPage != index) {
+                            scope.launch {
+                                val current = dayPagerState.currentPage
+                                if (kotlin.math.abs(index - current) > 1) {
+                                    dayPagerState.scrollToPage(if (index > current) index - 1 else index + 1)
+                                }
+                                dayPagerState.animateScrollToPage(
+                                    page = index,
+                                    animationSpec = spring(
+                                        dampingRatio = 0.88f,
+                                        stiffness = Spring.StiffnessMediumLow
+                                    )
+                                )
+                            }
+                        }
+                    },
                     modifier = Modifier
                         .weight(1f)
-                        .height(68.dp)
+                        .height(64.dp)
+                        .testTag("analytics_day_${title.take(3).lowercase()}")
                         .graphicsLayer {
                             scaleX = scale
                             scaleY = scale
-                        }
-                        .shadow(
-                            elevation = if (isSelected) 8.dp else 2.dp,
-                            shape = RoundedCornerShape(18.dp),
-                            ambientColor = tokens.brandPrimary.copy(alpha = 0.08f),
-                            spotColor = tokens.brandPrimary.copy(alpha = 0.12f)
-                        ),
+                        },
                     shape = RoundedCornerShape(18.dp),
-                    color = if (isSelected) tokens.brandPrimary else tokens.cardSurface,
-                    border = if (!isSelected) androidx.compose.foundation.BorderStroke(1.dp, tokens.tonalWellFill) else null
+                    color = pillBg,
+                    tonalElevation = if (isSelected) 2.dp else 0.dp,
+                    shadowElevation = if (tokens.isDark) 0.dp else if (isSelected) 3.dp else 1.dp,
+                    border = if (!isSelected) BorderStroke(1.dp, tokens.cardBorder) else null
                 ) {
                     Column(
                         modifier = Modifier.fillMaxSize(),
@@ -386,59 +464,75 @@ fun WeeklyPlanView(uiState: AnalyticsUiState) {
                     ) {
                         Text(
                             text = title.first().toString(),
-                            style = androidx.compose.ui.text.TextStyle(
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = if (isSelected) Color.White else tokens.headingInk
-                            )
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.ExtraBold
+                            ),
+                            color = letterColor
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = title.lowercase().take(3).replaceFirstChar { it.titlecase() },
-                            style = androidx.compose.ui.text.TextStyle(
+                            style = MaterialTheme.typography.labelSmall.copy(
                                 fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (isSelected) Color.White.copy(alpha = 0.85f) else tokens.subtitleInk
-                            )
+                                fontWeight = FontWeight.SemiBold
+                            ),
+                            color = labelColor
                         )
-                        if (isSelected) {
-                            Spacer(modifier = Modifier.height(4.dp))
-                            // Glowing pure-white dot indicator
-                            Box(
-                                modifier = Modifier
-                                    .size(5.dp)
-                                    .clip(CircleShape)
-                                    .background(Color.White)
-                            )
-                        } else if (isToday) {
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Box(
-                                modifier = Modifier
-                                    .size(4.dp)
-                                    .clip(CircleShape)
-                                    .background(tokens.brandPrimary)
-                            )
+                        Box(
+                            modifier = Modifier
+                                .padding(top = 4.dp)
+                                .size(5.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (isSelected) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(5.dp)
+                                        .clip(CircleShape)
+                                        .background(tokens.onBrandPrimary)
+                                )
+                            } else if (isToday) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(4.dp)
+                                        .clip(CircleShape)
+                                        .background(tokens.brandPrimary)
+                                )
+                            }
                         }
                     }
                 }
             }
         }
 
-        HorizontalPager(state = dayPagerState) { page ->
+        HorizontalPager(
+            state = dayPagerState,
+            beyondViewportPageCount = 2,
+            key = { days[it] }
+        ) { page ->
             val day = days[page]
-
             val dailyItems = uiState.groupedAnalytics[day] ?: emptyList()
 
             if (dailyItems.isEmpty()) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("No reviews for $day yet.", color = tokens.subtitleInk)
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(bottom = bottomClearance),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        "No reviews for ${day.lowercase().replaceFirstChar { it.titlecase() }} yet.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = tokens.subtitleInk
+                    )
                 }
             } else {
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = 340.dp),
-                    contentPadding = PaddingValues(16.dp),
+                    contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = bottomClearance),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    modifier = Modifier.fillMaxSize()
                 ) {
                     items(
                         items = dailyItems,
@@ -469,21 +563,12 @@ fun BilingualMealScorecard(
     val isNeedsImprovement = item.averageRating < 3.0
 
     Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .shadow(
-                elevation = 6.dp,
-                shape = RoundedCornerShape(24.dp),
-                ambientColor = tokens.brandPrimary.copy(alpha = 0.04f),
-                spotColor = tokens.brandPrimary.copy(alpha = 0.08f)
-            )
-            .border(
-                width = 1.dp,
-                color = tokens.tonalWellFill,
-                shape = RoundedCornerShape(24.dp)
-            ),
-        shape = RoundedCornerShape(24.dp),
-        color = tokens.cardSurface
+        modifier = modifier.fillMaxWidth(),
+        shape = BentoTileShape,
+        color = tokens.cardSurface,
+        tonalElevation = 1.dp,
+        shadowElevation = if (tokens.isDark) 0.dp else 2.dp,
+        border = BorderStroke(1.dp, tokens.cardBorder)
     ) {
         Row(
             modifier = Modifier
@@ -492,7 +577,6 @@ fun BilingualMealScorecard(
             verticalAlignment = Alignment.Top,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            // Left Column: Meal Pill, Status Chip, and Tamil Menu items
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -503,51 +587,47 @@ fun BilingualMealScorecard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // Meal Pill
                     Surface(
-                        shape = RoundedCornerShape(100.dp),
+                        shape = CapsulePillShape,
                         color = tokens.tonalWellFill
                     ) {
                         Text(
                             text = item.mealType.uppercase(),
-                            style = androidx.compose.ui.text.TextStyle(
+                            style = MaterialTheme.typography.labelSmall.copy(
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = tokens.brandPrimary,
-                                letterSpacing = 0.04.sp
+                                letterSpacing = 0.6.sp
                             ),
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                            color = tokens.brandPrimary,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                         )
                     }
 
-                    // Status Chip
                     if (isNeedsImprovement) {
                         Surface(
-                            shape = RoundedCornerShape(100.dp),
+                            shape = CapsulePillShape,
                             color = tokens.scoreCoralBg
                         ) {
                             Text(
                                 text = "Needs Improvement",
-                                style = androidx.compose.ui.text.TextStyle(
+                                style = MaterialTheme.typography.labelSmall.copy(
                                     fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = tokens.scoreCoralInk
+                                    fontWeight = FontWeight.Bold
                                 ),
+                                color = tokens.scoreCoralInk,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                             )
                         }
                     }
                 }
 
-                // Tamil Menu Typography with >= 26sp line-height
                 Text(
                     text = parseMenuText(item.foodName),
-                    style = androidx.compose.ui.text.TextStyle(
-                        fontSize = 16.sp,
+                    style = MaterialTheme.typography.titleMedium.copy(
                         fontWeight = FontWeight.SemiBold,
-                        color = tokens.headingInk,
-                        lineHeight = 26.sp
+                        lineHeight = 24.sp
                     ),
+                    color = tokens.headingInk,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -555,24 +635,21 @@ fun BilingualMealScorecard(
                 if (item.verdict.isNotBlank()) {
                     Text(
                         text = item.verdict,
-                        style = androidx.compose.ui.text.TextStyle(
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Normal,
-                            fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
-                            color = tokens.subtitleInk
-                        )
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
+                        ),
+                        color = tokens.subtitleInk
                     )
                 }
             }
 
-            // Right Column: Sculpted Rating Squircle & Tabular Vote Count
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
                 Surface(
                     color = if (isNeedsImprovement) tokens.scoreCoralBg else tokens.tonalWellFill,
-                    shape = RoundedCornerShape(18.dp)
+                    shape = MetricSquircleShape
                 ) {
                     Box(
                         contentAlignment = Alignment.Center,
@@ -580,12 +657,11 @@ fun BilingualMealScorecard(
                     ) {
                         Text(
                             text = String.format("%.1f", item.averageRating),
-                            style = androidx.compose.ui.text.TextStyle(
-                                fontSize = 22.sp,
+                            style = MaterialTheme.typography.titleLarge.copy(
                                 fontWeight = FontWeight.ExtraBold,
-                                fontFeatureSettings = "tnum",
-                                color = if (isNeedsImprovement) tokens.scoreCoralInk else tokens.brandPrimary
-                            )
+                                fontFeatureSettings = "tnum"
+                            ),
+                            color = if (isNeedsImprovement) tokens.scoreCoralInk else tokens.brandPrimary
                         )
                     }
                 }
@@ -594,18 +670,15 @@ fun BilingualMealScorecard(
 
                 Text(
                     text = "${item.totalReviews} votes",
-                    style = androidx.compose.ui.text.TextStyle(
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                        fontFeatureSettings = "tnum",
-                        color = tokens.subtitleInk
-                    )
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFeatureSettings = "tnum"
+                    ),
+                    color = tokens.subtitleInk
                 )
             }
         }
     }
 }
-
 
 @Composable
 fun PerformanceDashboard(
@@ -615,11 +688,13 @@ fun PerformanceDashboard(
     onRange30Days: () -> Unit,
     onRangeThisMonth: () -> Unit,
     onRangePreviousWeek: () -> Unit,
-    onRangePreviousMonth: () -> Unit
+    onRangePreviousMonth: () -> Unit,
+    bottomClearance: Dp = 100.dp
 ) {
+    val tokens = LocalHostelTokens.current
     if (uiState.isLoading && uiState.performanceAnalytics == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator()
+            CircularProgressIndicator(color = tokens.brandPrimary)
         }
         return
     }
@@ -643,9 +718,6 @@ fun PerformanceDashboard(
     val startPrevMonth = endPrevMonth.withDayOfMonth(1)
     val isPreviousMonth = uiState.selectedStartDate == startPrevMonth && uiState.selectedEndDate == endPrevMonth
 
-
-    val tokens = LocalHostelTokens.current
-
     val allItems = remember(analytics, sortOption) {
         if (analytics != null) {
             (analytics.worstItems + analytics.bestItems).distinctBy { it.itemName }
@@ -666,22 +738,22 @@ fun PerformanceDashboard(
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 340.dp),
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 100.dp, start = 16.dp, end = 16.dp),
+        contentPadding = PaddingValues(top = 6.dp, bottom = bottomClearance, start = 16.dp, end = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp)
     ) {
 
-        // Tactile Date Range Dock: Floating horizontal capsule strip with soft TonalSurface and BrandPrimary active indicators
         item(span = { GridItemSpan(maxLineSpan) }) {
             Surface(
                 shape = CapsulePillShape,
-                color = tokens.tonalWellFill.copy(alpha = 0.75f),
+                color = tokens.tonalWellFill,
+                border = BorderStroke(1.dp, tokens.cardBorder),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 8.dp)
+                    .padding(vertical = 4.dp)
             ) {
                 LazyRow(
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     item {
@@ -781,11 +853,10 @@ fun PerformanceDashboard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            "DETAILED RANKING",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 1.sp,
-                            color = tokens.brandPrimary
+                            "Dish Ranking",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = tokens.headingInk
                         )
 
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -823,10 +894,10 @@ fun PerformanceDashboard(
                 Surface(
                     shape = BentoTileShape,
                     color = tokens.cardSurface,
-                    shadowElevation = 4.dp,
+                    border = BorderStroke(1.dp, tokens.cardBorder),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 24.dp)
+                        .padding(vertical = 16.dp)
                 ) {
                     Box(
                         Modifier
@@ -847,7 +918,11 @@ fun PerformanceDashboard(
                             if (uiState.error != null) {
                                 Text(uiState.error, color = tokens.scoreCoralInk, fontWeight = FontWeight.SemiBold)
                             } else {
-                                Text("No review analytics available for this date window", style = MaterialTheme.typography.bodyMedium, color = tokens.subtitleInk)
+                                Text(
+                                    "No review analytics available for this date window",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = tokens.subtitleInk
+                                )
                             }
                         }
                     }
@@ -868,7 +943,7 @@ private fun TactileDateFilterPill(
     val isPressed by interactionSource.collectIsPressedAsState()
 
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.94f else 1f,
+        targetValue = if (isPressed) 0.96f else 1f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMediumLow
@@ -877,23 +952,22 @@ private fun TactileDateFilterPill(
     )
 
     val bgColor = if (isSelected) tokens.brandPrimary else tokens.cardSurface
-    val contentColor = if (isSelected) Color.White else tokens.subtitleInk
+    val contentColor = if (isSelected) tokens.onBrandPrimary else tokens.subtitleInk
 
     Surface(
+        onClick = onClick,
+        interactionSource = interactionSource,
         modifier = Modifier
+            .defaultMinSize(minHeight = 40.dp)
+            .testTag("analytics_filter_${label.lowercase().replace(" ", "_")}")
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
-            }
-            .clip(CapsulePillShape)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick
-            ),
+            },
         shape = CapsulePillShape,
         color = bgColor,
-        shadowElevation = if (isSelected) 4.dp else 1.dp
+        border = if (!isSelected) BorderStroke(1.dp, tokens.cardBorder) else null,
+        shadowElevation = if (isSelected) 3.dp else 0.dp
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
@@ -904,13 +978,13 @@ private fun TactileDateFilterPill(
                 Icon(
                     imageVector = Icons.Default.Check,
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = tokens.onBrandPrimary,
                     modifier = Modifier.size(14.dp)
                 )
             }
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelMedium,
                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                 color = contentColor
             )
@@ -925,21 +999,27 @@ private fun TactileSortPill(
     tokens: HostelPaletteTokens,
     onClick: () -> Unit
 ) {
-    val bgColor = if (isSelected) tokens.brandContainerActive else tokens.tonalWellFill
-    val contentColor = if (isSelected) tokens.brandPrimary else tokens.subtitleInk
+    val bgColor = if (isSelected) tokens.brandContainerActive else tokens.cardSurface
+    val contentColor = if (isSelected) tokens.onBrandContainerActive else tokens.subtitleInk
 
     Surface(
+        onClick = onClick,
         shape = CapsulePillShape,
         color = bgColor,
-        modifier = Modifier.clickable(onClick = onClick)
+        border = BorderStroke(1.dp, if (isSelected) tokens.brandPrimary.copy(alpha = 0.3f) else tokens.cardBorder),
+        modifier = Modifier
+            .defaultMinSize(minHeight = 36.dp)
+            .testTag("analytics_sort_${label.lowercase().replace(" ", "_")}")
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-            color = contentColor,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-        )
+        Box(contentAlignment = Alignment.Center) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                color = contentColor,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+            )
+        }
     }
 }
 
@@ -979,19 +1059,19 @@ fun HighlightCard(item: FoodAnalyticsDTO, title: String, color: Color, modifier:
 
 @Composable
 fun AnalyticsCard(item: FoodAnalyticsDTO) {
+    val tokens = LocalHostelTokens.current
     val ratingColor = getRatingColor(item.averageRating)
     val containerColor = getRatingContainerColor(item.averageRating)
 
     ExpressiveCard(
-        onClick = {},
+        onClick = null,
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 4.dp, vertical = 6.dp),
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = tokens.cardSurface
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -1000,16 +1080,16 @@ fun AnalyticsCard(item: FoodAnalyticsDTO) {
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    shape = ShapePill,
+                    color = tokens.tonalWellFill,
                     modifier = Modifier.padding(bottom = 2.dp)
                 ) {
                     Text(
                         text = item.mealType.uppercase(),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        color = tokens.brandPrimary,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                 }
 
@@ -1017,29 +1097,27 @@ fun AnalyticsCard(item: FoodAnalyticsDTO) {
                     text = parseMenuText(item.foodName),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = tokens.headingInk,
                     maxLines = 2
                 )
 
                 Text(
                     text = item.verdict,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = tokens.subtitleInk,
                     fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
                 )
             }
 
             Spacer(modifier = Modifier.width(16.dp))
 
-
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-
                 Surface(
                     color = containerColor,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = ShapeInnerSlot
                 ) {
                     Box(
                         contentAlignment = Alignment.Center,
@@ -1059,7 +1137,7 @@ fun AnalyticsCard(item: FoodAnalyticsDTO) {
                 Text(
                     text = "${item.totalReviews} votes",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.outline
+                    color = tokens.subtitleInk
                 )
             }
         }
@@ -1198,7 +1276,9 @@ fun HeroMetricCard(stats: com.barath.common.dto.RangeSummaryDTO, confidence: Dou
     Surface(
         shape = BentoTileShape,
         color = tokens.cardSurface,
-        shadowElevation = 8.dp,
+        border = BorderStroke(1.dp, tokens.cardBorder),
+        tonalElevation = 1.dp,
+        shadowElevation = if (tokens.isDark) 0.dp else 3.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -1207,17 +1287,15 @@ fun HeroMetricCard(stats: com.barath.common.dto.RangeSummaryDTO, confidence: Dou
                 .padding(22.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Header Section: Small Title & Scalloped Verdict Medallion
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "OVERALL DINING HEALTH",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 1.5.sp,
+                    text = "Dining Health",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
                     color = tokens.brandPrimary
                 )
 
@@ -1292,7 +1370,8 @@ fun HeroMetricCard(stats: com.barath.common.dto.RangeSummaryDTO, confidence: Dou
             // Horizontal three-cell metric well (Confidence, Participation, Trend)
             Surface(
                 shape = MetadataSlotShape,
-                color = tokens.tonalWellFill.copy(alpha = 0.65f),
+                color = tokens.tonalWellFill,
+                border = BorderStroke(1.dp, tokens.dividerHairline),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -1352,14 +1431,14 @@ fun AlertSection(worstItems: List<com.barath.common.dto.ItemPerformanceDTO>) {
         Surface(
             shape = BentoTileShape,
             color = tokens.scoreCoralBg,
-            shadowElevation = 4.dp,
+            border = BorderStroke(1.dp, tokens.scoreCoralInk.copy(alpha = 0.25f)),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -1367,7 +1446,7 @@ fun AlertSection(worstItems: List<com.barath.common.dto.ItemPerformanceDTO>) {
                 ) {
                     Surface(
                         shape = CircleShape,
-                        color = Color.White.copy(alpha = 0.85f),
+                        color = tokens.cardSurface,
                         modifier = Modifier.size(32.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -1391,7 +1470,8 @@ fun AlertSection(worstItems: List<com.barath.common.dto.ItemPerformanceDTO>) {
                 criticalItems.take(3).forEach { item ->
                     Surface(
                         shape = MetadataSlotShape,
-                        color = Color.White.copy(alpha = 0.9f),
+                        color = tokens.cardSurface,
+                        border = BorderStroke(1.dp, tokens.cardBorder),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -1402,7 +1482,9 @@ fun AlertSection(worstItems: List<com.barath.common.dto.ItemPerformanceDTO>) {
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Column(
-                                modifier = Modifier.weight(1f).padding(end = 12.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 12.dp),
                                 verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 Text(
@@ -1443,7 +1525,7 @@ fun AlertSection(worstItems: List<com.barath.common.dto.ItemPerformanceDTO>) {
         Surface(
             shape = BentoTileShape,
             color = tokens.cardSurface,
-            shadowElevation = 3.dp,
+            border = BorderStroke(1.dp, tokens.cardBorder),
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
@@ -1455,14 +1537,14 @@ fun AlertSection(worstItems: List<com.barath.common.dto.ItemPerformanceDTO>) {
             ) {
                 Surface(
                     shape = CircleShape,
-                    color = Color(0xFFD1FADF),
+                    color = tokens.successBg,
                     modifier = Modifier.size(36.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             Icons.Default.CheckCircle,
                             contentDescription = null,
-                            tint = Color(0xFF027A48),
+                            tint = tokens.successInk,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -1531,7 +1613,7 @@ fun QuickStatCard(
         modifier = modifier,
         shape = BentoTileShape,
         color = tokens.cardSurface,
-        shadowElevation = 4.dp
+        border = BorderStroke(1.dp, tokens.cardBorder)
     ) {
         Column(
             modifier = Modifier
@@ -1617,7 +1699,7 @@ fun TrendGraphSection(dailyTrend: List<com.barath.common.dto.DailyRating>) {
     Surface(
         shape = BentoTileShape,
         color = tokens.cardSurface,
-        shadowElevation = 6.dp,
+        border = BorderStroke(1.dp, tokens.cardBorder),
         modifier = Modifier
             .fillMaxWidth()
             .height(220.dp)
@@ -1735,7 +1817,7 @@ fun TrendGraphSection(dailyTrend: List<com.barath.common.dto.DailyRating>) {
                             )
                             // Inner solid core
                             drawCircle(
-                                color = Color.White,
+                                color = tokens.cardSurface,
                                 radius = 4.dp.toPx(),
                                 center = offset
                             )
@@ -1760,7 +1842,7 @@ fun ItemPerformanceRow(item: com.barath.common.dto.ItemPerformanceDTO) {
     Surface(
         shape = BentoTileShape,
         color = tokens.cardSurface,
-        shadowElevation = 3.dp,
+        border = BorderStroke(1.dp, tokens.cardBorder),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -1771,7 +1853,9 @@ fun ItemPerformanceRow(item: com.barath.common.dto.ItemPerformanceDTO) {
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column(
-                modifier = Modifier.weight(1f).padding(end = 12.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
@@ -1799,7 +1883,7 @@ fun ItemPerformanceRow(item: com.barath.common.dto.ItemPerformanceDTO) {
                 ) {
                     Text(
                         text = String.format("%.1f", item.avgRating),
-                        style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace),
+                        style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                         fontWeight = FontWeight.ExtraBold,
                         color = if (isNeedsImprovement) tokens.scoreCoralInk else tokens.brandPrimary,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
@@ -1835,11 +1919,13 @@ fun ItemPerformanceRow(item: com.barath.common.dto.ItemPerformanceDTO) {
 fun ParticipationInsight(rate: Double) {
     val tokens = LocalHostelTokens.current
     val isGood = rate >= 50.0
+    val containerBg = if (isGood) tokens.successBg else tokens.scoreCoralBg
+    val accentInk = if (isGood) tokens.successInk else tokens.scoreCoralInk
 
     Surface(
         shape = BentoTileShape,
-        color = if (isGood) Color(0xFFD1FADF) else tokens.scoreCoralBg,
-        shadowElevation = 3.dp,
+        color = containerBg,
+        border = BorderStroke(1.dp, accentInk.copy(alpha = 0.25f)),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -1851,14 +1937,14 @@ fun ParticipationInsight(rate: Double) {
         ) {
             Surface(
                 shape = CircleShape,
-                color = Color.White.copy(alpha = 0.85f),
+                color = tokens.cardSurface,
                 modifier = Modifier.size(42.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Default.People,
                         contentDescription = null,
-                        tint = if (isGood) Color(0xFF027A48) else tokens.scoreCoralInk,
+                        tint = accentInk,
                         modifier = Modifier.size(22.dp)
                     )
                 }
@@ -1870,7 +1956,7 @@ fun ParticipationInsight(rate: Double) {
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 1.sp,
-                    color = if (isGood) Color(0xFF027A48) else tokens.scoreCoralInk
+                    color = accentInk
                 )
                 Text(
                     text = if (isGood)

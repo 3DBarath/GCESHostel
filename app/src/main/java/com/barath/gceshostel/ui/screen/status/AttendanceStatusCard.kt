@@ -1,13 +1,22 @@
 package com.barath.gceshostel.ui.screen.status
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Apartment
@@ -18,11 +27,17 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.barath.gceshostel.ui.theme.LocalHostelTokens
+import com.barath.gceshostel.ui.theme.ShapeHeroCard
+import com.barath.gceshostel.ui.theme.ShapePill
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 @Composable
@@ -32,20 +47,23 @@ fun AttendanceStatusCard(
     onToggleAttendance: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val backgroundColor by animateColorAsState(
-        targetValue = if (isPresent) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer,
-        label = "bgColor"
+    val tokens = LocalHostelTokens.current
+    val badgeBg by animateColorAsState(
+        targetValue = if (isPresent) tokens.brandContainerActive else tokens.warningBg,
+        label = "statusBadgeBg"
     )
-    val contentColor by animateColorAsState(
-        targetValue = if (isPresent) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSecondaryContainer,
-        label = "contentColor"
+    val badgeInk by animateColorAsState(
+        targetValue = if (isPresent) tokens.onBrandContainerActive else tokens.warningInk,
+        label = "statusBadgeInk"
     )
 
-    Card(
+    Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = backgroundColor),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        shape = ShapeHeroCard,
+        color = tokens.cardSurface,
+        tonalElevation = 1.dp,
+        shadowElevation = if (tokens.isDark) 0.dp else 3.dp,
+        border = BorderStroke(1.dp, tokens.cardBorder)
     ) {
         Column(
             modifier = Modifier
@@ -53,43 +71,34 @@ fun AttendanceStatusCard(
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Header Section
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
+                        .size(44.dp)
                         .clip(CircleShape)
-                        .background(contentColor.copy(alpha = 0.1f)),
+                        .background(badgeBg),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = if (isPresent) Icons.Default.Apartment else Icons.Default.Home,
                         contentDescription = null,
-                        modifier = Modifier.size(26.dp),
-                        tint = contentColor
+                        modifier = Modifier.size(22.dp),
+                        tint = badgeInk
                     )
                 }
-                Spacer(modifier = Modifier.width(16.dp))
-                Column {
-                    Text(
-                        text = "Current Status",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = contentColor.copy(alpha = 0.7f),
-                        fontWeight = FontWeight.Medium
-                    )
-                    Text(
-                        text = if (isPresent) "At Hostel" else "Away From Hostel",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = contentColor
-                    )
-                }
+                Spacer(modifier = Modifier.width(14.dp))
+                Text(
+                    text = if (isPresent) "At Hostel" else "Away From Hostel",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = tokens.headingInk,
+                    modifier = Modifier.weight(1f)
+                )
             }
 
-            // Swipe Toggle Section
             SwipeToToggle(
                 isPresent = isPresent,
                 isLoading = isLoading,
@@ -101,91 +110,121 @@ fun AttendanceStatusCard(
 
 @Composable
 fun SwipeToToggle(isPresent: Boolean, isLoading: Boolean, onToggle: (Boolean) -> Unit) {
+    val tokens = LocalHostelTokens.current
+    val springSpec = remember {
+        spring<Float>(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        )
+    }
+
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val width = maxWidth
-        val height = 56.dp
-        val thumbSize = 48.dp
+        val height = 58.dp
+        val thumbSize = 50.dp
         val padding = 4.dp
         val density = LocalDensity.current
 
         val widthPx = with(density) { width.toPx() }
         val paddingPx = with(density) { padding.toPx() }
         val thumbPx = with(density) { thumbSize.toPx() }
-        val endX = widthPx - thumbPx - (paddingPx * 2)
+        val endX = (widthPx - thumbPx - (paddingPx * 2)).coerceAtLeast(0f)
 
-        var offsetX by remember(isPresent) { mutableFloatStateOf(if (isPresent) endX else 0f) }
+        val animatableX = remember { Animatable(if (isPresent) endX else 0f) }
+        val coroutineScope = rememberCoroutineScope()
+        var isInitialized by remember { mutableStateOf(false) }
 
-        val trackColor by animateColorAsState(
-            targetValue = if (isPresent) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
-            else MaterialTheme.colorScheme.secondary.copy(alpha = 0.15f),
-            label = "trackColor"
-        )
+        LaunchedEffect(isPresent, endX) {
+            if (endX > 0f) {
+                val targetX = if (isPresent) endX else 0f
+                if (!isInitialized) {
+                    animatableX.snapTo(targetX)
+                    isInitialized = true
+                } else if (animatableX.targetValue != targetX) {
+                    animatableX.animateTo(targetValue = targetX, animationSpec = springSpec)
+                }
+            }
+        }
+
         val thumbColor by animateColorAsState(
-            targetValue = if (isPresent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
+            targetValue = if (isPresent) tokens.brandPrimary else tokens.warningInk,
             label = "thumbColor"
-        )
-        val onThumbColor by animateColorAsState(
-            targetValue = if (isPresent) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondary,
-            label = "onThumbColor"
         )
 
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(height)
-                .clip(RoundedCornerShape(100))
-                .background(trackColor)
+                .clip(ShapePill)
+                .background(tokens.tonalWellFill)
+                .border(1.dp, tokens.cardBorder, ShapePill)
                 .padding(padding)
+                .testTag("status_attendance_swipe")
         ) {
-            // Track Text
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 if (!isLoading) {
                     Text(
-                        text = if (isPresent) "Swipe to leave" else "Swipe to enter",
-                        color = thumbColor.copy(alpha = 0.8f),
-                        style = MaterialTheme.typography.labelLarge,
+                        text = if (isPresent) "SWIPE TO LEAVE" else "SWIPE TO ENTER",
+                        color = tokens.subtitleInk,
+                        style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.sp
+                        letterSpacing = 1.4.sp
                     )
                 }
             }
 
-            // Draggable Thumb
             Box(
                 modifier = Modifier
-                    .offset { IntOffset(offsetX.roundToInt(), 0) }
+                    .offset { IntOffset(animatableX.value.roundToInt(), 0) }
                     .size(thumbSize)
+                    .shadow(4.dp, CircleShape)
                     .clip(CircleShape)
                     .background(thumbColor)
                     .draggable(
-                        enabled = !isLoading,
+                        enabled = !isLoading && endX > 0f,
                         orientation = Orientation.Horizontal,
                         state = rememberDraggableState { delta ->
-                            val newOffset = (offsetX + delta).coerceIn(0f, endX)
-                            offsetX = newOffset
+                            coroutineScope.launch {
+                                animatableX.snapTo((animatableX.value + delta).coerceIn(0f, endX))
+                            }
                         },
-                        onDragStopped = {
-                            val threshold = endX / 2
-                            val targetState = offsetX > threshold
-                            offsetX = if (targetState) endX else 0f
-                            onToggle(targetState)
+                        onDragStopped = { velocity ->
+                            coroutineScope.launch {
+                                val threshold = endX / 2f
+                                val targetState = animatableX.value > threshold
+                                val targetX = if (targetState) endX else 0f
+                                animatableX.animateTo(
+                                    targetValue = targetX,
+                                    initialVelocity = velocity,
+                                    animationSpec = springSpec
+                                )
+                                if (targetState != isPresent) {
+                                    onToggle(targetState)
+                                }
+                            }
                         }
                     ),
                 contentAlignment = Alignment.Center
             ) {
                 if (isLoading) {
                     CircularProgressIndicator(
-                        color = onThumbColor,
+                        color = tokens.onBrandPrimary,
                         strokeWidth = 2.dp,
-                        modifier = Modifier.size(24.dp)
+                        modifier = Modifier.size(22.dp)
                     )
                 } else {
-                    Icon(
-                        imageVector = if (isPresent) Icons.Default.KeyboardDoubleArrowLeft else Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        contentDescription = "Swipe",
-                        tint = onThumbColor,
-                        modifier = Modifier.size(24.dp)
-                    )
+                    AnimatedContent(
+                        targetState = isPresent,
+                        transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
+                        label = "thumbArrow"
+                    ) { checked ->
+                        Icon(
+                            imageVector = if (checked) Icons.Default.KeyboardDoubleArrowLeft else Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = if (checked) "Swipe to leave" else "Swipe to enter",
+                            tint = tokens.onBrandPrimary,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
                 }
             }
         }

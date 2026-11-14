@@ -5,6 +5,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -15,38 +16,58 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.barath.gceshostel.ui.theme.AppShapes
 import com.barath.gceshostel.ui.theme.GCESHostelTheme
+import com.barath.gceshostel.ui.theme.LocalHostelTokens
 import com.barath.gceshostel.ui.theme.MotionTokens
+import com.barath.gceshostel.ui.theme.ShapeBentoTile
 import kotlinx.coroutines.launch
-
 
 @Composable
 fun ExpressiveCard(
-    onClick: () -> Unit,
+    onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
-    contentColor: Color = MaterialTheme.colorScheme.onSurface,
-    shape: Shape = AppShapes.large,
+    containerColor: Color = Color.Unspecified,
+    contentColor: Color = Color.Unspecified,
+    shape: Shape = ShapeBentoTile,
     elevation: Dp = 0.dp,
     content: @Composable BoxScope.() -> Unit
 ) {
+    val tokens = LocalHostelTokens.current
+    val resolvedContainer = if (containerColor != Color.Unspecified) containerColor else tokens.cardSurface
+    val resolvedContent = if (contentColor != Color.Unspecified) contentColor else tokens.headingInk
+
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.96f else 1f,
+        targetValue = if (onClick != null && isPressed) 0.97f else 1f,
         animationSpec = MotionTokens.SpringStiff,
         label = "PressScale"
     )
+
+    val clickModifier = if (onClick != null) {
+        Modifier
+            .clip(shape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple()
+            ) { onClick() }
+    } else {
+        Modifier
+    }
+
+    val resolvedShadow = if (tokens.isDark) 0.dp else maxOf(elevation, 2.dp)
 
     Surface(
         modifier = modifier
@@ -54,25 +75,17 @@ fun ExpressiveCard(
                 scaleX = scale
                 scaleY = scale
             }
-            // Subtle outline — only visible in dark theme where outlineVariant has contrast
-            .border(
-                width = 1.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f),
-                shape = shape
-            )
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null
-            ) { onClick() },
+            .then(clickModifier),
         shape = shape,
-        color = containerColor,
-        contentColor = contentColor,
-        tonalElevation = elevation
+        color = resolvedContainer,
+        contentColor = resolvedContent,
+        tonalElevation = elevation,
+        shadowElevation = resolvedShadow,
+        border = BorderStroke(1.dp, tokens.cardBorder)
     ) {
         Box(modifier = Modifier.padding(16.dp), content = content)
     }
 }
-
 
 @Composable
 fun ExpressiveButton(
@@ -81,16 +94,20 @@ fun ExpressiveButton(
     enabled: Boolean = true,
     loading: Boolean = false,
     shape: Shape = AppShapes.medium,
-    containerColor: Color = MaterialTheme.colorScheme.primaryContainer,
-    contentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
-    contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
+    containerColor: Color = Color.Unspecified,
+    contentColor: Color = Color.Unspecified,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
     content: @Composable RowScope.() -> Unit
 ) {
+    val tokens = LocalHostelTokens.current
+    val resolvedContainer = if (containerColor != Color.Unspecified) containerColor else tokens.brandPrimary
+    val resolvedContent = if (contentColor != Color.Unspecified) contentColor else tokens.onBrandPrimary
+
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
     val scale by animateFloatAsState(
-        targetValue = if (isPressed && !loading) 0.95f else 1f,
+        targetValue = if (isPressed && !loading) 0.96f else 1f,
         animationSpec = MotionTokens.SpringStiff,
         label = "ButtonPress"
     )
@@ -99,16 +116,17 @@ fun ExpressiveButton(
         onClick = onClick,
         enabled = enabled && !loading,
         modifier = modifier
+            .defaultMinSize(minHeight = 48.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             },
         shape = shape,
         colors = ButtonDefaults.buttonColors(
-            containerColor = containerColor,
-            contentColor = contentColor,
-            disabledContainerColor = if (loading) containerColor else containerColor.copy(alpha = 0.5f),
-            disabledContentColor = if (loading) contentColor else contentColor.copy(alpha = 0.5f)
+            containerColor = resolvedContainer,
+            contentColor = resolvedContent,
+            disabledContainerColor = if (loading) resolvedContainer else resolvedContainer.copy(alpha = 0.45f),
+            disabledContentColor = if (loading) resolvedContent else resolvedContent.copy(alpha = 0.6f)
         ),
         interactionSource = interactionSource,
         contentPadding = contentPadding
@@ -116,7 +134,7 @@ fun ExpressiveButton(
         if (loading) {
             PolygonLoader(
                 modifier = Modifier.size(20.dp),
-                color = contentColor,
+                color = resolvedContent,
                 strokeWidth = 2.dp
             )
             Spacer(Modifier.width(8.dp))
@@ -136,72 +154,58 @@ fun ExpressiveHeroCard(
     modifier: Modifier = Modifier,
     containerColor: Color = Color.Unspecified
 ) {
-    val shape = RoundedCornerShape(22.dp)
-    val resolvedColor =
-        if (containerColor != Color.Unspecified) containerColor else MaterialTheme.colorScheme.primaryContainer
-    ElevatedCard(
+    val tokens = LocalHostelTokens.current
+    val shape = ShapeBentoTile
+    val resolvedColor = if (containerColor != Color.Unspecified) containerColor else tokens.cardSurface
+
+    Surface(
         onClick = onClick,
-        modifier = modifier
-            .fillMaxWidth()
-            .border(
-                BorderStroke(
-                    width = 1.dp,
-                    // Subtle structural border — not the accent surfaceTint which was too noisy
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
-                ),
-                shape = shape
-            )
-            .shadow(
-                elevation = 12.dp,
-                shape = shape,
-                spotColor = Color.Black.copy(alpha = 0.2f),
-                ambientColor = Color.Black.copy(alpha = 0.1f)
-            ),
+        modifier = modifier.fillMaxWidth(),
         shape = shape,
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = resolvedColor,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-        ),
-        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 6.dp)
+        color = resolvedColor,
+        contentColor = tokens.headingInk,
+        tonalElevation = 1.dp,
+        shadowElevation = if (tokens.isDark) 0.dp else 2.dp,
+        border = BorderStroke(1.dp, tokens.cardBorder)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(vertical = 12.dp, horizontal = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+                .padding(horizontal = 16.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-
             if (icon != null) {
                 Box(
-                    modifier = Modifier.size(42.dp),
+                    modifier = Modifier
+                        .size(46.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(tokens.tonalWellFill),
                     contentAlignment = Alignment.Center
                 ) {
-                    CompositionLocalProvider(
-                        LocalContentColor provides MaterialTheme.colorScheme.primary
-                    ) {
+                    CompositionLocalProvider(LocalContentColor provides tokens.brandPrimary) {
                         icon()
                     }
                 }
             }
 
-
             Column(
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontSize = MaterialTheme.typography.titleMedium.fontSize,
-                    textAlign = TextAlign.Center
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    color = tokens.headingInk
                 )
 
                 if (subtitle != null) {
                     Text(
                         text = subtitle,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = LocalContentColor.current.copy(alpha = 0.7f),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = tokens.subtitleInk,
                         textAlign = TextAlign.Center
                     )
                 }
@@ -210,23 +214,24 @@ fun ExpressiveHeroCard(
     }
 }
 
-
 @Composable
 fun StaggeredItem(
     index: Int,
     content: @Composable () -> Unit
 ) {
     val isInspection = androidx.compose.ui.platform.LocalInspectionMode.current
-    val offset = remember { Animatable(if (isInspection) 0f else 20f) }
+    val offset = remember { Animatable(if (isInspection) 0f else 18f) }
     val alphaAnim = remember { Animatable(if (isInspection) 1f else 0f) }
 
     LaunchedEffect(Unit) {
         if (!isInspection) {
+            val delay = (index.coerceIn(0, 6) * 28)
             launch {
                 offset.animateTo(
                     0f,
                     tween(
-                        durationMillis = 300,
+                        durationMillis = 260,
+                        delayMillis = delay,
                         easing = FastOutSlowInEasing
                     )
                 )
@@ -236,7 +241,7 @@ fun StaggeredItem(
                     1f,
                     tween(
                         durationMillis = 200,
-                        delayMillis = 0
+                        delayMillis = delay
                     )
                 )
             }
@@ -244,17 +249,14 @@ fun StaggeredItem(
     }
 
     Box(
-        modifier = Modifier
-            .graphicsLayer {
-                translationY = offset.value
-                alpha = alphaAnim.value
-            }
+        modifier = Modifier.graphicsLayer {
+            translationY = offset.value
+            alpha = alphaAnim.value
+        }
     ) {
         content()
     }
 }
-
-// ─── Previews ─────────────────────────────────────────────────────────────────
 
 @Preview(name = "ExpressiveCard Light", showBackground = true)
 @Preview(
@@ -264,59 +266,21 @@ fun StaggeredItem(
 @Composable
 private fun ExpressiveCardPreview() {
     GCESHostelTheme {
-        Surface(color = MaterialTheme.colorScheme.background) {
+        Surface(color = LocalHostelTokens.current.canvasBg) {
             ExpressiveCard(
                 onClick = {},
                 modifier = Modifier
                     .padding(16.dp)
-                    .fillMaxWidth(),
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    .fillMaxWidth()
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        "Today's Menu",
-                        style = MaterialTheme.typography.titleMedium
-                    )
+                    Text("Today's Menu", style = MaterialTheme.typography.titleMedium)
                     Text(
                         "Breakfast · Lunch · Dinner",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = LocalContentColor.current.copy(alpha = 0.7f)
+                        color = LocalHostelTokens.current.subtitleInk
                     )
                 }
-            }
-        }
-    }
-}
-
-@Preview(name = "HeroCard Light", showBackground = true)
-@Preview(
-    name = "HeroCard Dark", showBackground = true,
-    uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES
-)
-@Composable
-private fun ExpressiveHeroCardPreview() {
-    GCESHostelTheme {
-        Surface(color = MaterialTheme.colorScheme.background) {
-            Row(
-                modifier = Modifier.padding(16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                ExpressiveHeroCard(
-                    title = "Attendance",
-                    subtitle = "Mark daily",
-                    onClick = {},
-                    modifier = Modifier
-                        .weight(1f)
-                        .aspectRatio(1.3f)
-                )
-                ExpressiveHeroCard(
-                    title = "View Status",
-                    onClick = {},
-                    modifier = Modifier
-                        .weight(1f)
-                        .aspectRatio(1.3f)
-                )
             }
         }
     }

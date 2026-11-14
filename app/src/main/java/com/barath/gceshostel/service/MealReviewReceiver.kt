@@ -90,8 +90,10 @@ class MealReviewReceiver : BroadcastReceiver() {
                     }
                 }
             } catch (e: Exception) {
-                FirebaseCrashlytics.getInstance().log("MealReview: Failed to submit rating from notification")
-                FirebaseCrashlytics.getInstance().recordException(e)
+                runCatching {
+                    FirebaseCrashlytics.getInstance().log("MealReview: Failed to submit rating from notification")
+                    FirebaseCrashlytics.getInstance().recordException(e)
+                }
                 Log.e("MealReview", "Error submitting rating", e)
                 withContext(Dispatchers.Main) {
                     Toast.makeText(appContext, "Error submitting rating.", Toast.LENGTH_SHORT).show()

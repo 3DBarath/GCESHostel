@@ -110,17 +110,19 @@ class MainViewModel @Inject constructor(
     }
 
     private fun syncFcmToken() {
-        com.google.firebase.messaging.FirebaseMessaging.getInstance().token.addOnSuccessListener { token: String ->
-            viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                val userId = sessionManager.getUserId()
-                if (userId != null) {
-                    authRepository.syncFcmToken(userId, token)
-                        .onSuccess {
-                            android.util.Log.d("MainViewModel", "Token synced on startup")
-                        }
-                        .onFailure { e ->
-                            android.util.Log.e("MainViewModel", "Failed to sync token on startup", e)
-                        }
+        runCatching {
+            com.google.firebase.messaging.FirebaseMessaging.getInstance().token.addOnSuccessListener { token: String ->
+                viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                    val userId = sessionManager.getUserId()
+                    if (userId != null) {
+                        authRepository.syncFcmToken(userId, token)
+                            .onSuccess {
+                                android.util.Log.d("MainViewModel", "Token synced on startup")
+                            }
+                            .onFailure { e ->
+                                android.util.Log.e("MainViewModel", "Failed to sync token on startup", e)
+                            }
+                    }
                 }
             }
         }

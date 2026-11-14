@@ -163,7 +163,7 @@ class AuthRepositoryImpl @Inject constructor(
                         cachedUser ?: throw Exception(response.message ?: "Failed to fetch profile")
                     }
                 } catch (e: Exception) {
-                    FirebaseCrashlytics.getInstance().recordException(e)
+                    runCatching { FirebaseCrashlytics.getInstance().recordException(e) }
                     if (e is kotlinx.coroutines.CancellationException) throw e
                     // Fallback to stale cache if network fails, as a best-effort approach.
                     cachedUser ?: throw e

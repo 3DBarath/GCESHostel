@@ -46,8 +46,10 @@ class GcesMessagingService : FirebaseMessagingService() {
                     Log.w("FCM", "User not logged in, skipping token sync")
                 }
             } catch (e: Exception) {
-                FirebaseCrashlytics.getInstance().log("FCM: Failed to sync token to server")
-                FirebaseCrashlytics.getInstance().recordException(e)
+                runCatching {
+                    FirebaseCrashlytics.getInstance().log("FCM: Failed to sync token to server")
+                    FirebaseCrashlytics.getInstance().recordException(e)
+                }
                 Log.e("FCM", "Failed to sync token", e)
             }
         }
@@ -135,8 +137,10 @@ class GcesMessagingService : FirebaseMessagingService() {
                     sessionManager.invalidateAnalytics()
                     Log.d("FCM", "Menu update flag set to true and analytics invalidated")
                 } catch (e: Exception) {
-                    FirebaseCrashlytics.getInstance().log("FCM: Failed to set menu update flag from notification")
-                    FirebaseCrashlytics.getInstance().recordException(e)
+                    runCatching {
+                        FirebaseCrashlytics.getInstance().log("FCM: Failed to set menu update flag from notification")
+                        FirebaseCrashlytics.getInstance().recordException(e)
+                    }
                     Log.e("FCM", "Failed to set menu update flag", e)
                 }
             }
@@ -162,8 +166,10 @@ class GcesMessagingService : FirebaseMessagingService() {
                     sessionManager.updateUserDisableStatus(isEnabled, disabledUntil, reason)
                     Log.d("FCM", "Updated local user status: enabled=$isEnabled")
                 } catch (e: Exception) {
-                    FirebaseCrashlytics.getInstance().log("FCM: Failed to update local user disable status from notification. isEnabled=$isEnabled, until=$disabledUntil")
-                    FirebaseCrashlytics.getInstance().recordException(e)
+                    runCatching {
+                        FirebaseCrashlytics.getInstance().log("FCM: Failed to update local user disable status from notification. isEnabled=$isEnabled, until=$disabledUntil")
+                        FirebaseCrashlytics.getInstance().recordException(e)
+                    }
                     Log.e("FCM", "Failed to update user status from notification", e)
                 }
             }
@@ -178,8 +184,10 @@ class GcesMessagingService : FirebaseMessagingService() {
                         Log.d("FCM", "User promoted to year $newYear")
                     }
                 } catch (e: Exception) {
-                    FirebaseCrashlytics.getInstance().log("FCM: Failed to update user year from promotion notification. newYear=$newYear")
-                    FirebaseCrashlytics.getInstance().recordException(e)
+                    runCatching {
+                        FirebaseCrashlytics.getInstance().log("FCM: Failed to update user year from promotion notification. newYear=$newYear")
+                        FirebaseCrashlytics.getInstance().recordException(e)
+                    }
                     Log.e("FCM", "Failed to update year from promotion notification", e)
                 }
             }
@@ -199,8 +207,10 @@ class GcesMessagingService : FirebaseMessagingService() {
                         }
                     }
                 } catch (e: Exception) {
-                    FirebaseCrashlytics.getInstance().log("FCM: Failed to update user role from notification. newRole=$newRoleStr")
-                    FirebaseCrashlytics.getInstance().recordException(e)
+                    runCatching {
+                        FirebaseCrashlytics.getInstance().log("FCM: Failed to update user role from notification. newRole=$newRoleStr")
+                        FirebaseCrashlytics.getInstance().recordException(e)
+                    }
                     Log.e("FCM", "Failed to update role from notification", e)
                 }
             }
@@ -214,8 +224,10 @@ class GcesMessagingService : FirebaseMessagingService() {
                     sessionManager.updateAppLockStatus(isAppLocked, lockMessage)
                     Log.d("FCM", "Updated global system status: locked=$isAppLocked")
                 } catch (e: Exception) {
-                    FirebaseCrashlytics.getInstance().log("FCM: Failed to update global app lock status. isAppLocked=$isAppLocked")
-                    FirebaseCrashlytics.getInstance().recordException(e)
+                    runCatching {
+                        FirebaseCrashlytics.getInstance().log("FCM: Failed to update global app lock status. isAppLocked=$isAppLocked")
+                        FirebaseCrashlytics.getInstance().recordException(e)
+                    }
                     Log.e("FCM", "Failed to update system status from notification", e)
                 }
             }
@@ -252,8 +264,10 @@ class GcesMessagingService : FirebaseMessagingService() {
                 androidx.localbroadcastmanager.content.LocalBroadcastManager.getInstance(applicationContext).sendBroadcast(intent)
 
             } catch (e: Exception) {
-                FirebaseCrashlytics.getInstance().log("FCM: Fatal error during force logout implementation")
-                FirebaseCrashlytics.getInstance().recordException(e)
+                runCatching {
+                    FirebaseCrashlytics.getInstance().log("FCM: Fatal error during force logout implementation")
+                    FirebaseCrashlytics.getInstance().recordException(e)
+                }
                 Log.e("FCM", "Error during force logout", e)
             }
         }

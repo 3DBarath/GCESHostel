@@ -1,6 +1,6 @@
 package com.barath.gceshostel.ui.screen
 
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -14,9 +14,7 @@ fun AdminView(
     viewModel: StudentDirectoryViewModel,
     onEditStudent: (String) -> Unit
 ) {
-    Column(modifier = Modifier.fillMaxSize()) {
-
-
+    Box(modifier = Modifier.fillMaxSize()) {
         val isHead = uiState.userRole == "HEAD" || uiState.userRole == "DEV_ADMIN"
         StudentsTab(
             userId = userId,

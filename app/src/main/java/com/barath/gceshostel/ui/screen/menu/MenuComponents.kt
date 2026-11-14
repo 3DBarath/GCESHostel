@@ -1,11 +1,10 @@
 package com.barath.gceshostel.ui.screen.menu
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -14,16 +13,15 @@ import androidx.compose.material.icons.filled.Cookie
 import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material3.*
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -33,19 +31,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.barath.common.dto.WeeklyMenuDto
 import com.barath.gceshostel.ui.components.ExpressiveCard
+import com.barath.gceshostel.ui.theme.LocalHostelTokens
+import com.barath.gceshostel.ui.theme.ShapeInnerSlot
+import com.barath.gceshostel.ui.theme.ShapePill
 import java.util.*
-
-
-
 
 val DAYS_OF_WEEK = listOf("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN")
 val DAY_KEYS = listOf("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
-
 fun getTodayDayIndex(): Int {
     val calendar = Calendar.getInstance()
-
-
     val day = calendar.get(Calendar.DAY_OF_WEEK)
     return (day + 5) % 7
 }
@@ -64,27 +59,26 @@ fun getMenuValueForDay(dto: WeeklyMenuDto?, dayKey: String): String {
     }
 }
 
-
 @Composable
 fun DaySelector(
     selectedDayIndex: Int,
     onDaySelected: (Int) -> Unit
 ) {
-    val tokens = com.barath.gceshostel.ui.theme.LocalHostelTokens.current
+    val tokens = LocalHostelTokens.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         DAYS_OF_WEEK.forEachIndexed { index, title ->
             val isSelected = selectedDayIndex == index
             val isToday = getTodayDayIndex() == index
 
-            val scale by androidx.compose.animation.core.animateFloatAsState(
-                targetValue = if (isSelected) 1.04f else 1f,
-                animationSpec = androidx.compose.animation.core.spring(
-                    dampingRatio = 0.72f,
+            val scale by animateFloatAsState(
+                targetValue = if (isSelected) 1.03f else 1f,
+                animationSpec = spring(
+                    dampingRatio = 0.74f,
                     stiffness = 480f
                 ),
                 label = "MenuDayScale"
@@ -94,20 +88,17 @@ fun DaySelector(
                 onClick = { onDaySelected(index) },
                 modifier = Modifier
                     .weight(1f)
-                    .height(68.dp)
+                    .height(64.dp)
+                    .testTag("menu_day_${title.lowercase()}")
                     .graphicsLayer {
                         scaleX = scale
                         scaleY = scale
-                    }
-                    .shadow(
-                        elevation = if (isSelected) 8.dp else 2.dp,
-                        shape = RoundedCornerShape(18.dp),
-                        ambientColor = tokens.brandPrimary.copy(alpha = 0.08f),
-                        spotColor = tokens.brandPrimary.copy(alpha = 0.12f)
-                    ),
+                    },
                 shape = RoundedCornerShape(18.dp),
                 color = if (isSelected) tokens.brandPrimary else tokens.cardSurface,
-                border = if (!isSelected) BorderStroke(1.dp, tokens.tonalWellFill) else null
+                tonalElevation = if (isSelected) 2.dp else 0.dp,
+                shadowElevation = if (tokens.isDark) 0.dp else if (isSelected) 3.dp else 1.dp,
+                border = if (!isSelected) BorderStroke(1.dp, tokens.cardBorder) else null
             ) {
                 Column(
                     modifier = Modifier.fillMaxSize(),
@@ -116,20 +107,23 @@ fun DaySelector(
                 ) {
                     Text(
                         text = title.first().toString(),
-                        style = androidx.compose.ui.text.TextStyle(
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = if (isSelected) Color.White else tokens.headingInk
-                        )
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.ExtraBold
+                        ),
+                        color = if (isSelected) tokens.onBrandPrimary else tokens.headingInk
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = title.lowercase().take(3).replaceFirstChar { it.titlecase() },
-                        style = androidx.compose.ui.text.TextStyle(
+                        style = MaterialTheme.typography.labelSmall.copy(
                             fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (isSelected) Color.White.copy(alpha = 0.85f) else tokens.subtitleInk
-                        )
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        color = if (isSelected) {
+                            tokens.onBrandPrimary.copy(alpha = 0.85f)
+                        } else {
+                            tokens.subtitleInk
+                        }
                     )
                     if (isSelected) {
                         Spacer(modifier = Modifier.height(4.dp))
@@ -137,7 +131,7 @@ fun DaySelector(
                             modifier = Modifier
                                 .size(5.dp)
                                 .clip(CircleShape)
-                                .background(Color.White)
+                                .background(tokens.onBrandPrimary)
                         )
                     } else if (isToday) {
                         Spacer(modifier = Modifier.height(4.dp))
@@ -154,38 +148,32 @@ fun DaySelector(
     }
 }
 
-private val mealColors: @Composable (String) -> Color = { title ->
-    when (title.lowercase(Locale.ROOT)) {
-        "breakfast" -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.12f)
-        "lunch" -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.12f)
-        "snacks" -> MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.12f)
-        else -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.12f)
-    }
-}
+private val MENU_HIGHLIGHT_REGEX = """\$([^$]+)\$""".toRegex()
 
 @Composable
 fun parseMenuText(text: String): AnnotatedString {
-    val isDark = isSystemInDarkTheme()
-    val goldColor = if (isDark) Color(0xFFFFD700) else Color(0xFFC59000)
-    val regex = """\$([^$]+)\$""".toRegex()
-    return buildAnnotatedString {
-        var lastIndex = 0
-        regex.findAll(text).forEach { matchResult ->
-            val start = matchResult.range.first
-            val end = matchResult.range.last
-            
-            if (start > lastIndex) {
-                append(text.substring(lastIndex, start))
+    val tokens = LocalHostelTokens.current
+    val goldColor = if (tokens.isDark) Color(0xFFF5C451) else Color(0xFFC58A00)
+    return remember(text, goldColor) {
+        buildAnnotatedString {
+            var lastIndex = 0
+            MENU_HIGHLIGHT_REGEX.findAll(text).forEach { matchResult ->
+                val start = matchResult.range.first
+                val end = matchResult.range.last
+
+                if (start > lastIndex) {
+                    append(text.substring(lastIndex, start))
+                }
+
+                val tokenContent = matchResult.groupValues[1]
+                withStyle(style = SpanStyle(color = goldColor, fontWeight = FontWeight.Bold)) {
+                    append(tokenContent)
+                }
+                lastIndex = end + 1
             }
-            
-            val tokenContent = matchResult.groupValues[1]
-            withStyle(style = SpanStyle(color = goldColor, fontWeight = FontWeight.Bold)) {
-                append(tokenContent)
+            if (lastIndex < text.length) {
+                append(text.substring(lastIndex))
             }
-            lastIndex = end + 1
-        }
-        if (lastIndex < text.length) {
-            append(text.substring(lastIndex))
         }
     }
 }
@@ -197,48 +185,46 @@ fun GenericMenuCard(
     isEditable: Boolean = false,
     onValueChange: ((String) -> Unit)? = null
 ) {
-    val cardColor = if (isEditable) MaterialTheme.colorScheme.surface else mealColors(title)
-    
+    val tokens = LocalHostelTokens.current
+
     val (icon, tintColor, badgeContainerColor) = when (title.lowercase(Locale.ROOT)) {
         "breakfast" -> Triple(
-            Icons.Default.Coffee, 
-            MaterialTheme.colorScheme.primary, 
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+            Icons.Default.Coffee,
+            tokens.brandPrimary,
+            tokens.tonalWellFill
         )
         "lunch" -> Triple(
-            Icons.Default.Restaurant, 
-            MaterialTheme.colorScheme.secondary, 
-            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.35f)
+            Icons.Default.Restaurant,
+            tokens.successInk,
+            tokens.successBg
         )
         "snacks" -> Triple(
-            Icons.Default.Cookie, 
-            MaterialTheme.colorScheme.tertiary, 
-            MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.35f)
+            Icons.Default.Cookie,
+            tokens.committeeGoldInk,
+            tokens.committeeGoldBg
         )
         else -> Triple(
-            Icons.Default.NightsStay, 
-            MaterialTheme.colorScheme.primary, 
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+            Icons.Default.NightsStay,
+            tokens.onBrandContainerActive,
+            tokens.brandContainerActive
         )
     }
 
     ExpressiveCard(
-        onClick = {},
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        containerColor = cardColor
+        onClick = null,
+        modifier = Modifier.fillMaxWidth(),
+        containerColor = tokens.cardSurface
     ) {
         Column(modifier = Modifier.padding(4.dp)) {
-            // Header Row
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Box(
                     modifier = Modifier
-                        .size(42.dp)
-                        .background(color = badgeContainerColor, shape = CircleShape),
+                        .size(44.dp)
+                        .clip(ShapeInnerSlot)
+                        .background(badgeContainerColor),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -249,48 +235,69 @@ fun GenericMenuCard(
                     )
                 }
                 Spacer(modifier = Modifier.width(12.dp))
-                Column {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = when (title.lowercase(Locale.ROOT)) {
-                            "breakfast" -> "Morning Meal"
-                            "lunch" -> "Midday Meal"
-                            else -> "Evening Meal"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                    )
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = tokens.headingInk,
+                    modifier = Modifier.weight(1f)
+                )
+                if (title.lowercase(Locale.ROOT) != "snacks" && !isEditable) {
+                    Surface(
+                        color = badgeContainerColor,
+                        shape = ShapePill
+                    ) {
+                        Text(
+                            text = when (title.lowercase(Locale.ROOT)) {
+                                "breakfast" -> "7:30 - 9:15"
+                                "lunch" -> "12:15 - 2:00"
+                                else -> "7:30 - 9:00"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = tintColor,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(14.dp))
             HorizontalDivider(
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
+                color = tokens.dividerHairline,
                 thickness = 1.dp
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
             if (isEditable && onValueChange != null) {
                 OutlinedTextField(
                     value = content,
                     onValueChange = onValueChange,
-                    modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("Enter items...") },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("menu_edit_${title.lowercase()}"),
+                    placeholder = {
+                        Text(
+                            "Enter items separated by commas...",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = tokens.subtitleInk
+                        )
+                    },
+                    shape = ShapeInnerSlot,
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = tokens.headingInk),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = MaterialTheme.colorScheme.surface,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                        focusedContainerColor = tokens.tonalWellFill,
+                        unfocusedContainerColor = tokens.tonalWellFill.copy(alpha = 0.65f),
+                        focusedBorderColor = tokens.brandPrimary,
+                        unfocusedBorderColor = tokens.cardBorder,
+                        cursorColor = tokens.brandPrimary
                     )
                 )
             } else if (content.isBlank() || content == "Not Set") {
                 Text(
                     text = "Not set yet",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
+                    color = tokens.subtitleInk.copy(alpha = 0.7f),
                     modifier = Modifier.padding(start = 4.dp)
                 )
             } else {
@@ -299,7 +306,7 @@ fun GenericMenuCard(
                     .filter { it.isNotBlank() }
 
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(9.dp),
                     modifier = Modifier.padding(start = 4.dp)
                 ) {
                     items.forEach { item ->
@@ -309,17 +316,15 @@ fun GenericMenuCard(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(6.dp)
-                                    .background(
-                                        color = tintColor.copy(alpha = 0.7f),
-                                        shape = CircleShape
-                                    )
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(tintColor.copy(alpha = 0.75f))
                             )
                             Spacer(modifier = Modifier.width(12.dp))
                             Text(
                                 text = parseMenuText(item),
                                 style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = tokens.bodyInk
                             )
                         }
                     }

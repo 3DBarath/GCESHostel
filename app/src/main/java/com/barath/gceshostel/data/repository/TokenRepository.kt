@@ -29,7 +29,7 @@ class TokenRepository @Inject constructor(
                     val serverVersion = apiService.getTokenVersion().data ?: -1
                     if (serverVersion <= localVersion) return Result.success(cached)
                 } catch (e: Exception) {
-                    FirebaseCrashlytics.getInstance().recordException(e)
+                    runCatching { FirebaseCrashlytics.getInstance().recordException(e) }
                     return Result.success(cached)
                 }
             }
@@ -42,7 +42,7 @@ class TokenRepository @Inject constructor(
                     try {
                         val sv = apiService.getTokenVersion().data ?: -1
                         if (sv > 0) sessionManager.setLocalTokenVersion(sv)
-                    } catch (e: Exception) { FirebaseCrashlytics.getInstance().recordException(e) }
+                    } catch (e: Exception) { runCatching { FirebaseCrashlytics.getInstance().recordException(e) } }
                     response.data!!.tokens
                 } else throw Exception(response.message ?: "Failed to fetch tokens")
             }

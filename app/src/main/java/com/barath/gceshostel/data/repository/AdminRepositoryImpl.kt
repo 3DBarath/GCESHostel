@@ -37,14 +37,16 @@ class AdminRepositoryImpl @Inject constructor(
                         "Failed to update role: ${response.code()}"
                     }
                 } catch (e: Exception) {
-                    FirebaseCrashlytics.getInstance().recordException(e)
+                    runCatching { FirebaseCrashlytics.getInstance().recordException(e) }
                     "Failed to update role: ${response.code()}"
                 }
                 Result.failure(Exception(message))
             }
         } catch (e: Exception) {
-            FirebaseCrashlytics.getInstance().log("Network: Failed to update role for user $targetUserId to $newRole")
-            FirebaseCrashlytics.getInstance().recordException(e)
+            runCatching {
+                FirebaseCrashlytics.getInstance().log("Network: Failed to update role for user $targetUserId to $newRole")
+                FirebaseCrashlytics.getInstance().recordException(e)
+            }
             Result.failure(e)
         }
 
@@ -256,7 +258,7 @@ class AdminRepositoryImpl @Inject constructor(
                 Result.failure(Exception(response.message ?: "Failed to fetch student details"))
             }
         } catch (e: Exception) {
-            FirebaseCrashlytics.getInstance().recordException(e)
+            runCatching { FirebaseCrashlytics.getInstance().recordException(e) }
             Result.failure(e)
         }
     }
@@ -276,7 +278,7 @@ class AdminRepositoryImpl @Inject constructor(
                 Result.failure(Exception(response.message))
             }
         } catch (e: Exception) {
-            FirebaseCrashlytics.getInstance().recordException(e)
+            runCatching { FirebaseCrashlytics.getInstance().recordException(e) }
             Result.failure(e)
         }
     }
@@ -299,7 +301,7 @@ class AdminRepositoryImpl @Inject constructor(
                 Result.failure(Exception(response.message))
             }
         } catch (e: Exception) {
-            FirebaseCrashlytics.getInstance().recordException(e)
+            runCatching { FirebaseCrashlytics.getInstance().recordException(e) }
             Result.failure(e)
         }
     }

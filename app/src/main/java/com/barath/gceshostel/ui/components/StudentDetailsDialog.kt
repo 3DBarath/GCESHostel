@@ -1,5 +1,6 @@
 package com.barath.gceshostel.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -11,13 +12,16 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.barath.gceshostel.ui.theme.LocalHostelTokens
+import com.barath.gceshostel.ui.theme.ShapeHeroCard
+import com.barath.gceshostel.ui.theme.ShapeInnerSlot
+import com.barath.gceshostel.ui.theme.ShapePill
 import com.barath.gceshostel.ui.viewmodel.StudentDetailViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -27,6 +31,7 @@ fun StudentDetailsDialog(
     onDismiss: () -> Unit,
     viewModel: StudentDetailViewModel = hiltViewModel()
 ) {
+    val tokens = LocalHostelTokens.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val student = uiState.selectedStudent
 
@@ -35,25 +40,21 @@ fun StudentDetailsDialog(
     }
 
     Dialog(onDismissRequest = onDismiss) {
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface
-            ),
-            elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = ShapeHeroCard,
+            color = tokens.cardSurface,
+            border = BorderStroke(1.dp, tokens.cardBorder),
+            shadowElevation = 10.dp
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(24.dp)
+                    .padding(22.dp)
                     .verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                // Title / Header
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -63,10 +64,13 @@ fun StudentDetailsDialog(
                         text = "Student Profile",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
+                        color = tokens.brandPrimary
                     )
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "Close")
+                    IconButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.minimumInteractiveComponentSize()
+                    ) {
+                        Icon(Icons.Default.Close, contentDescription = "Close", tint = tokens.subtitleInk)
                     }
                 }
 
@@ -77,18 +81,16 @@ fun StudentDetailsDialog(
                             .height(150.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        CircularProgressIndicator()
+                        CircularProgressIndicator(color = tokens.brandPrimary)
                     }
                 } else if (uiState.error != null) {
                     Text(
                         text = uiState.error ?: "An error occurred",
-                        color = MaterialTheme.colorScheme.error,
+                        color = tokens.scoreCoralInk,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(vertical = 24.dp)
                     )
                 } else if (student != null) {
-                    // Profile details layout
-                    // 1. Name & Roll No
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier.fillMaxWidth()
@@ -97,43 +99,49 @@ fun StudentDetailsDialog(
                             text = student.name,
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = tokens.headingInk,
                             textAlign = TextAlign.Center
                         )
                         val displayId = com.barath.gceshostel.ui.util.formatDisplayId(student.registerNumber, student.id)
                         if (displayId.isNotBlank()) {
+                            Spacer(Modifier.height(2.dp))
                             Text(
                                 text = displayId,
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = tokens.subtitleInk
                             )
                         }
                     }
 
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-
-                    // 2. Department, Year, Gender
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly
+                    Surface(
+                        shape = ShapeInnerSlot,
+                        color = tokens.tonalWellFill,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(text = "Dept", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(text = student.dept, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
-                        }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(text = "Year", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(text = "${student.year}", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
-                        }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(text = "Gender", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(text = student.gender, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 12.dp, horizontal = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceEvenly
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(text = "DEPT", style = MaterialTheme.typography.labelSmall, color = tokens.subtitleInk)
+                                Spacer(Modifier.height(2.dp))
+                                Text(text = student.dept, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = tokens.headingInk)
+                            }
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(text = "YEAR", style = MaterialTheme.typography.labelSmall, color = tokens.subtitleInk)
+                                Spacer(Modifier.height(2.dp))
+                                Text(text = "${student.year}", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = tokens.headingInk)
+                            }
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(text = "GENDER", style = MaterialTheme.typography.labelSmall, color = tokens.subtitleInk)
+                                Spacer(Modifier.height(2.dp))
+                                Text(text = student.gender, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = tokens.headingInk)
+                            }
                         }
                     }
 
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-
-                    // 3. Hostel Presence / Account status
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -142,18 +150,19 @@ fun StudentDetailsDialog(
                         Text(
                             text = "Hostel Presence",
                             style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium
+                            fontWeight = FontWeight.Medium,
+                            color = tokens.bodyInk
                         )
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (student.attendance) Color(0xFF10B981).copy(alpha = 0.15f) else Color(0xFFEF4444).copy(alpha = 0.15f),
-                            contentColor = if (student.attendance) Color(0xFF10B981) else Color(0xFFEF4444)
+                            shape = ShapePill,
+                            color = if (student.attendance) tokens.successBg else tokens.scoreCoralBg,
+                            contentColor = if (student.attendance) tokens.successInk else tokens.scoreCoralInk
                         ) {
                             Text(
                                 text = if (student.attendance) "PRESENT" else "ABSENT",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                             )
                         }
                     }
@@ -166,18 +175,19 @@ fun StudentDetailsDialog(
                         Text(
                             text = "Account Status",
                             style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium
+                            fontWeight = FontWeight.Medium,
+                            color = tokens.bodyInk
                         )
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (student.isEnabled) Color(0xFF3B82F6).copy(alpha = 0.15f) else Color(0xFFEF4444).copy(alpha = 0.15f),
-                            contentColor = if (student.isEnabled) Color(0xFF3B82F6) else Color(0xFFEF4444)
+                            shape = ShapePill,
+                            color = if (student.isEnabled) tokens.brandContainerActive else tokens.scoreCoralBg,
+                            contentColor = if (student.isEnabled) tokens.onBrandContainerActive else tokens.scoreCoralInk
                         ) {
                             Text(
                                 text = if (student.isEnabled) "ACTIVE" else "BLOCKED",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                             )
                         }
                     }
@@ -187,37 +197,36 @@ fun StudentDetailsDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .background(
-                                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f),
-                                    shape = RoundedCornerShape(12.dp)
+                                    color = tokens.scoreCoralBg,
+                                    shape = RoundedCornerShape(14.dp)
                                 )
                                 .padding(12.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Text(
-                                text = "Block Details:",
-                                style = MaterialTheme.typography.labelSmall,
+                                text = "Block Details",
+                                style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onErrorContainer
+                                color = tokens.scoreCoralInk
                             )
                             if (!student.disableReason.isNullOrBlank()) {
                                 Text(
                                     text = "Reason: ${student.disableReason}",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onErrorContainer
+                                    color = tokens.scoreCoralInk
                                 )
                             }
                             if (!student.disabledUntil.isNullOrBlank()) {
                                 Text(
                                     text = "Until: ${student.disabledUntil?.take(10)}",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onErrorContainer
+                                    color = tokens.scoreCoralInk
                                 )
                             }
                         }
                     }
 
-                    // 4. Meal details / stats
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    HorizontalDivider(color = tokens.dividerHairline)
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -227,31 +236,38 @@ fun StudentDetailsDialog(
                         Text(
                             text = "Total Weekly Meals",
                             style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium
+                            fontWeight = FontWeight.Medium,
+                            color = tokens.bodyInk
                         )
                         Text(
                             text = "${student.weeklyFoodCount} meals",
-                            style = MaterialTheme.typography.bodyLarge,
+                            style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.secondary
+                            color = tokens.brandPrimary
                         )
                     }
                 } else {
                     Text(
                         text = "No details found for the requested student",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = tokens.subtitleInk,
                         modifier = Modifier.padding(vertical = 24.dp)
                     )
                 }
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(4.dp))
                 Button(
                     onClick = onDismiss,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp),
+                    shape = ShapePill,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = tokens.brandPrimary,
+                        contentColor = tokens.onBrandPrimary
+                    )
                 ) {
-                    Text("Dismiss")
+                    Text("Dismiss", style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
