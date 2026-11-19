@@ -1,42 +1,43 @@
 package com.barath.gceshostel.ui.screen
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.filled.DinnerDining
-import androidx.compose.material.icons.filled.FreeBreakfast
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.LunchDining
 import androidx.compose.material.icons.filled.ManageAccounts
 import androidx.compose.material.icons.filled.RestaurantMenu
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -46,7 +47,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.barath.common.data.*
+import com.barath.common.data.AdminLevel
+import com.barath.common.data.AttendanceLevel
+import com.barath.common.data.ComplaintType
+import com.barath.common.data.Gender
+import com.barath.common.data.Staff
+import com.barath.common.data.Student
+import com.barath.common.data.User
 import com.barath.common.dto.DailyReviewStats
 import com.barath.gceshostel.R
 import com.barath.gceshostel.Screen
@@ -59,21 +66,20 @@ import com.barath.gceshostel.ui.theme.DisplayFontFamily
 import com.barath.gceshostel.ui.theme.GCESHostelTheme
 import com.barath.gceshostel.ui.theme.HostelPaletteTokens
 import com.barath.gceshostel.ui.theme.LocalHostelTokens
-import com.barath.gceshostel.ui.theme.ShapeBentoTile
-import com.barath.gceshostel.ui.theme.ShapeHeroCard
-import com.barath.gceshostel.ui.theme.ShapeInnerSlot
 import com.barath.gceshostel.ui.theme.ShapePill
 import com.barath.gceshostel.ui.viewmodel.HomeViewModel
-import kotlinx.coroutines.launch
-import java.util.*
+import java.util.Calendar
+import java.util.TimeZone
 
 @Immutable
 data class DashboardItem(
     val label: String,
+    val subtitle: String = "",
     val icon: ImageVector?,
     val route: List<String>,
     val containerColor: @Composable () -> Color = { Color.Unspecified },
-    val iconTint: @Composable () -> Color = { Color.Unspecified }
+    val iconTint: @Composable () -> Color = { Color.Unspecified },
+    val rimAccent: @Composable () -> Color = iconTint
 )
 
 @Composable
@@ -85,6 +91,7 @@ fun HomeRoute(
     val user by viewModel.user.collectAsStateWithLifecycle()
     val statsState by viewModel.uiState.collectAsStateWithLifecycle()
     val mealEligibility by viewModel.mealEligibility.collectAsStateWithLifecycle()
+    val todayDishes by viewModel.todayDishes.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
@@ -104,6 +111,7 @@ fun HomeRoute(
         HomeScreen(
             user = currentUser,
             stats = stats,
+            todayDishes = todayDishes,
             isLoadingStats = isLoading,
             onNav = onNav,
             onShowToast = onShowToast,
@@ -121,12 +129,13 @@ fun HomeScreen(
     isLoadingStats: Boolean,
     onNav: (List<String>) -> Unit,
     onShowToast: (String) -> Unit = {},
-    mealEligibility: Map<String, Boolean> = emptyMap()
+    mealEligibility: Map<String, Boolean> = emptyMap(),
+    todayDishes: Map<String, String> = emptyMap()
 ) {
     val tokens = LocalHostelTokens.current
     val innerPadding = LocalInnerPadding.current
     val bottomPadding = innerPadding.calculateBottomPadding() + 16.dp
-    val menuItems = remember(user.permission, user is Staff) { getDashBoardItems(user) }
+    val menuItems = rememberDashboardItems(user)
     val maxLineSpan = 2
 
     Box(
@@ -167,9 +176,10 @@ fun HomeScreen(
                 contentType = "home_menu_hero"
             ) {
                 StaggeredItem(index = 0) {
-                    CollapsedTodayMenuHeroCard(
+                    AuroraAccordionMenuHeroCard(
                         user = user,
                         stats = stats,
+                        todayDishes = todayDishes,
                         isLoading = isLoadingStats,
                         onNav = onNav,
                         onShowToast = onShowToast,
@@ -190,7 +200,7 @@ fun HomeScreen(
             ) { index, item ->
                 val isOddTrailing = menuItems.size % 2 == 1 && index == menuItems.lastIndex
                 StaggeredItem(index = index + 1) {
-                    TactileBentoActionTile(
+                    ChromaticAuroraBentoTile(
                         item = item,
                         tokens = tokens,
                         isFullWidth = isOddTrailing,
@@ -206,8 +216,6 @@ fun HomeScreen(
 fun HomeExpressiveHeader(
     user: User,
     tokens: HostelPaletteTokens,
-    screenWidthDp: Int = 0,
-    screenHeightDp: Int = 0,
     onProfileClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -323,7 +331,9 @@ fun HomeExpressiveHeader(
                                     .background(if (user.attendance) tokens.successInk else tokens.warningInk)
                             )
                             Text(
-                                text = if (user.attendance) "Mess Active" else "At Home",
+                                text = stringResource(
+                                    if (user.attendance) R.string.subtitle_mess_active else R.string.subtitle_at_home
+                                ),
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                 color = if (user.attendance) tokens.successInk else tokens.warningInk,
                                 maxLines = 1
@@ -354,536 +364,130 @@ fun HomeExpressiveHeader(
     }
 }
 
-private data class HomeMealRowModel(
-    val title: String,
-    val key: String,
-    val openMinute: Int,
-    val icon: ImageVector,
-    val rating: Float
-)
-
 @Composable
-fun CollapsedTodayMenuHeroCard(
-    user: User,
-    stats: DailyReviewStats?,
-    isLoading: Boolean,
-    onNav: (List<String>) -> Unit,
-    onShowToast: (String) -> Unit,
-    mealEligibility: Map<String, Boolean>,
-    tokens: HostelPaletteTokens,
-    modifier: Modifier = Modifier
-) {
-    val breakfastRating = stats?.breakfastStats?.averageRating?.toFloat() ?: 0f
-    val lunchRating = stats?.lunchStats?.averageRating?.toFloat() ?: 0f
-    val dinnerRating = stats?.dinnerStats?.averageRating?.toFloat() ?: 0f
+private fun rememberDashboardItems(user: User): List<DashboardItem> {
+    val student = user as? Student
+    val isAttendanceActive = student?.attendance ?: true
+    val activeTokenCount = student?.active_tokens?.size ?: 0
 
-    val meals = remember(breakfastRating, lunchRating, dinnerRating) {
-        listOf(
-            HomeMealRowModel("Breakfast", "BREAKFAST", 7 * 60 + 30, Icons.Default.FreeBreakfast, breakfastRating),
-            HomeMealRowModel("Lunch", "LUNCH", 12 * 60 + 30, Icons.Default.LunchDining, lunchRating),
-            HomeMealRowModel("Dinner", "DINNER", 19 * 60 + 30, Icons.Default.DinnerDining, dinnerRating)
-        )
-    }
-
-    val currentMinutes = remember {
-        Calendar.getInstance(TimeZone.getTimeZone("Asia/Kolkata"))
-            .let { cal -> cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE) }
-    }
-
-    val isUserAtHome = user is Student && !user.attendance
-    val hasReviewPermission = user.permission.reviewCap.canPost
-
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = ShapeHeroCard,
-        color = tokens.cardSurface,
-        tonalElevation = 1.dp,
-        shadowElevation = if (tokens.isDark) 0.dp else 3.dp,
-        border = BorderStroke(1.dp, tokens.cardBorder)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            // Card Header
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(42.dp)
-                            .clip(ShapeInnerSlot)
-                            .background(tokens.brandContainerActive),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.RestaurantMenu,
-                            contentDescription = null,
-                            tint = tokens.onBrandContainerActive,
-                            modifier = Modifier.size(21.dp)
-                        )
-                    }
-                    Text(
-                        text = stringResource(R.string.todays_menu),
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                        color = tokens.headingInk,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                if (isLoading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
-                        strokeWidth = 2.dp,
-                        color = tokens.brandPrimary
-                    )
-                }
-            }
-
-            // Unified Meal Rating & Review Rows
-            Surface(
-                shape = ShapeInnerSlot,
-                color = tokens.tonalWellFill,
-                border = BorderStroke(1.dp, tokens.dividerHairline),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    meals.forEachIndexed { index, meal ->
-                        val isTimeOpen = currentMinutes >= meal.openMinute
-                        val isEnrolled = mealEligibility[meal.key] ?: true
-                        val isOpen = isTimeOpen && hasReviewPermission && !isUserAtHome && isEnrolled
-
-                        val (mealBadgeBg, mealBadgeInk) = when (meal.key) {
-                            "BREAKFAST" -> tokens.committeeGoldBg to tokens.committeeGoldInk
-                            "LUNCH" -> tokens.successBg to tokens.successInk
-                            else -> tokens.brandContainerActive to tokens.onBrandContainerActive
-                        }
-
-                        val onRowClick = remember(meal.key, isOpen, isTimeOpen, isUserAtHome, isEnrolled, onNav, onShowToast) {
-                            {
-                                if (isOpen) {
-                                    onNav(listOf(Screen.AddReview.createRoute(meal.key)))
-                                } else {
-                                    val reason = when {
-                                        !isTimeOpen -> "${meal.title} review opens later today"
-                                        isUserAtHome -> "You are not registered for mess food today"
-                                        !isEnrolled -> "Not enrolled for ${meal.title}"
-                                        else -> "Review is currently unavailable"
-                                    }
-                                    onShowToast(reason)
-                                }
-                            }
-                        }
-                        val formattedRating = remember(meal.rating) {
-                            if (meal.rating > 0f) "%.1f".format(meal.rating) else ""
-                        }
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .defaultMinSize(minHeight = 58.dp)
-                                .clickable(enabled = isEnrolled, onClick = onRowClick)
-                                .padding(horizontal = 12.dp, vertical = 10.dp)
-                                .testTag("home_review_${meal.title.lowercase()}"),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(34.dp)
-                                        .clip(CircleShape)
-                                        .background(mealBadgeBg),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = meal.icon,
-                                        contentDescription = null,
-                                        tint = mealBadgeInk,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                                Text(
-                                    text = meal.title,
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                                    color = if (isEnrolled) tokens.headingInk else tokens.subtitleInk,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                if (isLoading) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(width = 48.dp, height = 24.dp)
-                                            .clip(ShapePill)
-                                            .background(tokens.cardBorder)
-                                    )
-                                } else if (meal.rating > 0f) {
-                                    Surface(
-                                        shape = ShapePill,
-                                        color = tokens.committeeGoldBg,
-                                        border = BorderStroke(
-                                            1.dp,
-                                            tokens.committeeGoldBorder.copy(alpha = if (tokens.isDark) 0.45f else 0.7f)
-                                        )
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                        ) {
-                                            Text(
-                                                text = formattedRating,
-                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                                color = tokens.committeeGoldInk
-                                            )
-                                            Icon(
-                                                imageVector = Icons.Default.Star,
-                                                contentDescription = null,
-                                                tint = tokens.committeeGoldInk,
-                                                modifier = Modifier.size(13.dp)
-                                            )
-                                        }
-                                    }
-                                }
-
-                                if (isOpen) {
-                                    Surface(
-                                        shape = ShapePill,
-                                        color = tokens.brandPrimary
-                                    ) {
-                                        Text(
-                                            text = stringResource(R.string.rate_action),
-                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                            color = tokens.onBrandPrimary,
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                        )
-                                    }
-                                } else {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(28.dp)
-                                            .clip(CircleShape)
-                                            .background(tokens.lockedChipBg),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Lock,
-                                            contentDescription = "${meal.title} locked",
-                                            tint = tokens.lockedChipInk,
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        if (index < meals.lastIndex) {
-                            HorizontalDivider(
-                                color = tokens.dividerHairline,
-                                thickness = 1.dp,
-                                modifier = Modifier.padding(horizontal = 12.dp)
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun TactileBentoActionTile(
-    item: DashboardItem,
-    tokens: HostelPaletteTokens,
-    onClick: () -> Unit,
-    isFullWidth: Boolean = false,
-    modifier: Modifier = Modifier
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-
-    val scaleState = animateFloatAsState(
-        targetValue = if (isPressed) 0.97f else 1f,
-        animationSpec = spring(
-            dampingRatio = 0.75f,
-            stiffness = Spring.StiffnessMedium
-        ),
-        label = "TileScale"
+    val attendanceSubtitle = stringResource(
+        if (isAttendanceActive) R.string.subtitle_mess_active else R.string.subtitle_at_home
     )
-
-    val tileTag = remember(item.label) {
-        "home_action_${item.label.lowercase().replace(' ', '_')}"
+    val viewStatusSubtitle = stringResource(R.string.subtitle_view_status)
+    val menuSubtitle = stringResource(R.string.subtitle_weekly_menu)
+    val tokenSubtitle = if (activeTokenCount > 0) {
+        stringResource(R.string.subtitle_token_active, activeTokenCount)
+    } else {
+        stringResource(R.string.subtitle_token_default)
     }
+    val complaintsSubtitle = stringResource(R.string.subtitle_complaints)
+    val studentListSubtitle = stringResource(R.string.subtitle_student_list)
 
-    val resolvedBadgeBg = item.containerColor().let {
-        if (it != Color.Unspecified) it else tokens.tonalWellFill
-    }
-    val resolvedIconTint = item.iconTint().let {
-        if (it != Color.Unspecified) it else tokens.brandPrimary
-    }
-
-    Surface(
-        onClick = onClick,
-        interactionSource = interactionSource,
-        modifier = modifier
-            .fillMaxWidth()
-            .defaultMinSize(minHeight = if (isFullWidth) 72.dp else 104.dp)
-            .graphicsLayer {
-                val s = scaleState.value
-                scaleX = s
-                scaleY = s
-            }
-            .testTag(tileTag),
-        shape = ShapeBentoTile,
-        color = tokens.cardSurface,
-        tonalElevation = 1.dp,
-        shadowElevation = if (tokens.isDark) 0.dp else 3.dp,
-        border = BorderStroke(1.dp, tokens.cardBorder)
+    return remember(
+        user.permission,
+        user is Staff,
+        isAttendanceActive,
+        activeTokenCount,
+        attendanceSubtitle,
+        viewStatusSubtitle,
+        menuSubtitle,
+        tokenSubtitle,
+        complaintsSubtitle,
+        studentListSubtitle
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            // Soft corner bloom (light mode) + subtle silhouette watermark (light & dark)
-            val bloomAlignment = if (isFullWidth) Alignment.CenterEnd else Alignment.BottomEnd
-            val bloomOffsetX = if (isFullWidth) (-40).dp else 24.dp
-            val bloomOffsetY = if (isFullWidth) 8.dp else 24.dp
-            val tileWellBg = if (tokens.isDark) resolvedIconTint.copy(alpha = 0.13f) else resolvedBadgeBg
-            val tileWellBorder = if (tokens.isDark) resolvedIconTint.copy(alpha = 0.22f) else resolvedIconTint.copy(alpha = 0.16f)
-
-            if (!tokens.isDark) {
-                Box(
-                    modifier = Modifier
-                        .size(if (isFullWidth) 88.dp else 98.dp)
-                        .align(bloomAlignment)
-                        .offset(x = bloomOffsetX, y = bloomOffsetY)
-                        .clip(CircleShape)
-                        .background(resolvedBadgeBg.copy(alpha = 0.50f))
+        buildList {
+            if (user.permission.attendanceCap.canPost) {
+                add(
+                    DashboardItem(
+                        label = "Attendance",
+                        subtitle = attendanceSubtitle,
+                        icon = Screen.MyStatus.icon,
+                        route = listOf(Screen.MyStatus.route),
+                        containerColor = {
+                            val t = LocalHostelTokens.current
+                            if (isAttendanceActive) t.successBg else t.warningBg
+                        },
+                        iconTint = {
+                            val t = LocalHostelTokens.current
+                            if (isAttendanceActive) t.successInk else t.warningInk
+                        }
+                    )
                 )
             }
 
-            if (item.icon != null) {
-                Icon(
-                    imageVector = item.icon,
-                    contentDescription = null,
-                    tint = resolvedIconTint.copy(alpha = if (tokens.isDark) 0.08f else 0.15f),
-                    modifier = Modifier
-                        .size(if (isFullWidth) 62.dp else 72.dp)
-                        .align(bloomAlignment)
-                        .offset(
-                            x = if (isFullWidth) (-48).dp else 10.dp,
-                            y = if (isFullWidth) 6.dp else 10.dp
-                        )
-                        .rotate(-14f)
+            if (user.permission.attendanceCap.viewLevel == AttendanceLevel.FULL || user.permission.countPermission.canView) {
+                add(
+                    DashboardItem(
+                        label = "View Status",
+                        subtitle = viewStatusSubtitle,
+                        icon = Screen.ViewStatus.icon,
+                        route = listOf(Screen.ViewStatus.route),
+                        containerColor = { LocalHostelTokens.current.brandContainerActive },
+                        iconTint = { LocalHostelTokens.current.onBrandContainerActive },
+                        rimAccent = { LocalHostelTokens.current.brandPrimary }
+                    )
                 )
             }
 
-            if (isFullWidth) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(ShapeInnerSlot)
-                            .background(tileWellBg)
-                            .border(1.dp, tileWellBorder, ShapeInnerSlot),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (item.icon != null) {
-                            Icon(
-                                imageVector = item.icon,
-                                contentDescription = null,
-                                tint = resolvedIconTint,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                    }
-
-                    Text(
-                        text = item.label,
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = tokens.headingInk,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
+            if (user.permission.menuPermission.canView) {
+                add(
+                    DashboardItem(
+                        label = "Menu",
+                        subtitle = menuSubtitle,
+                        icon = Icons.Default.RestaurantMenu,
+                        route = listOf(Screen.Menu.route),
+                        containerColor = { LocalHostelTokens.current.committeeGoldBg },
+                        iconTint = { LocalHostelTokens.current.committeeGoldInk },
+                        rimAccent = { LocalHostelTokens.current.committeeGoldBorder }
                     )
+                )
+            }
 
-                    Box(
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clip(CircleShape)
-                            .background(tokens.tonalWellFill),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = tokens.subtitleInk,
-                            modifier = Modifier.size(17.dp)
-                        )
-                    }
-                }
-            } else {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                    horizontalAlignment = Alignment.Start
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(ShapeInnerSlot)
-                                .background(tileWellBg)
-                                .border(1.dp, tileWellBorder, ShapeInnerSlot),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (item.icon != null) {
-                                Icon(
-                                    imageVector = item.icon,
-                                    contentDescription = null,
-                                    tint = resolvedIconTint,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                            }
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .size(28.dp)
-                                .clip(CircleShape)
-                                .background(tokens.tonalWellFill),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                contentDescription = null,
-                                tint = tokens.subtitleInk,
-                                modifier = Modifier.size(17.dp)
-                            )
-                        }
-                    }
-
-                    Text(
-                        text = item.label,
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = tokens.headingInk,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+            if (user.permission.tokenCap.canPost) {
+                add(
+                    DashboardItem(
+                        label = "Token",
+                        subtitle = tokenSubtitle,
+                        icon = Screen.Token.icon,
+                        route = listOf(Screen.Token.route),
+                        containerColor = { MaterialTheme.colorScheme.secondaryContainer },
+                        iconTint = { MaterialTheme.colorScheme.onSecondaryContainer },
+                        rimAccent = { LocalHostelTokens.current.brandPrimary }
                     )
-                }
+                )
+            }
+
+            if (user.permission.complaintCapabilities.receiveLevel.isNotEmpty() || user.permission.complaintCapabilities.sendLevel != ComplaintType.NONE) {
+                add(
+                    DashboardItem(
+                        label = "Complaints",
+                        subtitle = complaintsSubtitle,
+                        icon = Screen.Complaint.icon,
+                        route = listOf(Screen.Complaint.route),
+                        containerColor = { LocalHostelTokens.current.scoreCoralBg },
+                        iconTint = { LocalHostelTokens.current.scoreCoralInk }
+                    )
+                )
+            }
+
+            if (user.permission.userCapabilities.canEdit && user !is Staff) {
+                add(
+                    DashboardItem(
+                        label = "Student List",
+                        subtitle = studentListSubtitle,
+                        icon = Icons.Default.ManageAccounts,
+                        route = listOf(Screen.StudentList.route),
+                        containerColor = {
+                            if (LocalHostelTokens.current.isDark) Color(0xFFB8B5FF).copy(alpha = 0.13f) else Color(0xFFE5DEFF)
+                        },
+                        iconTint = {
+                            if (LocalHostelTokens.current.isDark) Color(0xFFC4C2FF) else Color(0xFF3E248C)
+                        }
+                    )
+                )
             }
         }
     }
-}
-
-fun getDashBoardItems(user: User): List<DashboardItem> {
-    val items = mutableListOf<DashboardItem>()
-
-    if (user.permission.attendanceCap.canPost) {
-        items.add(
-            DashboardItem(
-                label = "Attendance",
-                icon = Screen.MyStatus.icon,
-                route = listOf(Screen.MyStatus.route),
-                containerColor = { LocalHostelTokens.current.successBg },
-                iconTint = { LocalHostelTokens.current.successInk }
-            )
-        )
-    }
-
-    if (user.permission.attendanceCap.viewLevel == AttendanceLevel.FULL || user.permission.countPermission.canView) {
-        items.add(
-            DashboardItem(
-                label = "View Status",
-                icon = Screen.ViewStatus.icon,
-                route = listOf(Screen.ViewStatus.route),
-                containerColor = { LocalHostelTokens.current.brandContainerActive },
-                iconTint = { LocalHostelTokens.current.onBrandContainerActive }
-            )
-        )
-    }
-
-    if (user.permission.menuPermission.canView) {
-        items.add(
-            DashboardItem(
-                label = "Menu",
-                icon = Icons.Default.RestaurantMenu,
-                route = listOf(Screen.Menu.route),
-                containerColor = { LocalHostelTokens.current.committeeGoldBg },
-                iconTint = { LocalHostelTokens.current.committeeGoldInk }
-            )
-        )
-    }
-
-    if (user.permission.tokenCap.canPost) {
-        items.add(
-            DashboardItem(
-                label = "Token",
-                icon = Screen.Token.icon,
-                route = listOf(Screen.Token.route),
-                containerColor = { MaterialTheme.colorScheme.secondaryContainer },
-                iconTint = { MaterialTheme.colorScheme.onSecondaryContainer }
-            )
-        )
-    }
-
-    if (user.permission.complaintCapabilities.receiveLevel.isNotEmpty() || user.permission.complaintCapabilities.sendLevel != ComplaintType.NONE) {
-        items.add(
-            DashboardItem(
-                label = "Complaints",
-                icon = Screen.Complaint.icon,
-                route = listOf(Screen.Complaint.route),
-                containerColor = { LocalHostelTokens.current.scoreCoralBg },
-                iconTint = { LocalHostelTokens.current.scoreCoralInk }
-            )
-        )
-    }
-
-    if (user.permission.userCapabilities.canEdit && user !is Staff) {
-        items.add(
-            DashboardItem(
-                label = "Student List",
-                icon = Icons.Default.ManageAccounts,
-                route = listOf(Screen.StudentList.route),
-                containerColor = {
-                    if (LocalHostelTokens.current.isDark) Color(0xFFB8B5FF).copy(alpha = 0.13f) else Color(0xFFE5DEFF)
-                },
-                iconTint = {
-                    if (LocalHostelTokens.current.isDark) Color(0xFFC4C2FF) else Color(0xFF3E248C)
-                }
-            )
-        )
-    }
-    return items
 }
 
 @Preview(name = "Home Screen Boys Light", showBackground = true, widthDp = 390, heightDp = 844)
@@ -904,6 +508,11 @@ fun HomeScreenPreview() {
             ),
             stats = null,
             isLoadingStats = false,
+            todayDishes = mapOf(
+                "BREAKFAST" to "Idly, Vada, Sambar & Coconut Chutney",
+                "LUNCH" to "Steamed Rice, Sambar, Rasam, Curd & Poriyal",
+                "DINNER" to "Chapati, Paneer Butter Masala & Veg Fried Rice"
+            ),
             onNav = {}
         )
     }

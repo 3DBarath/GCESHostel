@@ -15,7 +15,6 @@
 .cxx
 local.properties
 .idea/
-app/src/main/res/
 
 # Gradle files
 .gradle/

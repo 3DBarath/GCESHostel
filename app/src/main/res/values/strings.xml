@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">GCES Hostel</string>
+
+    <!-- Home -->
+    <string name="todays_menu">Today\'s Menu</string>
+    <string name="todays_meals">Today\'s Meals</string>
+    <string name="full_menu">Full Menu</string>
+    <string name="full_menu_arrow">Full Menu →</string>
+    <string name="rate_action">Rate</string>
+    <string name="locked_action">Locked</string>
+    <string name="menu_dishes_fallback">Open full menu to view today\'s dishes</string>
+    <string name="subtitle_mess_active">Mess Active</string>
+    <string name="subtitle_at_home">At Home</string>
+    <string name="subtitle_view_status">Live mess status</string>
+    <string name="subtitle_weekly_menu">7-day schedule</string>
+    <string name="subtitle_token_active">%1$d Active</string>
+    <string name="subtitle_token_default">Special passes</string>
+    <string name="subtitle_complaints">Report or track hostel issues</string>
+    <string name="subtitle_student_list">Manage directory</string>
+
+    <!-- Login -->
+    <string name="welcome">Welcome</string>
+    <string name="gces_logo_description">GCES Hostel Crest</string>
+    <string name="student_tab">Student</string>
+    <string name="staff_tab">Staff</string>
+    <string name="staff_user_id_label">Staff User ID</string>
+    <string name="roll_number_label">Roll Number</string>
+    <string name="staff_id_placeholder">Enter Staff ID</string>
+    <string name="roll_number_placeholder">Enter Roll Number</string>
+    <string name="password_label">Password</string>
+    <string name="hide_password">Hide password</string>
+    <string name="show_password">Show password</string>
+    <string name="forgot_password">Forgot Password?</string>
+    <string name="login_button">Login</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="back_button">Back</string>
+    <string name="appearance_section">Appearance</string>
+    <string name="dark_mode">Dark Mode</string>
+    <string name="theme_palette">Theme Palette</string>
+    <string name="system_default">System Default</string>
+    <string name="custom_color_light">Custom Color (Light)</string>
+    <string name="custom_color_dark">Custom Color (Dark)</string>
+    <string name="management_section">Management</string>
+    <string name="pass_access">Pass Admin Access</string>
+    <string name="manage_students">Manage Students</string>
+    <string name="about_section">About</string>
+    <string name="app_version">Version %1$s</string>
+    <string name="about_developer">About Developer</string>
+</resources>
