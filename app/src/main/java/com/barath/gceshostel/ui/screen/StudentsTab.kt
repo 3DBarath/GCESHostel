@@ -6,18 +6,28 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.PersonOff
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.barath.common.data.AdminLevel
@@ -43,8 +53,9 @@ fun StudentsTab(
     onEditStudent: (String) -> Unit
 ) {
     val tokens = LocalHostelTokens.current
-    var deptInput by remember { mutableStateOf("") }
-    var yearInput by remember { mutableStateOf("") }
+    var deptInput by rememberSaveable { mutableStateOf("") }
+    var yearInput by rememberSaveable { mutableStateOf("") }
+    val focusManager = LocalFocusManager.current
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -76,6 +87,10 @@ fun StudentsTab(
                                 focusedLabelColor = tokens.brandPrimary,
                                 unfocusedLabelColor = tokens.subtitleInk
                             ),
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                            keyboardActions = KeyboardActions(
+                                onNext = { focusManager.moveFocus(FocusDirection.Next) }
+                            ),
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("students_tab_dept_input"),
@@ -91,6 +106,19 @@ fun StudentsTab(
                                 unfocusedBorderColor = tokens.cardBorder,
                                 focusedLabelColor = tokens.brandPrimary,
                                 unfocusedLabelColor = tokens.subtitleInk
+                            ),
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Number,
+                                imeAction = ImeAction.Done
+                            ),
+                            keyboardActions = KeyboardActions(
+                                onDone = {
+                                    focusManager.clearFocus()
+                                    viewModel.updateFilters(
+                                        if (deptInput.isBlank()) null else deptInput,
+                                        yearInput.toIntOrNull()
+                                    )
+                                }
                             ),
                             modifier = Modifier
                                 .weight(1f)
@@ -149,7 +177,8 @@ fun StudentsTab(
                     "Students (${uiState.students.size})",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = tokens.headingInk
+                    color = tokens.headingInk,
+                    modifier = Modifier.semantics { heading() }
                 )
                 if (isHead) {
                     Row(
@@ -196,26 +225,93 @@ fun StudentsTab(
                 }
             }
 
-            LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                contentPadding = PaddingValues(bottom = 96.dp),
-                modifier = Modifier.weight(1f)
-            ) {
-                items(
-                    items = uiState.students,
-                    key = { it.id },
-                    contentType = { "student_checkbox_item" }
-                ) { student ->
-                    StudentItemWithCheckbox(
-                        student = student,
-                        isSelected = uiState.selectedStudents.contains(student.id),
-                        onToggleSelection = {
-                            if (isHead) viewModel.toggleStudentSelection(student.id)
-                        },
-                        onEdit = if (isHead) {
-                            { onEditStudent(student.id) }
-                        } else null
-                    )
+            if (uiState.isLoading && uiState.students.isEmpty()) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                ) {
+                    repeat(4) {
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(84.dp),
+                            shape = ShapeBentoTile,
+                            color = tokens.tonalWellFill.copy(alpha = 0.55f),
+                            border = BorderStroke(1.dp, tokens.cardBorder.copy(alpha = 0.5f))
+                        ) {}
+                    }
+                }
+            } else if (uiState.students.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.padding(24.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(64.dp)
+                                .clip(CircleShape)
+                                .background(tokens.tonalWellFill),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Default.PersonOff,
+                                contentDescription = null,
+                                tint = tokens.brandPrimary,
+                                modifier = Modifier.size(30.dp)
+                            )
+                        }
+                        Text(
+                            text = "No students match your current filters.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = tokens.subtitleInk
+                        )
+                        if (deptInput.isNotBlank() || yearInput.isNotBlank() || uiState.searchQuery.isNotBlank()) {
+                            OutlinedButton(
+                                onClick = {
+                                    deptInput = ""
+                                    yearInput = ""
+                                    viewModel.onSearchQueryChanged("")
+                                    viewModel.updateFilters(null, null)
+                                },
+                                shape = ShapePill
+                            ) {
+                                Text("Clear filters")
+                            }
+                        }
+                    }
+                }
+            } else {
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(bottom = 96.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    items(
+                        items = uiState.students,
+                        key = { it.id },
+                        contentType = { "student_checkbox_item" }
+                    ) { student ->
+                        StudentItemWithCheckbox(
+                            student = student,
+                            isSelected = uiState.selectedStudents.contains(student.id),
+                            onToggleSelection = {
+                                if (isHead) viewModel.toggleStudentSelection(student.id)
+                            },
+                            onEdit = if (isHead) {
+                                { onEditStudent(student.id) }
+                            } else null,
+                            modifier = Modifier.animateItem()
+                        )
+                    }
                 }
             }
         }
@@ -251,7 +347,7 @@ fun StudentsTab(
                         loading = uiState.isLoading,
                         shape = ShapePill,
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = tokens.scoreCoralInk,
+                            containerColor = tokens.errorSoftInk,
                             contentColor = tokens.onBrandPrimary
                         ),
                         modifier = Modifier.testTag("students_tab_delete_selected_button")
@@ -284,11 +380,14 @@ private fun StudentItemWithCheckbox(
     student: ManagedStudentDTO,
     isSelected: Boolean,
     onToggleSelection: () -> Unit,
-    onEdit: (() -> Unit)? = null
+    onEdit: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
 ) {
     val tokens = LocalHostelTokens.current
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {},
         shape = ShapeBentoTile,
         color = if (isSelected) tokens.brandContainerActive else tokens.cardSurface,
         border = BorderStroke(
@@ -363,12 +462,12 @@ private fun StudentItemWithCheckbox(
                 }
 
                 if (!student.isProfileComplete) {
-                    Surface(shape = ShapePill, color = tokens.scoreCoralBg) {
+                    Surface(shape = ShapePill, color = tokens.errorSoftBg) {
                         Text(
                             "Incomplete",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
-                            color = tokens.scoreCoralInk,
+                            color = tokens.errorSoftInk,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                         )
                     }

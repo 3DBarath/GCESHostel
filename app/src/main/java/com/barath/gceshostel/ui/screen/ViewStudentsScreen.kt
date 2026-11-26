@@ -14,21 +14,29 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PersonOff
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.barath.gceshostel.ui.theme.Haptics
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.data.AdminLevel
@@ -54,6 +62,7 @@ fun ViewStudentsScreen(
     viewModel: StudentDirectoryViewModel = hiltViewModel()
 ) {
     val tokens = LocalHostelTokens.current
+    val view = LocalView.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var showDeleteDialog by remember { mutableStateOf<ManagedStudentDTO?>(null) }
 
@@ -144,29 +153,51 @@ fun ViewStudentsScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    "Filters (HEAD Only)",
+                                    "Filters",
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.Bold,
-                                    color = tokens.brandPrimary
+                                    color = tokens.brandPrimary,
+                                    modifier = Modifier.semantics { heading() }
                                 )
-                                if (uiState.filterDept != null || uiState.filterYear != null) {
+                                if (uiState.filterDept != null || uiState.filterYear != null || uiState.searchQuery.isNotBlank()) {
                                     TextButton(
-                                        onClick = { viewModel.updateFilters(null, null) },
+                                        onClick = {
+                                            viewModel.onSearchQueryChanged("")
+                                            viewModel.updateFilters(null, null)
+                                        },
                                         contentPadding = PaddingValues(horizontal = 8.dp)
                                     ) {
                                         Text(
-                                            "Clear Filters",
+                                            "Clear filters",
                                             style = MaterialTheme.typography.labelMedium,
                                             fontWeight = FontWeight.Bold,
-                                            color = tokens.scoreCoralInk
+                                            color = tokens.errorSoftInk
                                         )
                                     }
                                 }
                             }
 
-                            var filterDeptInput by remember { mutableStateOf("") }
-                            var filterYearInput by remember { mutableStateOf("") }
+                            var filterDeptInput by rememberSaveable { mutableStateOf("") }
+                            var filterYearInput by rememberSaveable { mutableStateOf("") }
                             val focusManager = LocalFocusManager.current
+
+                            OutlinedTextField(
+                                value = uiState.searchQuery,
+                                onValueChange = { viewModel.onSearchQueryChanged(it) },
+                                label = { Text("Search RegNo or Name") },
+                                shape = ShapePill,
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = tokens.brandPrimary,
+                                    unfocusedBorderColor = tokens.cardBorder,
+                                    focusedLabelColor = tokens.brandPrimary,
+                                    unfocusedLabelColor = tokens.subtitleInk
+                                ),
+                                leadingIcon = {
+                                    Icon(Icons.Default.Search, contentDescription = null, tint = tokens.brandPrimary)
+                                },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
 
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -205,7 +236,10 @@ fun ViewStudentsScreen(
                                     modifier = Modifier.weight(1f),
                                     singleLine = true,
                                     enabled = !uiState.isLoading,
-                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                                    keyboardOptions = KeyboardOptions(
+                                        keyboardType = KeyboardType.Number,
+                                        imeAction = ImeAction.Done
+                                    ),
                                     keyboardActions = KeyboardActions(onDone = {
                                         focusManager.clearFocus()
                                         val y = filterYearInput.toIntOrNull()
@@ -241,7 +275,11 @@ fun ViewStudentsScreen(
                     ) {
                         FilterChip(
                             selected = uiState.filterVerified == null,
-                            onClick = { viewModel.updateFilters(uiState.filterDept, uiState.filterYear, null) },
+                            onClick = {
+                                Haptics.clockTick(view)
+                                viewModel.updateFilters(uiState.filterDept, uiState.filterYear, null)
+                            },
+                            modifier = Modifier.minimumInteractiveComponentSize(),
                             shape = ShapePill,
                             colors = FilterChipDefaults.filterChipColors(
                                 containerColor = tokens.cardSurface,
@@ -258,7 +296,11 @@ fun ViewStudentsScreen(
                         )
                         FilterChip(
                             selected = uiState.filterVerified == true,
-                            onClick = { viewModel.updateFilters(uiState.filterDept, uiState.filterYear, true) },
+                            onClick = {
+                                Haptics.clockTick(view)
+                                viewModel.updateFilters(uiState.filterDept, uiState.filterYear, true)
+                            },
+                            modifier = Modifier.minimumInteractiveComponentSize(),
                             shape = ShapePill,
                             colors = FilterChipDefaults.filterChipColors(
                                 containerColor = tokens.cardSurface,
@@ -275,13 +317,17 @@ fun ViewStudentsScreen(
                         )
                         FilterChip(
                             selected = uiState.filterVerified == false,
-                            onClick = { viewModel.updateFilters(uiState.filterDept, uiState.filterYear, false) },
+                            onClick = {
+                                Haptics.clockTick(view)
+                                viewModel.updateFilters(uiState.filterDept, uiState.filterYear, false)
+                            },
+                            modifier = Modifier.minimumInteractiveComponentSize(),
                             shape = ShapePill,
                             colors = FilterChipDefaults.filterChipColors(
                                 containerColor = tokens.cardSurface,
                                 labelColor = tokens.bodyInk,
-                                selectedContainerColor = tokens.scoreCoralBg,
-                                selectedLabelColor = tokens.scoreCoralInk
+                                selectedContainerColor = tokens.errorSoftBg,
+                                selectedLabelColor = tokens.errorSoftInk
                             ),
                             border = FilterChipDefaults.filterChipBorder(
                                 enabled = true,
@@ -301,7 +347,8 @@ fun ViewStudentsScreen(
                             "Students (${uiState.students.size})",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = tokens.headingInk
+                            color = tokens.headingInk,
+                            modifier = Modifier.semantics { heading() }
                         )
                     }
 
@@ -332,32 +379,54 @@ fun ViewStudentsScreen(
                                     )
                                 }
                                 Text(
-                                    "No students found. Use the + button to add students.",
+                                    if (uiState.filterDept != null || uiState.filterYear != null || uiState.filterVerified != null || uiState.searchQuery.isNotBlank()) {
+                                        "No students match your current filters."
+                                    } else {
+                                        "No students found. Use the + button to add students."
+                                    },
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = tokens.subtitleInk
                                 )
+                                if (uiState.filterDept != null || uiState.filterYear != null || uiState.filterVerified != null || uiState.searchQuery.isNotBlank()) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            viewModel.onSearchQueryChanged("")
+                                            viewModel.updateFilters(null, null, null)
+                                        },
+                                        shape = ShapePill
+                                    ) {
+                                        Text("Clear filters")
+                                    }
+                                }
                             }
                         }
                     } else {
-                        LazyColumn(
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                            contentPadding = PaddingValues(bottom = 96.dp),
+                        PullToRefreshBox(
+                            isRefreshing = uiState.isLoading && uiState.students.isNotEmpty(),
+                            onRefresh = { viewModel.loadStudents() },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .weight(1f)
                         ) {
-                            items(
-                                items = uiState.students,
-                                key = { it.id },
-                                contentType = { "student_item" }
-                            ) { student ->
-                                val showDeleteOption = uiState.userRole == "DEV_ADMIN" || uiState.userRole == "STAFF"
-                                StudentItem(
-                                    student = student,
-                                    onDelete = remember(student.id) { { showDeleteDialog = student } },
-                                    enabled = !uiState.isLoading,
-                                    showDeleteOption = showDeleteOption
-                                )
+                            LazyColumn(
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                                contentPadding = PaddingValues(bottom = 96.dp),
+                                modifier = Modifier.fillMaxSize()
+                            ) {
+                                items(
+                                    items = uiState.students,
+                                    key = { it.id },
+                                    contentType = { "student_item" }
+                                ) { student ->
+                                    val showDeleteOption = uiState.userRole == "DEV_ADMIN" || uiState.userRole == "STAFF"
+                                    StudentItem(
+                                        student = student,
+                                        onDelete = remember(student.id) { { showDeleteDialog = student } },
+                                        enabled = !uiState.isLoading,
+                                        showDeleteOption = showDeleteOption,
+                                        modifier = Modifier.animateItem()
+                                    )
+                                }
                             }
                         }
                     }
@@ -365,7 +434,7 @@ fun ViewStudentsScreen(
             }
         }
 
-        if (uiState.isLoading) {
+        if (uiState.isLoading && uiState.students.isEmpty()) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -407,7 +476,7 @@ fun ViewStudentsScreen(
                     loading = uiState.isLoading,
                     shape = ShapePill,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = tokens.scoreCoralInk,
+                        containerColor = tokens.errorSoftInk,
                         contentColor = tokens.onBrandPrimary
                     )
                 ) {
@@ -428,12 +497,15 @@ private fun StudentItem(
     student: ManagedStudentDTO,
     onDelete: () -> Unit,
     enabled: Boolean,
-    showDeleteOption: Boolean = true
+    showDeleteOption: Boolean = true,
+    modifier: Modifier = Modifier
 ) {
     val tokens = LocalHostelTokens.current
     ExpressiveCard(
         onClick = null,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {},
         containerColor = tokens.cardSurface
     ) {
         Row(
@@ -540,13 +612,13 @@ private fun StudentItem(
                         modifier = Modifier
                             .size(36.dp)
                             .clip(CircleShape)
-                            .background(tokens.scoreCoralBg),
+                            .background(tokens.errorSoftBg),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             Icons.Default.Delete,
                             contentDescription = "Delete student",
-                            tint = tokens.scoreCoralInk,
+                            tint = tokens.errorSoftInk,
                             modifier = Modifier.size(18.dp)
                         )
                     }

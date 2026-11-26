@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -75,6 +76,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -167,7 +172,9 @@ fun DeveloperMetricsScreen(
                     Tab(
                         selected = selected,
                         onClick = { scope.launch { pagerState.animateScrollToPage(index) } },
-                        modifier = Modifier.testTag("dev_metrics_tab_${title.lowercase()}"),
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 48.dp)
+                            .testTag("dev_metrics_tab_${title.lowercase()}"),
                         selectedContentColor = tokens.brandPrimary,
                         unselectedContentColor = tokens.subtitleInk,
                         text = {
@@ -294,7 +301,7 @@ private fun TelemetryTab(
             key = { it.first },
             contentType = { "metric_node" }
         ) { (url, status) ->
-            MetricNodeItem(url, status)
+            MetricNodeItem(url, status, modifier = Modifier.animateItem())
         }
 
         item(key = "telemetry_nav_spacer", contentType = "spacer") {
@@ -307,8 +314,8 @@ private fun TelemetryTab(
 private fun SystemStatusCard(status: SystemStatusResponse) {
     val tokens = LocalHostelTokens.current
     val isLocked = status.isAppLocked
-    val bg = if (isLocked) tokens.scoreCoralBg else tokens.successBg
-    val fg = if (isLocked) tokens.scoreCoralInk else tokens.successInk
+    val bg = if (isLocked) tokens.errorSoftBg else tokens.successBg
+    val fg = if (isLocked) tokens.errorSoftInk else tokens.successInk
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -337,7 +344,7 @@ private fun SystemStatusCard(status: SystemStatusResponse) {
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    text = "System is ${if (isLocked) "LOCKED" else "ACTIVE"}",
+                    text = if (isLocked) "System is locked" else "System is active",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = fg
@@ -470,7 +477,7 @@ private fun EndpointsTab(
                 key = { it.endpoint },
                 contentType = { "endpoint_metric" }
             ) { metric ->
-                EndpointMetricItem(metric)
+                EndpointMetricItem(metric, modifier = Modifier.animateItem())
             }
         } else {
             item(key = "empty_endpoints", contentType = "empty_endpoints") {
@@ -565,7 +572,7 @@ private fun MetricsSummaryCard(summary: MetricSummary?, serverTime: String) {
                     MetricStat(
                         label = "Errors",
                         value = summary.totalErrors.toString(),
-                        color = if (summary.totalErrors > 0) tokens.scoreCoralInk else tokens.successInk,
+                        color = if (summary.totalErrors > 0) tokens.errorSoftInk else tokens.successInk,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -611,20 +618,27 @@ private fun MetricStat(
 }
 
 @Composable
-private fun EndpointMetricItem(metric: EndpointMetricSummary) {
+private fun EndpointMetricItem(
+    metric: EndpointMetricSummary,
+    modifier: Modifier = Modifier
+) {
     val tokens = LocalHostelTokens.current
     val errorRate = if (metric.invocationCount > 0) {
         (metric.errorCount.toFloat() / metric.invocationCount.toFloat()) * 100f
     } else 0f
 
     val (healthBg, healthFg) = when {
-        errorRate > 20f || metric.avgTimeMillis > 2000 -> tokens.scoreCoralBg to tokens.scoreCoralInk
+        errorRate > 20f || metric.avgTimeMillis > 2000 -> tokens.errorSoftBg to tokens.errorSoftInk
         errorRate > 5f || metric.avgTimeMillis > 1000 -> tokens.warningBg to tokens.warningInk
         else -> tokens.successBg to tokens.successInk
     }
 
+    val formattedName = remember(metric.endpoint) { formatEndpointName(metric.endpoint) }
+
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {},
         shape = ShapeBentoTile,
         color = tokens.cardSurface,
         border = BorderStroke(1.dp, tokens.cardBorder)
@@ -636,7 +650,7 @@ private fun EndpointMetricItem(metric: EndpointMetricSummary) {
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = metric.endpoint.substringAfterLast("."),
+                        text = formattedName,
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = tokens.headingInk,
@@ -707,7 +721,7 @@ private fun EndpointMetricItem(metric: EndpointMetricSummary) {
                         text = metric.errorCount.toString(),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = if (metric.errorCount > 0) tokens.scoreCoralInk else tokens.successInk
+                        color = if (metric.errorCount > 0) tokens.errorSoftInk else tokens.successInk
                     )
                     Text("Errors", style = MaterialTheme.typography.labelSmall, color = tokens.subtitleInk)
                 }
@@ -715,15 +729,35 @@ private fun EndpointMetricItem(metric: EndpointMetricSummary) {
 
             if (metric.invocationCount > 0) {
                 Spacer(Modifier.height(10.dp))
+                val cap = 1000f
+                val width = (metric.invocationCount.toFloat() / cap).coerceIn(0.05f, 1f)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "Call volume",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = tokens.subtitleInk
+                    )
+                    Text(
+                        text = "${formatCount(metric.invocationCount)} / 1K",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = tokens.subtitleInk
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(5.dp)
                         .clip(CircleShape)
                         .background(tokens.tonalWellFill)
+                        .semantics {
+                            contentDescription = "Call volume ${metric.invocationCount} of 1000"
+                            progressBarRangeInfo = ProgressBarRangeInfo(current = width, range = 0f..1f)
+                        }
                 ) {
-                    val cap = 1000f
-                    val width = (metric.invocationCount.toFloat() / cap).coerceIn(0.05f, 1f)
                     Box(
                         modifier = Modifier
                             .fillMaxWidth(width)
@@ -735,6 +769,16 @@ private fun EndpointMetricItem(metric: EndpointMetricSummary) {
             }
         }
     }
+}
+
+private fun formatEndpointName(endpoint: String): String {
+    val raw = endpoint.substringAfterLast(".").substringAfterLast("/")
+    if (raw.isBlank()) return endpoint
+    return raw
+        .replace(Regex("([a-z])([A-Z])"), "$1 $2")
+        .replace("_", " ")
+        .replace("-", " ")
+        .replaceFirstChar { it.uppercase() }
 }
 
 private fun formatCount(count: Long): String {
@@ -777,8 +821,8 @@ private fun OperationsTab(
             title = "Reset Metrics",
             description = "Clears all accumulated endpoint performance metrics from the monitoring system.",
             icon = Icons.Rounded.DeleteSweep,
-            bgColor = tokens.scoreCoralBg,
-            fgColor = tokens.scoreCoralInk,
+            bgColor = tokens.errorSoftBg,
+            fgColor = tokens.errorSoftInk,
             testTag = "dev_op_reset_metrics_button",
             onAction = { viewModel.resetMonitorMetrics() }
         )
@@ -817,7 +861,7 @@ private fun OperationsTab(
         ) {
             ReminderButton(
                 index = 1,
-                label = "Eve Ping",
+                label = "Evening ping",
                 modifier = Modifier
                     .weight(1f)
                     .testTag("dev_op_reminder_1"),
@@ -825,7 +869,7 @@ private fun OperationsTab(
             )
             ReminderButton(
                 index = 2,
-                label = "Unverified",
+                label = "Unverified users",
                 modifier = Modifier
                     .weight(1f)
                     .testTag("dev_op_reminder_2"),
@@ -833,7 +877,7 @@ private fun OperationsTab(
             )
             ReminderButton(
                 index = 3,
-                label = "Final",
+                label = "Final reminder",
                 modifier = Modifier
                     .weight(1f)
                     .testTag("dev_op_reminder_3"),
@@ -844,8 +888,8 @@ private fun OperationsTab(
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = ShapeInnerSlot,
-            color = tokens.scoreCoralBg,
-            border = BorderStroke(1.dp, tokens.scoreCoralInk.copy(alpha = 0.25f))
+            color = tokens.errorSoftBg,
+            border = BorderStroke(1.dp, tokens.errorSoftInk.copy(alpha = 0.25f))
         ) {
             Column(
                 modifier = Modifier.padding(14.dp),
@@ -854,7 +898,7 @@ private fun OperationsTab(
                 Text(
                     text = "Technical Warning",
                     style = MaterialTheme.typography.labelLarge,
-                    color = tokens.scoreCoralInk,
+                    color = tokens.errorSoftInk,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
@@ -877,8 +921,8 @@ private fun SystemLockCard(
     onRefreshStatus: () -> Unit
 ) {
     val tokens = LocalHostelTokens.current
-    val bg = if (isLocked) tokens.scoreCoralBg else tokens.successBg
-    val fg = if (isLocked) tokens.scoreCoralInk else tokens.successInk
+    val bg = if (isLocked) tokens.errorSoftBg else tokens.successBg
+    val fg = if (isLocked) tokens.errorSoftInk else tokens.successInk
     val icon = if (isLocked) Icons.Rounded.Lock else Icons.Rounded.LockOpen
     val statusText = if (isLocked) "System is LOCKED" else "System is ACTIVE"
 
@@ -981,7 +1025,7 @@ private fun StatusToast(state: DeveloperConsoleUiState, onDismiss: () -> Unit) {
     val tokens = LocalHostelTokens.current
     val (bg, fg, msg) = when (state) {
         is DeveloperConsoleUiState.Success -> Triple(tokens.successBg, tokens.successInk, state.message)
-        is DeveloperConsoleUiState.Error -> Triple(tokens.scoreCoralBg, tokens.scoreCoralInk, state.message)
+        is DeveloperConsoleUiState.Error -> Triple(tokens.errorSoftBg, tokens.errorSoftInk, state.message)
         else -> Triple(tokens.tonalWellFill, tokens.brandPrimary, "")
     }
 
@@ -1202,7 +1246,11 @@ private fun LatencySummaryCard(healthMap: Map<String, ServerHealthStatus>) {
 }
 
 @Composable
-private fun MetricNodeItem(url: String, status: ServerHealthStatus) {
+private fun MetricNodeItem(
+    url: String,
+    status: ServerHealthStatus,
+    modifier: Modifier = Modifier
+) {
     val tokens = LocalHostelTokens.current
     val upStatus = status as? ServerHealthStatus.Up
     val latency = upStatus?.latencyMs ?: -1L
@@ -1212,11 +1260,13 @@ private fun MetricNodeItem(url: String, status: ServerHealthStatus) {
         latency < 0 -> tokens.subtitleInk
         latency < 200 -> tokens.successInk
         latency < 500 -> tokens.warningInk
-        else -> tokens.scoreCoralInk
+        else -> tokens.errorSoftInk
     }
 
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {},
         shape = ShapeBentoTile,
         color = tokens.cardSurface,
         border = BorderStroke(1.dp, tokens.cardBorder)
@@ -1241,7 +1291,7 @@ private fun MetricNodeItem(url: String, status: ServerHealthStatus) {
                 )
 
                 Text(
-                    text = if (latency > 0) "${latency}ms" else if (status is ServerHealthStatus.Checking) "..." else "DOWN",
+                    text = if (latency > 0) "${latency}ms" else if (status is ServerHealthStatus.Checking) "…" else "Offline",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = color
@@ -1250,15 +1300,19 @@ private fun MetricNodeItem(url: String, status: ServerHealthStatus) {
 
             Spacer(Modifier.height(10.dp))
 
+            val progress = if (latency > 0) (latency.toFloat() / 1000f).coerceIn(0.08f, 1f) else 0f
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(6.dp)
                     .clip(CircleShape)
                     .background(tokens.tonalWellFill)
+                    .semantics {
+                        contentDescription = if (latency > 0) "Latency ${latency}ms" else "No latency data"
+                        progressBarRangeInfo = ProgressBarRangeInfo(current = progress, range = 0f..1f)
+                    }
             ) {
                 if (latency > 0) {
-                    val progress = (latency.toFloat() / 1000f).coerceIn(0.08f, 1f)
                     Box(
                         modifier = Modifier
                             .fillMaxWidth(progress)

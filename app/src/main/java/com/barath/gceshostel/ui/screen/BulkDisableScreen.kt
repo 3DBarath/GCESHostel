@@ -2,16 +2,18 @@ package com.barath.gceshostel.ui.screen
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imeNestedScroll
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -19,6 +21,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AdminPanelSettings
@@ -44,14 +49,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -62,6 +75,7 @@ import com.barath.gceshostel.ui.components.BulkDisableForm
 import com.barath.gceshostel.ui.components.HostelAmbientBackdrop
 import com.barath.gceshostel.ui.components.LoadingButton
 import com.barath.gceshostel.ui.components.SectionTitle
+import com.barath.gceshostel.ui.theme.Haptics
 import com.barath.gceshostel.ui.theme.LocalHostelTokens
 import com.barath.gceshostel.ui.theme.ShapeBentoTile
 import com.barath.gceshostel.ui.theme.ShapeInnerSlot
@@ -69,7 +83,7 @@ import com.barath.gceshostel.ui.theme.ShapePill
 import com.barath.gceshostel.ui.viewmodel.BulkActionViewModel
 import com.barath.gceshostel.ui.viewmodel.MainViewModel
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun BulkDisableScreen(
     onNavigateBack: () -> Unit,
@@ -78,22 +92,28 @@ fun BulkDisableScreen(
     mainViewModel: MainViewModel = hiltViewModel()
 ) {
     val tokens = LocalHostelTokens.current
+    val view = LocalView.current
+    val focusManager = LocalFocusManager.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val systemStatus by mainViewModel.systemStatus.collectAsStateWithLifecycle()
     val user by mainViewModel.user.collectAsStateWithLifecycle()
     val scrollState = rememberScrollState()
 
-    var isAllDepartments by remember { mutableStateOf(false) }
-    var dept by remember { mutableStateOf("") }
-    var year by remember { mutableStateOf("") }
-    var isEnabled by remember { mutableStateOf(false) }
-    var disableOption by remember { mutableStateOf(DisableOption.UNTIL_CHANGED) }
-    var customDateIso by remember { mutableStateOf<String?>(null) }
-    var reason by remember { mutableStateOf("") }
+    var isAllDepartments by rememberSaveable { mutableStateOf(false) }
+    var dept by rememberSaveable { mutableStateOf("") }
+    var year by rememberSaveable { mutableStateOf("") }
+    var isEnabled by rememberSaveable { mutableStateOf(false) }
+    var disableOption by rememberSaveable { mutableStateOf(DisableOption.UNTIL_CHANGED) }
+    var customDateIso by rememberSaveable { mutableStateOf<String?>(null) }
+    var reason by rememberSaveable { mutableStateOf("") }
 
-    var isAppLocked by remember { mutableStateOf(false) }
-    var lockMessage by remember { mutableStateOf("") }
-    var showDatePicker by remember { mutableStateOf(false) }
+    var yearError by rememberSaveable { mutableStateOf<String?>(null) }
+    var deptError by rememberSaveable { mutableStateOf<String?>(null) }
+    var dateError by rememberSaveable { mutableStateOf<String?>(null) }
+
+    var isAppLocked by rememberSaveable { mutableStateOf(false) }
+    var lockMessage by rememberSaveable { mutableStateOf("") }
+    var showDatePicker by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(systemStatus) {
         systemStatus?.let {
@@ -147,6 +167,7 @@ fun BulkDisableScreen(
                         .fillMaxSize()
                         .widthIn(max = 680.dp)
                         .verticalScroll(scrollState)
+                        .imeNestedScroll()
                         .navigationBarsPadding()
                         .imePadding()
                         .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -163,16 +184,33 @@ fun BulkDisableScreen(
                         Column(modifier = Modifier.padding(18.dp)) {
                             BulkDisableForm(
                                 isEnabled = isEnabled,
-                                onEnabledChange = { isEnabled = it },
+                                onEnabledChange = {
+                                    isEnabled = it
+                                    dateError = null
+                                },
                                 disableOption = disableOption,
-                                onDisableOptionChange = { disableOption = it },
+                                onDisableOptionChange = {
+                                    disableOption = it
+                                    dateError = null
+                                },
                                 customDateIso = customDateIso,
-                                onCustomDateChange = { customDateIso = it },
+                                onCustomDateChange = {
+                                    customDateIso = it
+                                    dateError = null
+                                },
                                 reason = reason,
                                 onReasonChange = { reason = it },
                                 showDatePicker = showDatePicker,
                                 onShowDatePickerChange = { showDatePicker = it }
                             )
+                            dateError?.let { err ->
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    text = err,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = tokens.errorSoftInk
+                                )
+                            }
                         }
                     }
 
@@ -223,11 +261,31 @@ fun BulkDisableScreen(
 
                             OutlinedTextField(
                                 value = year,
-                                onValueChange = { if (it.all { char -> char.isDigit() }) year = it },
+                                onValueChange = {
+                                    if (it.all { char -> char.isDigit() }) {
+                                        year = it
+                                        yearError = null
+                                    }
+                                },
                                 label = { Text("Year") },
                                 placeholder = { Text("e.g., 1, 2, 3, or 4") },
+                                isError = yearError != null,
+                                supportingText = yearError?.let { err ->
+                                    { Text(err, color = tokens.errorSoftInk) }
+                                },
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Number,
+                                    imeAction = if (isAllDepartments) ImeAction.Done else ImeAction.Next
+                                ),
+                                keyboardActions = KeyboardActions(
+                                    onNext = { focusManager.moveFocus(FocusDirection.Next) },
+                                    onDone = { focusManager.clearFocus() }
+                                ),
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .semantics {
+                                        yearError?.let { error(it) }
+                                    }
                                     .testTag("bulk_disable_year_input"),
                                 shape = ShapeInnerSlot,
                                 colors = fieldColors,
@@ -240,7 +298,15 @@ fun BulkDisableScreen(
                                     .clip(ShapeInnerSlot)
                                     .minimumInteractiveComponentSize()
                                     .testTag("bulk_disable_all_depts_row")
-                                    .clickable { isAllDepartments = !isAllDepartments },
+                                    .toggleable(
+                                        value = isAllDepartments,
+                                        role = Role.Checkbox,
+                                        onValueChange = {
+                                            Haptics.clockTick(view)
+                                            isAllDepartments = it
+                                            deptError = null
+                                        }
+                                    ),
                                 shape = ShapeInnerSlot,
                                 color = if (isAllDepartments) tokens.brandContainerActive else tokens.tonalWellFill,
                                 border = BorderStroke(
@@ -283,11 +349,25 @@ fun BulkDisableScreen(
                             if (!isAllDepartments) {
                                 OutlinedTextField(
                                     value = dept,
-                                    onValueChange = { dept = it.uppercase() },
+                                    onValueChange = {
+                                        dept = it.uppercase()
+                                        deptError = null
+                                    },
                                     label = { Text("Department") },
                                     placeholder = { Text("e.g., CSE, ECE, MECH") },
+                                    isError = deptError != null,
+                                    supportingText = deptError?.let { err ->
+                                        { Text(err, color = tokens.errorSoftInk) }
+                                    },
+                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                                    keyboardActions = KeyboardActions(
+                                        onDone = { focusManager.clearFocus() }
+                                    ),
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .semantics {
+                                            deptError?.let { error(it) }
+                                        }
                                         .testTag("bulk_disable_dept_input"),
                                     shape = ShapeInnerSlot,
                                     colors = fieldColors,
@@ -298,19 +378,20 @@ fun BulkDisableScreen(
                             LoadingButton(
                                 onClick = {
                                     val yearInt = year.toIntOrNull()
-                                    if (yearInt == null) {
-                                        onShowToast("Please enter a valid year")
-                                        return@LoadingButton
+                                    var hasError = false
+                                    if (yearInt == null || yearInt !in 1..4) {
+                                        yearError = "Enter a valid year (1–4)"
+                                        hasError = true
                                     }
                                     if (!isAllDepartments && dept.isBlank()) {
-                                        onShowToast("Please enter a department")
-                                        return@LoadingButton
+                                        deptError = "Enter a department"
+                                        hasError = true
                                     }
-
                                     if (!isEnabled && disableOption == DisableOption.CUSTOM && customDateIso == null) {
-                                        onShowToast("Please select a date")
-                                        return@LoadingButton
+                                        dateError = "Select a custom end date"
+                                        hasError = true
                                     }
+                                    if (hasError || yearInt == null) return@LoadingButton
 
                                     if (!isAllDepartments) {
                                         viewModel.disableClass(
@@ -333,7 +414,7 @@ fun BulkDisableScreen(
                                 },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(52.dp)
+                                    .defaultMinSize(minHeight = 52.dp)
                                     .testTag("bulk_disable_submit_button"),
                                 shape = ShapePill,
                                 loading = uiState is UiState.Loading,
@@ -363,22 +444,22 @@ fun BulkDisableScreen(
                             Icon(
                                 imageVector = Icons.Rounded.AdminPanelSettings,
                                 contentDescription = null,
-                                tint = tokens.scoreCoralInk,
+                                tint = tokens.errorSoftInk,
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
-                                text = "GLOBAL APP LOCK (DEV_ADMIN ONLY)",
+                                text = "Global app lock",
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold,
-                                color = tokens.scoreCoralInk
+                                color = tokens.errorSoftInk
                             )
                         }
 
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
                             shape = ShapeBentoTile,
-                            color = tokens.scoreCoralBg,
-                            border = BorderStroke(1.dp, tokens.scoreCoralInk.copy(alpha = 0.35f))
+                            color = tokens.errorSoftBg,
+                            border = BorderStroke(1.dp, tokens.errorSoftInk.copy(alpha = 0.35f))
                         ) {
                             Column(
                                 modifier = Modifier.padding(18.dp),
@@ -397,13 +478,13 @@ fun BulkDisableScreen(
                                         Icon(
                                             imageVector = if (isAppLocked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
                                             contentDescription = null,
-                                            tint = tokens.scoreCoralInk,
+                                            tint = tokens.errorSoftInk,
                                             modifier = Modifier.size(22.dp)
                                         )
                                         Column {
                                             Text(
-                                                text = if (isAppLocked) "App is LOCKED" else "App is UNLOCKED",
-                                                color = tokens.scoreCoralInk,
+                                                text = if (isAppLocked) "App is locked" else "App is unlocked",
+                                                color = tokens.errorSoftInk,
                                                 style = MaterialTheme.typography.titleSmall,
                                                 fontWeight = FontWeight.Bold
                                             )
@@ -416,7 +497,10 @@ fun BulkDisableScreen(
                                     }
                                     Switch(
                                         checked = isAppLocked,
-                                        onCheckedChange = { isAppLocked = it },
+                                        onCheckedChange = {
+                                            Haptics.toggle(view, it)
+                                            isAppLocked = it
+                                        },
                                         modifier = Modifier.testTag("bulk_global_lock_switch"),
                                         colors = SwitchDefaults.colors(
                                             checkedThumbColor = MaterialTheme.colorScheme.onError,
@@ -445,7 +529,7 @@ fun BulkDisableScreen(
                                     },
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(52.dp)
+                                        .defaultMinSize(minHeight = 52.dp)
                                         .testTag("bulk_global_lock_apply_button"),
                                     shape = ShapePill,
                                     loading = uiState is UiState.Loading,

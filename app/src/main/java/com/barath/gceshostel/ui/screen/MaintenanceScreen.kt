@@ -89,7 +89,7 @@ fun MaintenanceScreen() {
                     Spacer(modifier = Modifier.height(20.dp))
 
                     Text(
-                        text = "Resting for the Night",
+                        text = "Scheduled maintenance",
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
                         color = tokens.headingInk,
@@ -99,7 +99,7 @@ fun MaintenanceScreen() {
                     Spacer(modifier = Modifier.height(10.dp))
 
                     Text(
-                        text = "The GCES Hostel system is undergoing routine nightly maintenance and database optimization to keep your records fast and secure.",
+                        text = "The GCES Hostel system is undergoing routine nightly maintenance to keep your records up to date.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = tokens.subtitleInk,
                         textAlign = TextAlign.Center
@@ -128,7 +128,7 @@ fun MaintenanceScreen() {
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "Daily Maintenance: 12:00 AM – 6:00 AM",
+                                text = "Daily maintenance: 12:00 AM – 6:00 AM",
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.SemiBold,
                                 color = tokens.headingInk,
@@ -151,7 +151,7 @@ fun MaintenanceScreen() {
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Services will automatically resume at dawn. Sleep well!",
+                            text = "Services will resume automatically at 6:00 AM.",
                             style = MaterialTheme.typography.bodySmall,
                             color = tokens.subtitleInk,
                             textAlign = TextAlign.Center

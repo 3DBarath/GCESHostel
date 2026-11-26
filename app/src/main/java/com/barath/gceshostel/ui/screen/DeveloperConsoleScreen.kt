@@ -15,12 +15,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imeNestedScroll
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -29,6 +32,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -67,6 +71,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,8 +79,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -92,19 +102,21 @@ import com.barath.gceshostel.ui.theme.ShapeBentoTile
 import com.barath.gceshostel.ui.theme.ShapeHeroCard
 import com.barath.gceshostel.ui.theme.ShapeInnerSlot
 import com.barath.gceshostel.ui.theme.ShapePill
+import com.barath.gceshostel.ui.theme.rememberReducedMotion
 import com.barath.gceshostel.ui.viewmodel.DeveloperConsoleUiState
 import com.barath.gceshostel.ui.viewmodel.DeveloperConsoleViewModel
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun VersionControlScreen(
     onNavigateBack: () -> Unit,
     viewModel: DeveloperConsoleViewModel = hiltViewModel()
 ) {
     val tokens = LocalHostelTokens.current
+    val focusManager = LocalFocusManager.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    var minVersionInput by remember { mutableStateOf("") }
-    var inputError by remember { mutableStateOf<String?>(null) }
+    var minVersionInput by rememberSaveable { mutableStateOf("") }
+    var inputError by rememberSaveable { mutableStateOf<String?>(null) }
     val scrollState = rememberScrollState()
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -129,6 +141,7 @@ fun VersionControlScreen(
                         .fillMaxSize()
                         .widthIn(max = 680.dp)
                         .verticalScroll(scrollState)
+                        .imeNestedScroll()
                         .navigationBarsPadding()
                         .imePadding()
                         .padding(horizontal = 16.dp, vertical = 14.dp),
@@ -213,13 +226,16 @@ fun VersionControlScreen(
                                 placeholder = { Text("e.g. 1.1.0") },
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .semantics {
+                                        inputError?.let { error(it) }
+                                    }
                                     .testTag("version_control_input"),
                                 shape = ShapeInnerSlot,
                                 singleLine = true,
                                 isError = inputError != null,
                                 supportingText = {
                                     inputError?.let {
-                                        Text(it, color = tokens.scoreCoralInk)
+                                        Text(it, color = tokens.errorSoftInk)
                                     }
                                 },
                                 colors = OutlinedTextFieldDefaults.colors(
@@ -231,7 +247,13 @@ fun VersionControlScreen(
                                     unfocusedTextColor = tokens.headingInk,
                                     cursorColor = tokens.brandPrimary
                                 ),
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Ascii,
+                                    imeAction = ImeAction.Done
+                                ),
+                                keyboardActions = KeyboardActions(
+                                    onDone = { focusManager.clearFocus() }
+                                ),
                                 trailingIcon = {
                                     if (minVersionInput.isNotEmpty()) {
                                         IconButton(
@@ -259,7 +281,7 @@ fun VersionControlScreen(
                                 },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(54.dp)
+                                    .defaultMinSize(minHeight = 54.dp)
                                     .testTag("version_control_push_button"),
                                 enabled = minVersionInput.isNotBlank(),
                                 loading = uiState is DeveloperConsoleUiState.Loading,
@@ -347,8 +369,8 @@ private fun StatusAlert(state: DeveloperConsoleUiState) {
         )
         is DeveloperConsoleUiState.Error -> Quadruple(
             state.message,
-            tokens.scoreCoralBg,
-            tokens.scoreCoralInk,
+            tokens.errorSoftBg,
+            tokens.errorSoftInk,
             Icons.Rounded.Error
         )
         else -> Quadruple(
@@ -536,7 +558,7 @@ private fun ActiveEnvironmentDropdown(
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = "CURRENTLY BROADCASTING TO",
+                        text = "Active server",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = labelColor
@@ -663,16 +685,16 @@ private fun HealthSummaryHeader(
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = when {
-                        isChecking -> "SYNCING NODES..."
-                        allOnline -> "SYSTEM OPTIMAL"
-                        else -> "ENVIRONMENT DEGRADED"
+                        isChecking -> "Checking nodes…"
+                        allOnline -> "All nodes online"
+                        else -> "Some nodes degraded"
                     },
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
                     color = statusTextColor
                 )
                 Text(
-                    text = "$onlineCount of $totalCount Nodes Online",
+                    text = "$onlineCount of $totalCount nodes online",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = tokens.headingInk
@@ -685,7 +707,8 @@ private fun HealthSummaryHeader(
 
 @Composable
 private fun SyncSpinningIcon(rotating: Boolean, tint: Color) {
-    val iconModifier = if (rotating) {
+    val reducedMotion = rememberReducedMotion()
+    val iconModifier = if (rotating && !reducedMotion) {
         val infiniteTransition = rememberInfiniteTransition(label = "sync")
         val rotationState = infiniteTransition.animateFloat(
             initialValue = 0f,
@@ -714,13 +737,19 @@ private fun SyncSpinningIcon(rotating: Boolean, tint: Color) {
 @Composable
 private fun StatusPulse(isChecking: Boolean, allOnline: Boolean) {
     val tokens = LocalHostelTokens.current
+    val reducedMotion = rememberReducedMotion()
     val dotColor = when {
         isChecking -> tokens.brandPrimary
         allOnline -> tokens.successInk
-        else -> tokens.scoreCoralInk
+        else -> tokens.errorSoftInk
+    }
+    val statusDescription = when {
+        isChecking -> "Checking server health"
+        allOnline -> "All nodes online"
+        else -> "Some nodes offline"
     }
 
-    if (isChecking) {
+    if (isChecking && !reducedMotion) {
         val infiniteTransition = rememberInfiniteTransition(label = "pulse")
         val alphaState = infiniteTransition.animateFloat(
             initialValue = 0.35f,
@@ -734,6 +763,7 @@ private fun StatusPulse(isChecking: Boolean, allOnline: Boolean) {
         Spacer(
             modifier = Modifier
                 .size(14.dp)
+                .semantics { contentDescription = statusDescription }
                 .drawBehind {
                     drawCircle(color = dotColor, alpha = alphaState.value)
                 }
@@ -742,6 +772,7 @@ private fun StatusPulse(isChecking: Boolean, allOnline: Boolean) {
         Spacer(
             modifier = Modifier
                 .size(14.dp)
+                .semantics { contentDescription = statusDescription }
                 .drawBehind {
                     drawCircle(color = dotColor)
                 }
@@ -799,7 +830,7 @@ fun ServerInventoryItem(
                             color = tokens.brandContainerActive
                         ) {
                             Text(
-                                text = "ACTIVE",
+                                text = "Active",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = tokens.onBrandContainerActive,
@@ -810,13 +841,13 @@ fun ServerInventoryItem(
                     if (!isEnabled) {
                         Surface(
                             shape = ShapePill,
-                            color = tokens.scoreCoralBg
+                            color = tokens.errorSoftBg
                         ) {
                             Text(
-                                text = "MUTED",
+                                text = "Disabled",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = tokens.scoreCoralInk,
+                                color = tokens.errorSoftInk,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                             )
                         }
@@ -846,7 +877,7 @@ private fun StatusChip(health: ServerHealthStatus) {
     val tokens = LocalHostelTokens.current
     val (bg, fg, text) = when (health) {
         is ServerHealthStatus.Up -> Triple(tokens.successBg, tokens.successInk, "Online")
-        is ServerHealthStatus.Down -> Triple(tokens.scoreCoralBg, tokens.scoreCoralInk, "Offline")
+        is ServerHealthStatus.Down -> Triple(tokens.errorSoftBg, tokens.errorSoftInk, "Offline")
         is ServerHealthStatus.Checking -> Triple(tokens.lockedChipBg, tokens.lockedChipInk, "Syncing")
     }
 
@@ -859,7 +890,7 @@ private fun StatusChip(health: ServerHealthStatus) {
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
         ) {
             Text(
-                text = text.uppercase(),
+                text = text,
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 color = fg

@@ -8,37 +8,50 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Assignment
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.data.ComplaintType
 import com.barath.common.dto.ComplaintDTO
-import com.barath.gceshostel.ui.components.ExpressiveButton
 import com.barath.gceshostel.ui.components.ExpressiveCard
 import com.barath.gceshostel.ui.components.HostelAmbientBackdrop
 import com.barath.gceshostel.ui.components.LoadingButton
 import com.barath.gceshostel.ui.components.StudentDetailsDialog
+import com.barath.gceshostel.ui.theme.Haptics
 import com.barath.gceshostel.ui.theme.LocalHostelTokens
 import com.barath.gceshostel.ui.theme.ShapeBentoTile
 import com.barath.gceshostel.ui.theme.ShapeHeroCard
 import com.barath.gceshostel.ui.theme.ShapeInnerSlot
 import com.barath.gceshostel.ui.theme.ShapePill
+import com.barath.gceshostel.ui.util.formatDisplayId
 import com.barath.gceshostel.ui.viewmodel.ComplaintUiState
 import com.barath.gceshostel.ui.viewmodel.ComplaintViewModel
 import kotlinx.coroutines.launch
@@ -57,6 +70,7 @@ fun ComplaintScreen(
     viewModel: ComplaintViewModel = hiltViewModel()
 ) {
     val tokens = LocalHostelTokens.current
+    val view = LocalView.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val roleData by viewModel.userRoleData.collectAsStateWithLifecycle()
     val isSubmitting by viewModel.isSubmitting.collectAsStateWithLifecycle()
@@ -64,11 +78,11 @@ fun ComplaintScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
-    var showCreateSheet by remember { mutableStateOf(false) }
-    var updateComplaintId by remember { mutableStateOf<Long?>(null) }
-    var viewStudentId by remember { mutableStateOf<String?>(null) }
+    var showCreateSheet by rememberSaveable { mutableStateOf(false) }
+    var updateComplaintId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var viewStudentId by rememberSaveable { mutableStateOf<String?>(null) }
 
-    var selectedFilter by remember { mutableStateOf("ALL") }
+    var selectedFilter by rememberSaveable { mutableStateOf("ALL") }
 
     Box(modifier = Modifier.fillMaxSize()) {
         HostelAmbientBackdrop(tokens = tokens)
@@ -123,12 +137,20 @@ fun ComplaintScreen(
                         ) { filter ->
                             val isSelected = selectedFilter == filter
                             Surface(
-                                onClick = { selectedFilter = filter },
                                 shape = ShapePill,
                                 color = if (isSelected) tokens.brandPrimary else tokens.cardSurface,
                                 border = if (!isSelected) BorderStroke(1.dp, tokens.cardBorder) else null,
                                 modifier = Modifier
-                                    .defaultMinSize(minHeight = 40.dp)
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .clip(ShapePill)
+                                    .selectable(
+                                        selected = isSelected,
+                                        role = Role.Tab,
+                                        onClick = {
+                                            Haptics.clockTick(view)
+                                            selectedFilter = filter
+                                        }
+                                    )
                                     .testTag("complaint_filter_${filter.lowercase()}")
                             ) {
                                 Box(
@@ -168,7 +190,7 @@ fun ComplaintScreen(
                                 ) {
                                     Surface(
                                         shape = CircleShape,
-                                        color = tokens.scoreCoralBg,
+                                        color = tokens.errorSoftBg,
                                         modifier = Modifier.size(72.dp)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
@@ -176,14 +198,14 @@ fun ComplaintScreen(
                                                 Icons.Outlined.Warning,
                                                 contentDescription = null,
                                                 modifier = Modifier.size(34.dp),
-                                                tint = tokens.scoreCoralInk
+                                                tint = tokens.errorSoftInk
                                             )
                                         }
                                     }
                                     Spacer(Modifier.height(16.dp))
                                     Text(
                                         text = state.message,
-                                        color = tokens.scoreCoralInk,
+                                        color = tokens.errorSoftInk,
                                         style = MaterialTheme.typography.bodyLarge,
                                         fontWeight = FontWeight.Medium,
                                         textAlign = TextAlign.Center
@@ -246,47 +268,55 @@ fun ComplaintScreen(
                                     }
                                 } else {
                                     val successState = state
-                                    LazyColumn(
-                                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 92.dp),
-                                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                                    PullToRefreshBox(
+                                        isRefreshing = uiState is ComplaintUiState.Loading,
+                                        onRefresh = { viewModel.loadComplaints() },
+                                        modifier = Modifier.fillMaxSize()
                                     ) {
-                                        items(
-                                            items = filteredComplaints,
-                                            key = { it.id },
-                                            contentType = { "complaint_card" }
-                                        ) { complaint ->
-                                            ComplaintCard(
-                                                complaint = complaint,
-                                                isAdmin = roleData?.isAdminOrMaintenance == true,
-                                                onUpdateClick = {
-                                                    updateComplaintId = complaint.id
-                                                },
-                                                onStudentClick = { studentId ->
-                                                    viewStudentId = studentId
-                                                }
-                                            )
-                                        }
+                                        LazyColumn(
+                                            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 92.dp),
+                                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                                            modifier = Modifier.fillMaxSize()
+                                        ) {
+                                            items(
+                                                items = filteredComplaints,
+                                                key = { it.id },
+                                                contentType = { "complaint_card" }
+                                            ) { complaint ->
+                                                ComplaintCard(
+                                                    complaint = complaint,
+                                                    isAdmin = roleData?.isAdminOrMaintenance == true,
+                                                    modifier = Modifier.animateItem(),
+                                                    onUpdateClick = {
+                                                        updateComplaintId = complaint.id
+                                                    },
+                                                    onStudentClick = { studentId ->
+                                                        viewStudentId = studentId
+                                                    }
+                                                )
+                                            }
 
-                                        if (successState.hasMore) {
-                                            item(key = "load_more", contentType = "load_more") {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .padding(vertical = 12.dp),
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    LoadingButton(
-                                                        onClick = { viewModel.loadMore() },
-                                                        shape = ShapeInnerSlot,
-                                                        loading = successState.isLoadingMore
+                                            if (successState.hasMore) {
+                                                item(key = "load_more", contentType = "load_more") {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .padding(vertical = 12.dp),
+                                                        contentAlignment = Alignment.Center
                                                     ) {
-                                                        Icon(
-                                                            Icons.Default.ExpandMore,
-                                                            contentDescription = null,
-                                                            modifier = Modifier.size(18.dp)
-                                                        )
-                                                        Spacer(Modifier.width(6.dp))
-                                                        Text("Load More", style = MaterialTheme.typography.labelLarge)
+                                                        LoadingButton(
+                                                            onClick = { viewModel.loadMore() },
+                                                            shape = ShapeInnerSlot,
+                                                            loading = successState.isLoadingMore
+                                                        ) {
+                                                            Icon(
+                                                                Icons.Default.ExpandMore,
+                                                                contentDescription = null,
+                                                                modifier = Modifier.size(18.dp)
+                                                            )
+                                                            Spacer(Modifier.width(6.dp))
+                                                            Text("Load More", style = MaterialTheme.typography.labelLarge)
+                                                        }
                                                     }
                                                 }
                                             }
@@ -301,24 +331,33 @@ fun ComplaintScreen(
 
             if (showCreateSheet) {
                 val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+                val sheetSnackbarHostState = remember { SnackbarHostState() }
                 ModalBottomSheet(
                     onDismissRequest = { showCreateSheet = false },
                     sheetState = sheetState,
                     shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
                     containerColor = tokens.cardSurface
                 ) {
-                    CreateComplaintForm(
-                        isLoading = isSubmitting,
-                        onSubmit = { type, location, desc ->
-                            viewModel.submitComplaint(type, location, desc) { success, msg ->
-                                scope.launch { snackbarHostState.showSnackbar(msg) }
-                                if (success) {
-                                    showCreateSheet = false
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        CreateComplaintForm(
+                            isLoading = isSubmitting,
+                            onSubmit = { type, location, desc ->
+                                viewModel.submitComplaint(type, location, desc) { success, msg ->
+                                    if (success) {
+                                        showCreateSheet = false
+                                        scope.launch { snackbarHostState.showSnackbar(msg) }
+                                    } else {
+                                        scope.launch { sheetSnackbarHostState.showSnackbar(msg) }
+                                    }
                                 }
-                            }
-                        },
-                        onCancel = { showCreateSheet = false }
-                    )
+                            },
+                            onCancel = { showCreateSheet = false }
+                        )
+                        SnackbarHost(
+                            hostState = sheetSnackbarHostState,
+                            modifier = Modifier.align(Alignment.BottomCenter)
+                        )
+                    }
                 }
             }
 
@@ -326,25 +365,34 @@ fun ComplaintScreen(
                 val complaint = (uiState as? ComplaintUiState.Success)?.complaints?.find { it.id == cid }
                 if (complaint != null) {
                     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+                    val sheetSnackbarHostState = remember { SnackbarHostState() }
                     ModalBottomSheet(
                         onDismissRequest = { updateComplaintId = null },
                         sheetState = sheetState,
                         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
                         containerColor = tokens.cardSurface
                     ) {
-                        UpdateComplaintForm(
-                            complaint = complaint,
-                            isLoading = isUpdating,
-                            onSubmit = { newStatus, remarks ->
-                                viewModel.updateComplaintStatus(cid, newStatus, remarks) { success, msg ->
-                                    scope.launch { snackbarHostState.showSnackbar(msg) }
-                                    if (success) {
-                                        updateComplaintId = null
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            UpdateComplaintForm(
+                                complaint = complaint,
+                                isLoading = isUpdating,
+                                onSubmit = { newStatus, remarks ->
+                                    viewModel.updateComplaintStatus(cid, newStatus, remarks) { success, msg ->
+                                        if (success) {
+                                            updateComplaintId = null
+                                            scope.launch { snackbarHostState.showSnackbar(msg) }
+                                        } else {
+                                            scope.launch { sheetSnackbarHostState.showSnackbar(msg) }
+                                        }
                                     }
-                                }
-                            },
-                            onCancel = { updateComplaintId = null }
-                        )
+                                },
+                                onCancel = { updateComplaintId = null }
+                            )
+                            SnackbarHost(
+                                hostState = sheetSnackbarHostState,
+                                modifier = Modifier.align(Alignment.BottomCenter)
+                            )
+                        }
                     }
                 }
             }
@@ -364,23 +412,30 @@ fun ComplaintCard(
     complaint: ComplaintDTO,
     isAdmin: Boolean,
     onUpdateClick: () -> Unit,
-    onStudentClick: (String) -> Unit
+    onStudentClick: (String) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val tokens = LocalHostelTokens.current
-    var expanded by remember { mutableStateOf(false) }
+    val view = LocalView.current
+    var expanded by rememberSaveable(complaint.id) { mutableStateOf(false) }
 
     ExpressiveCard(
-        onClick = { expanded = !expanded },
+        onClick = {
+            Haptics.clockTick(view)
+            expanded = !expanded
+        },
         containerColor = tokens.cardSurface,
         shape = ShapeBentoTile,
-        modifier = Modifier.testTag("complaint_card_${complaint.id}")
+        modifier = modifier.testTag("complaint_card_${complaint.id}")
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics(mergeDescendants = true) {},
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -488,11 +543,15 @@ fun ComplaintCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (isAdmin) {
+                            val displayId = remember(complaint.senderId) {
+                                formatDisplayId(null, complaint.senderId)
+                            }
                             Column(
                                 modifier = Modifier
+                                    .minimumInteractiveComponentSize()
                                     .clip(ShapeInnerSlot)
                                     .clickable { onStudentClick(complaint.senderId) }
-                                    .padding(vertical = 6.dp, horizontal = 4.dp),
+                                    .padding(vertical = 8.dp, horizontal = 6.dp),
                                 verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 Row(
@@ -506,7 +565,7 @@ fun ComplaintCard(
                                         tint = tokens.brandPrimary
                                     )
                                     Text(
-                                        text = "${complaint.senderName} (${complaint.senderId})",
+                                        text = if (displayId.isNotBlank()) "${complaint.senderName} ($displayId)" else complaint.senderName,
                                         style = MaterialTheme.typography.labelMedium,
                                         color = tokens.brandPrimary,
                                         fontWeight = FontWeight.SemiBold
@@ -588,14 +647,16 @@ fun ComplaintCard(
                     }
 
                     if (isAdmin) {
-                        ExpressiveButton(
+                        LoadingButton(
                             onClick = onUpdateClick,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(top = 2.dp),
                             shape = ShapeInnerSlot,
-                            containerColor = tokens.brandPrimary,
-                            contentColor = tokens.onBrandPrimary
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = tokens.brandPrimary,
+                                contentColor = tokens.onBrandPrimary
+                            )
                         ) {
                             Text("Update Status", fontWeight = FontWeight.SemiBold)
                         }
@@ -613,7 +674,7 @@ fun StatusBadge(status: String) {
         "PENDING" -> tokens.warningBg to tokens.warningInk
         "IN_PROGRESS" -> tokens.brandContainerActive to tokens.onBrandContainerActive
         "RESOLVED" -> tokens.successBg to tokens.successInk
-        "REJECTED" -> tokens.scoreCoralBg to tokens.scoreCoralInk
+        "REJECTED" -> tokens.errorSoftBg to tokens.errorSoftInk
         else -> tokens.tonalWellFill to tokens.subtitleInk
     }
 
@@ -645,7 +706,7 @@ private fun getComplaintTypeVisuals(type: ComplaintType): Triple<ImageVector, Co
     val tokens = LocalHostelTokens.current
     return when (type) {
         ComplaintType.ELECTRIC -> Triple(Icons.Default.Bolt, tokens.committeeGoldBg, tokens.committeeGoldInk)
-        ComplaintType.MISSING_ITEM -> Triple(Icons.Outlined.Search, tokens.scoreCoralBg, tokens.scoreCoralInk)
+        ComplaintType.MISSING_ITEM -> Triple(Icons.Outlined.Search, tokens.errorSoftBg, tokens.errorSoftInk)
         ComplaintType.FLOOR -> Triple(Icons.Outlined.HomeWork, tokens.brandContainerActive, tokens.onBrandContainerActive)
         ComplaintType.GENERAL -> Triple(Icons.Outlined.Info, tokens.tonalWellFill, tokens.brandPrimary)
         else -> Triple(Icons.Outlined.Info, tokens.tonalWellFill, tokens.brandPrimary)
@@ -669,9 +730,10 @@ fun CreateComplaintForm(
     onCancel: () -> Unit
 ) {
     val tokens = LocalHostelTokens.current
-    var selectedType by remember { mutableStateOf(ComplaintType.GENERAL) }
-    var location by remember { mutableStateOf("") }
-    var description by remember { mutableStateOf("") }
+    val focusManager = LocalFocusManager.current
+    var selectedType by rememberSaveable { mutableStateOf(ComplaintType.GENERAL) }
+    var location by rememberSaveable { mutableStateOf("") }
+    var description by rememberSaveable { mutableStateOf("") }
     var expanded by remember { mutableStateOf(false) }
 
     Column(
@@ -687,7 +749,8 @@ fun CreateComplaintForm(
             "New Complaint",
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
-            color = tokens.headingInk
+            color = tokens.headingInk,
+            modifier = Modifier.semantics { heading() }
         )
 
         ExposedDropdownMenuBox(
@@ -730,13 +793,15 @@ fun CreateComplaintForm(
         OutlinedTextField(
             value = location,
             onValueChange = { location = it },
-            label = { Text("Location (Optional)") },
+            label = { Text("Location (optional)") },
             placeholder = { Text("e.g. Room 204, 1st Floor Restroom") },
             leadingIcon = { Icon(Icons.Outlined.LocationOn, contentDescription = null) },
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = tokens.brandPrimary,
                 unfocusedBorderColor = tokens.cardBorder
             ),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+            keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) }),
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             shape = ShapeInnerSlot
@@ -759,6 +824,8 @@ fun CreateComplaintForm(
                 focusedBorderColor = tokens.brandPrimary,
                 unfocusedBorderColor = tokens.cardBorder
             ),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(120.dp),
@@ -788,7 +855,7 @@ fun CreateComplaintForm(
                 shape = ShapeInnerSlot,
                 modifier = Modifier.weight(1.4f)
             ) {
-                Text("Submit Complaint", fontWeight = FontWeight.SemiBold)
+                Text("Send complaint", fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -803,8 +870,9 @@ fun UpdateComplaintForm(
     onCancel: () -> Unit
 ) {
     val tokens = LocalHostelTokens.current
-    var selectedStatus by remember { mutableStateOf(complaint.status) }
-    var remarks by remember { mutableStateOf(complaint.adminRemarks ?: "") }
+    val focusManager = LocalFocusManager.current
+    var selectedStatus by rememberSaveable(complaint.id) { mutableStateOf(complaint.status) }
+    var remarks by rememberSaveable(complaint.id) { mutableStateOf(complaint.adminRemarks ?: "") }
     var expanded by remember { mutableStateOf(false) }
 
     Column(
@@ -820,7 +888,8 @@ fun UpdateComplaintForm(
             "Update Complaint Status",
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
-            color = tokens.headingInk
+            color = tokens.headingInk,
+            modifier = Modifier.semantics { heading() }
         )
 
         ExposedDropdownMenuBox(
@@ -861,12 +930,14 @@ fun UpdateComplaintForm(
         OutlinedTextField(
             value = remarks,
             onValueChange = { remarks = it },
-            label = { Text("Staff / Admin Remarks (Optional)") },
+            label = { Text("Remarks (optional)") },
             placeholder = { Text("Add any notes or resolution details for the student...") },
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = tokens.brandPrimary,
                 unfocusedBorderColor = tokens.cardBorder
             ),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(120.dp),
@@ -895,7 +966,7 @@ fun UpdateComplaintForm(
                 shape = ShapeInnerSlot,
                 modifier = Modifier.weight(1.4f)
             ) {
-                Text("Update", fontWeight = FontWeight.SemiBold)
+                Text("Save status", fontWeight = FontWeight.SemiBold)
             }
         }
     }

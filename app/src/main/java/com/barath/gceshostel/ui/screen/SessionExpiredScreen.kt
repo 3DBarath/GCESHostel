@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -87,14 +88,14 @@ fun SessionExpiredScreen(
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     HostelEmblemMedallion(
-                        backgroundColor = tokens.scoreCoralBg,
-                        iconTint = tokens.scoreCoralInk,
+                        backgroundColor = tokens.errorSoftBg,
+                        iconTint = tokens.errorSoftInk,
                         icon = Icons.Default.LockReset,
-                        contentDescription = "Session Expired"
+                        contentDescription = "Session expired"
                     )
 
                     Text(
-                        text = "Session Expired",
+                        text = "Session expired",
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
                         color = tokens.headingInk,
@@ -102,7 +103,7 @@ fun SessionExpiredScreen(
                     )
 
                     Text(
-                        text = "Your login session has expired or was revoked on another device. Please log in again to continue.",
+                        text = "Your session expired. Sign in again to continue.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = tokens.subtitleInk,
                         textAlign = TextAlign.Center
@@ -123,7 +124,7 @@ fun SessionExpiredScreen(
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(52.dp)
+                            .defaultMinSize(minHeight = 52.dp)
                             .testTag("session_expired_login_button"),
                         shape = ShapePill
                     ) {
@@ -134,7 +135,7 @@ fun SessionExpiredScreen(
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = "Log In Again",
+                            text = "Sign in",
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold
                         )

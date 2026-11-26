@@ -84,14 +84,14 @@ fun MultiScreen(
                                     {
                                         Icon(
                                             imageVector = it,
-                                            contentDescription = screen.title,
+                                            contentDescription = null,
                                             modifier = Modifier.size(24.dp)
                                         )
                                     }
                                 },
                                 onClick = { onNav(listOf(screen.route)) },
                                 modifier = Modifier
-                                    .height(if (useListLayout) 136.dp else 160.dp)
+                                    .heightIn(min = if (useListLayout) 136.dp else 160.dp)
                                     .testTag("multi_card_${screen.route}")
                             )
                         }

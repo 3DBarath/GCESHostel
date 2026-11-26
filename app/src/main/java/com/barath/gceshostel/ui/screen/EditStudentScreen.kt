@@ -1,8 +1,10 @@
 package com.barath.gceshostel.ui.screen
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -11,6 +13,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -18,12 +22,17 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -39,11 +48,13 @@ import com.barath.gceshostel.ui.components.LoadingButton
 import com.barath.gceshostel.ui.components.PolygonLoader
 import com.barath.gceshostel.ui.screen.daily_count.WeeklyPlanDialog
 import com.barath.gceshostel.ui.screen.token.FoodTile
+import com.barath.gceshostel.ui.theme.Haptics
 import com.barath.gceshostel.ui.theme.HostelPaletteTokens
 import com.barath.gceshostel.ui.theme.LocalHostelTokens
 import com.barath.gceshostel.ui.theme.ShapeBentoTile
 import com.barath.gceshostel.ui.theme.ShapeInnerSlot
 import com.barath.gceshostel.ui.theme.ShapePill
+import com.barath.gceshostel.ui.theme.rememberReducedMotion
 import com.barath.gceshostel.ui.util.formatDisplayId
 import com.barath.gceshostel.ui.viewmodel.StudentDetailViewModel
 
@@ -56,13 +67,18 @@ fun EditStudentScreen(
     viewModel: StudentDetailViewModel = hiltViewModel()
 ) {
     val tokens = LocalHostelTokens.current
+    val view = LocalView.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val studentDetails = uiState.selectedStudent
 
-    var showWeeklyDialog by remember { mutableStateOf(false) }
-    var showDisableDialog by remember { mutableStateOf(false) }
-    var localAttendance by remember { mutableStateOf(false) }
-    var isInitialized by remember { mutableStateOf(false) }
+    var showWeeklyDialog by rememberSaveable { mutableStateOf(false) }
+    var showDisableDialog by rememberSaveable { mutableStateOf(false) }
+    var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
+    var localAttendance by rememberSaveable { mutableStateOf(false) }
+    var nextDayBf by rememberSaveable { mutableStateOf(false) }
+    var nextDayLn by rememberSaveable { mutableStateOf(false) }
+    var nextDayDn by rememberSaveable { mutableStateOf(false) }
+    var isInitialized by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(studentId) {
         viewModel.loadStudentDetails(studentId)
@@ -71,11 +87,33 @@ fun EditStudentScreen(
     LaunchedEffect(studentDetails) {
         if (studentDetails != null && !isInitialized) {
             localAttendance = studentDetails.attendance
+            nextDayBf = studentDetails.next_day_bf
+            nextDayLn = studentDetails.next_day_ln
+            nextDayDn = studentDetails.next_day_dn
             isInitialized = true
         } else if (studentDetails == null && !uiState.isLoading && isInitialized) {
             onShowToast("Student not found.")
             onNavigateBack()
         }
+    }
+
+    val isDirty = studentDetails != null && isInitialized && (
+        localAttendance != studentDetails.attendance ||
+            nextDayBf != studentDetails.next_day_bf ||
+            nextDayLn != studentDetails.next_day_ln ||
+            nextDayDn != studentDetails.next_day_dn
+        )
+
+    val handleBack: () -> Unit = {
+        if (isDirty) {
+            showDiscardDialog = true
+        } else {
+            onNavigateBack()
+        }
+    }
+
+    BackHandler(enabled = isDirty) {
+        showDiscardDialog = true
     }
 
     LaunchedEffect(uiState.successMessage) {
@@ -96,9 +134,9 @@ fun EditStudentScreen(
 
     val displayId = formatDisplayId(studentDetails?.registerNumber, studentDetails?.id)
     HostelSubScreenScaffold(
-        title = studentDetails?.name ?: "Loading Student...",
+        title = studentDetails?.name ?: "Loading student…",
         subtitle = displayId.ifBlank { null },
-        onNavBack = onNavigateBack,
+        onNavBack = handleBack,
         backButtonTestTag = "edit_student_back_button"
     ) { innerPadding ->
         Box(
@@ -121,6 +159,7 @@ fun EditStudentScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .verticalScroll(rememberScrollState())
+                            .imeNestedScroll()
                             .navigationBarsPadding()
                             .imePadding()
                             .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 28.dp),
@@ -153,10 +192,6 @@ fun EditStudentScreen(
                         }
 
                         // Hostel Presence & Meals Card
-                        var nextDayBf by remember(studentDetails) { mutableStateOf(studentDetails.next_day_bf) }
-                        var nextDayLn by remember(studentDetails) { mutableStateOf(studentDetails.next_day_ln) }
-                        var nextDayDn by remember(studentDetails) { mutableStateOf(studentDetails.next_day_dn) }
-
                         val hasAttendanceChanged = localAttendance != studentDetails.attendance
                         val hasMealsChanged = nextDayBf != studentDetails.next_day_bf ||
                             nextDayLn != studentDetails.next_day_ln ||
@@ -203,7 +238,10 @@ fun EditStudentScreen(
 
                                         Switch(
                                             checked = localAttendance,
-                                            onCheckedChange = { localAttendance = it },
+                                            onCheckedChange = {
+                                                Haptics.toggle(view, it)
+                                                localAttendance = it
+                                            },
                                             colors = SwitchDefaults.colors(
                                                 checkedThumbColor = tokens.onBrandPrimary,
                                                 checkedTrackColor = tokens.brandPrimary,
@@ -486,7 +524,7 @@ fun EditStudentScreen(
                                 ) {
                                     SectionHeader("Administrative Control", Icons.Default.AdminPanelSettings, tokens)
 
-                                    var isAdminExpanded by remember { mutableStateOf(false) }
+                                    var isAdminExpanded by rememberSaveable { mutableStateOf(false) }
                                     val targetAdminLevel = AdminLevel.fromString(studentDetails.adminLevel ?: "NONE")
                                     val currentAdminLevel = AdminLevel.fromString(uiState.userRole)
                                     val canEditRole = if (currentAdminLevel == AdminLevel.DEV_ADMIN) {
@@ -551,7 +589,7 @@ fun EditStudentScreen(
 
                                     AnimatedVisibility(visible = isAdminExpanded && canEditRole) {
                                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            var selectedRole by remember(studentDetails) { mutableStateOf(studentDetails.adminLevel) }
+                                            var selectedRole by rememberSaveable(studentDetails.id) { mutableStateOf(studentDetails.adminLevel) }
 
                                             val availableRoles = if (uiState.userRole == "DEV_ADMIN") {
                                                 AdminLevel.entries.toList()
@@ -631,15 +669,15 @@ fun EditStudentScreen(
                                             fontWeight = FontWeight.Bold,
                                             color = tokens.headingInk
                                         )
-                                        val statusBg = if (studentDetails.isEnabled) tokens.successBg else tokens.scoreCoralBg
-                                        val statusInk = if (studentDetails.isEnabled) tokens.successInk else tokens.scoreCoralInk
+                                        val statusBg = if (studentDetails.isEnabled) tokens.successBg else tokens.errorSoftBg
+                                        val statusInk = if (studentDetails.isEnabled) tokens.successInk else tokens.errorSoftInk
 
                                         Surface(
                                             shape = ShapePill,
                                             color = statusBg
                                         ) {
                                             Text(
-                                                text = if (studentDetails.isEnabled) "ACTIVE" else "DISABLED",
+                                                text = if (studentDetails.isEnabled) "Active" else "Disabled",
                                                 style = MaterialTheme.typography.labelMedium,
                                                 fontWeight = FontWeight.Bold,
                                                 color = statusInk,
@@ -674,7 +712,7 @@ fun EditStudentScreen(
                                             .testTag("edit_student_toggle_access_button"),
                                         shape = ShapePill,
                                         colors = ButtonDefaults.buttonColors(
-                                            containerColor = if (studentDetails.isEnabled) tokens.scoreCoralInk else tokens.brandPrimary,
+                                            containerColor = if (studentDetails.isEnabled) tokens.errorSoftInk else tokens.brandPrimary,
                                             contentColor = tokens.onBrandPrimary
                                         ),
                                         loading = uiState.isLoading
@@ -721,11 +759,52 @@ fun EditStudentScreen(
             }
         )
     }
+    if (showDiscardDialog) {
+        AlertDialog(
+            containerColor = tokens.cardSurface,
+            shape = ShapeBentoTile,
+            onDismissRequest = { showDiscardDialog = false },
+            title = {
+                Text(
+                    "Discard unsaved changes?",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = tokens.headingInk
+                )
+            },
+            text = {
+                Text(
+                    "You have unsaved attendance or meal changes for this student.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = tokens.bodyInk
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDiscardDialog = false
+                        onNavigateBack()
+                    }
+                ) {
+                    Text("Discard", fontWeight = FontWeight.Bold, color = tokens.errorSoftInk)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDiscardDialog = false }) {
+                    Text("Keep editing", color = tokens.brandPrimary)
+                }
+            }
+        )
+    }
 }
 
 @Composable
 fun SectionHeader(title: String, icon: ImageVector, tokens: HostelPaletteTokens = LocalHostelTokens.current) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.semantics { heading() }
+    ) {
         Icon(icon, null, Modifier.size(20.dp), tint = tokens.brandPrimary)
         Text(
             text = title.uppercase(),
@@ -772,15 +851,21 @@ fun TactileSpringMealChip(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
+    val view = LocalView.current
+    val reducedMotion = rememberReducedMotion()
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
     val scaleState = animateFloatAsState(
-        targetValue = if (isPressed) 0.94f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMediumLow
-        ),
+        targetValue = if (isPressed && !reducedMotion) 0.94f else 1f,
+        animationSpec = if (reducedMotion) {
+            snap()
+        } else {
+            spring(
+                dampingRatio = Spring.DampingRatioMediumBouncy,
+                stiffness = Spring.StiffnessMediumLow
+            )
+        },
         label = "mealChipScale"
     )
 
@@ -797,10 +882,15 @@ fun TactileSpringMealChip(
                 scaleY = s
             }
             .clip(ShapePill)
-            .clickable(
+            .toggleable(
+                value = isSelected,
                 interactionSource = interactionSource,
                 indication = ripple(),
-                onClick = onClick
+                role = Role.Checkbox,
+                onValueChange = {
+                    Haptics.clockTick(view)
+                    onClick()
+                }
             ),
         shape = ShapePill,
         color = bgColor,
@@ -861,10 +951,10 @@ fun DisableUserDialog(
     onConfirm: (Boolean, DisableOption?, String?, String?) -> Unit
 ) {
     val tokens = LocalHostelTokens.current
-    var reason by remember { mutableStateOf("") }
-    var selectedOption by remember { mutableStateOf(DisableOption.UNTIL_CHANGED) }
-    var showDatePicker by remember { mutableStateOf(false) }
-    var selectedDateIso by remember { mutableStateOf<String?>(null) }
+    var reason by rememberSaveable { mutableStateOf("") }
+    var selectedOption by rememberSaveable { mutableStateOf(DisableOption.UNTIL_CHANGED) }
+    var showDatePicker by rememberSaveable { mutableStateOf(false) }
+    var selectedDateIso by rememberSaveable { mutableStateOf<String?>(null) }
     val datePickerState = rememberDatePickerState(initialSelectedDateMillis = System.currentTimeMillis() + 86400000)
 
     if (showDatePicker) {
@@ -878,7 +968,7 @@ fun DisableUserDialog(
                         selectedDateIso = zdt.withHour(23).withMinute(59).toString()
                     }
                     showDatePicker = false
-                }) { Text("OK") }
+                }) { Text("Apply date") }
             }
         ) { DatePicker(state = datePickerState) }
     }
@@ -910,37 +1000,48 @@ fun DisableUserDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .minimumInteractiveComponentSize()
                             .clip(ShapeInnerSlot)
-                            .clickable { selectedOption = DisableOption.UNTIL_CHANGED },
+                            .selectable(
+                                selected = selectedOption == DisableOption.UNTIL_CHANGED,
+                                role = Role.RadioButton,
+                                onClick = { selectedOption = DisableOption.UNTIL_CHANGED }
+                            )
+                            .padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         RadioButton(
                             selected = selectedOption == DisableOption.UNTIL_CHANGED,
-                            onClick = { selectedOption = DisableOption.UNTIL_CHANGED },
+                            onClick = null,
                             colors = RadioButtonDefaults.colors(selectedColor = tokens.brandPrimary)
                         )
-                        Text("Until Manual Re-enable", color = tokens.headingInk)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Until manual re-enable", color = tokens.headingInk)
                     }
 
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .minimumInteractiveComponentSize()
                             .clip(ShapeInnerSlot)
-                            .clickable {
-                                selectedOption = DisableOption.CUSTOM
-                                showDatePicker = true
-                            },
+                            .selectable(
+                                selected = selectedOption == DisableOption.CUSTOM,
+                                role = Role.RadioButton,
+                                onClick = {
+                                    selectedOption = DisableOption.CUSTOM
+                                    showDatePicker = true
+                                }
+                            )
+                            .padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         RadioButton(
                             selected = selectedOption == DisableOption.CUSTOM,
-                            onClick = {
-                                selectedOption = DisableOption.CUSTOM
-                                showDatePicker = true
-                            },
+                            onClick = null,
                             colors = RadioButtonDefaults.colors(selectedColor = tokens.brandPrimary)
                         )
-                        Text("Custom Date ${selectedDateIso?.take(10) ?: ""}", color = tokens.headingInk)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Custom date ${selectedDateIso?.take(10) ?: ""}", color = tokens.headingInk)
                     }
                 } else {
                     Text(
@@ -972,7 +1073,7 @@ fun DisableUserDialog(
                 enabled = !isLoading,
                 shape = ShapePill,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (isEnabled) tokens.scoreCoralInk else tokens.brandPrimary,
+                    containerColor = if (isEnabled) tokens.errorSoftInk else tokens.brandPrimary,
                     contentColor = tokens.onBrandPrimary
                 )
             ) {

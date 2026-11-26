@@ -17,16 +17,21 @@ import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -43,7 +48,7 @@ import com.barath.gceshostel.ui.util.InputValidator
 import com.barath.gceshostel.ui.viewmodel.StudentAdjustmentUiState
 import com.barath.gceshostel.ui.viewmodel.StudentAdjustmentViewModel
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun AddStudentScreen(
     userId: String,
@@ -53,13 +58,17 @@ fun AddStudentScreen(
 ) {
     val tokens = LocalHostelTokens.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    var regnoInput by remember { mutableStateOf("") }
-    var selectedTab by remember { mutableIntStateOf(0) }
+    var regnoInput by rememberSaveable { mutableStateOf("") }
+    var regTouched by rememberSaveable { mutableStateOf(false) }
+    var regHadFocus by remember { mutableStateOf(false) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     val isMale = uiState.userGender == "MALE"
     val focusManager = LocalFocusManager.current
 
     LaunchedEffect(uiState.successMessage) {
         uiState.successMessage?.let {
+            regnoInput = ""
+            regTouched = false
             onShowToast(it)
             viewModel.clearMessages()
         }
@@ -89,6 +98,7 @@ fun AddStudentScreen(
                     .widthIn(max = 680.dp)
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
+                    .imeNestedScroll()
                     .navigationBarsPadding()
                     .imePadding()
                     .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 28.dp),
@@ -148,13 +158,13 @@ fun AddStudentScreen(
                                     }
                                     Column {
                                         Text(
-                                            text = "Individual Student Enrollment",
+                                            text = "Enroll a single student",
                                             style = MaterialTheme.typography.titleMedium,
                                             fontWeight = FontWeight.Bold,
                                             color = tokens.headingInk
                                         )
                                         Text(
-                                            text = "Add student credentials and academic assignment",
+                                            text = "Add student registration and class details",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = tokens.subtitleInk
                                         )
@@ -163,16 +173,19 @@ fun AddStudentScreen(
 
                                 val isHead = uiState.userRole == "HEAD" || uiState.userRole == "DEV_ADMIN"
 
-                                val regValidation = if (regnoInput.isNotBlank()) {
+                                val regValidation = if (regTouched && regnoInput.isNotBlank()) {
                                     InputValidator.validateRegNo(regnoInput)
                                 } else {
                                     InputValidator.ValidationResult.Valid
                                 }
-                                val isRegError = (regnoInput.isNotBlank() && regValidation is InputValidator.ValidationResult.Invalid) || uiState.regNoError != null
+                                val isRegError = (regTouched && regnoInput.isNotBlank() && regValidation is InputValidator.ValidationResult.Invalid) || uiState.regNoError != null
 
                                 TonalBorderlessTextField(
                                     value = regnoInput,
-                                    onValueChange = { regnoInput = it.uppercase() },
+                                    onValueChange = {
+                                        regnoInput = it.uppercase()
+                                        regTouched = false
+                                    },
                                     label = "Registration Number",
                                     placeholder = "e.g., 23CS501",
                                     enabled = !uiState.isLoading,
@@ -181,18 +194,35 @@ fun AddStudentScreen(
                                         imeAction = if (isHead) ImeAction.Next else ImeAction.Done
                                     ),
                                     keyboardActions = KeyboardActions(
-                                        onNext = { focusManager.moveFocus(FocusDirection.Next) },
-                                        onDone = { focusManager.clearFocus() }
+                                        onNext = {
+                                            regTouched = true
+                                            focusManager.moveFocus(FocusDirection.Next)
+                                        },
+                                        onDone = {
+                                            regTouched = true
+                                            focusManager.clearFocus()
+                                        }
                                     ),
                                     supportingText = if (isRegError) {
                                         uiState.regNoError ?: (regValidation as? InputValidator.ValidationResult.Invalid)?.reason ?: ""
                                     } else null,
                                     tokens = tokens,
-                                    modifier = Modifier.testTag("add_student_regno_input")
+                                    modifier = Modifier
+                                        .onFocusChanged { state ->
+                                            if (regHadFocus && !state.isFocused) {
+                                                regTouched = true
+                                            }
+                                            regHadFocus = state.isFocused
+                                        }
+                                        .testTag("add_student_regno_input")
                                 )
 
-                                var deptInput by remember { mutableStateOf("") }
-                                var yearInput by remember { mutableStateOf("") }
+                                var deptInput by rememberSaveable { mutableStateOf("") }
+                                var deptTouched by rememberSaveable { mutableStateOf(false) }
+                                var deptHadFocus by remember { mutableStateOf(false) }
+                                var yearInput by rememberSaveable { mutableStateOf("") }
+                                var yearTouched by rememberSaveable { mutableStateOf(false) }
+                                var yearHadFocus by remember { mutableStateOf(false) }
                                 val genderInput = uiState.userGender
 
                                 if (isHead) {
@@ -200,53 +230,80 @@ fun AddStudentScreen(
                                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
-                                        val deptVal = if (deptInput.isNotBlank()) {
+                                        val deptVal = if (deptTouched && deptInput.isNotBlank()) {
                                             InputValidator.validateDept(deptInput)
                                         } else {
                                             InputValidator.ValidationResult.Valid
                                         }
-                                        val isDeptError = (deptInput.isNotBlank() && deptVal is InputValidator.ValidationResult.Invalid) || uiState.deptError != null
+                                        val isDeptError = (deptTouched && deptInput.isNotBlank() && deptVal is InputValidator.ValidationResult.Invalid) || uiState.deptError != null
 
                                         TonalBorderlessTextField(
                                             value = deptInput,
-                                            onValueChange = { deptInput = it.uppercase() },
+                                            onValueChange = {
+                                                deptInput = it.uppercase()
+                                                deptTouched = false
+                                            },
                                             label = "Department",
                                             placeholder = "CS",
                                             enabled = !uiState.isLoading,
                                             isError = isDeptError,
                                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                                            keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) }),
+                                            keyboardActions = KeyboardActions(onNext = {
+                                                deptTouched = true
+                                                focusManager.moveFocus(FocusDirection.Next)
+                                            }),
                                             supportingText = if (isDeptError) {
                                                 uiState.deptError ?: (deptVal as? InputValidator.ValidationResult.Invalid)?.reason ?: ""
                                             } else null,
                                             tokens = tokens,
                                             modifier = Modifier
                                                 .weight(1f)
+                                                .onFocusChanged { state ->
+                                                    if (deptHadFocus && !state.isFocused) {
+                                                        deptTouched = true
+                                                    }
+                                                    deptHadFocus = state.isFocused
+                                                }
                                                 .testTag("add_student_dept_input")
                                         )
 
-                                        val yearVal = if (yearInput.isNotBlank()) {
+                                        val yearVal = if (yearTouched && yearInput.isNotBlank()) {
                                             InputValidator.validateYear(yearInput)
                                         } else {
                                             InputValidator.ValidationResult.Valid
                                         }
-                                        val isYearError = (yearInput.isNotBlank() && yearVal is InputValidator.ValidationResult.Invalid) || uiState.yearError != null
+                                        val isYearError = (yearTouched && yearInput.isNotBlank() && yearVal is InputValidator.ValidationResult.Invalid) || uiState.yearError != null
 
                                         TonalBorderlessTextField(
                                             value = yearInput,
-                                            onValueChange = { yearInput = it },
+                                            onValueChange = {
+                                                yearInput = it
+                                                yearTouched = false
+                                            },
                                             label = "Year",
                                             placeholder = "1-4",
                                             enabled = !uiState.isLoading,
                                             isError = isYearError,
-                                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                                            keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                                            keyboardOptions = KeyboardOptions(
+                                                keyboardType = KeyboardType.Number,
+                                                imeAction = ImeAction.Done
+                                            ),
+                                            keyboardActions = KeyboardActions(onDone = {
+                                                yearTouched = true
+                                                focusManager.clearFocus()
+                                            }),
                                             supportingText = if (isYearError) {
                                                 uiState.yearError ?: (yearVal as? InputValidator.ValidationResult.Invalid)?.reason ?: ""
                                             } else null,
                                             tokens = tokens,
                                             modifier = Modifier
                                                 .weight(1f)
+                                                .onFocusChanged { state ->
+                                                    if (yearHadFocus && !state.isFocused) {
+                                                        yearTouched = true
+                                                    }
+                                                    yearHadFocus = state.isFocused
+                                                }
                                                 .testTag("add_student_year_input")
                                         )
                                     }
@@ -267,8 +324,17 @@ fun AddStudentScreen(
                                     }
                                 }
 
+                                val isSubmitEnabled = InputValidator.validateRegNo(regnoInput) is InputValidator.ValidationResult.Valid &&
+                                    (!isHead || (
+                                        InputValidator.validateDept(deptInput) is InputValidator.ValidationResult.Valid &&
+                                            InputValidator.validateYear(yearInput) is InputValidator.ValidationResult.Valid
+                                        ))
+
                                 LoadingButton(
                                     onClick = {
+                                        regTouched = true
+                                        deptTouched = true
+                                        yearTouched = true
                                         if (regnoInput.isNotBlank()) {
                                             if (isHead) {
                                                 val y = yearInput.toIntOrNull() ?: 1
@@ -281,15 +347,10 @@ fun AddStudentScreen(
                                             } else {
                                                 viewModel.addSkeletonUser(regnoInput.trim())
                                             }
-                                            regnoInput = ""
                                         }
                                     },
                                     loading = uiState.isLoading,
-                                    enabled = InputValidator.validateRegNo(regnoInput) is InputValidator.ValidationResult.Valid &&
-                                        (!isHead || (
-                                            InputValidator.validateDept(deptInput) is InputValidator.ValidationResult.Valid &&
-                                                InputValidator.validateYear(yearInput) is InputValidator.ValidationResult.Valid
-                                            )),
+                                    enabled = isSubmitEnabled,
                                     shape = ShapePill,
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = tokens.brandPrimary,
@@ -297,12 +358,24 @@ fun AddStudentScreen(
                                     ),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(50.dp)
+                                        .defaultMinSize(minHeight = 50.dp)
                                         .testTag("add_student_submit_button")
                                 ) {
                                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(20.dp))
                                     Spacer(Modifier.width(8.dp))
                                     Text("Register Student", fontWeight = FontWeight.Bold)
+                                }
+
+                                if (!isSubmitEnabled && !uiState.isLoading) {
+                                    Text(
+                                        text = if (isHead) {
+                                            "Enter a valid registration number, department, and year (1–4) to continue."
+                                        } else {
+                                            "Enter a valid registration number to continue."
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = tokens.subtitleInk
+                                    )
                                 }
                             }
                         }
@@ -328,10 +401,18 @@ private fun AddStudentBulkSection(
     tokens: HostelPaletteTokens,
     onBulkAdd: (start: String, end: String, dept: String, year: Int, gender: String) -> Unit
 ) {
-    var startReg by remember { mutableStateOf("") }
-    var endReg by remember { mutableStateOf("") }
-    var dept by remember { mutableStateOf("") }
-    var year by remember { mutableStateOf("") }
+    var startReg by rememberSaveable { mutableStateOf("") }
+    var startTouched by rememberSaveable { mutableStateOf(false) }
+    var startHadFocus by remember { mutableStateOf(false) }
+    var endReg by rememberSaveable { mutableStateOf("") }
+    var endTouched by rememberSaveable { mutableStateOf(false) }
+    var endHadFocus by remember { mutableStateOf(false) }
+    var dept by rememberSaveable { mutableStateOf("") }
+    var deptTouched by rememberSaveable { mutableStateOf(false) }
+    var deptHadFocus by remember { mutableStateOf(false) }
+    var year by rememberSaveable { mutableStateOf("") }
+    var yearTouched by rememberSaveable { mutableStateOf(false) }
+    var yearHadFocus by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
 
     Surface(
@@ -364,13 +445,13 @@ private fun AddStudentBulkSection(
                 }
                 Column {
                     Text(
-                        text = "Bulk Batch Registration",
+                        text = "Enroll a roll-number range",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = tokens.headingInk
                     )
                     Text(
-                        text = "Generate contiguous registration range in a single step",
+                        text = "Create accounts for a consecutive range of roll numbers",
                         style = MaterialTheme.typography.bodySmall,
                         color = tokens.subtitleInk
                     )
@@ -378,82 +459,129 @@ private fun AddStudentBulkSection(
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                val startVal = if (startReg.isNotBlank()) InputValidator.validateRegNo(startReg) else InputValidator.ValidationResult.Valid
-                val isStartError = (startReg.isNotBlank() && startVal is InputValidator.ValidationResult.Invalid) || uiState.startRegError != null
+                val startVal = if (startTouched && startReg.isNotBlank()) InputValidator.validateRegNo(startReg) else InputValidator.ValidationResult.Valid
+                val isStartError = (startTouched && startReg.isNotBlank() && startVal is InputValidator.ValidationResult.Invalid) || uiState.startRegError != null
 
                 TonalBorderlessTextField(
                     value = startReg,
-                    onValueChange = { startReg = it.uppercase() },
+                    onValueChange = {
+                        startReg = it.uppercase()
+                        startTouched = false
+                    },
                     label = "Start RegNo",
                     placeholder = "23CS501",
                     enabled = !isLoading,
                     isError = isStartError,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                    keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) }),
+                    keyboardActions = KeyboardActions(onNext = {
+                        startTouched = true
+                        focusManager.moveFocus(FocusDirection.Next)
+                    }),
                     supportingText = if (isStartError) {
                         uiState.startRegError ?: (startVal as? InputValidator.ValidationResult.Invalid)?.reason ?: ""
                     } else null,
                     tokens = tokens,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .onFocusChanged { state ->
+                            if (startHadFocus && !state.isFocused) startTouched = true
+                            startHadFocus = state.isFocused
+                        }
                 )
 
-                val endVal = if (endReg.isNotBlank()) InputValidator.validateRegNo(endReg) else InputValidator.ValidationResult.Valid
-                val isEndError = (endReg.isNotBlank() && endVal is InputValidator.ValidationResult.Invalid) || uiState.endRegError != null
+                val endVal = if (endTouched && endReg.isNotBlank()) InputValidator.validateRegNo(endReg) else InputValidator.ValidationResult.Valid
+                val isEndError = (endTouched && endReg.isNotBlank() && endVal is InputValidator.ValidationResult.Invalid) || uiState.endRegError != null
 
                 TonalBorderlessTextField(
                     value = endReg,
-                    onValueChange = { endReg = it.uppercase() },
+                    onValueChange = {
+                        endReg = it.uppercase()
+                        endTouched = false
+                    },
                     label = "End RegNo",
                     placeholder = "23CS560",
                     enabled = !isLoading,
                     isError = isEndError,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                    keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) }),
+                    keyboardActions = KeyboardActions(onNext = {
+                        endTouched = true
+                        focusManager.moveFocus(FocusDirection.Next)
+                    }),
                     supportingText = if (isEndError) {
                         uiState.endRegError ?: (endVal as? InputValidator.ValidationResult.Invalid)?.reason ?: ""
                     } else null,
                     tokens = tokens,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .onFocusChanged { state ->
+                            if (endHadFocus && !state.isFocused) endTouched = true
+                            endHadFocus = state.isFocused
+                        }
                 )
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                val deptVal = if (dept.isNotBlank()) InputValidator.validateDept(dept) else InputValidator.ValidationResult.Valid
-                val isDeptError = (dept.isNotBlank() && deptVal is InputValidator.ValidationResult.Invalid) || uiState.deptError != null
+                val deptVal = if (deptTouched && dept.isNotBlank()) InputValidator.validateDept(dept) else InputValidator.ValidationResult.Valid
+                val isDeptError = (deptTouched && dept.isNotBlank() && deptVal is InputValidator.ValidationResult.Invalid) || uiState.deptError != null
 
                 TonalBorderlessTextField(
                     value = dept,
-                    onValueChange = { dept = it.uppercase() },
+                    onValueChange = {
+                        dept = it.uppercase()
+                        deptTouched = false
+                    },
                     label = "Dept",
                     placeholder = "CS",
                     enabled = !isLoading,
                     isError = isDeptError,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                    keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) }),
+                    keyboardActions = KeyboardActions(onNext = {
+                        deptTouched = true
+                        focusManager.moveFocus(FocusDirection.Next)
+                    }),
                     supportingText = if (isDeptError) {
                         uiState.deptError ?: (deptVal as? InputValidator.ValidationResult.Invalid)?.reason ?: ""
                     } else null,
                     tokens = tokens,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .onFocusChanged { state ->
+                            if (deptHadFocus && !state.isFocused) deptTouched = true
+                            deptHadFocus = state.isFocused
+                        }
                 )
 
-                val yearVal = if (year.isNotBlank()) InputValidator.validateYear(year) else InputValidator.ValidationResult.Valid
-                val isYearError = (year.isNotBlank() && yearVal is InputValidator.ValidationResult.Invalid) || uiState.yearError != null
+                val yearVal = if (yearTouched && year.isNotBlank()) InputValidator.validateYear(year) else InputValidator.ValidationResult.Valid
+                val isYearError = (yearTouched && year.isNotBlank() && yearVal is InputValidator.ValidationResult.Invalid) || uiState.yearError != null
 
                 TonalBorderlessTextField(
                     value = year,
-                    onValueChange = { year = it },
+                    onValueChange = {
+                        year = it
+                        yearTouched = false
+                    },
                     label = "Year",
                     placeholder = "1-4",
                     enabled = !isLoading,
                     isError = isYearError,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Number,
+                        imeAction = ImeAction.Done
+                    ),
+                    keyboardActions = KeyboardActions(onDone = {
+                        yearTouched = true
+                        focusManager.clearFocus()
+                    }),
                     supportingText = if (isYearError) {
                         uiState.yearError ?: (yearVal as? InputValidator.ValidationResult.Invalid)?.reason ?: ""
                     } else null,
                     tokens = tokens,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .onFocusChanged { state ->
+                            if (yearHadFocus && !state.isFocused) yearTouched = true
+                            yearHadFocus = state.isFocused
+                        }
                 )
             }
 
@@ -461,6 +589,7 @@ private fun AddStudentBulkSection(
             val isEndValid = InputValidator.validateRegNo(endReg) is InputValidator.ValidationResult.Valid
             val isDeptValid = InputValidator.validateDept(dept) is InputValidator.ValidationResult.Valid
             val isYearValid = InputValidator.validateYear(year) is InputValidator.ValidationResult.Valid
+            val isBulkEnabled = isStartValid && isEndValid && isDeptValid && isYearValid
 
             LoadingButton(
                 onClick = {
@@ -469,7 +598,7 @@ private fun AddStudentBulkSection(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(50.dp)
+                    .defaultMinSize(minHeight = 50.dp)
                     .testTag("add_student_bulk_submit_button"),
                 shape = ShapePill,
                 colors = ButtonDefaults.buttonColors(
@@ -477,9 +606,17 @@ private fun AddStudentBulkSection(
                     contentColor = tokens.onBrandPrimary
                 ),
                 loading = isLoading,
-                enabled = isStartValid && isEndValid && isDeptValid && isYearValid
+                enabled = isBulkEnabled
             ) {
-                Text("Register Bundle Range", fontWeight = FontWeight.Bold)
+                Text("Enroll range", fontWeight = FontWeight.Bold)
+            }
+
+            if (!isBulkEnabled && !isLoading) {
+                Text(
+                    text = "Enter valid start/end registration numbers, department, and year (1–4) to continue.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = tokens.subtitleInk
+                )
             }
         }
     }
@@ -509,7 +646,7 @@ fun TonalBorderlessTextField(
             color = tokens.tonalWellFill,
             border = BorderStroke(
                 width = 1.dp,
-                color = if (isError) tokens.scoreCoralInk else tokens.cardBorder
+                color = if (isError) tokens.errorSoftInk else tokens.cardBorder
             ),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -554,7 +691,13 @@ fun TonalBorderlessTextField(
                     focusedLabelColor = tokens.brandPrimary,
                     unfocusedLabelColor = tokens.subtitleInk
                 ),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics {
+                        if (isError && !supportingText.isNullOrBlank()) {
+                            error(supportingText)
+                        }
+                    }
             )
         }
 
@@ -562,7 +705,7 @@ fun TonalBorderlessTextField(
             Text(
                 text = supportingText,
                 style = MaterialTheme.typography.labelSmall,
-                color = if (isError) tokens.scoreCoralInk else tokens.subtitleInk,
+                color = if (isError) tokens.errorSoftInk else tokens.subtitleInk,
                 modifier = Modifier.padding(start = 12.dp)
             )
         }

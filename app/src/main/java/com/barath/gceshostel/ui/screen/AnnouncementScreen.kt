@@ -1,7 +1,6 @@
 package com.barath.gceshostel.ui.screen
 
 import android.util.Log
-import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -9,19 +8,27 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -35,6 +42,7 @@ import com.barath.gceshostel.ui.theme.ShapeBentoTile
 import com.barath.gceshostel.ui.theme.ShapeHeroCard
 import com.barath.gceshostel.ui.theme.ShapeInnerSlot
 import com.barath.gceshostel.ui.theme.ShapePill
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -46,8 +54,9 @@ fun AnnouncementScreen(
 ) {
     val tokens = LocalHostelTokens.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    var showCreateDialog by remember { mutableStateOf(false) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    var showCreateDialog by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(uiState.error) {
         uiState.error?.let {
@@ -61,6 +70,7 @@ fun AnnouncementScreen(
 
         Scaffold(
             topBar = NavBackTopBar("Announcements", onNavBack = LocalOnBack.current),
+            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             containerColor = Color.Transparent,
             floatingActionButton = {
                 if (uiState.userCapabilities?.canSend == true) {
@@ -122,7 +132,10 @@ fun AnnouncementScreen(
                                 key = { it.id },
                                 contentType = { "announcement_card" }
                             ) { announcement ->
-                                AnnouncementCard(announcement = announcement)
+                                AnnouncementCard(
+                                    announcement = announcement,
+                                    modifier = Modifier.animateItem()
+                                )
                             }
 
                             if (uiState.hasMore) {
@@ -157,21 +170,28 @@ fun AnnouncementScreen(
             onDismiss = { showCreateDialog = false },
             onSendSuccess = {
                 showCreateDialog = false
-                Toast.makeText(context, "Announcement Sent!", Toast.LENGTH_LONG).show()
+                scope.launch {
+                    snackbarHostState.showSnackbar("Announcement sent")
+                }
             }
         )
     }
 }
 
 @Composable
-fun AnnouncementCard(announcement: com.barath.common.dto.AnnouncementResponse) {
+fun AnnouncementCard(
+    announcement: com.barath.common.dto.AnnouncementResponse,
+    modifier: Modifier = Modifier
+) {
     val tokens = LocalHostelTokens.current
     val isAll = announcement.level == AnnouncementLevel.ALL
     val accentBg = if (isAll) tokens.brandContainerActive else tokens.tonalWellFill
     val accentInk = if (isAll) tokens.onBrandContainerActive else tokens.brandPrimary
 
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {},
         color = tokens.cardSurface,
         border = BorderStroke(1.dp, tokens.cardBorder),
         shape = ShapeBentoTile
@@ -264,7 +284,7 @@ fun formatAnnouncementDate(rawDate: String): String {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun CreateAnnouncementDialog(
     uiState: AnnouncementUiState,
@@ -273,6 +293,7 @@ fun CreateAnnouncementDialog(
     onSendSuccess: () -> Unit
 ) {
     val tokens = LocalHostelTokens.current
+    val focusManager = LocalFocusManager.current
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             modifier = Modifier
@@ -285,20 +306,25 @@ fun CreateAnnouncementDialog(
             Column(
                 modifier = Modifier
                     .padding(20.dp)
-                    .verticalScroll(rememberScrollState()),
+                    .verticalScroll(rememberScrollState())
+                    .imeNestedScroll(),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Text(
                     "New Announcement",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
-                    color = tokens.headingInk
+                    color = tokens.headingInk,
+                    modifier = Modifier.semantics { heading() }
                 )
 
                 OutlinedTextField(
                     value = uiState.title,
                     onValueChange = viewModel::onTitleChange,
                     label = { Text("Title") },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) }),
+                    singleLine = true,
                     shape = ShapeInnerSlot,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -363,7 +389,11 @@ fun CreateAnnouncementDialog(
                     OutlinedTextField(
                         value = uiState.dept ?: "",
                         onValueChange = viewModel::onDeptChange,
-                        label = { Text("Department (e.g., CSE)") },
+                        label = { Text("Department") },
+                        placeholder = { Text("e.g., CSE") },
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                        keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) }),
+                        singleLine = true,
                         shape = ShapeInnerSlot,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -371,7 +401,14 @@ fun CreateAnnouncementDialog(
                     OutlinedTextField(
                         value = uiState.year ?: "",
                         onValueChange = viewModel::onYearChange,
-                        label = { Text("Year (1-4)") },
+                        label = { Text("Year") },
+                        placeholder = { Text("1–4") },
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Number,
+                            imeAction = ImeAction.Next
+                        ),
+                        keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) }),
+                        singleLine = true,
                         shape = ShapeInnerSlot,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -379,7 +416,11 @@ fun CreateAnnouncementDialog(
                     OutlinedTextField(
                         value = uiState.gender ?: "",
                         onValueChange = viewModel::onGenderChange,
-                        label = { Text("Gender (Male/Female)") },
+                        label = { Text("Gender") },
+                        placeholder = { Text("Male / Female") },
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                        singleLine = true,
                         shape = ShapeInnerSlot,
                         modifier = Modifier.fillMaxWidth()
                     )

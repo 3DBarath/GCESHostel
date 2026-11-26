@@ -1,18 +1,20 @@
 package com.barath.gceshostel.ui.screen
 
-import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imeNestedScroll
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -43,6 +45,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -52,12 +56,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -82,9 +86,9 @@ fun PromotionScreen(
 ) {
     val tokens = LocalHostelTokens.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val context = LocalContext.current
+    val snackbarHostState = remember { SnackbarHostState() }
 
-    var targetDept by remember { mutableStateOf("") }
+    var targetDept by rememberSaveable { mutableStateOf("") }
 
     LaunchedEffect(targetDept) {
         viewModel.loadStudentCounts(targetDept.ifBlank { null })
@@ -92,13 +96,13 @@ fun PromotionScreen(
 
     LaunchedEffect(uiState.successMessage) {
         uiState.successMessage?.let {
-            Toast.makeText(context, it, Toast.LENGTH_LONG).show()
+            snackbarHostState.showSnackbar(it)
             viewModel.clearMessages()
         }
     }
     LaunchedEffect(uiState.error) {
         uiState.error?.let {
-            Toast.makeText(context, it, Toast.LENGTH_LONG).show()
+            snackbarHostState.showSnackbar(it)
             viewModel.clearMessages()
         }
     }
@@ -109,6 +113,7 @@ fun PromotionScreen(
         Scaffold(
             containerColor = Color.Transparent,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             topBar = NavBackTopBar(
                 title = "Annual Promotion",
                 onNavBack = {
@@ -218,7 +223,7 @@ fun PromotionScreen(
                                 enabled = !uiState.isLoading,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(50.dp)
+                                    .defaultMinSize(minHeight = 50.dp)
                                     .testTag("promotion_promote_all_button"),
                                 shape = ShapePill,
                                 colors = ButtonDefaults.buttonColors(
@@ -244,12 +249,12 @@ fun PromotionScreen(
                                 enabled = !uiState.isLoading,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(50.dp)
+                                    .defaultMinSize(minHeight = 50.dp)
                                     .testTag("promotion_delete_year4_button"),
                                 shape = ShapePill,
-                                border = BorderStroke(1.dp, tokens.scoreCoralInk.copy(alpha = 0.55f)),
+                                border = BorderStroke(1.dp, tokens.errorSoftInk.copy(alpha = 0.55f)),
                                 colors = ButtonDefaults.outlinedButtonColors(
-                                    contentColor = tokens.scoreCoralInk
+                                    contentColor = tokens.errorSoftInk
                                 )
                             ) {
                                 Icon(
@@ -285,6 +290,7 @@ fun PromotionScreen(
                             studentCount = count,
                             targetDept = targetDept,
                             isLoading = uiState.isLoading,
+                            modifier = Modifier.animateItem(),
                             onPromote = {
                                 viewModel.promoteYear(
                                     batch.fromYear,
@@ -339,8 +345,9 @@ fun PromotionScreen(
         if (uiState.showDeleteFinalYearDialog) {
             DeleteConfirmationDialog(
                 title = "Delete Final Year Students?",
-                description = "This action will PERMANENTLY DELETE all 4th year students in the current scope (${if (targetDept.isBlank()) "ALL" else targetDept}).\n\nThis cannot be undone.",
+                description = "This action will permanently delete all 4th year students in the current scope (${if (targetDept.isBlank()) "ALL" else targetDept}).\n\nThis cannot be undone.",
                 confirmString = "DELETE YEAR 4",
+                confirmButtonLabel = "Delete Year 4",
                 onConfirm = { confirmation ->
                     viewModel.deleteFinalYear(targetDept.ifBlank { null }, confirmation)
                 },
@@ -352,14 +359,15 @@ fun PromotionScreen(
         if (uiState.showCascadePromoteDialog) {
             DeleteConfirmationDialog(
                 title = "Start New Academic Year?",
-                description = "CASCADE PROMOTION (Promote All):\n\n" +
-                    "1. DELETE all 4th Year students\n" +
+                description = "Cascade promotion (Promote All):\n\n" +
+                    "1. Delete all 4th Year students\n" +
                     "2. Promote 3rd -> 4th Year\n" +
                     "3. Promote 2nd -> 3rd Year\n" +
                     "4. Promote 1st -> 2nd Year\n\n" +
                     "Scope: ${targetDept.ifBlank { "ALL" }}\n\n" +
-                    "Type 'DELETE YEAR 4' to confirm (as year 4 will be deleted).",
+                    "Type 'DELETE YEAR 4' to confirm (as Year 4 will be deleted).",
                 confirmString = "DELETE YEAR 4",
+                confirmButtonLabel = "Promote all batches",
                 onConfirm = { confirmation ->
                     viewModel.promoteCascade(targetDept.ifBlank { null }, confirmation)
                 },
@@ -417,7 +425,7 @@ fun StudentCountsCard(
                             color = tokens.headingInk
                         )
                         Text(
-                            text = scope.ifBlank { "Loading..." },
+                            text = scope.ifBlank { "Loading scope…" },
                             style = MaterialTheme.typography.bodySmall,
                             color = tokens.subtitleInk
                         )
@@ -517,11 +525,12 @@ fun PromotionCard(
     studentCount: Int,
     targetDept: String,
     isLoading: Boolean,
-    onPromote: () -> Unit
+    onPromote: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val tokens = LocalHostelTokens.current
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = ShapeBentoTile,
         color = tokens.cardSurface,
         border = BorderStroke(1.dp, tokens.cardBorder)
@@ -574,17 +583,19 @@ fun PromotionCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DeleteConfirmationDialog(
     title: String,
     description: String,
     confirmString: String,
+    confirmButtonLabel: String = "Delete",
     onConfirm: (String) -> Unit,
     onDismiss: () -> Unit,
     isLoading: Boolean
 ) {
     val tokens = LocalHostelTokens.current
-    var text by remember { mutableStateOf("") }
+    var text by rememberSaveable { mutableStateOf("") }
 
     AlertDialog(
         containerColor = tokens.cardSurface,
@@ -594,7 +605,7 @@ fun DeleteConfirmationDialog(
             Icon(
                 imageVector = Icons.Rounded.WarningAmber,
                 contentDescription = null,
-                tint = tokens.scoreCoralInk,
+                tint = tokens.errorSoftInk,
                 modifier = Modifier.size(32.dp)
             )
         },
@@ -610,7 +621,8 @@ fun DeleteConfirmationDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
+                    .verticalScroll(rememberScrollState())
+                    .imeNestedScroll(),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
@@ -627,13 +639,13 @@ fun DeleteConfirmationDialog(
                         .testTag("promotion_confirm_phrase_input"),
                     shape = ShapeInnerSlot,
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = tokens.scoreCoralInk,
+                        focusedBorderColor = tokens.errorSoftInk,
                         unfocusedBorderColor = tokens.cardBorder,
-                        focusedLabelColor = tokens.scoreCoralInk,
+                        focusedLabelColor = tokens.errorSoftInk,
                         unfocusedLabelColor = tokens.subtitleInk,
                         focusedTextColor = tokens.headingInk,
                         unfocusedTextColor = tokens.headingInk,
-                        cursorColor = tokens.scoreCoralInk
+                        cursorColor = tokens.errorSoftInk
                     ),
                     singleLine = true
                 )
@@ -645,7 +657,7 @@ fun DeleteConfirmationDialog(
                 enabled = text == confirmString,
                 loading = isLoading,
                 modifier = Modifier
-                    .height(48.dp)
+                    .defaultMinSize(minHeight = 48.dp)
                     .testTag("promotion_confirm_action_button"),
                 shape = ShapePill,
                 colors = ButtonDefaults.buttonColors(
@@ -653,7 +665,7 @@ fun DeleteConfirmationDialog(
                     contentColor = MaterialTheme.colorScheme.onError
                 )
             ) {
-                Text("CONFIRM ACTION", fontWeight = FontWeight.Bold)
+                Text(confirmButtonLabel, fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
