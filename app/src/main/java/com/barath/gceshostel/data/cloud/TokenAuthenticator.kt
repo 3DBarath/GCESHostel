@@ -84,7 +84,8 @@ class TokenAuthenticator @Inject constructor(
                     // Obtain the current refresh token
                     val refreshToken = sessionManager.getRefreshToken()
                     if (refreshToken.isNullOrBlank()) {
-                        Log.w(TAG, "No refresh token available. Cannot refresh session.")
+                        Log.w(TAG, "No refresh token available. Expiring session.")
+                        sessionManager.expireSession()
                         return@runBlocking null
                     }
 

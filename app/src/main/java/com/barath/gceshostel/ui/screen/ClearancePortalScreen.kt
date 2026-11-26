@@ -111,10 +111,27 @@ fun ClearanceWebContainer(
     onWebViewCreated: (WebView) -> Unit,
     onShowFileChooser: (ValueCallback<Array<Uri>>, WebChromeClient.FileChooserParams) -> Boolean
 ) {
+    var createdWebView by remember { mutableStateOf<WebView?>(null) }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            createdWebView?.apply {
+                stopLoading()
+                webChromeClient = null
+                webViewClient = WebViewClient()
+                clearHistory()
+                removeAllViews()
+                destroy()
+            }
+            createdWebView = null
+        }
+    }
+
     AndroidView(
         modifier = modifier,
         factory = { context ->
             WebView(context).apply {
+                createdWebView = this
                 val cookieManager = CookieManager.getInstance()
                 cookieManager.setAcceptCookie(true)
                 cookieManager.setAcceptThirdPartyCookies(this, true)
@@ -125,7 +142,8 @@ fun ClearanceWebContainer(
                     databaseEnabled = true
                     loadWithOverviewMode = true
                     useWideViewPort = true
-                    allowFileAccess = true
+                    allowFileAccess = false
+                    allowContentAccess = false
                     userAgentString =
                         "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Mobile Safari/537.36"
                     layoutAlgorithm = android.webkit.WebSettings.LayoutAlgorithm.TEXT_AUTOSIZING
@@ -150,13 +168,17 @@ fun ClearanceWebContainer(
                         view: WebView?,
                         request: WebResourceRequest?
                     ): Boolean {
-                        val url = request?.url ?: return false
-                        val host = url.host
-                        return if (host != null && host.contains(allowedHost)) {
+                        val requestUri = request?.url ?: return false
+                        val scheme = requestUri.scheme?.lowercase()
+                        val host = requestUri.host?.lowercase()
+                        val normalizedAllowed = allowedHost.trim().lowercase().trimStart('.')
+                        val isAllowedHost = host != null &&
+                            (host == normalizedAllowed || host.endsWith(".$normalizedAllowed"))
+                        return if (scheme == "https" && isAllowedHost) {
                             false
                         } else {
                             try {
-                                val intent = Intent(Intent.ACTION_VIEW, url)
+                                val intent = Intent(Intent.ACTION_VIEW, requestUri)
                                 context.startActivity(intent)
                             } catch (e: Exception) {
                                 e.printStackTrace()

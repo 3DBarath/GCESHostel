@@ -10,6 +10,7 @@ open class ApiException(val code: Int, override val message: String, cause: Thro
 class NetworkException(override val message: String, cause: Throwable? = null) : java.io.IOException(message, cause)
 
 // ── Rate-Limit Cooldown (self-block) ───────────
+@Volatile
 private var rateLimitCooldownUntil: Long = 0L
 
 private fun isInRateLimitCooldown(): Boolean {

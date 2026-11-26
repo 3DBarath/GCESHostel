@@ -1,5 +1,6 @@
 package com.barath.gceshostel.domain.repository
 
+import com.barath.common.dto.EndpointMetricSummary
 import com.barath.common.dto.MonitorResponse
 import com.barath.common.dto.SyncDashboardResponse
 import com.barath.common.dto.SyncRunResultDto
@@ -12,7 +13,7 @@ interface DeveloperRepository {
     // Monitoring
     suspend fun getMonitorMetrics(): Result<MonitorResponse>
     suspend fun resetMonitorMetrics(): Result<String>
-    suspend fun getSlowestEndpoints(topN: Int = 10): Result<MonitorResponse>
+    suspend fun getSlowestEndpoints(topN: Int = 10): Result<List<EndpointMetricSummary>>
     suspend fun getSystemStatus(): Result<SystemStatusResponse>
 
     // Sync Dashboard

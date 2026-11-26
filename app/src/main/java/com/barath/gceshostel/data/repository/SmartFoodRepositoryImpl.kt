@@ -17,6 +17,7 @@ class SmartFoodRepositoryImpl @Inject constructor(
     private var cachedNextDayStatus: DailyStatusResponse? = null
     private var cachedNextDayPlanDate: String? = null
     private var cachedTomorrowStats: com.barath.common.dto.DailyMessStatsDto? = null
+    private var cachedTomorrowStatsDate: String? = null
 
     override suspend fun updateWeeklyPlan(request: WeeklyDietPlanRequest): Result<String> {
         return com.barath.gceshostel.data.cloud.safeApiCall {
@@ -94,11 +95,15 @@ class SmartFoodRepositoryImpl @Inject constructor(
     }
 
     override suspend fun getTomorrowStats(): Result<com.barath.common.dto.DailyMessStatsDto> {
-        if (cachedTomorrowStats != null) return Result.success(cachedTomorrowStats!!)
+        val planDate = currentPlanDate()
+        if (cachedTomorrowStats != null && cachedTomorrowStatsDate == planDate) {
+            return Result.success(cachedTomorrowStats!!)
+        }
 
         return com.barath.gceshostel.data.cloud.safeApiCall {
             val response = apiService.getTomorrowStats()
             cachedTomorrowStats = response
+            cachedTomorrowStatsDate = planDate
             response
         }
     }

@@ -22,15 +22,18 @@ interface ApiService {
         @Body request: OnboardingRequest
     ): OnboardingResponse
 
+    @POST("/api/auth/sso-ticket")
+    suspend fun createSsoTicket(): ApiResponse<String>
+
     @POST("/api/auth/forgot-password")
     suspend fun forgotPassword(
         @Body request: ForgotPasswordRequest
-    ): ApiResponse<String>
+    ): AuthResponse
 
     @POST("/api/auth/reset-password")
     suspend fun resetPassword(
         @Body request: ResetPasswordRequest
-    ): ApiResponse<String>
+    ): AuthResponse
 
     @POST("/api/update_attendance")
     suspend fun updateAttendance(
@@ -165,7 +168,7 @@ interface ApiService {
     suspend fun createAnnouncement(@Body request: AnnouncementRequest): ApiResponse<String>
 
     @GET("/api/announcement")
-    suspend fun getAnnouncements(): ApiResponse<List<AnnouncementResponse>>
+    suspend fun getAnnouncements(): ApiResponse<AnnouncementPagedResponse>
 
     @GET("/api/announcement/paged")
     suspend fun getAnnouncementsPaged(
@@ -289,7 +292,7 @@ interface ApiService {
     @GET("/api/auth/system/status")
     suspend fun getSystemStatus(): retrofit2.Response<SystemStatusResponse>
     
-    @PUT("/api/admin/manage/system/lock")
+    @PUT("/api/admin/system/lock")
     suspend fun updateSystemLock(
         @Body request: UpdateSystemStatusRequest
     ): ApiResponse<SystemStatusResponse>
@@ -321,7 +324,7 @@ interface ApiService {
     @GET("/api/admin/monitor/metrics/slowest")
     suspend fun getSlowestEndpoints(
         @Query("topN") topN: Int = 10
-    ): ApiResponse<MonitorResponse>
+    ): ApiResponse<List<EndpointMetricSummary>>
 
     // --- Sync Dashboard (internal cron) ---
     @GET("/api/admin/monitor/sync")
@@ -347,6 +350,16 @@ interface ApiService {
 
     @GET("/api/complaints/student/my-complaints")
     suspend fun getMyComplaints(
+        @Query("type") type: com.barath.common.data.ComplaintType? = null,
+        @Query("status") status: String? = null,
+        @Query("page") page: Int = 0,
+        @Query("size") size: Int = 20
+    ): ComplaintPagedResponse
+
+    @GET("/api/complaints/student/peer")
+    suspend fun getPeerComplaints(
+        @Query("type") type: com.barath.common.data.ComplaintType? = null,
+        @Query("status") status: String? = null,
         @Query("page") page: Int = 0,
         @Query("size") size: Int = 20
     ): ComplaintPagedResponse
@@ -356,9 +369,20 @@ interface ApiService {
         @Body request: CreateComplaintRequest
     ): ComplaintActionResponse
 
+    @PUT("/api/complaints/student/{id}/resolve")
+    suspend fun resolveMyComplaint(
+        @Path("id") id: Long
+    ): ComplaintActionResponse
+
+    @DELETE("/api/complaints/student/{id}")
+    suspend fun withdrawComplaint(
+        @Path("id") id: Long
+    ): ComplaintActionResponse
+
     @GET("/api/complaints/admin/all")
     suspend fun getAllComplaints(
         @Query("type") type: com.barath.common.data.ComplaintType? = null,
+        @Query("status") status: String? = null,
         @Query("page") page: Int = 0,
         @Query("size") size: Int = 20
     ): ComplaintPagedResponse

@@ -14,6 +14,10 @@ class ReviewRepositoryImpl @Inject constructor(
 
 
     private var cachedTodayStats: com.barath.common.dto.DailyReviewStats? = null
+    private var cachedTodayStatsDate: String? = null
+
+    private fun todayDateIST(): String =
+        java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata")).toString()
 
     override suspend fun submitReview(request: ReviewRequest): Result<String> {
         return com.barath.gceshostel.data.cloud.safeApiCall {
@@ -63,12 +67,16 @@ class ReviewRepositoryImpl @Inject constructor(
     }
 
     override suspend fun getTodayReviewStats(): Result<com.barath.common.dto.DailyReviewStats> {
-        if (cachedTodayStats != null) return Result.success(cachedTodayStats!!)
+        val today = todayDateIST()
+        if (cachedTodayStats != null && cachedTodayStatsDate == today) {
+            return Result.success(cachedTodayStats!!)
+        }
 
         return com.barath.gceshostel.data.cloud.safeApiCall {
             val response = apiService.getTodayReviewStats()
             if (response.success && response.data != null) {
                 cachedTodayStats = response.data
+                cachedTodayStatsDate = today
                 response.data!!
             } else {
                 throw Exception(response.message ?: "Failed to fetch today stats")
