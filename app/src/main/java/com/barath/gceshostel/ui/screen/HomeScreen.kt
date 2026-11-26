@@ -249,7 +249,6 @@ fun HomeScreen(
                             AuroraAccordionMenuHeroCard(
                                 user = user,
                                 stats = stats,
-                                todayDishes = todayDishes,
                                 isLoading = isLoadingStats,
                                 statsError = statsError,
                                 onRetryStats = onRetryStats,
@@ -447,16 +446,16 @@ private fun rememberDashboardItems(user: User): List<DashboardItem> {
     val isAttendanceActive = student?.attendance ?: true
     val activeTokenCount = student?.active_tokens?.size ?: 0
 
-    val attendanceSubtitle = "Update mess status"
-    val viewStatusSubtitle = stringResource(R.string.subtitle_view_status)
-    val menuSubtitle = stringResource(R.string.subtitle_weekly_menu)
+    val attendanceSubtitle = ""
+    val viewStatusSubtitle = ""
+    val menuSubtitle = ""
     val tokenSubtitle = if (activeTokenCount > 0) {
         stringResource(R.string.subtitle_token_active, activeTokenCount)
     } else {
-        stringResource(R.string.subtitle_token_default)
+        ""
     }
-    val complaintsSubtitle = stringResource(R.string.subtitle_complaints)
-    val studentListSubtitle = stringResource(R.string.subtitle_student_list)
+    val complaintsSubtitle = ""
+    val studentListSubtitle = ""
 
     return remember(
         user.permission,

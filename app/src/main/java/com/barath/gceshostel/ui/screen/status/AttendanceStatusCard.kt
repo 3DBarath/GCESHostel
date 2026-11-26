@@ -266,26 +266,5 @@ fun SwipeToToggle(isPresent: Boolean, isLoading: Boolean, onToggle: (Boolean) ->
                 }
             }
         }
-
-        if (!hintDismissed) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    text = "Swipe or tap to toggle attendance",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = tokens.subtitleInk
-                )
-                Icon(
-                    imageVector = Icons.Default.Close,
-                    contentDescription = "Dismiss hint",
-                    tint = tokens.subtitleInk,
-                    modifier = Modifier
-                        .size(16.dp)
-                        .clickable(role = Role.Button) { hintDismissed = true }
-                )
-            }
-        }
     }
 }

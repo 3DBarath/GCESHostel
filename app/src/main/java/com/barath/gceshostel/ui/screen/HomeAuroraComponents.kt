@@ -109,7 +109,6 @@ internal fun rememberAuroraRimBrush(
 fun AuroraAccordionMenuHeroCard(
     user: User,
     stats: DailyReviewStats?,
-    todayDishes: Map<String, String>,
     isLoading: Boolean,
     onNav: (List<String>) -> Unit,
     onShowToast: (String) -> Unit,
@@ -159,20 +158,10 @@ fun AuroraAccordionMenuHeroCard(
             .let { cal -> cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE) }
     }
 
-    val defaultExpandedIndex = remember(currentMinutes) {
-        when {
-            currentMinutes < 10 * 60 + 30 -> 0 // Breakfast
-            currentMinutes < 15 * 60 + 30 -> 1 // Lunch
-            else -> 2 // Dinner
-        }
-    }
-    var expandedIdx by rememberSaveable { mutableIntStateOf(defaultExpandedIndex) }
-
     val isUserAtHome = user is Student && !user.attendance
     val hasReviewPermission = user.permission.reviewCap.canPost
     val canViewMenu = user.permission.menuPermission.canView
     val auroraBorder = rememberAuroraRimBrush(tokens)
-    val fallbackDishes = stringResource(R.string.menu_dishes_fallback)
 
     Box(
         modifier = modifier
@@ -187,9 +176,9 @@ fun AuroraAccordionMenuHeroCard(
                 )
             )
             .border(1.2.dp, auroraBorder, ShapeHeroCard)
-            .padding(16.dp)
+            .padding(12.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -219,6 +208,35 @@ fun AuroraAccordionMenuHeroCard(
                             strokeWidth = 2.dp,
                             color = tokens.brandPrimary
                         )
+                    } else if (statsError != null) {
+                        Surface(
+                            onClick = {
+                                Haptics.clockTick(view)
+                                onRetryStats()
+                            },
+                            shape = ShapePill,
+                            color = tokens.errorSoftBg,
+                            modifier = Modifier.testTag("home_stats_retry_chip")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Refresh,
+                                    contentDescription = "Retry ratings",
+                                    tint = tokens.errorSoftInk,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    text = "Retry",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = tokens.errorSoftInk,
+                                    maxLines = 1
+                                )
+                            }
+                        }
                     }
                     if (canViewMenu) {
                         Text(
@@ -239,42 +257,7 @@ fun AuroraAccordionMenuHeroCard(
                 }
             }
 
-            if (statsError != null && !isLoading) {
-                Surface(
-                    onClick = {
-                        Haptics.clockTick(view)
-                        onRetryStats()
-                    },
-                    shape = ShapePill,
-                    color = tokens.errorSoftBg,
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("home_stats_retry_chip")
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Refresh,
-                            contentDescription = null,
-                            tint = tokens.errorSoftInk,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Text(
-                            text = "Ratings unavailable · Retry",
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = tokens.errorSoftInk,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
-
             meals.forEachIndexed { idx, meal ->
-                val isExpanded = idx == expandedIdx
                 val isTimeOpen = currentMinutes >= meal.openMinute
                 val isEnrolled = mealEligibility[meal.key] ?: true
                 val isOpen = isTimeOpen && hasReviewPermission && !isUserAtHome && isEnrolled
@@ -284,15 +267,6 @@ fun AuroraAccordionMenuHeroCard(
                     "LUNCH" -> tokens.successBg to tokens.successInk
                     else -> tokens.brandContainerActive to tokens.onBrandContainerActive
                 }
-
-                val slotBg by animateColorAsState(
-                    targetValue = if (isExpanded) {
-                        tokens.tonalWellFill.copy(alpha = if (tokens.isDark) 0.72f else 0.65f)
-                    } else {
-                        Color.Transparent
-                    },
-                    label = "AccordionSlotBg"
-                )
 
                 val formattedRating = remember(meal.rating) {
                     if (meal.rating > 0f) "%.1f ★".format(meal.rating) else ""
@@ -324,149 +298,75 @@ fun AuroraAccordionMenuHeroCard(
                     }
                 }
 
-                val dishesText = todayDishes[meal.key]?.takeIf { it.isNotBlank() } ?: fallbackDishes
-
-                Column(
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(ShapeInnerSlot)
-                        .background(slotBg)
-                        .clickable {
-                            Haptics.clockTick(view)
-                            expandedIdx = idx
-                        }
-                        .padding(horizontal = 12.dp, vertical = 10.dp)
-                        .testTag("home_review_${meal.title.lowercase()}")
+                        .clickable(onClick = onRateClick)
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                        .defaultMinSize(minHeight = 32.dp)
+                        .testTag("home_review_${meal.title.lowercase()}"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Row(
+                    Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = 36.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(mealBadgeBg),
+                        contentAlignment = Alignment.Center
                     ) {
+                        Icon(
+                            imageVector = meal.icon,
+                            contentDescription = meal.title,
+                            tint = mealBadgeInk,
+                            modifier = Modifier.size(15.dp)
+                        )
+                    }
+                    Text(
+                        text = meal.title,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = if (isEnrolled) tokens.headingInk else tokens.subtitleInk,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (isLoading) {
                         Box(
                             modifier = Modifier
-                                .size(32.dp)
-                                .clip(CircleShape)
-                                .background(mealBadgeBg),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = meal.icon,
-                                contentDescription = meal.title,
-                                tint = mealBadgeInk,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                        Text(
-                            text = meal.title,
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                            color = if (isEnrolled) tokens.headingInk else tokens.subtitleInk,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
+                                .size(width = 44.dp, height = 22.dp)
+                                .clip(ShapePill)
+                                .background(tokens.cardBorder)
                         )
+                    } else if (formattedRating.isNotEmpty()) {
                         Text(
-                            text = meal.timeWindow,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (isExpanded) tokens.brandPrimary else tokens.subtitleInk,
-                            maxLines = 1
-                        )
-                        if (isLoading) {
-                            Box(
-                                modifier = Modifier
-                                    .size(width = 44.dp, height = 22.dp)
-                                    .clip(ShapePill)
-                                    .background(tokens.cardBorder)
-                            )
-                        } else if (formattedRating.isNotEmpty()) {
-                            Text(
-                                text = formattedRating,
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                color = tokens.committeeGoldInk,
-                                modifier = Modifier
-                                    .clip(ShapePill)
-                                    .background(tokens.committeeGoldBg)
-                                    .padding(horizontal = 8.dp, vertical = 3.dp)
-                            )
-                        }
-                    }
-
-                    AnimatedVisibility(
-                        visible = isExpanded,
-                        enter = expandVertically() + fadeIn(),
-                        exit = shrinkVertically() + fadeOut()
-                    ) {
-                        Row(
+                            text = formattedRating,
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            color = tokens.committeeGoldInk,
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                .clip(ShapePill)
+                                .background(tokens.committeeGoldBg)
+                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                    if (isOpen) {
+                        Surface(
+                            onClick = onRateClick,
+                            shape = ShapePill,
+                            color = tokens.brandPrimary,
+                            contentColor = tokens.onBrandPrimary,
+                            modifier = Modifier.testTag("home_rate_${meal.title.lowercase()}")
                         ) {
                             Text(
-                                text = dishesText,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (todayDishes[meal.key].isNullOrBlank()) tokens.subtitleInk else tokens.bodyInk,
-                                maxLines = 3,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
+                                text = stringResource(R.string.rate_action),
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                             )
-                            if (isOpen) {
-                                Button(
-                                    onClick = onRateClick,
-                                    shape = ShapePill,
-                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = tokens.brandPrimary,
-                                        contentColor = tokens.onBrandPrimary
-                                    ),
-                                    modifier = Modifier
-                                        .minimumInteractiveComponentSize()
-                                        .defaultMinSize(minHeight = 48.dp)
-                                        .testTag("home_rate_${meal.title.lowercase()}")
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.rate_action),
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
-                                    )
-                                }
-                            } else {
-                                Surface(
-                                    onClick = onRateClick,
-                                    shape = ShapePill,
-                                    color = tokens.lockedChipBg,
-                                    modifier = Modifier
-                                        .minimumInteractiveComponentSize()
-                                        .defaultMinSize(minHeight = 48.dp)
-                                        .testTag("home_rate_${meal.title.lowercase()}")
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Lock,
-                                            contentDescription = "${meal.title} locked",
-                                            tint = tokens.lockedChipInk,
-                                            modifier = Modifier.size(13.dp)
-                                        )
-                                        Spacer(Modifier.width(5.dp))
-                                        Text(
-                                            text = stringResource(R.string.locked_action),
-                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                            color = tokens.lockedChipInk
-                                        )
-                                    }
-                                }
-                            }
                         }
                     }
                 }
 
-                if (!isExpanded && idx < meals.lastIndex && idx + 1 != expandedIdx) {
+                if (idx < meals.lastIndex) {
                     HorizontalDivider(
                         color = tokens.dividerHairline.copy(alpha = 0.45f),
                         thickness = 0.5.dp,

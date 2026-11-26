@@ -79,7 +79,7 @@ fun MultiScreen(
                         StaggeredItem(index = index) {
                             ExpressiveHeroCard(
                                 title = screen.title,
-                                subtitle = screenSubtitle(screen),
+                                subtitle = null,
                                 icon = screen.icon?.let {
                                     {
                                         Icon(
@@ -100,16 +100,4 @@ fun MultiScreen(
             }
         }
     }
-}
-
-private fun screenSubtitle(screen: Screen): String? = when (screen) {
-    Screen.VersionControl -> "Publish minimum app version & rollout controls"
-    Screen.ServerEnvironment -> "Inspect node health, failover & DB sync status"
-    Screen.DeveloperMetrics -> "Live latency telemetry, endpoint & operations hub"
-    Screen.StudentList -> "Browse, filter & manage student records"
-    Screen.AddStudent -> "Enroll single student or contiguous roll range"
-    Screen.PromotionScreen -> "Promote academic batches or close graduating year"
-    Screen.BulkDisable -> "Bulk enable/disable classes & global lock"
-    Screen.PassAdminAccess -> "Transfer HEAD privileges securely"
-    else -> null
 }
