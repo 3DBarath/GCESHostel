@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -25,7 +27,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    val keystoreProps = java.util.Properties().apply {
+    val keystoreProps = Properties().apply {
         val keystoreFile = rootProject.file("keystore.properties")
         val localFile = rootProject.file("local.properties")
         if (keystoreFile.exists()) {
