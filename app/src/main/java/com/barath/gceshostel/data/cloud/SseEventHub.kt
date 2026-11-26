@@ -41,6 +41,20 @@ class SseEventHub @Inject constructor(
     private var subscriberCount = 0
     private var connectionJob: Job? = null
 
+    init {
+        scope.launch {
+            sessionManager.isLogged().collect { loggedIn ->
+                synchronized(lock) {
+                    if (loggedIn && subscriberCount > 0) {
+                        start()
+                    } else if (!loggedIn) {
+                        stop()
+                    }
+                }
+            }
+        }
+    }
+
     /** Events of a specific type, starting the shared connection on subscribe. */
     fun events(name: String): Flow<SseEvent> = _events
         .onSubscription { onSubscribed() }
@@ -50,7 +64,7 @@ class SseEventHub @Inject constructor(
     private fun onSubscribed() {
         synchronized(lock) {
             subscriberCount++
-            if (subscriberCount == 1) start()
+            if (subscriberCount >= 1 && connectionJob?.isActive != true) start()
         }
     }
 
@@ -66,9 +80,15 @@ class SseEventHub @Inject constructor(
 
     private fun start() {
         if (connectionJob?.isActive == true) return
-        val token = sessionManager.getTokenSync() ?: return
+        if (sessionManager.getTokenSync().isNullOrBlank()) return
         connectionJob = scope.launch {
-            sseClient.connect(token).collect { event -> _events.emit(event) }
+            try {
+                sseClient.connect().collect { event -> _events.emit(event) }
+            } finally {
+                synchronized(lock) {
+                    connectionJob = null
+                }
+            }
         }
     }
 

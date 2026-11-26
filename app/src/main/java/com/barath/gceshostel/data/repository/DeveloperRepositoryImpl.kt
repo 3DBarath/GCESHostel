@@ -1,5 +1,6 @@
 package com.barath.gceshostel.data.repository
 
+import com.barath.common.dto.EndpointMetricSummary
 import com.barath.common.dto.MonitorResponse
 import com.barath.common.dto.SyncDashboardResponse
 import com.barath.common.dto.SyncRunResultDto
@@ -37,7 +38,7 @@ class DeveloperRepositoryImpl @Inject constructor(
         return safeApiMessage { apiService.resetMonitorMetrics() }
     }
 
-    override suspend fun getSlowestEndpoints(topN: Int): Result<MonitorResponse> {
+    override suspend fun getSlowestEndpoints(topN: Int): Result<List<EndpointMetricSummary>> {
         return safeApiCall {
             val response = apiService.getSlowestEndpoints(topN)
             if (response.success && response.data != null) {

@@ -80,8 +80,8 @@ object NetworkModule {
             .apply { if (cache != null) cache(cache) }
             .connectionPool(connectionPool)
             .authenticator(tokenAuthenticator)
-            .addInterceptor(circuitBreakerInterceptor)
             .addInterceptor(dynamicBaseUrlInterceptor)
+            .addInterceptor(circuitBreakerInterceptor)
             .addInterceptor(authInterceptor)
             .addInterceptor(rateLimitInterceptor)
             .addInterceptor(networkAnalyticsInterceptor)

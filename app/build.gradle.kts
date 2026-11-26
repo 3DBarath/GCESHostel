@@ -25,6 +25,22 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    val keystoreProps = java.util.Properties().apply {
+        val keystoreFile = rootProject.file("keystore.properties")
+        val localFile = rootProject.file("local.properties")
+        if (keystoreFile.exists()) {
+            keystoreFile.inputStream().use { load(it) }
+        } else if (localFile.exists()) {
+            localFile.inputStream().use { load(it) }
+        }
+    }
+
+    fun signingProp(envName: String, propName: String): String {
+        return System.getenv(envName)?.takeIf { it.isNotBlank() }
+            ?: keystoreProps.getProperty(propName)?.takeIf { it.isNotBlank() }
+            ?: ""
+    }
+
     signingConfigs {
         create("debugConfig") {
             storeFile = file("${rootDir}/debug.keystore")
@@ -33,16 +49,26 @@ android {
             keyPassword = "android"
         }
         create("release") {
-            storeFile = file("/home/barath/.android/keystore/key.jks")
-            storePassword = "gceskeybar"
-            keyAlias = "gces_key"
-            keyPassword = "gceskeybar"
+            val releaseStoreFile = signingProp("RELEASE_STORE_FILE", "RELEASE_STORE_FILE")
+            if (releaseStoreFile.isNotBlank()) {
+                storeFile = file(releaseStoreFile)
+            }
+            storePassword = signingProp("RELEASE_STORE_PASSWORD", "RELEASE_STORE_PASSWORD")
+            keyAlias = signingProp("RELEASE_KEY_ALIAS", "RELEASE_KEY_ALIAS")
+            keyPassword = signingProp("RELEASE_KEY_PASSWORD", "RELEASE_KEY_PASSWORD")
         }
     }
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("release")
+            val releaseSigning = signingConfigs.getByName("release")
+            if (releaseSigning.storeFile?.exists() == true &&
+                !releaseSigning.storePassword.isNullOrBlank() &&
+                !releaseSigning.keyAlias.isNullOrBlank() &&
+                !releaseSigning.keyPassword.isNullOrBlank()
+            ) {
+                signingConfig = releaseSigning
+            }
             buildConfigField("String", "API_BASE_URL", "\"https://hostel-api.gces.net.in/\"")
             buildConfigField(
                 "String",

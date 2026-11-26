@@ -28,7 +28,7 @@ class AnnouncementRepository @Inject constructor(
         return try {
             val response = apiService.getAnnouncements()
             if (response.success) {
-                Result.success(response.data ?: emptyList())
+                Result.success(response.data?.announcements ?: emptyList())
             } else {
                 Result.failure(Exception(response.message ?: "Unknown Error"))
             }

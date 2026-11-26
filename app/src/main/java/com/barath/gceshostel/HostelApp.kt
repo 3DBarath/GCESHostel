@@ -38,11 +38,19 @@ class HostelApp : Application(), ImageLoaderFactory, Application.ActivityLifecyc
 
     override fun onActivityPaused(activity: Activity) {}
 
-    override fun onActivityStopped(activity: Activity) {}
+    override fun onActivityStopped(activity: Activity) {
+        if (currentActivity === activity) {
+            currentActivity = null
+        }
+    }
 
     override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
 
-    override fun onActivityDestroyed(activity: Activity) {}
+    override fun onActivityDestroyed(activity: Activity) {
+        if (currentActivity === activity) {
+            currentActivity = null
+        }
+    }
 
     fun getCurrentActivity(): Activity? = currentActivity
 

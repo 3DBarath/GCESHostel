@@ -173,14 +173,15 @@ class AuthRepositoryImpl @Inject constructor(
     }
 
     override suspend fun logout(): Result<Unit> {
-        return com.barath.gceshostel.data.cloud.safeApiCall {
+        val networkResult = com.barath.gceshostel.data.cloud.safeApiCall {
             apiService.logout()
-            // Serialize with any in-flight refresh so the clear is the final token-store write.
-            refreshMutex.withLock {
-                sessionManager.clearTokens()
-                sessionManager.logout()
-            }
         }
+        // Always clear local credentials/session even if the server call fails or device is offline.
+        refreshMutex.withLock {
+            sessionManager.clearTokens()
+            sessionManager.logout()
+        }
+        return networkResult.map { }
     }
 
     override suspend fun forgotPassword(email: String): Result<String> {

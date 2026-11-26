@@ -39,6 +39,7 @@ class CountViewModel @Inject constructor(
     val uiState = _uiState.asStateFlow()
 
     private var currentUserId: String? = null
+    private var menuCollectorJob: kotlinx.coroutines.Job? = null
 
     init {
         observeUser()
@@ -63,8 +64,9 @@ class CountViewModel @Inject constructor(
                     refreshData()
 
 
-                    val tomorrowDay = java.time.LocalDate.now().plusDays(1).dayOfWeek.name
-                    launch {
+                    val tomorrowDay = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata")).plusDays(1).dayOfWeek.name
+                    menuCollectorJob?.cancel()
+                    menuCollectorJob = launch {
                         getMenuForDayUseCase(tomorrowDay).collect { menuList ->
                             _uiState.update { it.copy(tomorrowMenu = menuList) }
                         }

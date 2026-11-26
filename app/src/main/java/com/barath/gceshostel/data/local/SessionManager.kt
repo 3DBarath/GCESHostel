@@ -96,8 +96,10 @@ class SessionManager @Inject constructor(
                 }
             }
         } catch (e: Exception) {
-            FirebaseCrashlytics.getInstance().log("SessionManager: Migration from legacy USER_DATA failed")
-            FirebaseCrashlytics.getInstance().recordException(e)
+            runCatching {
+                FirebaseCrashlytics.getInstance().log("SessionManager: Migration from legacy USER_DATA failed")
+                FirebaseCrashlytics.getInstance().recordException(e)
+            }
         }
     }
 
@@ -213,8 +215,10 @@ class SessionManager @Inject constructor(
             encryptedTokenStore.saveToken(EncryptedTokenStore.KEY_ONBOARDING, token)
             if (com.barath.gceshostel.BuildConfig.DEBUG) Log.d("SESSION_DEBUG", "Token Saved Successfully")
         } catch (e: Exception) {
-            FirebaseCrashlytics.getInstance().log("DataStore: Failed to save onboarding token")
-            FirebaseCrashlytics.getInstance().recordException(e)
+            runCatching {
+                FirebaseCrashlytics.getInstance().log("DataStore: Failed to save onboarding token")
+                FirebaseCrashlytics.getInstance().recordException(e)
+            }
             Log.e("SESSION_DEBUG", "Failed to save token", e)
         }
     }
@@ -225,8 +229,10 @@ class SessionManager @Inject constructor(
             if (com.barath.gceshostel.BuildConfig.DEBUG) Log.d("SESSION_DEBUG", "Retrieved Token: '[REDACTED]'")
             token
         } catch (e: Exception) {
-            FirebaseCrashlytics.getInstance().log("EncryptedStore: Read error while getting onboarding token")
-            FirebaseCrashlytics.getInstance().recordException(e)
+            runCatching {
+                FirebaseCrashlytics.getInstance().log("EncryptedStore: Read error while getting onboarding token")
+                FirebaseCrashlytics.getInstance().recordException(e)
+            }
             Log.e("SESSION_DEBUG", "EncryptedStore read error", e)
             null
         }
@@ -279,8 +285,10 @@ class SessionManager @Inject constructor(
                 }
                 it[USER_DATA] = json.encodeToString<User>(updatedUser)
             } catch (e: Exception) {
-                FirebaseCrashlytics.getInstance().log("Persistence: Failed to update attendance state to $isPresent")
-                FirebaseCrashlytics.getInstance().recordException(e)
+                runCatching {
+                    FirebaseCrashlytics.getInstance().log("Persistence: Failed to update attendance state to $isPresent")
+                    FirebaseCrashlytics.getInstance().recordException(e)
+                }
                 e.printStackTrace()
             }
         }
@@ -293,7 +301,7 @@ class SessionManager @Inject constructor(
             try {
                 json.decodeFromString<User>(jsonString)
             } catch (e: Exception) {
-                FirebaseCrashlytics.getInstance().recordException(e)
+                runCatching { FirebaseCrashlytics.getInstance().recordException(e) }
                 null
             }
         }
@@ -319,7 +327,7 @@ class SessionManager @Inject constructor(
                     prefs[USER_DATA] = json.encodeToString<User>(updatedUser)
                 }
             } catch (e: Exception) {
-                FirebaseCrashlytics.getInstance().recordException(e)
+                runCatching { FirebaseCrashlytics.getInstance().recordException(e) }
             }
         }
     }
@@ -341,7 +349,7 @@ class SessionManager @Inject constructor(
                     prefs[USER_DATA] = json.encodeToString<User>(updatedUser)
                 }
             } catch (e: Exception) {
-                FirebaseCrashlytics.getInstance().recordException(e)
+                runCatching { FirebaseCrashlytics.getInstance().recordException(e) }
             }
         }
     }
@@ -358,8 +366,10 @@ class SessionManager @Inject constructor(
                     Log.d("SessionManager", "Updated user year to $newYear")
                 }
             } catch (e: Exception) {
-                FirebaseCrashlytics.getInstance().log("Persistence: Failed to update user year to $newYear")
-                FirebaseCrashlytics.getInstance().recordException(e)
+                runCatching {
+                    FirebaseCrashlytics.getInstance().log("Persistence: Failed to update user year to $newYear")
+                    FirebaseCrashlytics.getInstance().recordException(e)
+                }
                 e.printStackTrace()
             }
         }
@@ -377,8 +387,10 @@ class SessionManager @Inject constructor(
                     Log.d("SessionManager", "Updated user role to $newRole")
                 }
             } catch (e: Exception) {
-                FirebaseCrashlytics.getInstance().log("Persistence: Failed to update user role to $newRole")
-                FirebaseCrashlytics.getInstance().recordException(e)
+                runCatching {
+                    FirebaseCrashlytics.getInstance().log("Persistence: Failed to update user role to $newRole")
+                    FirebaseCrashlytics.getInstance().recordException(e)
+                }
                 e.printStackTrace()
             }
         }

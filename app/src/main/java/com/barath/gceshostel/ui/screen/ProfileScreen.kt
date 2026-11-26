@@ -17,6 +17,7 @@ import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -70,6 +71,7 @@ fun ProfileRoute(
     onShowToast: (String) -> Unit,
     viewModel: ProfileViewmodel,
     onNavigateToClearancePortal: () -> Unit = {},
+    onNavigateToMessReduction: (String) -> Unit = {},
     onNavigateToDeveloperConsole: () -> Unit = {},
     onNavigateToManageUsers: (List<String>) -> Unit = {},
     onNavigateToPortfolio: () -> Unit = {},
@@ -104,6 +106,7 @@ fun ProfileRoute(
             }
         }
     } else if (userUiState.user != null) {
+        val coroutineScope = rememberCoroutineScope()
         ProfileScreen(
             user = userUiState.user!!,
             currentTheme = themeOverride,
@@ -116,6 +119,11 @@ fun ProfileRoute(
             onLogout = viewModel::onLogout,
             onShowToast = onShowToast,
             onNavigateToClearancePortal = onNavigateToClearancePortal,
+            onNavigateToMessReduction = {
+                coroutineScope.launch {
+                    onNavigateToMessReduction(viewModel.resolveMessReductionPortalUrl(userUiState.user))
+                }
+            },
             onNavigateToDeveloperConsole = onNavigateToDeveloperConsole,
             onNavigateToManageUsers = onNavigateToManageUsers,
             onNavigateToPortfolio = onNavigateToPortfolio,
@@ -203,6 +211,7 @@ fun ProfileScreen(
     onLogout: () -> Unit,
     onShowToast: (String) -> Unit,
     onNavigateToClearancePortal: () -> Unit = {},
+    onNavigateToMessReduction: () -> Unit = {},
     onNavigateToDeveloperConsole: () -> Unit = {},
     onNavigateToManageUsers: (List<String>) -> Unit = {},
     onNavigateToPortfolio: () -> Unit = {},
@@ -401,6 +410,7 @@ fun ProfileScreen(
                         user = user,
                         auditLogs = auditLogs,
                         onNavigateToClearancePortal = onNavigateToClearancePortal,
+                        onNavigateToMessReduction = onNavigateToMessReduction,
                         onShowAuditLogs = { showAuditLogsSheet = true }
                     )
 
@@ -435,6 +445,7 @@ fun ProfileScreen(
                     user = user,
                     auditLogs = auditLogs,
                     onNavigateToClearancePortal = onNavigateToClearancePortal,
+                    onNavigateToMessReduction = onNavigateToMessReduction,
                     onShowAuditLogs = { showAuditLogsSheet = true }
                 )
 
@@ -745,6 +756,7 @@ fun ProfileDetailsSection(
     user: User,
     auditLogs: List<AdminLogEntryDTO>,
     onNavigateToClearancePortal: () -> Unit,
+    onNavigateToMessReduction: () -> Unit = {},
     onShowAuditLogs: () -> Unit
 ) {
     val tokens = LocalHostelTokens.current
@@ -762,6 +774,21 @@ fun ProfileDetailsSection(
                 iconTint = tokens.onBrandContainerActive,
                 onClick = onNavigateToClearancePortal,
                 modifier = Modifier.testTag("profile_clearance_portal_row")
+            )
+
+            HorizontalDivider(
+                color = tokens.dividerHairline,
+                thickness = 1.dp,
+                modifier = Modifier.padding(horizontal = 16.dp)
+            )
+            HostelActionRow(
+                icon = Icons.Default.RestaurantMenu,
+                title = "Mess Reduction",
+                tokens = tokens,
+                iconContainerColor = tokens.brandContainerActive,
+                iconTint = tokens.onBrandContainerActive,
+                onClick = onNavigateToMessReduction,
+                modifier = Modifier.testTag("profile_mess_reduction_row")
             )
 
             if (showAuditLogs) {

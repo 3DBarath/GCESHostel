@@ -1,8 +1,13 @@
 package com.barath.gceshostel.ui.viewmodel
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.barath.common.data.Staff
 import com.barath.common.data.User
+import com.barath.gceshostel.data.cloud.ApiService
+import com.barath.gceshostel.data.cloud.ServerRegistry
+import com.barath.gceshostel.data.cloud.safeApiCall
 import com.barath.gceshostel.data.local.SessionManager
 import com.barath.gceshostel.domain.repository.AdminRepository
 import com.barath.gceshostel.domain.repository.MenuRepository
@@ -28,6 +33,8 @@ data class ProfileData(
 @HiltViewModel
 class ProfileViewmodel @Inject constructor(
     private val sessionManager: SessionManager,
+    private val apiService: ApiService,
+    private val serverRegistry: ServerRegistry,
     private val getUserUseCase: GetUserUseCase,
     private val smartFoodRepository: SmartFoodRepository,
     private val menuRepository: MenuRepository,
@@ -80,6 +87,29 @@ class ProfileViewmodel @Inject constructor(
 
     fun generateRandomTheme(baseColor: androidx.compose.ui.graphics.Color, isDark: Boolean) {
         themeManager.generateThemeFromColor(baseColor, isDark)
+    }
+
+    suspend fun resolveMessReductionPortalUrl(user: User?): String {
+        if (user != null) {
+            val ticket = safeApiCall {
+                val response = apiService.createSsoTicket()
+                if (response.success && !response.data.isNullOrBlank()) {
+                    response.data!!
+                } else {
+                    throw Exception(response.message ?: "Failed to create SSO ticket")
+                }
+            }.getOrNull()
+            if (!ticket.isNullOrBlank()) {
+                val baseUrl = serverRegistry.getActiveUrl().trimEnd('/')
+                return "$baseUrl/api/auth/messreduction-sso?ticket=${Uri.encode(ticket)}"
+            }
+            return if (user is Staff) {
+                "https://messreduction.gces.net.in/staff-login"
+            } else {
+                "https://messreduction.gces.net.in/student-login"
+            }
+        }
+        return "https://messreduction.gces.net.in/student-login"
     }
 
     fun onLogout() {
