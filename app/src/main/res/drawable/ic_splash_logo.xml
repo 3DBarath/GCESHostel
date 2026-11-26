@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The system splash screen icon area is 288dp. 
+         The safe visual area is a circle of ~192dp (approx 2/3).
+         We apply padding to ensure the logo fits within that safe area. -->
+    <item
+        android:drawable="@drawable/gces"
+        android:gravity="center"
+        android:top="48dp"
+        android:bottom="48dp"
+        android:left="48dp"
+        android:right="48dp" />
+</layer-list>
