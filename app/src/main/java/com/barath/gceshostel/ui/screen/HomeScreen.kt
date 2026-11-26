@@ -1,5 +1,7 @@
 package com.barath.gceshostel.ui.screen
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,22 +26,28 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ManageAccounts
 import androidx.compose.material.icons.filled.RestaurantMenu
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -64,10 +72,14 @@ import com.barath.gceshostel.ui.components.HostelAmbientBackdrop
 import com.barath.gceshostel.ui.components.StaggeredItem
 import com.barath.gceshostel.ui.theme.DisplayFontFamily
 import com.barath.gceshostel.ui.theme.GCESHostelTheme
+import com.barath.gceshostel.ui.theme.Haptics
 import com.barath.gceshostel.ui.theme.HostelPaletteTokens
 import com.barath.gceshostel.ui.theme.LocalHostelTokens
+import com.barath.gceshostel.ui.theme.MotionTokens
 import com.barath.gceshostel.ui.theme.ShapePill
+import com.barath.gceshostel.ui.theme.rememberReducedMotion
 import com.barath.gceshostel.ui.viewmodel.HomeViewModel
+import kotlinx.coroutines.delay
 import java.util.Calendar
 import java.util.TimeZone
 
@@ -90,8 +102,11 @@ fun HomeRoute(
 ) {
     val user by viewModel.user.collectAsStateWithLifecycle()
     val statsState by viewModel.uiState.collectAsStateWithLifecycle()
+    val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
     val mealEligibility by viewModel.mealEligibility.collectAsStateWithLifecycle()
     val todayDishes by viewModel.todayDishes.collectAsStateWithLifecycle()
+    val reducedMotion = rememberReducedMotion()
+    val tokens = LocalHostelTokens.current
 
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
@@ -103,25 +118,60 @@ fun HomeRoute(
     }
 
     val currentUser = user
-    if (currentUser != null) {
-        val currentStatsState = statsState
-        val isLoading = currentStatsState is UiState.Loading
-        val stats = if (currentStatsState is UiState.Success) currentStatsState.data else null
+    var showSkeleton by remember { mutableStateOf(false) }
+    LaunchedEffect(currentUser == null) {
+        if (currentUser == null) {
+            delay(300)
+            showSkeleton = true
+        } else {
+            showSkeleton = false
+        }
+    }
 
-        HomeScreen(
-            user = currentUser,
-            stats = stats,
-            todayDishes = todayDishes,
-            isLoadingStats = isLoading,
-            onNav = onNav,
-            onShowToast = onShowToast,
-            mealEligibility = mealEligibility
-        )
-    } else {
-        SkeletonHomeScreen()
+    val phase = when {
+        currentUser != null -> 2
+        showSkeleton -> 1
+        else -> 0
+    }
+
+    Crossfade(
+        targetState = phase,
+        animationSpec = if (reducedMotion) snap() else MotionTokens.fluidTween(220),
+        label = "HomeRouteCrossfade"
+    ) { targetPhase ->
+        when (targetPhase) {
+            2 -> {
+                val loadedUser = currentUser ?: return@Crossfade
+                val currentStatsState = statsState
+                val isLoading = currentStatsState is UiState.Loading
+                val stats = (currentStatsState as? UiState.Success)?.data
+                val statsError = (currentStatsState as? UiState.Error)?.message
+
+                HomeScreen(
+                    user = loadedUser,
+                    stats = stats,
+                    isLoadingStats = isLoading,
+                    statsError = statsError,
+                    onRetryStats = viewModel::refresh,
+                    isRefreshing = isRefreshing,
+                    onRefresh = viewModel::refresh,
+                    onNav = onNav,
+                    onShowToast = onShowToast,
+                    mealEligibility = mealEligibility,
+                    todayDishes = todayDishes
+                )
+            }
+            1 -> SkeletonHomeScreen()
+            else -> Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(tokens.canvasBg)
+            )
+        }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     user: User,
@@ -130,9 +180,14 @@ fun HomeScreen(
     onNav: (List<String>) -> Unit,
     onShowToast: (String) -> Unit = {},
     mealEligibility: Map<String, Boolean> = emptyMap(),
-    todayDishes: Map<String, String> = emptyMap()
+    todayDishes: Map<String, String> = emptyMap(),
+    statsError: String? = null,
+    onRetryStats: () -> Unit = {},
+    isRefreshing: Boolean = false,
+    onRefresh: () -> Unit = {}
 ) {
     val tokens = LocalHostelTokens.current
+    val view = LocalView.current
     val innerPadding = LocalInnerPadding.current
     val bottomPadding = innerPadding.calculateBottomPadding() + 16.dp
     val menuItems = rememberDashboardItems(user)
@@ -146,66 +201,88 @@ fun HomeScreen(
     ) {
         HostelAmbientBackdrop(tokens = tokens)
 
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
-            contentPadding = PaddingValues(
-                start = 20.dp,
-                end = 20.dp,
-                top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 14.dp,
-                bottom = bottomPadding
-            ),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier
-                .fillMaxSize()
-                .widthIn(max = 760.dp)
+        PullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = {
+                Haptics.confirm(view)
+                onRefresh()
+            },
+            modifier = Modifier.fillMaxSize()
         ) {
-            item(
-                span = { GridItemSpan(maxLineSpan) },
-                contentType = "home_header"
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.TopCenter
             ) {
-                HomeExpressiveHeader(
-                    user = user,
-                    tokens = tokens,
-                    onProfileClick = { onNav(listOf(Screen.Profile.route)) }
-                )
-            }
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(2),
+                    contentPadding = PaddingValues(
+                        start = 20.dp,
+                        end = 20.dp,
+                        top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 14.dp,
+                        bottom = bottomPadding
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .widthIn(max = 760.dp)
+                ) {
+                    item(
+                        span = { GridItemSpan(maxLineSpan) },
+                        contentType = "home_header"
+                    ) {
+                        HomeExpressiveHeader(
+                            user = user,
+                            tokens = tokens,
+                            onProfileClick = {
+                                Haptics.clockTick(view)
+                                onNav(listOf(Screen.Profile.route))
+                            }
+                        )
+                    }
 
-            item(
-                span = { GridItemSpan(maxLineSpan) },
-                contentType = "home_menu_hero"
-            ) {
-                StaggeredItem(index = 0) {
-                    AuroraAccordionMenuHeroCard(
-                        user = user,
-                        stats = stats,
-                        todayDishes = todayDishes,
-                        isLoading = isLoadingStats,
-                        onNav = onNav,
-                        onShowToast = onShowToast,
-                        mealEligibility = mealEligibility,
-                        tokens = tokens
-                    )
-                }
-            }
+                    item(
+                        span = { GridItemSpan(maxLineSpan) },
+                        contentType = "home_menu_hero"
+                    ) {
+                        StaggeredItem(index = 0) {
+                            AuroraAccordionMenuHeroCard(
+                                user = user,
+                                stats = stats,
+                                todayDishes = todayDishes,
+                                isLoading = isLoadingStats,
+                                statsError = statsError,
+                                onRetryStats = onRetryStats,
+                                onNav = onNav,
+                                onShowToast = onShowToast,
+                                mealEligibility = mealEligibility,
+                                tokens = tokens
+                            )
+                        }
+                    }
 
-            itemsIndexed(
-                items = menuItems,
-                key = { _, item -> item.label },
-                contentType = { _, _ -> "home_action_tile" },
-                span = { index, _ ->
-                    val isOddTrailing = menuItems.size % 2 == 1 && index == menuItems.lastIndex
-                    GridItemSpan(if (isOddTrailing) maxLineSpan else 1)
-                }
-            ) { index, item ->
-                val isOddTrailing = menuItems.size % 2 == 1 && index == menuItems.lastIndex
-                StaggeredItem(index = index + 1) {
-                    ChromaticAuroraBentoTile(
-                        item = item,
-                        tokens = tokens,
-                        isFullWidth = isOddTrailing,
-                        onClick = { onNav(item.route) }
-                    )
+                    itemsIndexed(
+                        items = menuItems,
+                        key = { _, item -> item.label },
+                        contentType = { _, _ -> "home_action_tile" },
+                        span = { index, _ ->
+                            val isOddTrailing = menuItems.size % 2 == 1 && index == menuItems.lastIndex
+                            GridItemSpan(if (isOddTrailing) maxLineSpan else 1)
+                        }
+                    ) { index, item ->
+                        val isOddTrailing = menuItems.size % 2 == 1 && index == menuItems.lastIndex
+                        StaggeredItem(index = index + 1) {
+                            ChromaticAuroraBentoTile(
+                                item = item,
+                                tokens = tokens,
+                                isFullWidth = isOddTrailing,
+                                onClick = {
+                                    Haptics.clockTick(view)
+                                    onNav(item.route)
+                                }
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -278,7 +355,7 @@ fun HomeExpressiveHeader(
                 Modifier
                     .minimumInteractiveComponentSize()
                     .clip(CircleShape)
-                    .clickable(onClick = onProfileClick)
+                    .clickable(role = Role.Button, onClick = onProfileClick)
             } else {
                 Modifier
             }
@@ -370,9 +447,7 @@ private fun rememberDashboardItems(user: User): List<DashboardItem> {
     val isAttendanceActive = student?.attendance ?: true
     val activeTokenCount = student?.active_tokens?.size ?: 0
 
-    val attendanceSubtitle = stringResource(
-        if (isAttendanceActive) R.string.subtitle_mess_active else R.string.subtitle_at_home
-    )
+    val attendanceSubtitle = "Update mess status"
     val viewStatusSubtitle = stringResource(R.string.subtitle_view_status)
     val menuSubtitle = stringResource(R.string.subtitle_weekly_menu)
     val tokenSubtitle = if (activeTokenCount > 0) {
@@ -464,8 +539,8 @@ private fun rememberDashboardItems(user: User): List<DashboardItem> {
                         subtitle = complaintsSubtitle,
                         icon = Screen.Complaint.icon,
                         route = listOf(Screen.Complaint.route),
-                        containerColor = { LocalHostelTokens.current.scoreCoralBg },
-                        iconTint = { LocalHostelTokens.current.scoreCoralInk }
+                        containerColor = { LocalHostelTokens.current.errorSoftBg },
+                        iconTint = { LocalHostelTokens.current.errorSoftInk }
                     )
                 )
             }
@@ -477,12 +552,8 @@ private fun rememberDashboardItems(user: User): List<DashboardItem> {
                         subtitle = studentListSubtitle,
                         icon = Icons.Default.ManageAccounts,
                         route = listOf(Screen.StudentList.route),
-                        containerColor = {
-                            if (LocalHostelTokens.current.isDark) Color(0xFFB8B5FF).copy(alpha = 0.13f) else Color(0xFFE5DEFF)
-                        },
-                        iconTint = {
-                            if (LocalHostelTokens.current.isDark) Color(0xFFC4C2FF) else Color(0xFF3E248C)
-                        }
+                        containerColor = { MaterialTheme.colorScheme.tertiaryContainer },
+                        iconTint = { MaterialTheme.colorScheme.onTertiaryContainer }
                     )
                 )
             }

@@ -1,6 +1,7 @@
 package com.barath.gceshostel.ui.screen
 
 import android.content.res.Configuration
+import android.util.Patterns
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -12,16 +13,19 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalAutofillManager
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -67,7 +71,7 @@ fun OnboardingScreen(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun OnboardingContent(
     formState: OnboardingFormState,
@@ -77,6 +81,52 @@ fun OnboardingContent(
 ) {
     val focusManager = LocalFocusManager.current
     val tokens = LocalHostelTokens.current
+
+    var submitAttempted by rememberSaveable { mutableStateOf(false) }
+    var nameFocused by remember { mutableStateOf(false) }
+    var nameTouched by rememberSaveable { mutableStateOf(false) }
+    var initialFocused by remember { mutableStateOf(false) }
+    var initialTouched by rememberSaveable { mutableStateOf(false) }
+    var emailFocused by remember { mutableStateOf(false) }
+    var emailTouched by rememberSaveable { mutableStateOf(false) }
+    var passwordFocused by remember { mutableStateOf(false) }
+    var passwordTouched by rememberSaveable { mutableStateOf(false) }
+    var confirmPasswordFocused by remember { mutableStateOf(false) }
+    var confirmPasswordTouched by rememberSaveable { mutableStateOf(false) }
+
+    val nameError = if ((nameTouched || submitAttempted) && formState.name.isBlank()) {
+        "Full name is required"
+    } else null
+    val initialError = if ((initialTouched || submitAttempted) && formState.initial.isBlank()) {
+        "Initial is required"
+    } else null
+    val emailError = if (emailTouched || submitAttempted) {
+        when {
+            formState.email.isBlank() -> "Email address is required"
+            !Patterns.EMAIL_ADDRESS.matcher(formState.email.trim()).matches() -> "Enter a valid email address"
+            else -> null
+        }
+    } else null
+    val passwordError = if (passwordTouched || submitAttempted) {
+        when {
+            formState.password.isBlank() -> "Password is required"
+            formState.password.length < 6 -> "Use at least 6 characters"
+            else -> null
+        }
+    } else null
+    val confirmPasswordError = if (confirmPasswordTouched || submitAttempted) {
+        when {
+            formState.confirmPassword.isBlank() -> "Confirm your password"
+            formState.confirmPassword != formState.password -> "Passwords do not match"
+            else -> null
+        }
+    } else null
+
+    val triggerSubmit = {
+        submitAttempted = true
+        focusManager.clearFocus()
+        onSubmit()
+    }
 
     Box(
         modifier = Modifier
@@ -102,6 +152,42 @@ fun OnboardingContent(
                     )
                 )
             },
+            bottomBar = {
+                Surface(
+                    color = tokens.cardSurface.copy(alpha = 0.96f),
+                    tonalElevation = 2.dp
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .imePadding()
+                    ) {
+                        HorizontalDivider(color = tokens.dividerHairline, thickness = 1.dp)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp, vertical = 12.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            LoadingButton(
+                                onClick = triggerSubmit,
+                                modifier = Modifier
+                                    .widthIn(max = 560.dp)
+                                    .fillMaxWidth()
+                                    .defaultMinSize(minHeight = 54.dp)
+                                    .testTag("onboarding_submit_button"),
+                                loading = formState.isLoading,
+                                shape = ShapeInnerSlot
+                            ) {
+                                Icon(Icons.Default.Check, contentDescription = null)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Complete Profile", style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
+                    }
+                }
+            },
             containerColor = Color.Transparent
         ) { paddingValues ->
             Box(
@@ -115,8 +201,7 @@ fun OnboardingContent(
                         .widthIn(max = 560.dp)
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
-                        .navigationBarsPadding()
-                        .imePadding()
+                        .imeNestedScroll()
                         .padding(horizontal = 20.dp, vertical = 16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(20.dp)
@@ -166,11 +251,20 @@ fun OnboardingContent(
                                         onFormEvent { state -> state.copy(name = it.uppercase(), errorMessage = null) }
                                     },
                                     label = { Text("Full Name") },
+                                    isError = nameError != null,
+                                    supportingText = nameError?.let { msg -> { Text(msg) } },
                                     shape = ShapeInnerSlot,
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .onFocusChanged {
+                                            if (it.isFocused) nameFocused = true
+                                            else if (nameFocused) nameTouched = true
+                                        }
                                         .testTag("onboarding_name")
-                                        .semantics { contentType = ContentType.PersonFullName },
+                                        .semantics {
+                                            contentType = ContentType.PersonFullName
+                                            if (nameError != null) error(nameError)
+                                        },
                                     singleLine = true,
                                     leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
                                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
@@ -183,10 +277,19 @@ fun OnboardingContent(
                                         onFormEvent { state -> state.copy(initial = it.uppercase(), errorMessage = null) }
                                     },
                                     label = { Text("Initial") },
+                                    isError = initialError != null,
+                                    supportingText = initialError?.let { msg -> { Text(msg) } },
                                     shape = ShapeInnerSlot,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .testTag("onboarding_initial"),
+                                        .onFocusChanged {
+                                            if (it.isFocused) initialFocused = true
+                                            else if (initialFocused) initialTouched = true
+                                        }
+                                        .testTag("onboarding_initial")
+                                        .semantics {
+                                            if (initialError != null) error(initialError)
+                                        },
                                     singleLine = true,
                                     leadingIcon = { Icon(Icons.Default.Badge, contentDescription = null) },
                                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
@@ -199,11 +302,20 @@ fun OnboardingContent(
                                         onFormEvent { state -> state.copy(email = it, errorMessage = null) }
                                     },
                                     label = { Text("Email Address") },
+                                    isError = emailError != null,
+                                    supportingText = emailError?.let { msg -> { Text(msg) } },
                                     shape = ShapeInnerSlot,
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .onFocusChanged {
+                                            if (it.isFocused) emailFocused = true
+                                            else if (emailFocused) emailTouched = true
+                                        }
                                         .testTag("onboarding_email")
-                                        .semantics { contentType = ContentType.EmailAddress },
+                                        .semantics {
+                                            contentType = ContentType.EmailAddress
+                                            if (emailError != null) error(emailError)
+                                        },
                                     singleLine = true,
                                     leadingIcon = { Icon(Icons.Default.Email, contentDescription = null) },
                                     keyboardOptions = KeyboardOptions(
@@ -286,8 +398,8 @@ fun OnboardingContent(
                                 modifier = Modifier.padding(18.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                var passwordVisible by remember { mutableStateOf(false) }
-                                var confirmPasswordVisible by remember { mutableStateOf(false) }
+                                var passwordVisible by rememberSaveable { mutableStateOf(false) }
+                                var confirmPasswordVisible by rememberSaveable { mutableStateOf(false) }
 
                                 OutlinedTextField(
                                     value = formState.password,
@@ -295,6 +407,8 @@ fun OnboardingContent(
                                         onFormEvent { state -> state.copy(password = it, errorMessage = null) }
                                     },
                                     label = { Text("New Password") },
+                                    isError = passwordError != null,
+                                    supportingText = passwordError?.let { msg -> { Text(msg) } },
                                     shape = ShapeInnerSlot,
                                     leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
                                     visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
@@ -311,8 +425,15 @@ fun OnboardingContent(
                                     },
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .onFocusChanged {
+                                            if (it.isFocused) passwordFocused = true
+                                            else if (passwordFocused) passwordTouched = true
+                                        }
                                         .testTag("onboarding_password")
-                                        .semantics { contentType = ContentType.NewPassword },
+                                        .semantics {
+                                            contentType = ContentType.NewPassword
+                                            if (passwordError != null) error(passwordError)
+                                        },
                                     singleLine = true,
                                     keyboardOptions = KeyboardOptions(
                                         keyboardType = KeyboardType.Password,
@@ -327,6 +448,8 @@ fun OnboardingContent(
                                         onFormEvent { state -> state.copy(confirmPassword = it, errorMessage = null) }
                                     },
                                     label = { Text("Confirm Password") },
+                                    isError = confirmPasswordError != null,
+                                    supportingText = confirmPasswordError?.let { msg -> { Text(msg) } },
                                     shape = ShapeInnerSlot,
                                     leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
                                     visualTransformation = if (confirmPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
@@ -343,16 +466,20 @@ fun OnboardingContent(
                                     },
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .testTag("onboarding_confirm_password"),
+                                        .onFocusChanged {
+                                            if (it.isFocused) confirmPasswordFocused = true
+                                            else if (confirmPasswordFocused) confirmPasswordTouched = true
+                                        }
+                                        .testTag("onboarding_confirm_password")
+                                        .semantics {
+                                            if (confirmPasswordError != null) error(confirmPasswordError)
+                                        },
                                     singleLine = true,
                                     keyboardOptions = KeyboardOptions(
                                         keyboardType = KeyboardType.Password,
                                         imeAction = ImeAction.Done
                                     ),
-                                    keyboardActions = KeyboardActions(onDone = {
-                                        focusManager.clearFocus()
-                                        onSubmit()
-                                    })
+                                    keyboardActions = KeyboardActions(onDone = { triggerSubmit() })
                                 )
 
                                 formState.errorMessage?.let { error ->
@@ -373,20 +500,6 @@ fun OnboardingContent(
                                 }
                             }
                         }
-                    }
-
-                    LoadingButton(
-                        onClick = onSubmit,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(54.dp)
-                            .testTag("onboarding_submit_button"),
-                        loading = formState.isLoading,
-                        shape = ShapeInnerSlot
-                    ) {
-                        Icon(Icons.Default.Check, contentDescription = null)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Complete Profile", style = MaterialTheme.typography.labelLarge)
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))

@@ -6,35 +6,42 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.barath.common.dto.ManagedStudentDTO
 import com.barath.gceshostel.ui.components.ExpressiveCard
-import com.barath.gceshostel.ui.components.HostelAmbientBackdrop
+import com.barath.gceshostel.ui.components.HostelSubScreenScaffold
 import com.barath.gceshostel.ui.theme.LocalHostelTokens
 import com.barath.gceshostel.ui.theme.ShapeHeroCard
 import com.barath.gceshostel.ui.theme.ShapePill
 import com.barath.gceshostel.ui.util.formatDisplayId
 import com.barath.gceshostel.ui.viewmodel.StudentDirectoryUiState
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun StudentView(uiState: StudentDirectoryUiState) {
+fun StudentView(
+    uiState: StudentDirectoryUiState,
+    onNavBack: () -> Unit = LocalOnBack.current
+) {
     val tokens = LocalHostelTokens.current
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        HostelAmbientBackdrop(tokens = tokens)
-
+    HostelSubScreenScaffold(
+        title = "Class Directory",
+        onNavBack = onNavBack
+    ) { innerPadding ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding(),
+                .padding(innerPadding),
             contentAlignment = Alignment.TopCenter
         ) {
             Column(
@@ -106,7 +113,10 @@ fun StudentView(uiState: StudentDirectoryUiState) {
                         items = uiState.students,
                         key = { it.id }
                     ) { student ->
-                        StudentItemSimple(student)
+                        StudentItemSimple(
+                            student = student,
+                            modifier = Modifier.animateItem()
+                        )
                     }
                     item { Spacer(Modifier.navigationBarsPadding()) }
                 }
@@ -116,11 +126,16 @@ fun StudentView(uiState: StudentDirectoryUiState) {
 }
 
 @Composable
-private fun StudentItemSimple(student: ManagedStudentDTO) {
+private fun StudentItemSimple(
+    student: ManagedStudentDTO,
+    modifier: Modifier = Modifier
+) {
     val tokens = LocalHostelTokens.current
     ExpressiveCard(
         onClick = null,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {},
         containerColor = tokens.cardSurface
     ) {
         Row(

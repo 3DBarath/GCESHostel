@@ -209,31 +209,6 @@ fun SkeletonHomeScreen() {
                         }
                     }
                 }
-
-                // Trailing Full-Width Skeleton Row (Complaints)
-                item(span = { GridItemSpan(2) }) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(72.dp)
-                            .clip(ShapeBentoTile)
-                            .background(tokens.cardSurface.copy(alpha = if (tokens.isDark) 0.88f else 0.97f))
-                            .border(1.dp, auroraBorder, ShapeBentoTile)
-                            .padding(horizontal = 16.dp, vertical = 14.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxSize(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp)
-                        ) {
-                            ShimmerBox(modifier = Modifier.size(42.dp), height = 42.dp, cornerRadius = 12.dp)
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                ShimmerBox(modifier = Modifier.width(108.dp), height = 16.dp)
-                                ShimmerBox(modifier = Modifier.width(180.dp), height = 12.dp)
-                            }
-                        }
-                    }
-                }
             }
         }
     }

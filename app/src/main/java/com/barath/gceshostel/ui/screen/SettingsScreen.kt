@@ -5,8 +5,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AdminPanelSettings
+import androidx.compose.material.icons.filled.DeveloperMode
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -35,7 +38,8 @@ fun SettingsScreen(
     viewModel: SettingsViewModel,
     onNavigateBack: () -> Unit,
     onNavigateToManageUsers: (List<String>) -> Unit,
-    onNavigateToPortfolio: () -> Unit
+    onNavigateToPortfolio: () -> Unit,
+    onNavigateToDeveloperConsole: () -> Unit = {}
 ) {
     val tokens = LocalHostelTokens.current
     val themeOverride by viewModel.themeOverride.collectAsStateWithLifecycle()
@@ -106,6 +110,25 @@ fun SettingsScreen(
                                     tokens = tokens,
                                     onClick = { onNavigateToManageUsers(routes) },
                                     modifier = Modifier.testTag("settings_manage_users_row")
+                                )
+                            }
+
+                            if (isDevAdmin) {
+                                if (routes.isNotEmpty()) {
+                                    HorizontalDivider(
+                                        color = tokens.dividerHairline,
+                                        thickness = 1.dp,
+                                        modifier = Modifier.padding(horizontal = 16.dp)
+                                    )
+                                }
+                                HostelActionRow(
+                                    icon = Icons.Default.DeveloperMode,
+                                    title = "Developer Console",
+                                    tokens = tokens,
+                                    iconContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                    iconTint = MaterialTheme.colorScheme.onTertiaryContainer,
+                                    onClick = onNavigateToDeveloperConsole,
+                                    modifier = Modifier.testTag("settings_dev_console_row")
                                 )
                             }
                         }

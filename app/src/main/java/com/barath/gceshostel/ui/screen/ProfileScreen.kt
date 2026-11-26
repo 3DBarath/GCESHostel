@@ -9,12 +9,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material3.*
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -22,6 +24,7 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -38,16 +41,15 @@ import com.barath.common.dto.AdminLogEntryDTO
 import com.barath.gceshostel.R
 import com.barath.gceshostel.Screen
 import com.barath.gceshostel.ui.components.AdminBadge
-import com.barath.gceshostel.ui.components.HostelAboutSection
 import com.barath.gceshostel.ui.components.HostelActionRow
 import com.barath.gceshostel.ui.components.HostelAmbientBackdrop
-import com.barath.gceshostel.ui.components.HostelAppearanceSection
 import com.barath.gceshostel.ui.components.HostelCardGroup
 import com.barath.gceshostel.ui.components.HostelEmblemMedallion
 import com.barath.gceshostel.ui.components.SectionTitle
 import com.barath.gceshostel.ui.components.SkeletonCard
 import com.barath.gceshostel.ui.theme.DisplayFontFamily
 import com.barath.gceshostel.ui.theme.GCESHostelTheme
+import com.barath.gceshostel.ui.theme.Haptics
 import com.barath.gceshostel.ui.theme.HostelPaletteTokens
 import com.barath.gceshostel.ui.theme.LocalHostelTokens
 import com.barath.gceshostel.ui.theme.ShapeBentoTile
@@ -57,6 +59,7 @@ import com.barath.gceshostel.ui.theme.ShapePill
 import com.barath.gceshostel.ui.theme.ThemeOverride
 import com.barath.gceshostel.ui.util.formatDisplayId
 import com.barath.gceshostel.ui.viewmodel.ProfileViewmodel
+import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
@@ -70,6 +73,7 @@ fun ProfileRoute(
     onNavigateToDeveloperConsole: () -> Unit = {},
     onNavigateToManageUsers: (List<String>) -> Unit = {},
     onNavigateToPortfolio: () -> Unit = {},
+    onNavigateToSettings: () -> Unit = {},
     windowSizeClass: WindowSizeClass
 ) {
     val userUiState by viewModel.userUiState.collectAsStateWithLifecycle()
@@ -115,6 +119,7 @@ fun ProfileRoute(
             onNavigateToDeveloperConsole = onNavigateToDeveloperConsole,
             onNavigateToManageUsers = onNavigateToManageUsers,
             onNavigateToPortfolio = onNavigateToPortfolio,
+            onNavigateToSettings = onNavigateToSettings,
             windowSizeClass = windowSizeClass
         )
     } else {
@@ -142,8 +147,8 @@ fun ProfileRoute(
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     HostelEmblemMedallion(
-                        backgroundColor = tokens.scoreCoralBg,
-                        iconTint = tokens.scoreCoralInk,
+                        backgroundColor = tokens.errorSoftBg,
+                        iconTint = tokens.errorSoftInk,
                         icon = Icons.Default.LockReset,
                         size = 84.dp,
                         iconSize = 36.dp
@@ -174,7 +179,7 @@ fun ProfileRoute(
                             .testTag("profile_relogin_button"),
                         shape = ShapeInnerSlot
                     ) {
-                        Icon(Icons.Default.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text("Log Out & Re-login", style = MaterialTheme.typography.labelLarge)
                     }
@@ -201,59 +206,53 @@ fun ProfileScreen(
     onNavigateToDeveloperConsole: () -> Unit = {},
     onNavigateToManageUsers: (List<String>) -> Unit = {},
     onNavigateToPortfolio: () -> Unit = {},
+    onNavigateToSettings: () -> Unit = {},
     windowSizeClass: WindowSizeClass
 ) {
     val tokens = LocalHostelTokens.current
+    val view = LocalView.current
     val innerPadding = LocalInnerPadding.current
     val bottomClearance = innerPadding.calculateBottomPadding() + 20.dp
     val isExpanded = windowSizeClass.widthSizeClass != WindowWidthSizeClass.Compact
-    var showAuditLogsSheet by remember { mutableStateOf(false) }
-    var showAdminSheet by remember { mutableStateOf(false) }
-    var showLogoutDialog by remember { mutableStateOf(false) }
-
-    val studentUser = user as? Student
-    val isDevAdmin = studentUser?.admin_level == AdminLevel.DEV_ADMIN
-    val isStudentAdmin = studentUser != null &&
-        (studentUser.admin_level == AdminLevel.HEAD || studentUser.admin_level == AdminLevel.DEV_ADMIN)
+    var showAuditLogsSheet by rememberSaveable { mutableStateOf(false) }
+    var showLogoutDialog by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         onFetchLogs()
     }
 
     if (showAuditLogsSheet) {
+        val sheetSnackbarHostState = remember { SnackbarHostState() }
+        val coroutineScope = rememberCoroutineScope()
         ModalBottomSheet(
             onDismissRequest = { showAuditLogsSheet = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = tokens.cardSurface,
             dragHandle = { BottomSheetDefaults.DragHandle(color = tokens.cardBorder) }
         ) {
-            AuditLogsSheetContent(
-                logs = auditLogs,
-                loading = logsLoading,
-                onClearLog = onClearLog
-            )
-        }
-    }
-
-    if (showAdminSheet && studentUser != null && isStudentAdmin) {
-        ModalBottomSheet(
-            onDismissRequest = { showAdminSheet = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = tokens.cardSurface,
-            dragHandle = { BottomSheetDefaults.DragHandle(color = tokens.cardBorder) }
-        ) {
-            AdminActionsSheetContent(
-                student = studentUser,
-                tokens = tokens,
-                onManageUsers = { routes ->
-                    showAdminSheet = false
-                    onNavigateToManageUsers(routes)
-                },
-                onDeveloperConsole = {
-                    showAdminSheet = false
-                    onNavigateToDeveloperConsole()
-                }
-            )
+            Box(modifier = Modifier.fillMaxWidth()) {
+                AuditLogsSheetContent(
+                    logs = auditLogs,
+                    loading = logsLoading,
+                    onClearLog = { logId ->
+                        Haptics.confirm(view)
+                        onClearLog(logId)
+                        coroutineScope.launch {
+                            sheetSnackbarHostState.showSnackbar(
+                                message = "Log entry acknowledged",
+                                duration = SnackbarDuration.Short
+                            )
+                        }
+                    }
+                )
+                SnackbarHost(
+                    hostState = sheetSnackbarHostState,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                )
+            }
         }
     }
 
@@ -281,9 +280,9 @@ fun ProfileScreen(
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     HostelEmblemMedallion(
-                        backgroundColor = tokens.scoreCoralBg,
-                        iconTint = tokens.scoreCoralInk,
-                        icon = Icons.Default.Logout,
+                        backgroundColor = tokens.errorSoftBg,
+                        iconTint = tokens.errorSoftInk,
+                        icon = Icons.AutoMirrored.Filled.Logout,
                         size = 68.dp,
                         iconSize = 28.dp
                     )
@@ -330,12 +329,13 @@ fun ProfileScreen(
                         Button(
                             onClick = {
                                 showLogoutDialog = false
+                                Haptics.confirm(view)
                                 onLogout()
                                 onShowToast("Logged out successfully")
                             },
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = tokens.scoreCoralBg,
-                                contentColor = tokens.scoreCoralInk
+                                containerColor = tokens.errorSoftBg,
+                                contentColor = tokens.errorSoftInk
                             ),
                             elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
                             shape = ShapeInnerSlot,
@@ -382,8 +382,10 @@ fun ProfileScreen(
                 ) {
                     ProfileTopRow(
                         tokens = tokens,
-                        showAdminAction = isStudentAdmin,
-                        onOpenAdminActions = { showAdminSheet = true }
+                        onOpenSettings = {
+                            Haptics.clockTick(view)
+                            onNavigateToSettings()
+                        }
                     )
                     ProfileHeader(user = user)
                 }
@@ -400,19 +402,6 @@ fun ProfileScreen(
                         auditLogs = auditLogs,
                         onNavigateToClearancePortal = onNavigateToClearancePortal,
                         onShowAuditLogs = { showAuditLogsSheet = true }
-                    )
-
-                    HostelAppearanceSection(
-                        currentTheme = currentTheme,
-                        isDevAdmin = isDevAdmin,
-                        onThemeOverride = onThemeOverride,
-                        onGenerateTheme = onGenerateTheme,
-                        tokens = tokens
-                    )
-
-                    HostelAboutSection(
-                        onNavigateToPortfolio = onNavigateToPortfolio,
-                        tokens = tokens
                     )
 
                     ProfileLogoutButton(
@@ -434,8 +423,10 @@ fun ProfileScreen(
             ) {
                 ProfileTopRow(
                     tokens = tokens,
-                    showAdminAction = isStudentAdmin,
-                    onOpenAdminActions = { showAdminSheet = true }
+                    onOpenSettings = {
+                        Haptics.clockTick(view)
+                        onNavigateToSettings()
+                    }
                 )
 
                 ProfileHeader(user = user)
@@ -445,19 +436,6 @@ fun ProfileScreen(
                     auditLogs = auditLogs,
                     onNavigateToClearancePortal = onNavigateToClearancePortal,
                     onShowAuditLogs = { showAuditLogsSheet = true }
-                )
-
-                HostelAppearanceSection(
-                    currentTheme = currentTheme,
-                    isDevAdmin = isDevAdmin,
-                    onThemeOverride = onThemeOverride,
-                    onGenerateTheme = onGenerateTheme,
-                    tokens = tokens
-                )
-
-                HostelAboutSection(
-                    onNavigateToPortfolio = onNavigateToPortfolio,
-                    tokens = tokens
                 )
 
                 ProfileLogoutButton(
@@ -471,8 +449,7 @@ fun ProfileScreen(
 @Composable
 private fun ProfileTopRow(
     tokens: HostelPaletteTokens,
-    showAdminAction: Boolean,
-    onOpenAdminActions: () -> Unit
+    onOpenSettings: () -> Unit
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -488,35 +465,17 @@ private fun ProfileTopRow(
             color = tokens.headingInk
         )
 
-        if (showAdminAction) {
-            Surface(
-                onClick = onOpenAdminActions,
-                shape = ShapePill,
-                color = tokens.cardSurface,
-                shadowElevation = if (tokens.isDark) 0.dp else 2.dp,
-                border = BorderStroke(1.dp, tokens.cardBorder),
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .testTag("profile_top_admin_button")
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.AdminPanelSettings,
-                        contentDescription = "Admin Actions",
-                        tint = tokens.brandPrimary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = "Admin",
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                        color = tokens.headingInk
-                    )
-                }
-            }
+        IconButton(
+            onClick = onOpenSettings,
+            modifier = Modifier
+                .minimumInteractiveComponentSize()
+                .testTag("profile_settings_button")
+        ) {
+            Icon(
+                imageVector = Icons.Default.Settings,
+                contentDescription = "Settings",
+                tint = tokens.headingInk
+            )
         }
     }
 }
@@ -527,10 +486,10 @@ private fun ProfileLogoutButton(onClick: () -> Unit) {
     Button(
         onClick = onClick,
         colors = ButtonDefaults.buttonColors(
-            containerColor = tokens.scoreCoralBg,
-            contentColor = tokens.scoreCoralInk
+            containerColor = tokens.errorSoftBg,
+            contentColor = tokens.errorSoftInk
         ),
-        border = BorderStroke(1.dp, tokens.scoreCoralInk.copy(alpha = 0.25f)),
+        border = BorderStroke(1.dp, tokens.errorSoftInk.copy(alpha = 0.25f)),
         elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
         modifier = Modifier
             .fillMaxWidth()
@@ -538,7 +497,7 @@ private fun ProfileLogoutButton(onClick: () -> Unit) {
             .testTag("profile_logout_button"),
         shape = ShapeBentoTile
     ) {
-        Icon(Icons.Default.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
+        Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
         Text("Logout", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
     }
@@ -827,87 +786,6 @@ fun ProfileDetailsSection(
 }
 
 @Composable
-private fun AdminActionsSheetContent(
-    student: Student,
-    tokens: HostelPaletteTokens,
-    onManageUsers: (List<String>) -> Unit,
-    onDeveloperConsole: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val isDevAdmin = student.admin_level == AdminLevel.DEV_ADMIN
-    val routes = remember(student.admin_level, student.gender) {
-        buildList {
-            if (isDevAdmin) {
-                add(Screen.AddStudent.route)
-            }
-            if (student.gender == Gender.MALE || isDevAdmin) {
-                add(Screen.BulkDisable.route)
-                if (isDevAdmin) {
-                    add(Screen.PromotionScreen.route)
-                }
-            }
-            add(Screen.PassAdminAccess.route)
-        }
-    }
-    val isFemaleHead = student.gender == Gender.FEMALE && student.admin_level == AdminLevel.HEAD
-
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(horizontal = 24.dp)
-            .padding(bottom = 28.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        HostelEmblemMedallion(
-            backgroundColor = tokens.brandContainerActive,
-            iconTint = tokens.onBrandContainerActive,
-            icon = Icons.Default.AdminPanelSettings,
-            size = 72.dp,
-            iconSize = 30.dp
-        )
-
-        Text(
-            text = "Admin Actions",
-            style = MaterialTheme.typography.headlineSmall,
-            color = tokens.headingInk
-        )
-
-        HostelCardGroup(tokens = tokens) {
-            if (routes.isNotEmpty()) {
-                HostelActionRow(
-                    icon = if (isFemaleHead) Icons.Default.AdminPanelSettings else Icons.Default.People,
-                    title = stringResource(if (isFemaleHead) R.string.pass_access else R.string.manage_students),
-                    tokens = tokens,
-                    onClick = { onManageUsers(routes) },
-                    modifier = Modifier.testTag("profile_admin_manage_users_row")
-                )
-            }
-
-            if (isDevAdmin) {
-                if (routes.isNotEmpty()) {
-                    HorizontalDivider(
-                        color = tokens.dividerHairline,
-                        thickness = 1.dp,
-                        modifier = Modifier.padding(horizontal = 16.dp)
-                    )
-                }
-                HostelActionRow(
-                    icon = Icons.Default.DeveloperMode,
-                    title = "Developer Console",
-                    tokens = tokens,
-                    iconContainerColor = if (tokens.isDark) Color(0xFFB8B5FF).copy(alpha = 0.14f) else Color(0xFFE5DEFF),
-                    iconTint = if (tokens.isDark) Color(0xFFC4C2FF) else Color(0xFF3E248C),
-                    onClick = onDeveloperConsole,
-                    modifier = Modifier.testTag("profile_admin_dev_console_row")
-                )
-            }
-        }
-    }
-}
-
-@Composable
 fun ClearancePortalCard(onNavigateToClearancePortal: () -> Unit) {
     val tokens = LocalHostelTokens.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1027,7 +905,7 @@ fun AuditLogsSheetContent(
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(vertical = 24.dp)
+                    modifier = Modifier.padding(vertical = 24.dp, horizontal = 16.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Shield,
@@ -1038,7 +916,13 @@ fun AuditLogsSheetContent(
                     Text(
                         text = "No modification logs",
                         style = MaterialTheme.typography.titleMedium,
-                        color = tokens.subtitleInk
+                        color = tokens.headingInk
+                    )
+                    Text(
+                        text = "Changes made to your profile, attendance, or meal plan by wardens or reps will appear here.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = tokens.subtitleInk,
+                        textAlign = TextAlign.Center
                     )
                 }
             } else {
@@ -1054,7 +938,8 @@ fun AuditLogsSheetContent(
                         val log = logs[index]
                         AuditLogItem(
                             log = log,
-                            onClearLog = onClearLog
+                            onClearLog = onClearLog,
+                            modifier = Modifier.animateItem()
                         )
                     }
                 }
@@ -1183,7 +1068,7 @@ fun AuditLogItem(
         LogDetails(titleText, iconImage, formattedFrom, formattedTo, editedByText)
     }
 
-    var isExpanded by remember { mutableStateOf(false) }
+    var isExpanded by rememberSaveable(log.id) { mutableStateOf(false) }
     val isExpandable = details.before != null
 
     Surface(

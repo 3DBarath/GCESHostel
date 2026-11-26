@@ -14,6 +14,7 @@ import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
@@ -81,6 +82,7 @@ fun ResetPasswordRoute(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ResetPasswordScreen(
     formState: ResetPasswordFormState,
@@ -90,8 +92,8 @@ fun ResetPasswordScreen(
 ) {
     val focusManager = LocalFocusManager.current
     val tokens = LocalHostelTokens.current
-    var newPasswordVisible by remember { mutableStateOf(false) }
-    var confirmPasswordVisible by remember { mutableStateOf(false) }
+    var newPasswordVisible by rememberSaveable { mutableStateOf(false) }
+    var confirmPasswordVisible by rememberSaveable { mutableStateOf(false) }
 
     Box(
         modifier = Modifier
@@ -121,6 +123,7 @@ fun ResetPasswordScreen(
                         .widthIn(max = 480.dp)
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState())
+                        .imeNestedScroll()
                         .imePadding()
                         .padding(horizontal = 20.dp)
                         .padding(top = 8.dp, bottom = 24.dp),
@@ -278,7 +281,7 @@ fun ResetPasswordScreen(
                                 tokens = tokens,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(54.dp)
+                                    .defaultMinSize(minHeight = 54.dp)
                                     .testTag("reset_submit_button")
                             )
                         }

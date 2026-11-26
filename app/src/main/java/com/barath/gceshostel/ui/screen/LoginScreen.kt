@@ -2,25 +2,21 @@ package com.barath.gceshostel.ui.screen
 
 import android.annotation.SuppressLint
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
@@ -81,9 +77,10 @@ import com.barath.gceshostel.ui.theme.GCESHostelTheme
 import com.barath.gceshostel.ui.theme.GirlsBlossomPalette
 import com.barath.gceshostel.ui.theme.HostelPaletteTokens
 import com.barath.gceshostel.ui.theme.LocalHostelTokens
+import com.barath.gceshostel.ui.theme.MotionTokens
 import com.barath.gceshostel.ui.theme.ShapeHeroCard
 import com.barath.gceshostel.ui.theme.ShapeInnerSlot
-import com.barath.gceshostel.ui.theme.ShapePill
+import com.barath.gceshostel.ui.theme.rememberReducedMotion
 import com.barath.gceshostel.ui.viewmodel.LoginEvent
 import com.barath.gceshostel.ui.viewmodel.LoginFormState
 import com.barath.gceshostel.ui.viewmodel.LoginResult
@@ -146,6 +143,7 @@ fun LoginRoute(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LoginScreen(
     formState: LoginFormState,
@@ -155,7 +153,7 @@ fun LoginScreen(
     paletteTokens: HostelPaletteTokens? = null
 ) {
     val focusManager = LocalFocusManager.current
-    var passwordVisible by remember { mutableStateOf(false) }
+    var passwordVisible by rememberSaveable { mutableStateOf(false) }
     val resolvedTokens = paletteTokens ?: LocalHostelTokens.current
 
     CompositionLocalProvider(LocalHostelTokens provides resolvedTokens) {
@@ -178,6 +176,7 @@ fun LoginScreen(
                     .widthIn(max = 480.dp)
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
+                    .imeNestedScroll()
                     .statusBarsPadding()
                     .navigationBarsPadding()
                     .imePadding()
@@ -329,7 +328,7 @@ fun LoginScreen(
                             tokens = tokens,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(54.dp)
+                                .defaultMinSize(minHeight = 54.dp)
                                 .testTag("login_submit_button")
                         )
                     }
@@ -454,11 +453,12 @@ fun BorderlessTonalInputWell(
     keyboardActions: KeyboardActions = KeyboardActions.Default
 ) {
     var isFocused by remember { mutableStateOf(false) }
+    val reducedMotion = rememberReducedMotion()
 
     val focusedSurface = if (tokens.isDark) tokens.canvasElevated else tokens.cardSurface
     val containerBackground by animateColorAsState(
         targetValue = if (isFocused) focusedSurface else tokens.tonalWellFill,
-        animationSpec = tween(durationMillis = 180),
+        animationSpec = if (reducedMotion) snap() else MotionTokens.fluidTween(durationMillis = 180),
         label = "InputBgColor"
     )
 
@@ -468,7 +468,7 @@ fun BorderlessTonalInputWell(
             isFocused -> tokens.brandPrimary
             else -> tokens.cardBorder
         },
-        animationSpec = tween(durationMillis = 180),
+        animationSpec = if (reducedMotion) snap() else MotionTokens.fluidTween(durationMillis = 180),
         label = "InputBorderColor"
     )
 
@@ -485,7 +485,7 @@ fun BorderlessTonalInputWell(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(54.dp)
+                .defaultMinSize(minHeight = 54.dp)
                 .clip(ShapeInnerSlot)
                 .background(containerBackground)
                 .border(
@@ -493,7 +493,7 @@ fun BorderlessTonalInputWell(
                     color = borderStrokeColor,
                     shape = ShapeInnerSlot
                 )
-                .padding(horizontal = 14.dp),
+                .padding(horizontal = 14.dp, vertical = 10.dp),
             contentAlignment = Alignment.CenterStart
         ) {
             Row(
@@ -568,13 +568,11 @@ fun TactilePrimaryLoginButton(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
+    val reducedMotion = rememberReducedMotion()
 
     val scaleState = animateFloatAsState(
-        targetValue = if (isPressed && !isLoading) 0.97f else 1f,
-        animationSpec = spring(
-            dampingRatio = 0.72f,
-            stiffness = Spring.StiffnessMedium
-        ),
+        targetValue = if (isPressed && !isLoading && !reducedMotion) 0.97f else 1f,
+        animationSpec = if (reducedMotion) snap() else MotionTokens.springStiff(),
         label = "ButtonPressScale"
     )
 

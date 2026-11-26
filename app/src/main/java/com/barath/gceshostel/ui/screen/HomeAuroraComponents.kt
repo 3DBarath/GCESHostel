@@ -2,9 +2,8 @@ package com.barath.gceshostel.ui.screen
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -34,6 +33,7 @@ import androidx.compose.material.icons.filled.DinnerDining
 import androidx.compose.material.icons.filled.FreeBreakfast
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LunchDining
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -58,8 +58,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -69,11 +71,14 @@ import com.barath.common.dto.DailyReviewStats
 import com.barath.gceshostel.R
 import com.barath.gceshostel.Screen
 import com.barath.gceshostel.ui.theme.DisplayFontFamily
+import com.barath.gceshostel.ui.theme.Haptics
 import com.barath.gceshostel.ui.theme.HostelPaletteTokens
+import com.barath.gceshostel.ui.theme.MotionTokens
 import com.barath.gceshostel.ui.theme.ShapeBentoTile
 import com.barath.gceshostel.ui.theme.ShapeHeroCard
 import com.barath.gceshostel.ui.theme.ShapeInnerSlot
 import com.barath.gceshostel.ui.theme.ShapePill
+import com.barath.gceshostel.ui.theme.rememberReducedMotion
 import java.util.Calendar
 import java.util.TimeZone
 
@@ -110,8 +115,12 @@ fun AuroraAccordionMenuHeroCard(
     onShowToast: (String) -> Unit,
     mealEligibility: Map<String, Boolean>,
     tokens: HostelPaletteTokens,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    statsError: String? = null,
+    onRetryStats: () -> Unit = {}
 ) {
+    val view = LocalView.current
+    val reducedMotion = rememberReducedMotion()
     val breakfastRating = stats?.breakfastStats?.averageRating?.toFloat() ?: 0f
     val lunchRating = stats?.lunchStats?.averageRating?.toFloat() ?: 0f
     val dinnerRating = stats?.dinnerStats?.averageRating?.toFloat() ?: 0f
@@ -219,9 +228,46 @@ fun AuroraAccordionMenuHeroCard(
                             modifier = Modifier
                                 .minimumInteractiveComponentSize()
                                 .clip(ShapePill)
-                                .clickable { onNav(listOf(Screen.Menu.route)) }
+                                .clickable(role = Role.Button) {
+                                    Haptics.clockTick(view)
+                                    onNav(listOf(Screen.Menu.route))
+                                }
                                 .padding(horizontal = 10.dp, vertical = 6.dp)
                                 .testTag("home_full_menu_button")
+                        )
+                    }
+                }
+            }
+
+            if (statsError != null && !isLoading) {
+                Surface(
+                    onClick = {
+                        Haptics.clockTick(view)
+                        onRetryStats()
+                    },
+                    shape = ShapePill,
+                    color = tokens.errorSoftBg,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("home_stats_retry_chip")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = null,
+                            tint = tokens.errorSoftInk,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = "Ratings unavailable · Retry",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = tokens.errorSoftInk,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -263,8 +309,10 @@ fun AuroraAccordionMenuHeroCard(
                 ) {
                     {
                         if (isOpen) {
+                            Haptics.clockTick(view)
                             onNav(listOf(Screen.AddReview.createRoute(meal.key)))
                         } else {
+                            Haptics.reject(view)
                             val reason = when {
                                 !isTimeOpen -> "${meal.title} review opens later today"
                                 isUserAtHome -> "You are not registered for mess food today"
@@ -283,7 +331,10 @@ fun AuroraAccordionMenuHeroCard(
                         .fillMaxWidth()
                         .clip(ShapeInnerSlot)
                         .background(slotBg)
-                        .clickable { expandedIdx = idx }
+                        .clickable {
+                            Haptics.clockTick(view)
+                            expandedIdx = idx
+                        }
                         .padding(horizontal = 12.dp, vertical = 10.dp)
                         .testTag("home_review_${meal.title.lowercase()}")
                 ) {
@@ -373,7 +424,7 @@ fun AuroraAccordionMenuHeroCard(
                                     ),
                                     modifier = Modifier
                                         .minimumInteractiveComponentSize()
-                                        .defaultMinSize(minHeight = 40.dp)
+                                        .defaultMinSize(minHeight = 48.dp)
                                         .testTag("home_rate_${meal.title.lowercase()}")
                                 ) {
                                     Text(
@@ -388,7 +439,7 @@ fun AuroraAccordionMenuHeroCard(
                                     color = tokens.lockedChipBg,
                                     modifier = Modifier
                                         .minimumInteractiveComponentSize()
-                                        .defaultMinSize(minHeight = 40.dp)
+                                        .defaultMinSize(minHeight = 48.dp)
                                         .testTag("home_rate_${meal.title.lowercase()}")
                                 ) {
                                     Row(
@@ -437,13 +488,11 @@ fun ChromaticAuroraBentoTile(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
+    val reducedMotion = rememberReducedMotion()
 
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.97f else 1f,
-        animationSpec = spring(
-            dampingRatio = 0.72f,
-            stiffness = Spring.StiffnessMedium
-        ),
+        targetValue = if (isPressed && !reducedMotion) 0.97f else 1f,
+        animationSpec = if (reducedMotion) snap() else MotionTokens.springStiff(),
         label = "ChromaticTileScale"
     )
 

@@ -68,6 +68,7 @@ fun ForgotPasswordRoute(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ForgotPasswordScreen(
     formState: ForgotPasswordFormState,
@@ -106,6 +107,7 @@ fun ForgotPasswordScreen(
                         .widthIn(max = 480.dp)
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState())
+                        .imeNestedScroll()
                         .imePadding()
                         .padding(horizontal = 20.dp)
                         .padding(top = 12.dp, bottom = 24.dp),
@@ -184,7 +186,7 @@ fun ForgotPasswordScreen(
                                 tokens = tokens,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(54.dp)
+                                    .defaultMinSize(minHeight = 54.dp)
                                     .testTag("forgot_submit_button")
                             )
                         }
