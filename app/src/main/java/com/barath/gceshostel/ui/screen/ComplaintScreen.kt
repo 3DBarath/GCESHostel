@@ -52,6 +52,7 @@ import com.barath.gceshostel.ui.theme.ShapeHeroCard
 import com.barath.gceshostel.ui.theme.ShapeInnerSlot
 import com.barath.gceshostel.ui.theme.ShapePill
 import com.barath.gceshostel.ui.util.formatDisplayId
+import com.barath.gceshostel.ui.viewmodel.ComplaintTab
 import com.barath.gceshostel.ui.viewmodel.ComplaintUiState
 import com.barath.gceshostel.ui.viewmodel.ComplaintViewModel
 import kotlinx.coroutines.launch
@@ -75,14 +76,18 @@ fun ComplaintScreen(
     val roleData by viewModel.userRoleData.collectAsStateWithLifecycle()
     val isSubmitting by viewModel.isSubmitting.collectAsStateWithLifecycle()
     val isUpdating by viewModel.isUpdating.collectAsStateWithLifecycle()
+    val selectedTab by viewModel.selectedTab.collectAsStateWithLifecycle()
+    val selectedTypeFilter by viewModel.selectedTypeFilter.collectAsStateWithLifecycle()
+    val selectedFilter by viewModel.selectedStatusFilter.collectAsStateWithLifecycle()
+    val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
+    val statusCounts by viewModel.statusCounts.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
     var showCreateSheet by rememberSaveable { mutableStateOf(false) }
     var updateComplaintId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var withdrawComplaintId by rememberSaveable { mutableStateOf<Long?>(null) }
     var viewStudentId by rememberSaveable { mutableStateOf<String?>(null) }
-
-    var selectedFilter by rememberSaveable { mutableStateOf("ALL") }
 
     Box(modifier = Modifier.fillMaxSize()) {
         HostelAmbientBackdrop(tokens = tokens)
@@ -126,8 +131,57 @@ fun ComplaintScreen(
                         .widthIn(max = 760.dp)
                         .fillMaxSize()
                 ) {
+                    if (roleData?.canViewPeerFeed == true) {
+                        ComplaintTabRow(
+                            selectedTab = selectedTab,
+                            onSelectTab = {
+                                Haptics.clockTick(view)
+                                viewModel.selectTab(it)
+                            }
+                        )
+                    }
+
+                    if (statusCounts.isNotEmpty()) {
+                        ComplaintSummaryRow(
+                            statusCounts = statusCounts,
+                            selectedStatus = selectedFilter,
+                            onStatusClick = { status ->
+                                Haptics.clockTick(view)
+                                viewModel.selectStatusFilter(
+                                    if (selectedFilter == status) "ALL" else status
+                                )
+                            }
+                        )
+                    }
+
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { viewModel.updateSearchQuery(it) },
+                        placeholder = { Text("Search description, location, or student...") },
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                        trailingIcon = {
+                            if (searchQuery.isNotEmpty()) {
+                                IconButton(onClick = { viewModel.updateSearchQuery("") }) {
+                                    Icon(Icons.Default.Close, contentDescription = "Clear search")
+                                }
+                            }
+                        },
+                        singleLine = true,
+                        shape = ShapePill,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = tokens.brandPrimary,
+                            unfocusedBorderColor = tokens.cardBorder,
+                            focusedContainerColor = tokens.cardSurface,
+                            unfocusedContainerColor = tokens.cardSurface
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 4.dp)
+                            .testTag("complaint_search_input")
+                    )
+
                     LazyRow(
-                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         items(
@@ -141,14 +195,14 @@ fun ComplaintScreen(
                                 color = if (isSelected) tokens.brandPrimary else tokens.cardSurface,
                                 border = if (!isSelected) BorderStroke(1.dp, tokens.cardBorder) else null,
                                 modifier = Modifier
-                                    .defaultMinSize(minHeight = 48.dp)
+                                    .defaultMinSize(minHeight = 44.dp)
                                     .clip(ShapePill)
                                     .selectable(
                                         selected = isSelected,
                                         role = Role.Tab,
                                         onClick = {
                                             Haptics.clockTick(view)
-                                            selectedFilter = filter
+                                            viewModel.selectStatusFilter(filter)
                                         }
                                     )
                                     .testTag("complaint_filter_${filter.lowercase()}")
@@ -164,6 +218,43 @@ fun ComplaintScreen(
                                         color = if (isSelected) tokens.onBrandPrimary else tokens.subtitleInk
                                     )
                                 }
+                            }
+                        }
+                    }
+
+                    if (roleData?.isElectricianOnly != true) {
+                        val availableTypes: List<ComplaintType?> = remember(selectedTab, roleData) {
+                            if (selectedTab == ComplaintTab.PEER_FEED && roleData?.canViewPeerFeed == true) {
+                                listOf(null, ComplaintType.MISSING_ITEM, ComplaintType.FLOOR)
+                            } else {
+                                listOf(null, ComplaintType.ELECTRIC, ComplaintType.MISSING_ITEM, ComplaintType.FLOOR, ComplaintType.GENERAL)
+                            }
+                        }
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            items(
+                                items = availableTypes,
+                                key = { it?.name ?: "ALL_TYPES" },
+                                contentType = { "complaint_type_filter" }
+                            ) { type ->
+                                val isSelected = selectedTypeFilter == type
+                                FilterChip(
+                                    selected = isSelected,
+                                    onClick = {
+                                        Haptics.clockTick(view)
+                                        viewModel.selectTypeFilter(type)
+                                    },
+                                    label = {
+                                        Text(
+                                            text = if (type == null) "All Types" else formatComplaintTypeName(type),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                        )
+                                    },
+                                    shape = ShapePill
+                                )
                             }
                         }
                     }
@@ -225,9 +316,18 @@ fun ComplaintScreen(
                                 }
                             }
                             is ComplaintUiState.Success -> {
-                                val filteredComplaints = remember(state.complaints, selectedFilter) {
-                                    state.complaints.filter {
-                                        selectedFilter == "ALL" || it.status == selectedFilter
+                                val filteredComplaints = remember(state.complaints, searchQuery) {
+                                    val q = searchQuery.trim()
+                                    if (q.isEmpty()) {
+                                        state.complaints
+                                    } else {
+                                        state.complaints.filter {
+                                            it.description.contains(q, ignoreCase = true) ||
+                                                (it.location?.contains(q, ignoreCase = true) == true) ||
+                                                it.senderName.contains(q, ignoreCase = true) ||
+                                                it.senderId.contains(q, ignoreCase = true) ||
+                                                (it.adminRemarks?.contains(q, ignoreCase = true) == true)
+                                        }
                                     }
                                 }
 
@@ -283,12 +383,25 @@ fun ComplaintScreen(
                                                 key = { it.id },
                                                 contentType = { "complaint_card" }
                                             ) { complaint ->
+                                                val isAdmin = roleData?.isAdminOrMaintenance == true
+                                                val isOwner = complaint.senderId == roleData?.userId
                                                 ComplaintCard(
                                                     complaint = complaint,
-                                                    isAdmin = roleData?.isAdminOrMaintenance == true,
+                                                    isAdmin = isAdmin,
+                                                    isOwner = isOwner,
+                                                    showReporterInfo = isAdmin || selectedTab == ComplaintTab.PEER_FEED,
+                                                    isActionLoading = isUpdating,
                                                     modifier = Modifier.animateItem(),
                                                     onUpdateClick = {
                                                         updateComplaintId = complaint.id
+                                                    },
+                                                    onResolveClick = {
+                                                        viewModel.resolveOwnComplaint(complaint.id) { _, msg ->
+                                                            scope.launch { snackbarHostState.showSnackbar(msg) }
+                                                        }
+                                                    },
+                                                    onWithdrawClick = {
+                                                        withdrawComplaintId = complaint.id
                                                     },
                                                     onStudentClick = { studentId ->
                                                         viewStudentId = studentId
@@ -403,6 +516,128 @@ fun ComplaintScreen(
                     onDismiss = { viewStudentId = null }
                 )
             }
+
+            withdrawComplaintId?.let { cid ->
+                AlertDialog(
+                    onDismissRequest = { withdrawComplaintId = null },
+                    title = { Text("Withdraw Complaint?") },
+                    text = { Text("This will permanently remove your pending complaint.") },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                withdrawComplaintId = null
+                                viewModel.withdrawComplaint(cid) { _, msg ->
+                                    scope.launch { snackbarHostState.showSnackbar(msg) }
+                                }
+                            }
+                        ) {
+                            Text("Withdraw", color = tokens.errorSoftInk, fontWeight = FontWeight.Bold)
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { withdrawComplaintId = null }) {
+                            Text("Cancel")
+                        }
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ComplaintTabRow(
+    selectedTab: ComplaintTab,
+    onSelectTab: (ComplaintTab) -> Unit
+) {
+    val tokens = LocalHostelTokens.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        listOf(
+            ComplaintTab.MY_COMPLAINTS to "My Complaints",
+            ComplaintTab.PEER_FEED to "Hostel Feed"
+        ).forEach { (tab, label) ->
+            val isSelected = selectedTab == tab
+            Surface(
+                shape = ShapePill,
+                color = if (isSelected) tokens.brandContainerActive else tokens.cardSurface,
+                border = BorderStroke(1.dp, if (isSelected) tokens.brandPrimary else tokens.cardBorder),
+                modifier = Modifier
+                    .weight(1f)
+                    .defaultMinSize(minHeight = 42.dp)
+                    .clip(ShapePill)
+                    .selectable(
+                        selected = isSelected,
+                        role = Role.Tab,
+                        onClick = { onSelectTab(tab) }
+                    )
+                    .testTag("complaint_tab_${tab.name.lowercase()}")
+            ) {
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 8.dp)) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        color = if (isSelected) tokens.onBrandContainerActive else tokens.subtitleInk
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ComplaintSummaryRow(
+    statusCounts: Map<String, Long>,
+    selectedStatus: String,
+    onStatusClick: (String) -> Unit
+) {
+    val tokens = LocalHostelTokens.current
+    val items = listOf(
+        Triple("PENDING", "Pending", tokens.warningBg to tokens.warningInk),
+        Triple("IN_PROGRESS", "In Progress", tokens.brandContainerActive to tokens.onBrandContainerActive),
+        Triple("RESOLVED", "Resolved", tokens.successBg to tokens.successInk)
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        items.forEach { (status, label, colors) ->
+            val (bg, ink) = colors
+            val count = statusCounts[status] ?: 0L
+            val isSelected = selectedStatus == status
+            Surface(
+                shape = ShapeInnerSlot,
+                color = if (isSelected) bg else tokens.cardSurface,
+                border = BorderStroke(1.dp, if (isSelected) ink.copy(alpha = 0.5f) else tokens.cardBorder),
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(ShapeInnerSlot)
+                    .clickable { onStatusClick(status) }
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = count.toString(),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isSelected) ink else tokens.headingInk
+                    )
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (isSelected) ink else tokens.subtitleInk
+                    )
+                }
+            }
         }
     }
 }
@@ -411,7 +646,12 @@ fun ComplaintScreen(
 fun ComplaintCard(
     complaint: ComplaintDTO,
     isAdmin: Boolean,
+    isOwner: Boolean = false,
+    showReporterInfo: Boolean = isAdmin,
+    isActionLoading: Boolean = false,
     onUpdateClick: () -> Unit,
+    onResolveClick: () -> Unit = {},
+    onWithdrawClick: () -> Unit = {},
     onStudentClick: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -537,12 +777,34 @@ fun ComplaintCard(
                         color = tokens.bodyInk
                     )
 
+                    if (!complaint.resolvedAt.isNullOrBlank()) {
+                        val formattedResolvedAt = remember(complaint.resolvedAt) { formatDate(complaint.resolvedAt!!) }
+                        val resolvedLabel = if (complaint.status == "REJECTED") "Rejected" else "Resolved"
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.CheckCircle,
+                                contentDescription = null,
+                                modifier = Modifier.size(14.dp),
+                                tint = if (complaint.status == "REJECTED") tokens.errorSoftInk else tokens.successInk
+                            )
+                            Text(
+                                text = "$resolvedLabel • $formattedResolvedAt",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (complaint.status == "REJECTED") tokens.errorSoftInk else tokens.successInk,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if (isAdmin) {
+                        if (showReporterInfo) {
                             val displayId = remember(complaint.senderId) {
                                 formatDisplayId(null, complaint.senderId)
                             }
@@ -550,7 +812,10 @@ fun ComplaintCard(
                                 modifier = Modifier
                                     .minimumInteractiveComponentSize()
                                     .clip(ShapeInnerSlot)
-                                    .clickable { onStudentClick(complaint.senderId) }
+                                    .then(
+                                        if (isAdmin) Modifier.clickable { onStudentClick(complaint.senderId) }
+                                        else Modifier
+                                    )
                                     .padding(vertical = 8.dp, horizontal = 6.dp),
                                 verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
@@ -659,6 +924,40 @@ fun ComplaintCard(
                             )
                         ) {
                             Text("Update Status", fontWeight = FontWeight.SemiBold)
+                        }
+                    } else if (isOwner && (complaint.status == "PENDING" || complaint.status == "IN_PROGRESS")) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (complaint.status == "PENDING") {
+                                OutlinedButton(
+                                    onClick = onWithdrawClick,
+                                    enabled = !isActionLoading,
+                                    shape = ShapeInnerSlot,
+                                    border = BorderStroke(1.dp, tokens.errorSoftInk.copy(alpha = 0.5f)),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .defaultMinSize(minHeight = 44.dp)
+                                ) {
+                                    Text("Withdraw", color = tokens.errorSoftInk, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                            LoadingButton(
+                                onClick = onResolveClick,
+                                loading = isActionLoading,
+                                shape = ShapeInnerSlot,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = tokens.successInk,
+                                    contentColor = Color.White
+                                ),
+                                modifier = Modifier.weight(1.3f)
+                            ) {
+                                Text("Mark Resolved", fontWeight = FontWeight.SemiBold)
+                            }
                         }
                     }
                 }

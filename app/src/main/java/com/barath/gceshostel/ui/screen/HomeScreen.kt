@@ -28,7 +28,6 @@ import androidx.compose.material.icons.filled.ManageAccounts
 import androidx.compose.material.icons.filled.RestaurantMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -67,7 +66,6 @@ import com.barath.gceshostel.R
 import com.barath.gceshostel.Screen
 import com.barath.gceshostel.ui.common.UiEvent
 import com.barath.gceshostel.ui.common.UiState
-import com.barath.gceshostel.ui.components.AdminBadge
 import com.barath.gceshostel.ui.components.HostelAmbientBackdrop
 import com.barath.gceshostel.ui.components.StaggeredItem
 import com.barath.gceshostel.ui.theme.DisplayFontFamily
@@ -76,7 +74,6 @@ import com.barath.gceshostel.ui.theme.Haptics
 import com.barath.gceshostel.ui.theme.HostelPaletteTokens
 import com.barath.gceshostel.ui.theme.LocalHostelTokens
 import com.barath.gceshostel.ui.theme.MotionTokens
-import com.barath.gceshostel.ui.theme.ShapePill
 import com.barath.gceshostel.ui.theme.rememberReducedMotion
 import com.barath.gceshostel.ui.viewmodel.HomeViewModel
 import kotlinx.coroutines.delay
@@ -313,64 +310,70 @@ fun HomeExpressiveHeader(
         user.name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "U"
     }
 
-    Column(
+    Row(
         modifier = modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(end = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Text(
-                    text = greeting,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = tokens.subtitleInk,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = firstName,
-                    style = MaterialTheme.typography.displaySmall.copy(
-                        fontFamily = DisplayFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 30.sp
-                    ),
-                    color = tokens.headingInk,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+            Text(
+                text = greeting,
+                style = MaterialTheme.typography.titleSmall,
+                color = tokens.subtitleInk,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = firstName,
+                style = MaterialTheme.typography.displaySmall.copy(
+                    fontFamily = DisplayFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 30.sp
+                ),
+                color = tokens.headingInk,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
 
-            val avatarClickable = if (onProfileClick != null) {
-                Modifier
-                    .minimumInteractiveComponentSize()
-                    .clip(CircleShape)
-                    .clickable(role = Role.Button, onClick = onProfileClick)
-            } else {
-                Modifier
-            }
+        val avatarClickable = if (onProfileClick != null) {
+            Modifier
+                .minimumInteractiveComponentSize()
+                .clip(CircleShape)
+                .clickable(role = Role.Button, onClick = onProfileClick)
+        } else {
+            Modifier
+        }
 
-            val avatarBg = if (tokens.isDark) tokens.brandContainerActive else tokens.brandPrimary
-            val avatarInk = if (tokens.isDark) tokens.onBrandContainerActive else tokens.onBrandPrimary
-            val avatarRing = if (tokens.isDark) tokens.brandPrimary.copy(alpha = 0.55f) else tokens.crestGoldHalo
+        val avatarBg = if (tokens.isDark) tokens.brandContainerActive else tokens.brandPrimary
+        val avatarInk = if (tokens.isDark) tokens.onBrandContainerActive else tokens.onBrandPrimary
+        val statusColor = when (user) {
+            is Student -> if (user.attendance) tokens.successInk else tokens.warningInk
+            is Staff -> null
+        }
+        val avatarRing = statusColor?.copy(alpha = 0.75f)
+            ?: if (tokens.isDark) tokens.brandPrimary.copy(alpha = 0.55f) else tokens.crestGoldHalo
 
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .then(avatarClickable)
+                .testTag("home_avatar_button"),
+            contentAlignment = Alignment.Center
+        ) {
             Box(
                 modifier = Modifier
-                    .size(48.dp)
+                    .matchParentSize()
                     .clip(CircleShape)
                     .background(avatarBg)
-                    .border(2.dp, avatarRing, CircleShape)
-                    .then(avatarClickable)
-                    .testTag("home_avatar_button"),
+                    .border(2.dp, avatarRing, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -382,59 +385,16 @@ fun HomeExpressiveHeader(
                     color = avatarInk
                 )
             }
-        }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            when (user) {
-                is Student -> {
-                    Surface(
-                        shape = ShapePill,
-                        color = if (user.attendance) tokens.successBg else tokens.warningBg
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(7.dp)
-                                    .clip(CircleShape)
-                                    .background(if (user.attendance) tokens.successInk else tokens.warningInk)
-                            )
-                            Text(
-                                text = stringResource(
-                                    if (user.attendance) R.string.subtitle_mess_active else R.string.subtitle_at_home
-                                ),
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                color = if (user.attendance) tokens.successInk else tokens.warningInk,
-                                maxLines = 1
-                            )
-                        }
-                    }
-
-                    if (user.admin_level != AdminLevel.NONE) {
-                        AdminBadge(level = user.admin_level)
-                    }
-                }
-                is Staff -> {
-                    Surface(
-                        shape = ShapePill,
-                        color = tokens.brandContainerActive
-                    ) {
-                        Text(
-                            text = user.role.displayName,
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                            color = tokens.onBrandContainerActive,
-                            maxLines = 1,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                        )
-                    }
-                }
+            if (statusColor != null) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .size(13.dp)
+                        .clip(CircleShape)
+                        .background(statusColor)
+                        .border(2.dp, tokens.canvasBg, CircleShape)
+                )
             }
         }
     }

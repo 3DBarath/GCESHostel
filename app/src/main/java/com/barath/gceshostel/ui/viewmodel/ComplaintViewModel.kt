@@ -3,7 +3,9 @@ package com.barath.gceshostel.ui.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.barath.common.data.ComplaintType
+import com.barath.common.data.Staff
 import com.barath.common.dto.ComplaintDTO
+import com.barath.common.dto.ComplaintPagedResponse
 import com.barath.common.dto.CreateComplaintRequest
 import com.barath.common.dto.UpdateComplaintStatusRequest
 import com.barath.gceshostel.data.cloud.ApiService
@@ -18,6 +20,11 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 private const val PAGE_SIZE = 20
+
+enum class ComplaintTab {
+    MY_COMPLAINTS,
+    PEER_FEED
+}
 
 @HiltViewModel
 class ComplaintViewModel @Inject constructor(
@@ -38,19 +45,31 @@ class ComplaintViewModel @Inject constructor(
     private val _isUpdating = MutableStateFlow(false)
     val isUpdating = _isUpdating.asStateFlow()
 
+    private val _selectedTab = MutableStateFlow(ComplaintTab.MY_COMPLAINTS)
+    val selectedTab: StateFlow<ComplaintTab> = _selectedTab.asStateFlow()
+
+    private val _selectedTypeFilter = MutableStateFlow<ComplaintType?>(null)
+    val selectedTypeFilter: StateFlow<ComplaintType?> = _selectedTypeFilter.asStateFlow()
+
+    private val _selectedStatusFilter = MutableStateFlow("ALL")
+    val selectedStatusFilter: StateFlow<String> = _selectedStatusFilter.asStateFlow()
+
+    private val _searchQuery = MutableStateFlow("")
+    val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
+
+    private val _statusCounts = MutableStateFlow<Map<String, Long>>(emptyMap())
+    val statusCounts: StateFlow<Map<String, Long>> = _statusCounts.asStateFlow()
+
     // Pagination state
     private var currentPage = 0
     private var hasNextPage = false
-    private var currentFilter: ComplaintType? = null
     private var allLoadedComplaints = mutableListOf<ComplaintDTO>()
 
     init {
         loadComplaints()
-        // Listen for real-time SSE events to auto-refresh
         viewModelScope.launch {
             sseEventHub.events("complaint").collect {
-                // New complaint event — refresh the list
-                loadComplaints(currentFilter)
+                loadComplaints()
             }
         }
     }
@@ -59,12 +78,19 @@ class ComplaintViewModel @Inject constructor(
         if (_userRoleData.value != null) return _userRoleData.value
         return try {
             val user = requireNotNull(getUserUseCase().firstOrNull()) { "User not logged in" }
+            val receiveLevel = user.permission.complaintCapabilities.receiveLevel
+            val isStaffManager = user is Staff && receiveLevel.isNotEmpty()
             val data = UserRoleData(
+                userId = user.id,
                 canPost = user.permission.complaintCapabilities.sendLevel != ComplaintType.NONE,
-                canView = user.permission.complaintCapabilities.receiveLevel.isNotEmpty(),
-                receiveLevel = user.permission.complaintCapabilities.receiveLevel,
+                canView = receiveLevel.isNotEmpty(),
+                receiveLevel = receiveLevel,
                 sendLevel = user.permission.complaintCapabilities.sendLevel,
-                isAdminOrMaintenance = user.permission.complaintCapabilities.receiveLevel.contains(ComplaintType.ALL)
+                isAdminOrMaintenance = isStaffManager,
+                isElectricianOnly = isStaffManager && receiveLevel == listOf(ComplaintType.ELECTRIC),
+                canViewPeerFeed = user !is Staff && receiveLevel.any {
+                    it == ComplaintType.MISSING_ITEM || it == ComplaintType.FLOOR
+                }
             )
             _userRoleData.value = data
             data
@@ -73,9 +99,49 @@ class ComplaintViewModel @Inject constructor(
         }
     }
 
-    fun loadComplaints(filterType: ComplaintType? = null) {
+    fun selectTab(tab: ComplaintTab) {
+        if (_selectedTab.value == tab) return
+        _selectedTab.value = tab
+        if (tab == ComplaintTab.PEER_FEED) {
+            val currentType = _selectedTypeFilter.value
+            if (currentType != null && currentType != ComplaintType.MISSING_ITEM && currentType != ComplaintType.FLOOR) {
+                _selectedTypeFilter.value = null
+            }
+        }
+        loadComplaints()
+    }
+
+    fun selectTypeFilter(type: ComplaintType?) {
+        val normalized = type?.takeIf { it != ComplaintType.ALL && it != ComplaintType.NONE }
+        if (_selectedTypeFilter.value == normalized) return
+        _selectedTypeFilter.value = normalized
+        loadComplaints()
+    }
+
+    fun selectStatusFilter(status: String) {
+        if (_selectedStatusFilter.value == status) return
+        _selectedStatusFilter.value = status
+        loadComplaints()
+    }
+
+    fun updateSearchQuery(query: String) {
+        _searchQuery.value = query
+    }
+
+    private suspend fun fetchPage(roleData: UserRoleData, page: Int): ComplaintPagedResponse {
+        val statusParam = _selectedStatusFilter.value.takeIf { it != "ALL" }
+        val typeParam = _selectedTypeFilter.value
+        return when {
+            roleData.isAdminOrMaintenance -> apiService.getAllComplaints(typeParam, statusParam, page, PAGE_SIZE)
+            _selectedTab.value == ComplaintTab.PEER_FEED && roleData.canViewPeerFeed ->
+                apiService.getPeerComplaints(typeParam, statusParam, page, PAGE_SIZE)
+            else -> apiService.getMyComplaints(typeParam, statusParam, page, PAGE_SIZE)
+        }
+    }
+
+    fun loadComplaints(filterType: ComplaintType? = _selectedTypeFilter.value) {
+        _selectedTypeFilter.value = filterType?.takeIf { it != ComplaintType.ALL && it != ComplaintType.NONE }
         currentPage = 0
-        currentFilter = filterType
         allLoadedComplaints.clear()
         viewModelScope.launch {
             _uiState.value = ComplaintUiState.Loading
@@ -86,16 +152,12 @@ class ComplaintViewModel @Inject constructor(
                     return@launch
                 }
 
-                val response = if (roleData.isAdminOrMaintenance) {
-                    apiService.getAllComplaints(filterType, currentPage, PAGE_SIZE)
-                } else {
-                    apiService.getMyComplaints(currentPage, PAGE_SIZE)
-                }
-                
+                val response = fetchPage(roleData, currentPage)
                 allLoadedComplaints.addAll(response.complaints)
                 hasNextPage = response.hasNext
                 currentPage++
-                
+                _statusCounts.value = response.statusCounts
+
                 _uiState.value = ComplaintUiState.Success(
                     complaints = allLoadedComplaints.toList(),
                     hasMore = hasNextPage,
@@ -116,23 +178,18 @@ class ComplaintViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val roleData = fetchUserRoleData() ?: return@launch
-                val response = if (roleData.isAdminOrMaintenance) {
-                    apiService.getAllComplaints(currentFilter, currentPage, PAGE_SIZE)
-                } else {
-                    apiService.getMyComplaints(currentPage, PAGE_SIZE)
-                }
-                
+                val response = fetchPage(roleData, currentPage)
                 allLoadedComplaints.addAll(response.complaints)
                 hasNextPage = response.hasNext
                 currentPage++
-                
+                _statusCounts.value = response.statusCounts
+
                 _uiState.value = ComplaintUiState.Success(
                     complaints = allLoadedComplaints.toList(),
                     hasMore = hasNextPage,
                     isLoadingMore = false
                 )
             } catch (e: Exception) {
-                // Restore previous state on error
                 _uiState.value = currentState.copy(isLoadingMore = false)
             }
         }
@@ -147,7 +204,7 @@ class ComplaintViewModel @Inject constructor(
                 val response = apiService.createComplaint(request)
                 if (response.success) {
                     onComplete(true, response.message)
-                    loadComplaints() // Refresh
+                    loadComplaints()
                 } else {
                     onComplete(false, response.message)
                 }
@@ -168,7 +225,7 @@ class ComplaintViewModel @Inject constructor(
                 val response = apiService.updateComplaintStatus(request)
                 if (response.success) {
                     onComplete(true, response.message)
-                    loadComplaints() // Refresh
+                    loadComplaints()
                 } else {
                     onComplete(false, response.message)
                 }
@@ -179,14 +236,57 @@ class ComplaintViewModel @Inject constructor(
             }
         }
     }
+
+    fun resolveOwnComplaint(complaintId: Long, onComplete: (Boolean, String) -> Unit) {
+        if (_isUpdating.value) return
+        _isUpdating.value = true
+        viewModelScope.launch {
+            try {
+                val response = apiService.resolveMyComplaint(complaintId)
+                if (response.success) {
+                    onComplete(true, response.message)
+                    loadComplaints()
+                } else {
+                    onComplete(false, response.message)
+                }
+            } catch (e: Exception) {
+                onComplete(false, e.message ?: "Failed to resolve complaint")
+            } finally {
+                _isUpdating.value = false
+            }
+        }
+    }
+
+    fun withdrawComplaint(complaintId: Long, onComplete: (Boolean, String) -> Unit) {
+        if (_isUpdating.value) return
+        _isUpdating.value = true
+        viewModelScope.launch {
+            try {
+                val response = apiService.withdrawComplaint(complaintId)
+                if (response.success) {
+                    onComplete(true, response.message)
+                    loadComplaints()
+                } else {
+                    onComplete(false, response.message)
+                }
+            } catch (e: Exception) {
+                onComplete(false, e.message ?: "Failed to withdraw complaint")
+            } finally {
+                _isUpdating.value = false
+            }
+        }
+    }
 }
 
 data class UserRoleData(
+    val userId: String,
     val canPost: Boolean,
     val canView: Boolean,
     val receiveLevel: List<ComplaintType>,
     val sendLevel: ComplaintType,
-    val isAdminOrMaintenance: Boolean
+    val isAdminOrMaintenance: Boolean,
+    val isElectricianOnly: Boolean = false,
+    val canViewPeerFeed: Boolean = false
 )
 
 sealed class ComplaintUiState {

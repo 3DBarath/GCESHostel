@@ -76,6 +76,7 @@ class ComplaintServiceTest {
     @MockitoBean private FCMService fcmService;
     @MockitoBean private org.springframework.context.ApplicationEventPublisher eventPublisher;
     @MockitoBean private AfterCommitExecutor afterCommitExecutor;
+    @MockitoBean private com.barath.gceshostelserver.sse.SseEmitterManager sseEmitterManager;
 
     private StudentEntity student;
     private StaffEntity staAdmin;
@@ -257,5 +258,65 @@ class ComplaintServiceTest {
 
         // The service stores the raw string unchanged; rendering layers must HTML-escape.
         assertEquals(injection, c.getAdminRemarks());
+    }
+
+    @Test
+    @DisplayName("Student resolves own IN_PROGRESS complaint -> RESOLVED + resolvedAt set")
+    void resolveByStudent_ownComplaint_resolves() {
+        when(userRepository.findById("s-1")).thenReturn(Optional.of(student));
+        ComplaintEntity c = new ComplaintEntity(10L, ComplaintType.ELECTRIC,
+                "fan broken", "Room 101", "IN_PROGRESS", student, staAdmin,
+                java.time.LocalDateTime.now(), null, "Replaced capacitor");
+        when(complaintRepository.findByIdWithDetails(10L)).thenReturn(c);
+
+        ComplaintActionResponse resp = complaintService.resolveByStudent("s-1", 10L);
+
+        assertTrue(resp.getSuccess());
+        assertEquals("RESOLVED", c.getStatus());
+        assertNotNull(c.getResolvedAt());
+        verify(complaintRepository).save(c);
+    }
+
+    @Test
+    @DisplayName("Student cannot resolve another student's complaint")
+    void resolveByStudent_otherStudent_throwsPermissionDenied() {
+        StudentEntity other = new StudentEntity("s-2", "Other", "hash", "CSE", 2, "MALE",
+                false, "NONE", true, "STANDARD", new java.util.HashSet<>(), new java.util.HashSet<>());
+        when(userRepository.findById("s-2")).thenReturn(Optional.of(other));
+        ComplaintEntity c = new ComplaintEntity(10L, ComplaintType.ELECTRIC,
+                "fan broken", "Room 101", "IN_PROGRESS", student, staAdmin,
+                java.time.LocalDateTime.now(), null, null);
+        when(complaintRepository.findByIdWithDetails(10L)).thenReturn(c);
+
+        assertThrows(PermissionDeniedException.class, () -> complaintService.resolveByStudent("s-2", 10L));
+        verify(complaintRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Student withdraws own PENDING complaint -> deleted")
+    void withdrawComplaint_pending_deletes() {
+        when(userRepository.findById("s-1")).thenReturn(Optional.of(student));
+        ComplaintEntity c = new ComplaintEntity(11L, ComplaintType.GENERAL,
+                "noise", null, "PENDING", student, null,
+                java.time.LocalDateTime.now(), null, null);
+        when(complaintRepository.findByIdWithDetails(11L)).thenReturn(c);
+
+        ComplaintActionResponse resp = complaintService.withdrawComplaint("s-1", 11L);
+
+        assertTrue(resp.getSuccess());
+        verify(complaintRepository).delete(c);
+    }
+
+    @Test
+    @DisplayName("Student cannot withdraw IN_PROGRESS complaint")
+    void withdrawComplaint_inProgress_throwsValidation() {
+        when(userRepository.findById("s-1")).thenReturn(Optional.of(student));
+        ComplaintEntity c = new ComplaintEntity(12L, ComplaintType.ELECTRIC,
+                "switch", null, "IN_PROGRESS", student, staAdmin,
+                java.time.LocalDateTime.now(), null, null);
+        when(complaintRepository.findByIdWithDetails(12L)).thenReturn(c);
+
+        assertThrows(ValidationException.class, () -> complaintService.withdrawComplaint("s-1", 12L));
+        verify(complaintRepository, never()).delete(any());
     }
 }

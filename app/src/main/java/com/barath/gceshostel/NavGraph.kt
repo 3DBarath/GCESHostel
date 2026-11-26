@@ -88,6 +88,9 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
 
 
     data object ClearancePortal : Screen("clearance_portal", "No Due Clearance")
+    data object MessReduction : Screen("mess_reduction?url={url}", "Mess Reduction") {
+        fun createRoute(url: String): String = "mess_reduction?url=${android.net.Uri.encode(url)}"
+    }
     data object PersonalSite : Screen("personal_site", "Developer's Page")
     data object DeveloperConsole : Screen("developer_console", "Developer Console", icon = Icons.Default.DeveloperMode)
 
@@ -146,6 +149,7 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
                 ForgotPassword,
                 ResetPassword,
                 ClearancePortal,
+                MessReduction,
                 PersonalSite,
                 DeveloperConsole,
                 VersionControl,
@@ -300,6 +304,9 @@ fun NavGraph(
                 onNavigateToClearancePortal = {
                     navController.navigate(Screen.ClearancePortal.route)
                 },
+                onNavigateToMessReduction = { url ->
+                    navController.navigate(Screen.MessReduction.createRoute(url))
+                },
                 onNavigateToDeveloperConsole = {
                     navController.navigate(Screen.DeveloperConsole.route)
                 },
@@ -322,6 +329,26 @@ fun NavGraph(
             ClearancePortalScreen(
                 url = "https://nodue.gces.net.in/",
                 title = "No Due Clearance",
+                allowedHost = "gces.net.in",
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(
+            route = Screen.MessReduction.route,
+            arguments = listOf(
+                navArgument("url") {
+                    type = NavType.StringType
+                    defaultValue = "https://messreduction.gces.net.in/"
+                }
+            )
+        ) { backStackEntry ->
+            val url = backStackEntry.arguments?.getString("url")
+                ?.takeIf { it.isNotBlank() }
+                ?: "https://messreduction.gces.net.in/"
+            ClearancePortalScreen(
+                url = url,
+                title = "Mess Reduction",
                 allowedHost = "gces.net.in",
                 onNavigateBack = { navController.popBackStack() }
             )

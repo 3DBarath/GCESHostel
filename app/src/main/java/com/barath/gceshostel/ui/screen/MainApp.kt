@@ -293,7 +293,7 @@ fun FloatingHostelDock(
             modifier = modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 2.dp),
+                .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 6.dp),
             contentAlignment = Alignment.Center
         ) {
             Surface(

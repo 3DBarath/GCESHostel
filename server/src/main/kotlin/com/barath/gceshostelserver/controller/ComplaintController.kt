@@ -33,11 +33,41 @@ class ComplaintController(
     @GetMapping("/student/my-complaints")
     fun getMyComplaints(
         @CurrentUserId studentId: String,
+        @RequestParam(required = false) type: ComplaintType?,
+        @RequestParam(required = false) status: String?,
         @RequestParam(defaultValue = "0") page: Int,
         @RequestParam(defaultValue = "20") size: Int
     ): ResponseEntity<ComplaintPagedResponse> {
-        val result = complaintService.getStudentComplaintsPaged(studentId, page, size.coerceIn(1, 100))
+        val result = complaintService.getStudentComplaintsPaged(studentId, type, status, page, size.coerceIn(1, 100))
         return ResponseEntity.ok(result)
+    }
+
+    @GetMapping("/student/peer")
+    fun getPeerComplaints(
+        @CurrentUserId studentId: String,
+        @RequestParam(required = false) type: ComplaintType?,
+        @RequestParam(required = false) status: String?,
+        @RequestParam(defaultValue = "0") page: Int,
+        @RequestParam(defaultValue = "20") size: Int
+    ): ResponseEntity<ComplaintPagedResponse> {
+        val result = complaintService.getPeerComplaintsPaged(studentId, type, status, page, size.coerceIn(1, 100))
+        return ResponseEntity.ok(result)
+    }
+
+    @PutMapping("/student/{id}/resolve")
+    fun resolveMyComplaint(
+        @CurrentUserId studentId: String,
+        @PathVariable id: Long
+    ): ResponseEntity<ComplaintActionResponse> {
+        return ResponseEntity.ok(complaintService.resolveByStudent(studentId, id))
+    }
+
+    @DeleteMapping("/student/{id}")
+    fun withdrawComplaint(
+        @CurrentUserId studentId: String,
+        @PathVariable id: Long
+    ): ResponseEntity<ComplaintActionResponse> {
+        return ResponseEntity.ok(complaintService.withdrawComplaint(studentId, id))
     }
 
     // --- Staff Endpoints ---
@@ -47,10 +77,11 @@ class ComplaintController(
     fun getAllComplaints(
         @CurrentUserId staffId: String,
         @RequestParam(required = false) type: ComplaintType?,
+        @RequestParam(required = false) status: String?,
         @RequestParam(defaultValue = "0") page: Int,
         @RequestParam(defaultValue = "20") size: Int
     ): ResponseEntity<ComplaintPagedResponse> {
-        val result = complaintService.getAllComplaintsPaged(staffId, type, page, size.coerceIn(1, 100))
+        val result = complaintService.getAllComplaintsPaged(staffId, type, status, page, size.coerceIn(1, 100))
         return ResponseEntity.ok(result)
     }
 

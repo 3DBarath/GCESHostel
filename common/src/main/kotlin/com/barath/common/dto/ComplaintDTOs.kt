@@ -58,5 +58,6 @@ data class ComplaintPagedResponse(
     val size: Int,
     val totalItems: Long,
     val totalPages: Int,
-    val hasNext: Boolean
+    val hasNext: Boolean,
+    val statusCounts: Map<String, Long> = emptyMap()
 )

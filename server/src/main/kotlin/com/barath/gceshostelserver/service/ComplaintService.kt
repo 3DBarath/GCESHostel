@@ -16,6 +16,7 @@ import com.barath.gceshostelserver.repository.ComplaintRepository
 import com.barath.gceshostelserver.repository.UserRepository
 import com.barath.gceshostelserver.repository.getOrThrow
 import com.barath.gceshostelserver.repository.getStudentOrThrow
+import com.barath.gceshostelserver.sse.SseEmitterManager
 import com.barath.gceshostelserver.util.AfterCommitExecutor
 import org.slf4j.LoggerFactory
 import org.springframework.context.ApplicationEventPublisher
@@ -34,8 +35,14 @@ class ComplaintService(
     private val fcmService: FCMService,
     private val eventPublisher: ApplicationEventPublisher,
     private val afterCommitExecutor: AfterCommitExecutor,
+    private val sseEmitterManager: SseEmitterManager,
 ) {
     private val log = LoggerFactory.getLogger(ComplaintService::class.java)
+
+    companion object {
+        private val VALID_STATUSES = setOf("PENDING", "IN_PROGRESS", "RESOLVED", "REJECTED")
+        private val PEER_VISIBLE_TYPES = listOf(ComplaintType.MISSING_ITEM, ComplaintType.FLOOR)
+    }
 
     @Transactional
     fun createComplaint(studentId: String, request: CreateComplaintRequest): ComplaintActionResponse {
@@ -79,21 +86,47 @@ class ComplaintService(
     @Transactional(readOnly = true)
     fun getStudentComplaintsPaged(
         studentId: String,
+        type: ComplaintType? = null,
+        status: String? = null,
         page: Int,
         size: Int
     ): ComplaintPagedResponse {
         val student = userRepository.getStudentOrThrow(studentId)
+        val effectiveType = type?.takeIf { it != ComplaintType.ALL && it != ComplaintType.NONE }
+        val normalizedStatus = normalizeStatusFilter(status)
         val pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"))
-        val pageResult = complaintRepository.findByStudentIdPaginated(student.id, pageable)
-        val dtos = pageResult.content.map { it.toDTO() }
-        return ComplaintPagedResponse(
-            complaints = dtos,
-            page = pageResult.number,
-            size = pageResult.size,
-            totalItems = pageResult.totalElements,
-            totalPages = pageResult.totalPages,
-            hasNext = pageResult.hasNext()
+        val pageResult = complaintRepository.findByStudentIdWithFiltersPaginated(
+            student.id, effectiveType, normalizedStatus, pageable
         )
+        val counts = toStatusCountMap(complaintRepository.countByStatusForStudent(student.id))
+        return pageResult.toPagedResponse(counts)
+    }
+
+    @Transactional(readOnly = true)
+    fun getPeerComplaintsPaged(
+        studentId: String,
+        type: ComplaintType? = null,
+        status: String? = null,
+        page: Int,
+        size: Int
+    ): ComplaintPagedResponse {
+        val student = userRepository.getStudentOrThrow(studentId)
+        val effectiveType = type?.takeIf { it != ComplaintType.ALL && it != ComplaintType.NONE }
+        val queryTypes = if (effectiveType != null) {
+            if (effectiveType !in PEER_VISIBLE_TYPES) {
+                throw PermissionDeniedException("Students can only view peer Missing Item and Floor complaints")
+            }
+            listOf(effectiveType)
+        } else {
+            PEER_VISIBLE_TYPES
+        }
+        val normalizedStatus = normalizeStatusFilter(status)
+        val pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"))
+        val pageResult = complaintRepository.findPeerComplaintsPaginated(
+            student.year, queryTypes, normalizedStatus, pageable
+        )
+        val counts = toStatusCountMap(complaintRepository.countByStatusForPeer(student.year, PEER_VISIBLE_TYPES))
+        return pageResult.toPagedResponse(counts)
     }
 
     @Transactional(readOnly = true)
@@ -108,7 +141,7 @@ class ComplaintService(
         
         // Filter based on role
         val filteredComplaints = when {
-            role.startsWith("STAFF_ELECTRICIAN") || role.startsWith("STAFF_ELECTRITION") -> allComplaints.filter { it.type == ComplaintType.ELECTRIC }
+            isElectricianRole(role) -> allComplaints.filter { it.type == ComplaintType.ELECTRIC }
             role.startsWith("STAFF_MAINTENANCE") || role.startsWith("STAFF_ADMIN") || role.startsWith("DEV_ADMIN") || role.startsWith("HEAD") -> allComplaints
             else -> emptyList()
         }
@@ -119,7 +152,8 @@ class ComplaintService(
     @Transactional(readOnly = true)
     fun getAllComplaintsPaged(
         staffId: String,
-        type: ComplaintType?,
+        type: ComplaintType? = null,
+        status: String? = null,
         page: Int,
         size: Int
     ): ComplaintPagedResponse {
@@ -129,29 +163,17 @@ class ComplaintService(
             throw PermissionDeniedException("You do not have permission to view complaints pool")
         }
 
-        val pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"))
-        val pageResult: Page<ComplaintEntity> = when {
-            role.startsWith("STAFF_ELECTRICIAN") || role.startsWith("STAFF_ELECTRITION") -> {
-                // Electricians filtered by type at DB level
-                complaintRepository.findByTypeWithDetailsPaginated(ComplaintType.ELECTRIC, pageable)
-            }
-            type != null -> {
-                complaintRepository.findByTypeWithDetailsPaginated(type, pageable)
-            }
-            else -> {
-                complaintRepository.findAllWithDetailsPaginated(pageable)
-            }
+        val effectiveType = if (isElectricianRole(role)) {
+            ComplaintType.ELECTRIC
+        } else {
+            type?.takeIf { it != ComplaintType.ALL && it != ComplaintType.NONE }
         }
-
-        val dtos = pageResult.content.map { it.toDTO() }
-        return ComplaintPagedResponse(
-            complaints = dtos,
-            page = pageResult.number,
-            size = pageResult.size,
-            totalItems = pageResult.totalElements,
-            totalPages = pageResult.totalPages,
-            hasNext = pageResult.hasNext()
-        )
+        val normalizedStatus = normalizeStatusFilter(status)
+        val pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"))
+        val pageResult = complaintRepository.findAllWithFiltersPaginated(effectiveType, normalizedStatus, pageable)
+        val countScopeType = if (isElectricianRole(role)) ComplaintType.ELECTRIC else null
+        val counts = toStatusCountMap(complaintRepository.countByStatusForAll(countScopeType))
+        return pageResult.toPagedResponse(counts)
     }
 
     @Transactional
@@ -222,13 +244,105 @@ class ComplaintService(
                     }
                 }
             }
+            broadcastComplaintUpdate(complaint.id, newStatus)
         }
 
         return ComplaintActionResponse(true, "Complaint status updated to $newStatus")
     }
 
+    @Transactional
+    fun resolveByStudent(studentId: String, complaintId: Long): ComplaintActionResponse {
+        userRepository.getStudentOrThrow(studentId)
+        val complaint = complaintRepository.findByIdWithDetails(complaintId)
+            ?: throw ResourceNotFoundException("Complaint", complaintId.toString())
+
+        if (complaint.student.id != studentId) {
+            throw PermissionDeniedException("You can only resolve your own complaints")
+        }
+        if (complaint.status == "RESOLVED" || complaint.status == "REJECTED") {
+            throw ValidationException("Complaint is already ${complaint.status.lowercase()}")
+        }
+
+        complaint.status = "RESOLVED"
+        complaint.resolvedAt = LocalDateTime.now()
+        complaintRepository.save(complaint)
+
+        val assignedStaffId = complaint.assignedStaff?.id
+        if (!assignedStaffId.isNullOrBlank()) {
+            afterCommitExecutor.execute {
+                try {
+                    fcmService.sendNotification(
+                        targetUserId = assignedStaffId,
+                        title = "Complaint Marked Resolved",
+                        body = "${complaint.student.name} confirmed their ${complaint.type.name} complaint is resolved."
+                    )
+                } catch (e: Exception) {
+                    log.warn("Failed to send student resolution notification: {}", e.message)
+                }
+            }
+        }
+        broadcastComplaintUpdate(complaint.id, "RESOLVED")
+        return ComplaintActionResponse(true, "Complaint marked as resolved")
+    }
+
+    @Transactional
+    fun withdrawComplaint(studentId: String, complaintId: Long): ComplaintActionResponse {
+        userRepository.getStudentOrThrow(studentId)
+        val complaint = complaintRepository.findByIdWithDetails(complaintId)
+            ?: throw ResourceNotFoundException("Complaint", complaintId.toString())
+
+        if (complaint.student.id != studentId) {
+            throw PermissionDeniedException("You can only withdraw your own complaints")
+        }
+        if (complaint.status != "PENDING") {
+            throw ValidationException("Only pending complaints can be withdrawn")
+        }
+
+        complaintRepository.delete(complaint)
+        broadcastComplaintUpdate(complaintId, "WITHDRAWN")
+        return ComplaintActionResponse(true, "Complaint withdrawn successfully")
+    }
+
+    private fun broadcastComplaintUpdate(complaintId: Long, status: String) {
+        afterCommitExecutor.execute {
+            try {
+                sseEmitterManager.broadcast(
+                    "complaint",
+                    """{"type":"STATUS_UPDATED","complaintId":$complaintId,"status":"$status"}"""
+                )
+            } catch (e: Exception) {
+                log.warn("Failed to broadcast complaint SSE update: {}", e.message)
+            }
+        }
+    }
+
+    private fun normalizeStatusFilter(status: String?): String? {
+        if (status.isNullOrBlank() || status == "ALL") return null
+        if (status !in VALID_STATUSES) throw ValidationException("Invalid status: $status")
+        return status
+    }
+
+    private fun toStatusCountMap(rows: List<Array<Any>>): Map<String, Long> =
+        rows.associate { row -> row[0].toString() to (row[1] as Number).toLong() }
+
+    private fun Page<ComplaintEntity>.toPagedResponse(statusCounts: Map<String, Long>): ComplaintPagedResponse {
+        return ComplaintPagedResponse(
+            complaints = this.content.map { it.toDTO() },
+            page = this.number,
+            size = this.size,
+            totalItems = this.totalElements,
+            totalPages = this.totalPages,
+            hasNext = this.hasNext(),
+            statusCounts = statusCounts
+        )
+    }
+
+    private fun isElectricianRole(role: String): Boolean {
+        return role.startsWith("STAFF_ELECTRICIAN") || role.startsWith("STAFF_ELECTRITION")
+    }
+
     private fun isStaffAuthorizedForComplaints(role: String): Boolean {
-        return role == "STAFF_MAINTENANCE" || role == "STAFF_ADMIN" || role == "DEV_ADMIN" || role == "HEAD" || role == "STAFF_ELECTRICIAN" || role == "STAFF_ELECTRITION"
+        return role == "STAFF_MAINTENANCE" || role == "STAFF_ADMIN" || role == "DEV_ADMIN" || role == "HEAD" || isElectricianRole(role)
     }
 
     private fun ComplaintEntity.toDTO(): ComplaintDTO {
