@@ -137,12 +137,22 @@ fun ViewCountRoute(
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = tokens.subtitleInk
                             )
+                            LoadingButton(
+                                onClick = { viewModel.loadStats() },
+                                loading = false,
+                                shape = ShapePill,
+                                modifier = Modifier
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("view_count_load_button")
+                            ) {
+                                Text("Load stats")
+                            }
+                        }
                     }
                 }
             }
         }
     }
-}
 
 @Composable
 fun StatsContent(stats: DailyMessStatsDto) {

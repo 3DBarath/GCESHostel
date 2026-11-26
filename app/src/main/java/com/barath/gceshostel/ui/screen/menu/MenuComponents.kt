@@ -1,9 +1,11 @@
 package com.barath.gceshostel.ui.screen.menu
 
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,9 +24,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -34,9 +37,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.barath.common.dto.WeeklyMenuDto
 import com.barath.gceshostel.ui.components.ExpressiveCard
+import com.barath.gceshostel.ui.theme.Haptics
 import com.barath.gceshostel.ui.theme.LocalHostelTokens
 import com.barath.gceshostel.ui.theme.ShapeInnerSlot
 import com.barath.gceshostel.ui.theme.ShapePill
+import com.barath.gceshostel.ui.theme.rememberReducedMotion
 import java.util.*
 
 val DAYS_OF_WEEK = listOf("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN")
@@ -111,83 +116,68 @@ fun DaySelector(
 ) {
     val tokens = LocalHostelTokens.current
     val todayIndex = remember { getTodayDayIndex() }
-    Row(
+    val reducedMotion = rememberReducedMotion()
+    val view = LocalView.current
+
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        shape = ShapePill,
+        color = tokens.cardSurface,
+        border = BorderStroke(1.dp, tokens.cardBorder)
     ) {
-        DAYS_OF_WEEK.forEachIndexed { index, title ->
-            val isSelected = selectedDayIndex == index
-            val isToday = todayIndex == index
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            DAYS_OF_WEEK.forEachIndexed { index, label ->
+                val isSelected = selectedDayIndex == index
+                val isToday = index == todayIndex
+                val bgColor by animateColorAsState(
+                    targetValue = if (isSelected) tokens.brandPrimary else tokens.cardSurface.copy(alpha = 0f),
+                    animationSpec = if (reducedMotion) snap() else spring(stiffness = 500f),
+                    label = "MenuDayPillBg"
+                )
+                val textColor = if (isSelected) tokens.onBrandPrimary else tokens.subtitleInk
 
-            val scaleState = animateFloatAsState(
-                targetValue = if (isSelected) 1.03f else 1f,
-                animationSpec = spring(
-                    dampingRatio = 0.74f,
-                    stiffness = 480f
-                ),
-                label = "MenuDayScale"
-            )
-
-            Surface(
-                onClick = { onDaySelected(index) },
-                modifier = Modifier
-                    .weight(1f)
-                    .height(64.dp)
-                    .testTag("menu_day_${title.lowercase()}")
-                    .graphicsLayer {
-                        val s = scaleState.value
-                        scaleX = s
-                        scaleY = s
-                    },
-                shape = RoundedCornerShape(18.dp),
-                color = if (isSelected) tokens.brandPrimary else tokens.cardSurface,
-                tonalElevation = if (isSelected) 2.dp else 0.dp,
-                shadowElevation = if (tokens.isDark) 0.dp else if (isSelected) 3.dp else 1.dp,
-                border = if (!isSelected) BorderStroke(1.dp, tokens.cardBorder) else null
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxSize(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Text(
-                        text = title.first().toString(),
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.ExtraBold
-                        ),
-                        color = if (isSelected) tokens.onBrandPrimary else tokens.headingInk
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = title.lowercase().take(3).replaceFirstChar { it.titlecase() },
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold
-                        ),
-                        color = if (isSelected) {
-                            tokens.onBrandPrimary.copy(alpha = 0.85f)
-                        } else {
-                            tokens.subtitleInk
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = 48.dp)
+                        .clip(ShapePill)
+                        .background(bgColor)
+                        .clickable(role = Role.Tab) {
+                            Haptics.clockTick(view)
+                            onDaySelected(index)
                         }
-                    )
-                    if (isSelected) {
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Box(
-                            modifier = Modifier
-                                .size(5.dp)
-                                .clip(CircleShape)
-                                .background(tokens.onBrandPrimary)
+                        .testTag("menu_day_${label.lowercase()}"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Text(
+                            text = label.lowercase().replaceFirstChar { it.titlecase() },
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Medium
+                            ),
+                            color = textColor,
+                            maxLines = 1
                         )
-                    } else if (isToday) {
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Box(
-                            modifier = Modifier
-                                .size(4.dp)
-                                .clip(CircleShape)
-                                .background(tokens.brandPrimary)
-                        )
+                        if (isToday && !isSelected) {
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(4.dp)
+                                    .clip(CircleShape)
+                                    .background(tokens.brandPrimary)
+                            )
+                        }
                     }
                 }
             }

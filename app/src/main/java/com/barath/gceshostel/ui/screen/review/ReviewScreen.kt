@@ -112,12 +112,16 @@ fun ReviewScreen(
 ) {
     val tokens = LocalHostelTokens.current
     val isExpanded = windowSizeClass.widthSizeClass != WindowWidthSizeClass.Compact
+    val formattedMealTime = remember(mealTime) {
+        mealTime.lowercase(java.util.Locale.getDefault())
+            .replaceFirstChar { it.titlecase(java.util.Locale.getDefault()) }
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         HostelAmbientBackdrop(tokens = tokens)
 
         Scaffold(
-            topBar = NavBackTopBar("Review $mealTime", onNavBack = LocalOnBack.current),
+            topBar = NavBackTopBar("Review $formattedMealTime", onNavBack = LocalOnBack.current),
             containerColor = Color.Transparent
         ) { innerPadding ->
             Box(
@@ -312,6 +316,7 @@ fun ReviewEligibilityLoadingCard(
 @Composable
 fun ReviewLockedCard(uiState: ReviewUiState) {
     val tokens = LocalHostelTokens.current
+    val onNavBack = LocalOnBack.current
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = BentoCardShape,
@@ -353,6 +358,15 @@ fun ReviewLockedCard(uiState: ReviewUiState) {
                 textAlign = TextAlign.Center,
                 color = tokens.warningInk.copy(alpha = 0.9f)
             )
+
+            OutlinedButton(
+                onClick = onNavBack,
+                shape = PillChipShape,
+                border = BorderStroke(1.dp, tokens.warningInk.copy(alpha = 0.35f)),
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+            ) {
+                Text("Back to home", style = MaterialTheme.typography.labelLarge, color = tokens.warningInk)
+            }
         }
     }
 }
@@ -360,6 +374,7 @@ fun ReviewLockedCard(uiState: ReviewUiState) {
 @Composable
 fun ReviewIneligibleCard(uiState: ReviewUiState) {
     val tokens = LocalHostelTokens.current
+    val onNavBack = LocalOnBack.current
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = BentoCardShape,
@@ -401,6 +416,15 @@ fun ReviewIneligibleCard(uiState: ReviewUiState) {
                 textAlign = TextAlign.Center,
                 color = tokens.warningInk.copy(alpha = 0.9f)
             )
+
+            OutlinedButton(
+                onClick = onNavBack,
+                shape = PillChipShape,
+                border = BorderStroke(1.dp, tokens.warningInk.copy(alpha = 0.35f)),
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+            ) {
+                Text("Back to home", style = MaterialTheme.typography.labelLarge, color = tokens.warningInk)
+            }
         }
     }
 }
@@ -552,6 +576,7 @@ fun ReviewInputCard(
                                 label = "pill_text_$chipText"
                             )
 
+                            val view = androidx.compose.ui.platform.LocalView.current
                             Surface(
                                 onClick = {
                                     val chipWithComma = "$chipText, "
@@ -569,6 +594,7 @@ fun ReviewInputCard(
                                             "${uiState.comment}$prefix$chipWithComma"
                                         }
                                     }
+                                    com.barath.gceshostel.ui.theme.Haptics.clockTick(view)
                                     onCommentChanged(newComment)
                                 },
                                 shape = PillChipShape,
@@ -578,7 +604,7 @@ fun ReviewInputCard(
                                     if (isSelected) tokens.brandPrimary else tokens.cardBorder
                                 ),
                                 modifier = Modifier
-                                    .defaultMinSize(minHeight = 40.dp)
+                                    .defaultMinSize(minHeight = 48.dp)
                                     .testTag("review_chip_${chipText.lowercase().replace(" ", "_")}")
                             ) {
                                 Box(

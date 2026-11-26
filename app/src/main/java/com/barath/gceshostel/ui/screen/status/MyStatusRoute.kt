@@ -42,6 +42,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -58,6 +59,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -582,12 +584,16 @@ private fun MealColumnPill(
         label = "mealPillBorder"
     )
 
+    val view = androidx.compose.ui.platform.LocalView.current
     Box(
         modifier = modifier
             .clip(MealSelectorPillShape)
             .background(pillBgColor)
             .border(1.dp, pillBorderColor, MealSelectorPillShape)
-            .clickable(enabled = isEnabled, onClick = onClick)
+            .clickable(enabled = isEnabled, role = Role.Checkbox, onClick = {
+                com.barath.gceshostel.ui.theme.Haptics.toggle(view, !isActive)
+                onClick()
+            })
             .padding(vertical = 12.dp, horizontal = 8.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -638,7 +644,6 @@ private fun MealColumnPill(
                     Text(
                         text = if (isActive) "OPT IN" else "SKIP",
                         style = MaterialTheme.typography.labelSmall,
-                        fontSize = 9.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = if (isActive) tokens.onBrandPrimary else tokens.subtitleInk.copy(alpha = 0.7f)
                     )
@@ -726,7 +731,7 @@ private fun WeeklyRoutineTriggerCard(
                     shape = CapsuleShape,
                     color = if (isLimitReached) tokens.tonalWellFill else tokens.brandPrimary,
                     modifier = Modifier
-                        .defaultMinSize(minHeight = 40.dp)
+                        .defaultMinSize(minHeight = 48.dp)
                         .testTag("status_configure_weekly_button")
                 ) {
                     Row(
@@ -779,6 +784,7 @@ private fun SoftPermissionAdvisoryCard(
     tokens: HostelPaletteTokens,
     modifier: Modifier = Modifier
 ) {
+    val onNavBack = LocalOnBack.current
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -824,6 +830,19 @@ private fun SoftPermissionAdvisoryCard(
                 textAlign = TextAlign.Center,
                 lineHeight = 20.sp
             )
+
+            OutlinedButton(
+                onClick = onNavBack,
+                shape = CapsuleShape,
+                border = BorderStroke(1.dp, tokens.cardBorder),
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+            ) {
+                Text(
+                    text = "Go back",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = tokens.headingInk
+                )
+            }
         }
     }
 }

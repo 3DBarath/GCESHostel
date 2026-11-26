@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -38,6 +39,8 @@ import com.barath.common.data.Student
 import com.barath.gceshostel.ui.components.HostelSegmentedTabBar
 import com.barath.gceshostel.ui.components.HostelSegmentedTabItem
 import com.barath.gceshostel.ui.components.HostelSubScreenScaffold
+import com.barath.gceshostel.ui.components.LoadingButton
+import com.barath.gceshostel.ui.components.SkeletonCard
 import com.barath.gceshostel.ui.screen.LocalOnBack
 import com.barath.gceshostel.ui.theme.LocalHostelTokens
 import com.barath.gceshostel.ui.theme.ShapeBentoTile
@@ -46,15 +49,83 @@ import com.barath.gceshostel.ui.theme.ShapeInnerSlot
 import com.barath.gceshostel.ui.theme.ShapePill
 import java.time.LocalDate
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TokenRoute(onShowToast: (String) -> Unit) {
     val viewModel: TokenViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val onNavBack = LocalOnBack.current
+    val tokens = LocalHostelTokens.current
 
     val user = uiState.user
-    if (user != null) {
-        val canBook = user.permission.tokenCap.canPost
-        if (canBook) {
+    when {
+        user == null -> {
+            HostelSubScreenScaffold(
+                title = "Tokens",
+                onNavBack = onNavBack
+            ) { paddingValues ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(paddingValues)
+                        .padding(horizontal = 20.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    SkeletonCard(lines = 2, hasTitle = true)
+                    SkeletonCard(lines = 3, hasTitle = true)
+                    SkeletonCard(lines = 2, hasTitle = true)
+                }
+            }
+        }
+        !user.permission.tokenCap.canPost -> {
+            HostelSubScreenScaffold(
+                title = "Tokens",
+                onNavBack = onNavBack
+            ) { paddingValues ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(paddingValues)
+                        .padding(horizontal = 20.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Surface(
+                        color = tokens.cardSurface,
+                        shape = ShapeBentoTile,
+                        border = BorderStroke(1.dp, tokens.cardBorder)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Lock,
+                                contentDescription = null,
+                                tint = tokens.subtitleInk,
+                                modifier = Modifier.size(32.dp)
+                            )
+                            Text(
+                                text = "Tokens unavailable",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = tokens.headingInk
+                            )
+                            Text(
+                                text = "Token booking is not enabled for your account.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = tokens.subtitleInk
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            LoadingButton(onClick = onNavBack) {
+                                Text("Go back", style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        else -> {
             TokenScreen(
                 uiState = uiState,
                 onDailyToggle = { key, isTaken ->
@@ -68,7 +139,8 @@ fun TokenRoute(onShowToast: (String) -> Unit) {
                 },
                 onClosingTimeChange = { key, day, time ->
                     viewModel.onSetClosingTime(key, day, time) { onShowToast(it) }
-                }
+                },
+                onRefresh = { viewModel.refreshAvailableTokens() }
             )
         }
     }
@@ -81,7 +153,8 @@ fun TokenScreen(
     onDailyToggle: (String, Boolean) -> Unit,
     onSubscriptionToggle: (String, Boolean) -> Unit,
     onHaltToggle: (String, Boolean) -> Unit,
-    onClosingTimeChange: (String, String?, String?) -> Unit
+    onClosingTimeChange: (String, String?, String?) -> Unit,
+    onRefresh: () -> Unit = {}
 ) {
     val tokens = LocalHostelTokens.current
     val user = uiState.user ?: return
@@ -150,7 +223,7 @@ fun TokenScreen(
                         }
                     } else if (showHaltControl) {
                         if (uiState.availableTokens.isEmpty()) {
-                            EmptyTokensState()
+                            EmptyTokensState(onRefresh = onRefresh)
                         } else {
                             LazyColumn(
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -173,7 +246,7 @@ fun TokenScreen(
                         }
                     } else if (showClosingTime) {
                         if (uiState.availableTokens.isEmpty()) {
-                            EmptyTokensState()
+                            EmptyTokensState(onRefresh = onRefresh)
                         } else {
                             LazyColumn(
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -198,7 +271,7 @@ fun TokenScreen(
                         }
                     } else if (canBook) {
                         if (uiState.availableTokens.isEmpty()) {
-                            EmptyTokensState()
+                            EmptyTokensState(onRefresh = onRefresh)
                         } else {
                             val student = user as Student
                             LazyVerticalGrid(
@@ -242,7 +315,7 @@ fun TokenScreen(
 }
 
 @Composable
-private fun EmptyTokensState() {
+private fun EmptyTokensState(onRefresh: () -> Unit) {
     val tokens = LocalHostelTokens.current
     Box(
         modifier = Modifier.fillMaxSize(),
@@ -270,6 +343,19 @@ private fun EmptyTokensState() {
                     fontWeight = FontWeight.Bold,
                     color = tokens.headingInk
                 )
+                Text(
+                    text = "Check back later or refresh to see newly opened tokens.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = tokens.subtitleInk
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                OutlinedButton(
+                    onClick = onRefresh,
+                    shape = ShapeInnerSlot,
+                    border = BorderStroke(1.dp, tokens.cardBorder)
+                ) {
+                    Text("Refresh", style = MaterialTheme.typography.labelLarge, color = tokens.headingInk)
+                }
             }
         }
     }
@@ -525,7 +611,10 @@ fun TokenClosingDialog(
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         "Closing day",

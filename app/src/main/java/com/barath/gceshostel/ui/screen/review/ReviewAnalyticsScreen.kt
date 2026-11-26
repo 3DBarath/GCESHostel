@@ -105,7 +105,7 @@ fun getRatingColor(rating: Double): Color {
     val tokens = LocalHostelTokens.current
     return when {
         rating >= 4.0 -> tokens.brandPrimary
-        rating < 3.0 -> tokens.scoreCoralInk
+        rating < 3.0 -> tokens.errorSoftInk
         else -> tokens.subtitleInk
     }
 }
@@ -115,7 +115,7 @@ fun getRatingContainerColor(rating: Double): Color {
     val tokens = LocalHostelTokens.current
     return when {
         rating >= 4.0 -> tokens.brandContainerActive
-        rating < 3.0 -> tokens.scoreCoralBg
+        rating < 3.0 -> tokens.errorSoftBg
         else -> tokens.tonalWellFill
     }
 }
@@ -164,7 +164,7 @@ fun ReviewAnalyticsRoute(
                     }
                     viewModel.hideDatePicker()
                 }) {
-                    Text("OK")
+                    Text("Apply date")
                 }
             },
             dismissButton = {
@@ -255,12 +255,39 @@ fun ReviewAnalyticsScreen(
                             }
 
                             if (selectedTab == 1) {
-                                HostelCircleIconButton(
-                                    icon = Icons.Default.DateRange,
-                                    contentDescription = "Select Date Range",
-                                    onClick = { onDateClick(DatePickerType.START) },
-                                    modifier = Modifier.testTag("analytics_date_range_button")
-                                )
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    FilterChip(
+                                        selected = false,
+                                        onClick = { onDateClick(DatePickerType.START) },
+                                        label = {
+                                            Text(
+                                                "Start: ${uiState.selectedStartDate.format(MONTH_DAY_FORMATTER)}",
+                                                style = MaterialTheme.typography.labelMedium
+                                            )
+                                        },
+                                        shape = CapsulePillShape,
+                                        modifier = Modifier
+                                            .defaultMinSize(minHeight = 48.dp)
+                                            .testTag("analytics_date_start_button")
+                                    )
+                                    FilterChip(
+                                        selected = false,
+                                        onClick = { onDateClick(DatePickerType.END) },
+                                        label = {
+                                            Text(
+                                                "End: ${uiState.selectedEndDate.format(MONTH_DAY_FORMATTER)}",
+                                                style = MaterialTheme.typography.labelMedium
+                                            )
+                                        },
+                                        shape = CapsulePillShape,
+                                        modifier = Modifier
+                                            .defaultMinSize(minHeight = 48.dp)
+                                            .testTag("analytics_date_end_button")
+                                    )
+                                }
                             }
                         }
 
@@ -287,7 +314,12 @@ fun ReviewAnalyticsScreen(
                         .fillMaxSize()
                 ) {
                     when (selectedTab) {
-                        0 -> WeeklyPlanView(uiState = uiState, bottomClearance = bottomClearance)
+                        0 -> WeeklyPlanView(
+                            uiState = uiState,
+                            onRefresh = onRefresh,
+                            onSwitchToPerformance = { selectedTab = 1 },
+                            bottomClearance = bottomClearance
+                        )
                         1 -> PerformanceDashboard(
                             uiState = uiState,
                             onDateClick = onDateClick,
@@ -309,6 +341,8 @@ fun ReviewAnalyticsScreen(
 @Composable
 fun WeeklyPlanView(
     uiState: AnalyticsUiState,
+    onRefresh: () -> Unit = {},
+    onSwitchToPerformance: () -> Unit = {},
     bottomClearance: Dp = 100.dp
 ) {
     val tokens = LocalHostelTokens.current
@@ -383,14 +417,44 @@ fun WeeklyPlanView(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
+                        .padding(horizontal = 24.dp)
                         .padding(bottom = bottomClearance),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        emptyText,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = tokens.subtitleInk
-                    )
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(
+                            emptyText,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = tokens.subtitleInk
+                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            OutlinedButton(
+                                onClick = onRefresh,
+                                shape = CapsulePillShape,
+                                border = BorderStroke(1.dp, tokens.cardBorder),
+                                modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                            ) {
+                                Text("Refresh", style = MaterialTheme.typography.labelLarge, color = tokens.headingInk)
+                            }
+                            Button(
+                                onClick = onSwitchToPerformance,
+                                shape = CapsulePillShape,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = tokens.brandPrimary,
+                                    contentColor = tokens.onBrandPrimary
+                                ),
+                                modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                            ) {
+                                Text("Switch to Performance", style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
+                    }
                 }
             } else {
                 LazyVerticalGrid(

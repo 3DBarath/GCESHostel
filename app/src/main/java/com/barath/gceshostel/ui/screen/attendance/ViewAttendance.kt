@@ -186,14 +186,15 @@ fun ViewAttendanceScreen(attendanceData: List<SQLAttendance>, isLoading: Boolean
                             verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
                             item(contentType = "summary_hero") {
+                                val reducedMotion = com.barath.gceshostel.ui.theme.rememberReducedMotion()
                                 val fillColor = when {
                                     stats.fillRatio >= 0.75f -> tokens.successInk
                                     stats.fillRatio >= 0.5f -> tokens.warningInk
-                                    else -> tokens.scoreCoralInk
+                                    else -> tokens.errorSoftInk
                                 }
                                 val animatedProgressState = animateFloatAsState(
                                     targetValue = stats.fillRatio,
-                                    animationSpec = tween(800),
+                                    animationSpec = if (reducedMotion) androidx.compose.animation.core.snap() else com.barath.gceshostel.ui.theme.MotionTokens.fluidTween(800),
                                     label = "progress"
                                 )
                                 Surface(
@@ -256,17 +257,18 @@ fun ViewAttendanceScreen(attendanceData: List<SQLAttendance>, isLoading: Boolean
                                 key = { it.year },
                                 contentType = { "year_card" }
                             ) { yearStats ->
+                                val reducedMotion = com.barath.gceshostel.ui.theme.rememberReducedMotion()
                                 val yearPresent = yearStats.present
                                 val yearCapacity = yearStats.capacity
                                 val yearRatio = if (yearCapacity > 0) yearPresent.toFloat() / yearCapacity else 0f
                                 val yearColor = when {
                                     yearRatio >= 0.75f -> tokens.successInk
                                     yearRatio >= 0.5f -> tokens.warningInk
-                                    else -> tokens.scoreCoralInk
+                                    else -> tokens.errorSoftInk
                                 }
                                 val animatedYearProgressState = animateFloatAsState(
                                     targetValue = yearRatio,
-                                    animationSpec = tween(800),
+                                    animationSpec = if (reducedMotion) androidx.compose.animation.core.snap() else com.barath.gceshostel.ui.theme.MotionTokens.fluidTween(800),
                                     label = "yearProgress${yearStats.year}"
                                 )
 

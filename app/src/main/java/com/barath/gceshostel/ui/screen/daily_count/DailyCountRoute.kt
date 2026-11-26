@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
@@ -487,15 +488,19 @@ private fun TactileMealPill(
         label = "pillInkColor"
     )
 
+    val view = androidx.compose.ui.platform.LocalView.current
     Box(
         modifier = Modifier
             .minimumInteractiveComponentSize()
             .width(54.dp)
-            .height(42.dp)
+            .defaultMinSize(minHeight = 48.dp)
             .clip(MealPillShape)
             .background(pillBgColor)
             .testTag(tag)
-            .clickable(role = Role.Checkbox, onClick = onClick),
+            .clickable(role = Role.Checkbox, onClick = {
+                com.barath.gceshostel.ui.theme.Haptics.toggle(view, !isActive)
+                onClick()
+            }),
         contentAlignment = Alignment.Center
     ) {
         Row(

@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
@@ -21,6 +22,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.windowsizeclass.WindowHeightSizeClass
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.runtime.*
@@ -35,6 +37,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -67,11 +70,14 @@ import com.barath.gceshostel.ui.components.HostelSegmentedTabItem
 import com.barath.gceshostel.ui.components.HostelSubScreenScaffold
 import com.barath.gceshostel.ui.components.PolygonLoader
 import com.barath.gceshostel.ui.screen.LocalOnBack
+import com.barath.gceshostel.ui.theme.Haptics
 import com.barath.gceshostel.ui.theme.LocalHostelTokens
+import com.barath.gceshostel.ui.theme.MotionTokens
 import com.barath.gceshostel.ui.theme.ShapeBentoTile
 import com.barath.gceshostel.ui.theme.ShapeHeroCard
 import com.barath.gceshostel.ui.theme.ShapeInnerSlot
 import com.barath.gceshostel.ui.theme.ShapePill
+import com.barath.gceshostel.ui.theme.rememberReducedMotion
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -288,6 +294,12 @@ fun AttendanceTabContent(
                     }
                 }
 
+                val view = LocalView.current
+                PullToRefreshBox(
+                    isRefreshing = isLoading,
+                    onRefresh = onRetry,
+                    modifier = Modifier.fillMaxSize()
+                ) {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
@@ -307,9 +319,12 @@ fun AttendanceTabContent(
                                 val selected = selectedGender == option
                                 FilterChip(
                                     selected = selected,
-                                    onClick = { selectedGender = option },
+                                    onClick = {
+                                        Haptics.clockTick(view)
+                                        selectedGender = option
+                                    },
                                     modifier = Modifier
-                                        .defaultMinSize(minHeight = 40.dp)
+                                        .defaultMinSize(minHeight = 48.dp)
                                         .testTag("attendance_gender_filter_${option.lowercase()}"),
                                     shape = ShapePill,
                                     colors = FilterChipDefaults.filterChipColors(
@@ -353,7 +368,7 @@ fun AttendanceTabContent(
 
                     if (stats.sortedYears.isEmpty()) {
                         item(key = "attendance_empty", contentType = "empty_state") {
-                            EmptyState("No attendance records available")
+                            EmptyState("No attendance records available", onRefresh = onRetry)
                         }
                     } else {
                         items(
@@ -365,12 +380,14 @@ fun AttendanceTabContent(
                                 year = year,
                                 yearTotal = stats.byYear[year] ?: 0,
                                 departments = depts,
-                                totalStudents = stats.present
+                                totalStudents = stats.present,
+                                modifier = Modifier.animateItem()
                             )
                         }
                     }
 
                     item(key = "attendance_nav_spacer", contentType = "spacer") { Spacer(Modifier.navigationBarsPadding()) }
+                }
                 }
             }
         }
@@ -387,10 +404,11 @@ fun AttendanceHeroCard(
     compact: Boolean = false
 ) {
     val tokens = LocalHostelTokens.current
+    val reducedMotion = rememberReducedMotion()
     val percentage = if (total > 0) (present.toFloat() / total).coerceIn(0f, 1f) else 0f
     val animatedPctState = animateFloatAsState(
         targetValue = percentage,
-        animationSpec = tween(900, easing = FastOutSlowInEasing),
+        animationSpec = if (reducedMotion) snap() else MotionTokens.fluidTween(900),
         label = "pct"
     )
 
@@ -400,7 +418,7 @@ fun AttendanceHeroCard(
     val (badgeBg, badgeInk, badgeLabel) = when {
         percentage >= 0.75f -> Triple(tokens.successBg, tokens.successInk, "High Occupancy")
         percentage >= 0.5f -> Triple(tokens.warningBg, tokens.warningInk, "Moderate Occupancy")
-        else -> Triple(tokens.scoreCoralBg, tokens.scoreCoralInk, "Low Occupancy")
+        else -> Triple(tokens.errorSoftBg, tokens.errorSoftInk, "Low Occupancy")
     }
 
     Surface(
@@ -518,7 +536,8 @@ fun YearAttendanceCard(
     year: Int,
     yearTotal: Int,
     departments: List<Pair<String, DeptAttendanceStats>>,
-    totalStudents: Int
+    totalStudents: Int,
+    modifier: Modifier = Modifier
 ) {
     val tokens = LocalHostelTokens.current
     val yearLabel = when (year) {
@@ -539,7 +558,7 @@ fun YearAttendanceCard(
 
     ExpressiveCard(
         onClick = null,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         containerColor = tokens.cardSurface
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -598,10 +617,11 @@ fun YearAttendanceCard(
 @Composable
 fun DepartmentRow(department: String, count: Int, capacity: Int) {
     val tokens = LocalHostelTokens.current
+    val reducedMotion = rememberReducedMotion()
     val percentage = if (capacity > 0) (count.toFloat() / capacity).coerceIn(0f, 1f) else 0f
     val animPctState = animateFloatAsState(
         targetValue = percentage,
-        animationSpec = tween(800, easing = FastOutSlowInEasing),
+        animationSpec = if (reducedMotion) snap() else MotionTokens.fluidTween(800),
         label = "deptPct"
     )
 
@@ -724,7 +744,7 @@ fun FoodCountTabContent(
                     }
                     showDatePicker = false
                 }) {
-                    Text("OK")
+                    Text("Apply date")
                 }
             },
             dismissButton = {
@@ -903,7 +923,7 @@ fun FoodCountTabContent(
                     onOpenWastage = { showWastageDialog = true }
                 )
 
-                else -> EmptyState("No food count data available for $currentTargetDateStr")
+                else -> EmptyState("No food count data available for $currentTargetDateStr", onRefresh = onRetry)
             }
         }
     }
@@ -1069,6 +1089,7 @@ fun WastageDialog(
     val tokens = LocalHostelTokens.current
     var dialogDate by remember { mutableStateOf(initialDate) }
     var showDatePicker by remember { mutableStateOf(false) }
+    var showDiscardConfirm by remember { mutableStateOf(false) }
     var bfType by remember { mutableStateOf("NONE") }
     var bfQty by remember { mutableStateOf("") }
     var lnType by remember { mutableStateOf("NONE") }
@@ -1088,6 +1109,55 @@ fun WastageDialog(
             dnType = wastage.dinner.type
             dnQty = wastage.dinner.qty.takeIf { it > 0 }?.toString() ?: ""
         }
+    }
+
+    val initialWastage = wastage?.takeIf { it.date == dialogDate }
+    val isDirty = bfType != (initialWastage?.breakfast?.type ?: "NONE") ||
+        bfQty != (initialWastage?.breakfast?.qty?.takeIf { it > 0 }?.toString() ?: "") ||
+        lnType != (initialWastage?.lunch?.type ?: "NONE") ||
+        lnQty != (initialWastage?.lunch?.qty?.takeIf { it > 0 }?.toString() ?: "") ||
+        dnType != (initialWastage?.dinner?.type ?: "NONE") ||
+        dnQty != (initialWastage?.dinner?.qty?.takeIf { it > 0 }?.toString() ?: "")
+
+    val requestClose = {
+        if (!isSaving) {
+            if (isDirty) showDiscardConfirm = true else onDismiss()
+        }
+    }
+
+    if (showDiscardConfirm) {
+        AlertDialog(
+            onDismissRequest = { showDiscardConfirm = false },
+            containerColor = tokens.cardSurface,
+            title = {
+                Text(
+                    "Discard unsaved changes?",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = tokens.headingInk
+                )
+            },
+            text = {
+                Text(
+                    "Your wastage and shortage entries for $dialogDate have not been saved.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = tokens.subtitleInk
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDiscardConfirm = false
+                    onDismiss()
+                }) {
+                    Text("Discard", color = tokens.errorSoftInk, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDiscardConfirm = false }) {
+                    Text("Keep editing", color = tokens.headingInk)
+                }
+            }
+        )
     }
 
     if (showDatePicker) {
@@ -1122,7 +1192,7 @@ fun WastageDialog(
                             .format(DateTimeFormatter.ISO_LOCAL_DATE)
                     }
                     showDatePicker = false
-                }) { Text("OK") }
+                }) { Text("Apply date") }
             },
             dismissButton = {
                 TextButton(onClick = { showDatePicker = false }) { Text("Cancel") }
@@ -1133,9 +1203,10 @@ fun WastageDialog(
     }
 
     Dialog(
-        onDismissRequest = { if (!isSaving) onDismiss() },
+        onDismissRequest = requestClose,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
+        BackHandler(enabled = !isSaving) { requestClose() }
         Box(modifier = Modifier.fillMaxSize()) {
             HostelAmbientBackdrop(tokens = tokens)
 
@@ -1159,7 +1230,7 @@ fun WastageDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         IconButton(
-                            onClick = { if (!isSaving) onDismiss() },
+                            onClick = requestClose,
                             modifier = Modifier
                                 .minimumInteractiveComponentSize()
                                 .testTag("wastage_close_button")
@@ -1313,15 +1384,19 @@ fun WastageMealSection(
                     color = tokens.headingInk
                 )
             }
+            val view = LocalView.current
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 WASTAGE_OPTIONS.forEach { option ->
                     val selected = type == option
                     FilterChip(
                         selected = selected,
-                        onClick = { onTypeChange(option) },
+                        onClick = {
+                            Haptics.clockTick(view)
+                            onTypeChange(option)
+                        },
                         enabled = enabled,
                         shape = ShapePill,
-                        modifier = Modifier.defaultMinSize(minHeight = 40.dp),
+                        modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                         colors = FilterChipDefaults.filterChipColors(
                             containerColor = tokens.tonalWellFill,
                             labelColor = tokens.bodyInk,
@@ -1430,10 +1505,11 @@ fun MealDetailCard(
     wastageQty: Int = 0
 ) {
     val tokens = LocalHostelTokens.current
+    val reducedMotion = rememberReducedMotion()
     val mealPct = if (grandTotal > 0) (total.toFloat() / grandTotal).coerceIn(0f, 1f) else 0f
     val animMealPctState = animateFloatAsState(
         targetValue = mealPct,
-        animationSpec = tween(900, easing = FastOutSlowInEasing),
+        animationSpec = if (reducedMotion) snap() else MotionTokens.fluidTween(900),
         label = "mealPct"
     )
 
@@ -1653,7 +1729,10 @@ private fun ErrorState(onRetry: () -> Unit) {
 }
 
 @Composable
-private fun EmptyState(message: String) {
+private fun EmptyState(
+    message: String,
+    onRefresh: (() -> Unit)? = null
+) {
     val tokens = LocalHostelTokens.current
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -1680,6 +1759,16 @@ private fun EmptyState(message: String) {
             color = tokens.subtitleInk,
             textAlign = TextAlign.Center
         )
+        if (onRefresh != null) {
+            OutlinedButton(
+                onClick = onRefresh,
+                shape = ShapePill,
+                border = BorderStroke(1.dp, tokens.cardBorder),
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+            ) {
+                Text("Refresh", style = MaterialTheme.typography.labelLarge, color = tokens.headingInk)
+            }
+        }
     }
 }
 
@@ -1731,7 +1820,7 @@ fun TokenCountTabContent(
                     }
                     showDatePicker = false
                 }) {
-                    Text("OK")
+                    Text("Apply date")
                 }
             },
             dismissButton = {
@@ -1756,7 +1845,7 @@ fun TokenCountTabContent(
                 onClearDate = { onDateSelected(null) },
                 onOpenBreakdown = onOpenBreakdown
             )
-            else -> EmptyState("No token stats available")
+            else -> EmptyState("No token stats available", onRefresh = onRetry)
         }
     }
 }

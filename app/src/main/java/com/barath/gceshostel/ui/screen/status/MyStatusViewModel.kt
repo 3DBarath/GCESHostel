@@ -250,8 +250,7 @@ class MyStatusViewModel @Inject constructor(
                     }
                 }
             }.onFailure { e ->
-                onShowToast("Ran into an error try later")
-                onShowToast(e.message.toString())
+                onShowToast("Could not update meal status. Please try again.")
                 _error.value = e.message
             }
             _planLoading.value = false
@@ -281,8 +280,7 @@ class MyStatusViewModel @Inject constructor(
                 onShowToast("Updated")
                 onSuccess()
             }.onFailure { e ->
-                onShowToast("Error while updating")
-                onShowToast(e.message.toString())
+                onShowToast("Could not update weekly routine. Please try again.")
                 _error.value = e.message
                 _planLoading.value = false
             }

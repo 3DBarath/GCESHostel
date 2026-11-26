@@ -57,6 +57,7 @@ fun MenuRoute(onShowToast: (String) -> Unit) {
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MenuScreen(
     uiState: MenuUiState,
@@ -226,76 +227,19 @@ private fun MenuTimelineDayPager(weeklyMenu: List<WeeklyMenuDto>) {
 
     Column(modifier = Modifier.fillMaxSize()) {
         // Single-row Capsule Day Selector synced circularly with HorizontalPager
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 6.dp),
-            shape = ShapePill,
-            color = tokens.cardSurface,
-            border = BorderStroke(1.dp, tokens.cardBorder)
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                DAYS_OF_WEEK.forEachIndexed { index, label ->
-                    val isSelected = currentDayIndex == index
-                    val isToday = index == todayIndex
-                    val bgColor by animateColorAsState(
-                        targetValue = if (isSelected) tokens.brandPrimary else tokens.cardSurface.copy(alpha = 0f),
-                        animationSpec = spring(stiffness = 500f),
-                        label = "MenuDayPillBg"
-                    )
-                    val textColor = if (isSelected) tokens.onBrandPrimary else tokens.subtitleInk
-
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .defaultMinSize(minHeight = 42.dp)
-                            .clip(ShapePill)
-                            .background(bgColor)
-                            .clickable(role = Role.Tab) {
-                                var delta = index - currentDayIndex
-                                if (delta > 3) delta -= 7
-                                if (delta < -3) delta += 7
-                                if (delta != 0) {
-                                    scope.launch {
-                                        pagerState.animateScrollToPage(pagerState.currentPage + delta)
-                                    }
-                                }
-                            }
-                            .testTag("menu_day_${label.lowercase()}"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Text(
-                                text = label.lowercase().replaceFirstChar { it.titlecase() },
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Medium
-                                ),
-                                color = textColor,
-                                maxLines = 1
-                            )
-                            if (isToday && !isSelected) {
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Box(
-                                    modifier = Modifier
-                                        .size(4.dp)
-                                        .clip(CircleShape)
-                                        .background(tokens.brandPrimary)
-                                )
-                            }
-                        }
+        DaySelector(
+            selectedDayIndex = currentDayIndex,
+            onDaySelected = { index ->
+                var delta = index - currentDayIndex
+                if (delta > 3) delta -= 7
+                if (delta < -3) delta += 7
+                if (delta != 0) {
+                    scope.launch {
+                        pagerState.animateScrollToPage(pagerState.currentPage + delta)
                     }
                 }
             }
-        }
+        )
 
         val dayName = FULL_DAYS_OF_WEEK[currentDayIndex]
         val isTodayPage = currentDayIndex == todayIndex
@@ -311,6 +255,8 @@ private fun MenuTimelineDayPager(weeklyMenu: List<WeeklyMenuDto>) {
         HorizontalPager(
             state = pagerState,
             modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 12.dp),
+            pageSpacing = 8.dp,
             beyondViewportPageCount = 1
         ) { page ->
             val dayIndex = Math.floorMod(page, 7)
@@ -333,8 +279,8 @@ private fun MenuTimelineDayPager(weeklyMenu: List<WeeklyMenuDto>) {
 
             LazyColumn(
                 contentPadding = PaddingValues(
-                    start = 16.dp,
-                    end = 16.dp,
+                    start = 4.dp,
+                    end = 4.dp,
                     top = 6.dp,
                     bottom = navBottomPadding + 28.dp
                 ),

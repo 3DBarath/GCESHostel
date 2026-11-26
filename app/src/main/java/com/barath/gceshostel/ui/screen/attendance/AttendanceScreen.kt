@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -14,15 +15,18 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apartment
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardDoubleArrowLeft
@@ -31,6 +35,7 @@ import androidx.compose.material3.*
 import androidx.compose.material3.windowsizeclass.WindowHeightSizeClass
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,7 +50,12 @@ import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
@@ -63,9 +73,11 @@ import com.barath.gceshostel.ui.components.HostelAmbientBackdrop
 import com.barath.gceshostel.ui.screen.LocalOnBack
 import com.barath.gceshostel.ui.screen.NavBackTopBar
 import com.barath.gceshostel.ui.theme.GCESHostelTheme
+import com.barath.gceshostel.ui.theme.Haptics
 import com.barath.gceshostel.ui.theme.LocalHostelTokens
 import com.barath.gceshostel.ui.theme.ShapeHeroCard
 import com.barath.gceshostel.ui.theme.ShapePill
+import com.barath.gceshostel.ui.theme.rememberReducedMotion
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -324,6 +336,9 @@ fun Header(isPresent: Boolean, todayDate: String, compact: Boolean = false) {
 @Composable
 fun SwipeToToggle(isPresent: Boolean, isLoading: Boolean, onToggle: (Boolean) -> Unit) {
     val tokens = LocalHostelTokens.current
+    val view = LocalView.current
+    val reducedMotion = rememberReducedMotion()
+    var hintDismissed by rememberSaveable { mutableStateOf(false) }
     val height = 64.dp
     val thumbSize = 56.dp
     val padding = 4.dp
@@ -340,161 +355,205 @@ fun SwipeToToggle(isPresent: Boolean, isLoading: Boolean, onToggle: (Boolean) ->
 
     val animatedThumbColor by animateColorAsState(
         targetValue = if (isPresent) presentInk else absentInk,
-        animationSpec = spring(
+        animationSpec = if (reducedMotion) snap() else spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMediumLow
         ),
         label = "thumbColor"
     )
 
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxWidth()
-            .wrapContentWidth(Alignment.CenterHorizontally)
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        val density = LocalDensity.current
-        val trackWidth = min(maxWidth, 400.dp)
-        val widthPx = with(density) { trackWidth.toPx() }
-        val paddingPx = with(density) { padding.toPx() }
-        val thumbPx = with(density) { thumbSize.toPx() }
-        val endX = (widthPx - thumbPx - (paddingPx * 2)).coerceAtLeast(0f)
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                .wrapContentWidth(Alignment.CenterHorizontally)
+        ) {
+            val density = LocalDensity.current
+            val trackWidth = min(maxWidth, 400.dp)
+            val widthPx = with(density) { trackWidth.toPx() }
+            val paddingPx = with(density) { padding.toPx() }
+            val thumbPx = with(density) { thumbSize.toPx() }
+            val endX = (widthPx - thumbPx - (paddingPx * 2)).coerceAtLeast(0f)
 
-        val animatableX = remember { Animatable(if (isPresent) endX else 0f) }
-        val coroutineScope = rememberCoroutineScope()
-        var isInitialized by remember { mutableStateOf(false) }
+            val animatableX = remember { Animatable(if (isPresent) endX else 0f) }
+            val coroutineScope = rememberCoroutineScope()
+            var isInitialized by remember { mutableStateOf(false) }
 
-        LaunchedEffect(isPresent, endX) {
-            if (endX > 0f) {
-                val targetX = if (isPresent) endX else 0f
-                if (!isInitialized) {
-                    animatableX.snapTo(targetX)
-                    isInitialized = true
-                } else if (animatableX.targetValue != targetX) {
-                    animatableX.animateTo(
-                        targetValue = targetX,
-                        animationSpec = springSpec
+            LaunchedEffect(isPresent, endX) {
+                if (endX > 0f) {
+                    val targetX = if (isPresent) endX else 0f
+                    if (!isInitialized || reducedMotion) {
+                        animatableX.snapTo(targetX)
+                        isInitialized = true
+                    } else if (animatableX.targetValue != targetX) {
+                        animatableX.animateTo(
+                            targetValue = targetX,
+                            animationSpec = springSpec
+                        )
+                    }
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .width(trackWidth)
+                    .height(height)
+                    .clip(ShapePill)
+                    .background(tokens.tonalWellFill)
+                    .border(1.dp, tokens.cardBorder, ShapePill)
+                    .toggleable(
+                        value = isPresent,
+                        enabled = !isLoading,
+                        role = Role.Switch,
+                        onValueChange = { newState ->
+                            Haptics.toggle(view, newState)
+                            onToggle(newState)
+                        }
                     )
+                    .semantics {
+                        role = Role.Switch
+                        stateDescription = if (isPresent) "At Hostel" else "Away From Hostel"
+                    }
+                    .padding(padding)
+                    .testTag("attendance_swipe_toggle")
+            ) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .padding(start = 12.dp)
+                        .size(24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Home,
+                        contentDescription = null,
+                        tint = tokens.subtitleInk.copy(alpha = 0.4f),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .padding(end = 12.dp)
+                        .size(24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Apartment,
+                        contentDescription = null,
+                        tint = tokens.subtitleInk.copy(alpha = 0.4f),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (!isLoading) {
+                        Text(
+                            text = if (isPresent) "SLIDE TO LEAVE" else "SLIDE TO ENTER",
+                            color = tokens.subtitleInk.copy(alpha = 0.7f),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.6.sp
+                        )
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .offset { IntOffset(animatableX.value.roundToInt(), 0) }
+                        .size(thumbSize)
+                        .shadow(
+                            elevation = 6.dp,
+                            shape = CircleShape,
+                            ambientColor = animatedThumbColor.copy(alpha = 0.35f),
+                            spotColor = animatedThumbColor.copy(alpha = 0.25f)
+                        )
+                        .clip(CircleShape)
+                        .background(animatedThumbColor)
+                        .draggable(
+                            enabled = !isLoading && endX > 0f,
+                            orientation = Orientation.Horizontal,
+                            state = rememberDraggableState { delta ->
+                                coroutineScope.launch {
+                                    animatableX.snapTo((animatableX.value + delta).coerceIn(0f, endX))
+                                }
+                            },
+                            onDragStopped = { velocity ->
+                                coroutineScope.launch {
+                                    val threshold = endX / 2f
+                                    val targetState = animatableX.value > threshold
+                                    val targetX = if (targetState) endX else 0f
+
+                                    if (reducedMotion) {
+                                        animatableX.snapTo(targetX)
+                                    } else {
+                                        animatableX.animateTo(
+                                            targetValue = targetX,
+                                            initialVelocity = velocity,
+                                            animationSpec = springSpec
+                                        )
+                                    }
+
+                                    if (targetState != isPresent) {
+                                        Haptics.toggle(view, targetState)
+                                        onToggle(targetState)
+                                    }
+                                }
+                            }
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (isLoading) {
+                        CircularProgressIndicator(
+                            color = tokens.onBrandPrimary,
+                            strokeWidth = 2.5.dp,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    } else {
+                        AnimatedContent(
+                            targetState = isPresent,
+                            transitionSpec = {
+                                fadeIn(animationSpec = tween(200)) togetherWith fadeOut(animationSpec = tween(150))
+                            },
+                            label = "thumbArrowContent"
+                        ) { checked ->
+                            Icon(
+                                imageVector = if (checked) Icons.Default.KeyboardDoubleArrowLeft else Icons.Default.KeyboardDoubleArrowRight,
+                                contentDescription = null,
+                                tint = tokens.onBrandPrimary,
+                                modifier = Modifier.size(28.dp)
+                            )
+                        }
+                    }
                 }
             }
         }
 
-        Box(
-            modifier = Modifier
-                .width(trackWidth)
-                .height(height)
-                .clip(ShapePill)
-                .background(tokens.tonalWellFill)
-                .border(1.dp, tokens.cardBorder, ShapePill)
-                .padding(padding)
-                .testTag("attendance_swipe_toggle")
-        ) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .padding(start = 12.dp)
-                    .size(24.dp),
-                contentAlignment = Alignment.Center
+        if (!hintDismissed) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Default.Home,
-                    contentDescription = "Home Endpoint",
-                    tint = tokens.subtitleInk.copy(alpha = 0.4f),
-                    modifier = Modifier.size(20.dp)
+                Text(
+                    text = "Swipe or tap to toggle attendance",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = tokens.subtitleInk
                 )
-            }
-
-            Box(
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .padding(end = 12.dp)
-                    .size(24.dp),
-                contentAlignment = Alignment.Center
-            ) {
                 Icon(
-                    imageVector = Icons.Default.Apartment,
-                    contentDescription = "Hostel Endpoint",
-                    tint = tokens.subtitleInk.copy(alpha = 0.4f),
-                    modifier = Modifier.size(20.dp)
+                    imageVector = Icons.Default.Close,
+                    contentDescription = "Dismiss hint",
+                    tint = tokens.subtitleInk,
+                    modifier = Modifier
+                        .size(16.dp)
+                        .clickable(role = Role.Button) { hintDismissed = true }
                 )
-            }
-
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                if (!isLoading) {
-                    Text(
-                        text = if (isPresent) "SLIDE TO LEAVE" else "SLIDE TO ENTER",
-                        color = tokens.subtitleInk.copy(alpha = 0.7f),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.6.sp
-                    )
-                }
-            }
-
-            Box(
-                modifier = Modifier
-                    .offset { IntOffset(animatableX.value.roundToInt(), 0) }
-                    .size(thumbSize)
-                    .shadow(
-                        elevation = 6.dp,
-                        shape = CircleShape,
-                        ambientColor = animatedThumbColor.copy(alpha = 0.35f),
-                        spotColor = animatedThumbColor.copy(alpha = 0.25f)
-                    )
-                    .clip(CircleShape)
-                    .background(animatedThumbColor)
-                    .draggable(
-                        enabled = !isLoading && endX > 0f,
-                        orientation = Orientation.Horizontal,
-                        state = rememberDraggableState { delta ->
-                            coroutineScope.launch {
-                                animatableX.snapTo((animatableX.value + delta).coerceIn(0f, endX))
-                            }
-                        },
-                        onDragStopped = { velocity ->
-                            coroutineScope.launch {
-                                val threshold = endX / 2f
-                                val targetState = animatableX.value > threshold
-                                val targetX = if (targetState) endX else 0f
-
-                                animatableX.animateTo(
-                                    targetValue = targetX,
-                                    initialVelocity = velocity,
-                                    animationSpec = springSpec
-                                )
-
-                                if (targetState != isPresent) {
-                                    onToggle(targetState)
-                                }
-                            }
-                        }
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                if (isLoading) {
-                    CircularProgressIndicator(
-                        color = tokens.onBrandPrimary,
-                        strokeWidth = 2.5.dp,
-                        modifier = Modifier.size(24.dp)
-                    )
-                } else {
-                    AnimatedContent(
-                        targetState = isPresent,
-                        transitionSpec = {
-                            fadeIn(animationSpec = tween(200)) togetherWith fadeOut(animationSpec = tween(150))
-                        },
-                        label = "thumbArrowContent"
-                    ) { checked ->
-                        Icon(
-                            imageVector = if (checked) Icons.Default.KeyboardDoubleArrowLeft else Icons.Default.KeyboardDoubleArrowRight,
-                            contentDescription = if (checked) "Slide to leave" else "Slide to enter",
-                            tint = tokens.onBrandPrimary,
-                            modifier = Modifier.size(28.dp)
-                        )
-                    }
-                }
             }
         }
     }
