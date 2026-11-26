@@ -2,6 +2,7 @@ package com.barath.gceshostel.ui.util
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -103,7 +104,7 @@ fun ErrorBanner(
                 onDismiss?.let { dismiss ->
                     IconButton(onClick = dismiss) {
                         Icon(
-                            imageVector = Icons.Default.Error,
+                            imageVector = Icons.Default.Close,
                             contentDescription = "Dismiss",
                             tint = MaterialTheme.colorScheme.onErrorContainer
                         )

@@ -1,18 +1,27 @@
 package com.barath.gceshostel
 
+import android.provider.Settings
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.rounded.GroupAdd
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.IntOffset
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
@@ -63,9 +72,9 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
         fun createRoute(studentId: String) = "edit_student/$studentId"
     }
 
-    data object StudentList : Screen("student_list", "Student List", icon = Icons.Default.List)
+    data object StudentList : Screen("student_list", "Student List", icon = Icons.AutoMirrored.Filled.List)
 
-    data object PromotionScreen : Screen("promotion_screen", "Promotion", icon = Icons.Default.TrendingUp)
+    data object PromotionScreen : Screen("promotion_screen", "Promotion", icon = Icons.AutoMirrored.Filled.TrendingUp)
 
     data object PassAdminAccess :
         Screen("pass_admin_access", "Pass Admin Access", icon = Icons.Default.AdminPanelSettings)
@@ -165,6 +174,26 @@ fun NavGraph(
     val multiScreen = "Multi Screen"
 
     val bottomBarRoutes = listOf(Screen.Home.route, Screen.Analytics.route, Screen.Profile.route)
+    val context = LocalContext.current
+    val reducedMotion = remember(context) {
+        runCatching {
+            Settings.Global.getFloat(
+                context.contentResolver,
+                Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f
+            ) == 0f
+        }.getOrDefault(false)
+    }
+    val slideSpec: FiniteAnimationSpec<IntOffset> = if (reducedMotion) {
+        snap()
+    } else {
+        spring(dampingRatio = 0.85f, stiffness = 380f)
+    }
+    val fadeSpec: FiniteAnimationSpec<Float> = if (reducedMotion) {
+        snap()
+    } else {
+        tween(200)
+    }
 
     NavHost(
         navController = navController,
@@ -172,22 +201,22 @@ fun NavGraph(
         enterTransition = {
             val direction = bottomBarNavDirection(initialState, targetState, bottomBarRoutes)
             val slideOffset = if (direction != 0) direction else 1
-            fadeIn(animationSpec = tween(250)) + slideInHorizontally(animationSpec = tween(250)) { it / 4 * slideOffset }
+            fadeIn(animationSpec = fadeSpec) + slideInHorizontally(animationSpec = slideSpec) { it / 4 * slideOffset }
         },
         exitTransition = {
             val direction = bottomBarNavDirection(initialState, targetState, bottomBarRoutes)
             val slideOffset = if (direction != 0) -direction else -1
-            fadeOut(animationSpec = tween(250)) + slideOutHorizontally(animationSpec = tween(250)) { it / 4 * slideOffset }
+            fadeOut(animationSpec = fadeSpec) + slideOutHorizontally(animationSpec = slideSpec) { it / 4 * slideOffset }
         },
         popEnterTransition = {
             val direction = bottomBarNavDirection(initialState, targetState, bottomBarRoutes)
             val slideOffset = if (direction != 0) direction else -1
-            fadeIn(animationSpec = tween(250)) + slideInHorizontally(animationSpec = tween(250)) { it / 4 * slideOffset }
+            fadeIn(animationSpec = fadeSpec) + slideInHorizontally(animationSpec = slideSpec) { it / 4 * slideOffset }
         },
         popExitTransition = {
             val direction = bottomBarNavDirection(initialState, targetState, bottomBarRoutes)
             val slideOffset = if (direction != 0) -direction else 1
-            fadeOut(animationSpec = tween(250)) + slideOutHorizontally(animationSpec = tween(250)) { it / 4 * slideOffset }
+            fadeOut(animationSpec = fadeSpec) + slideOutHorizontally(animationSpec = slideSpec) { it / 4 * slideOffset }
         }
     ) {
         composable(route = Screen.Home.route) { backStackEntry ->
@@ -265,6 +294,9 @@ fun NavGraph(
             ProfileRoute(
                 onShowToast = onShowToast,
                 viewModel = viewModel,
+                onNavigateToSettings = {
+                    navController.navigate(Screen.Settings.route)
+                },
                 onNavigateToClearancePortal = {
                     navController.navigate(Screen.ClearancePortal.route)
                 },
@@ -343,6 +375,9 @@ fun NavGraph(
             SettingsScreen(
                 viewModel = viewModel,
                 onNavigateBack = { navController.popBackStack() },
+                onNavigateToDeveloperConsole = {
+                    navController.navigate(Screen.DeveloperConsole.route)
+                },
                 onNavigateToManageUsers = { routes ->
                     onMultiRoutes(routes, navController = navController, title = "Manage Students", isColumn = null)
                 },

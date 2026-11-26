@@ -2,6 +2,7 @@ package com.barath.gceshostel.ui.common
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,34 +21,72 @@ abstract class BaseViewModel<T> : ViewModel() {
 
     val uiState: StateFlow<UiState<T>> = _uiState.asStateFlow()
 
+    private val _isRefreshing = MutableStateFlow(false)
+    val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
+
 
     private val _events = Channel<UiEvent>(Channel.BUFFERED)
     val events = _events.receiveAsFlow()
 
 
-    protected fun launchWithState(block: suspend () -> T) {
-        if (_uiState.value is UiState.Loading) return
-        _uiState.value = UiState.Loading
+    protected fun launchWithState(
+        preserveContentOnRefresh: Boolean = true,
+        block: suspend () -> T
+    ) {
+        if (_uiState.value is UiState.Loading || _isRefreshing.value) return
+        val hasCachedSuccess = preserveContentOnRefresh && _uiState.value is UiState.Success
+        if (hasCachedSuccess) {
+            _isRefreshing.value = true
+        } else {
+            _uiState.value = UiState.Loading
+        }
         viewModelScope.launch {
             try {
                 val result = block()
                 _uiState.value = UiState.Success(result)
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 if (e !is java.io.IOException) {
                     runCatching {
                         FirebaseCrashlytics.getInstance().log("ViewModel: Unexpected anomaly in launchWithState pour ${this@BaseViewModel.javaClass.simpleName}: ${e.message}")
                         FirebaseCrashlytics.getInstance().recordException(e)
                     }
                 }
-                
-                _uiState.value = UiState.Error(
-                    message = e.message ?: "An unknown error occurred",
-                    throwable = e
-                )
 
-                emitEvent(UiEvent.ShowToast(e.message ?: "An unknown error occurred"))
+                val uiError = mapExceptionToUiError(e)
+                if (!hasCachedSuccess) {
+                    _uiState.value = UiState.Error(uiError)
+                }
+
+                emitEvent(UiEvent.ShowToast(uiError.message))
+            } finally {
+                _isRefreshing.value = false
             }
         }
+    }
+
+    protected open fun mapExceptionToUiError(e: Exception): UiError = when (e) {
+        is java.net.UnknownHostException,
+        is java.net.ConnectException -> UiError(
+            message = "No internet connection. Check your network and try again.",
+            retryable = true,
+            throwable = e
+        )
+        is java.net.SocketTimeoutException -> UiError(
+            message = "Request timed out. Please try again.",
+            retryable = true,
+            throwable = e
+        )
+        is java.io.IOException -> UiError(
+            message = "Network error occurred. Please try again.",
+            retryable = true,
+            throwable = e
+        )
+        else -> UiError(
+            message = "Something went wrong. Please try again.",
+            retryable = true,
+            throwable = e
+        )
     }
 
 

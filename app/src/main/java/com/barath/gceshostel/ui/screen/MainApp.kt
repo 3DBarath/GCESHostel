@@ -1,6 +1,6 @@
 package com.barath.gceshostel.ui.screen
 
-import android.widget.Toast
+import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
@@ -46,6 +46,7 @@ import com.barath.gceshostel.ui.components.RateLimitIndicator
 import com.barath.gceshostel.ui.theme.LocalHostelTokens
 import com.barath.gceshostel.ui.theme.ShapePill
 import com.barath.gceshostel.ui.viewmodel.MainViewModel
+import kotlinx.coroutines.launch
 
 val LocalInnerPadding = compositionLocalOf { PaddingValues(0.dp) }
 val LocalOnBack = compositionLocalOf { {} }
@@ -61,7 +62,8 @@ fun MainApp(
     val startDestination by viewmodel.startDestination.collectAsStateWithLifecycle()
     val user by viewmodel.user.collectAsStateWithLifecycle()
     val navController = rememberNavController()
-    val context = LocalContext.current
+    val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
         viewmodel.initialize()
@@ -88,8 +90,15 @@ fun MainApp(
         { route -> navController.navigateSingleTopTo(route) }
     }
 
-    val onShowToast: (String) -> Unit = remember(context) {
-        { message -> Toast.makeText(context, message, Toast.LENGTH_SHORT).show() }
+    val onShowToast: (String) -> Unit = remember(snackbarHostState, coroutineScope) {
+        { message ->
+            coroutineScope.launch {
+                showHostelSnackbar(
+                    snackbarHostState = snackbarHostState,
+                    message = message
+                )
+            }
+        }
     }
 
     var showProfileDialog by remember { mutableStateOf(false) }
@@ -97,6 +106,17 @@ fun MainApp(
         val currentUser = user
         if (currentUser is Student && currentUser.isProfileComplete == false) {
             showProfileDialog = true
+        }
+    }
+    LaunchedEffect(showProfileDialog, currentRoute) {
+        if (showProfileDialog && currentRoute != null &&
+            currentRoute != Screen.Onboarding.route &&
+            currentRoute != Screen.Login.route
+        ) {
+            showProfileDialog = false
+            navController.navigate(Screen.Onboarding.route) {
+                launchSingleTop = true
+            }
         }
     }
 
@@ -159,6 +179,7 @@ fun MainApp(
             Scaffold(
                 containerColor = tokens.canvasBg,
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
                 bottomBar = {
                     if (!isExpanded) {
                         AppBottomBar(
@@ -239,18 +260,32 @@ fun FloatingHostelDock(
 ) {
     val tokens = LocalHostelTokens.current
     val items = DOCK_NAV_ITEMS
+    val context = LocalContext.current
+    val reducedMotion = remember(context) {
+        runCatching {
+            Settings.Global.getFloat(
+                context.contentResolver,
+                Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f
+            ) == 0f
+        }.getOrDefault(false)
+    }
 
     val activeIndex = items.indexOfFirst { it.first == currentRoute }.coerceAtLeast(0)
     val animatedIndex = remember { Animatable(activeIndex.toFloat()) }
 
-    LaunchedEffect(activeIndex) {
-        animatedIndex.animateTo(
-            targetValue = activeIndex.toFloat(),
-            animationSpec = spring(
-                dampingRatio = 0.78f,
-                stiffness = 460f
+    LaunchedEffect(activeIndex, reducedMotion) {
+        if (reducedMotion) {
+            animatedIndex.snapTo(activeIndex.toFloat())
+        } else {
+            animatedIndex.animateTo(
+                targetValue = activeIndex.toFloat(),
+                animationSpec = spring(
+                    dampingRatio = 0.78f,
+                    stiffness = 460f
+                )
             )
-        )
+        }
     }
 
     AnimatedVisibility(visible = isVisible) {
@@ -265,7 +300,7 @@ fun FloatingHostelDock(
                 modifier = Modifier
                     .widthIn(max = 440.dp)
                     .fillMaxWidth()
-                    .height(60.dp),
+                    .defaultMinSize(minHeight = 60.dp),
                 shape = ShapePill,
                 color = tokens.cardSurface,
                 tonalElevation = 3.dp,
@@ -274,7 +309,8 @@ fun FloatingHostelDock(
             ) {
                 Box(
                     modifier = Modifier
-                        .fillMaxSize()
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Min)
                         .padding(5.dp)
                 ) {
                     // Sliding Active Pill Capsule
@@ -290,7 +326,7 @@ fun FloatingHostelDock(
                     )
 
                     Row(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         items.forEachIndexed { index, (screen, name, icon) ->
@@ -304,10 +340,11 @@ fun FloatingHostelDock(
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .fillMaxHeight()
+                                    .defaultMinSize(minHeight = 50.dp)
                                     .clip(ShapePill)
                                     .testTag("nav_dock_$screen")
-                                    .clickable(role = Role.Tab) { onNav(screen) },
+                                    .clickable(role = Role.Tab) { onNav(screen) }
+                                    .padding(vertical = 6.dp, horizontal = 4.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Row(
@@ -329,6 +366,7 @@ fun FloatingHostelDock(
                                         ),
                                         color = contentTint,
                                         maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                         softWrap = false
                                     )
                                 }
@@ -376,6 +414,19 @@ fun AppNavRail(isVisible: Boolean, currentRoute: String, user: User?, onNav: (St
             Spacer(Modifier.weight(1f))
         }
     }
+}
+
+suspend fun showHostelSnackbar(
+    snackbarHostState: SnackbarHostState,
+    message: String,
+    actionLabel: String? = null
+): SnackbarResult {
+    snackbarHostState.currentSnackbarData?.dismiss()
+    return snackbarHostState.showSnackbar(
+        message = message,
+        actionLabel = actionLabel,
+        duration = if (actionLabel != null) SnackbarDuration.Indefinite else SnackbarDuration.Short
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

@@ -84,8 +84,8 @@ fun DisabledUserOverlay(
                     }
                 } else {
                     HostelEmblemMedallion(
-                        backgroundColor = tokens.scoreCoralBg,
-                        iconTint = tokens.scoreCoralInk,
+                        backgroundColor = tokens.errorSoftBg,
+                        iconTint = tokens.errorSoftInk,
                         icon = Icons.Rounded.Lock,
                         contentDescription = "Account Disabled",
                         size = 88.dp,
@@ -97,29 +97,29 @@ fun DisabledUserOverlay(
                     text = if (isRefreshing) "Checking Status..." else "Account Disabled",
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
-                    color = if (isRefreshing) tokens.brandPrimary else tokens.scoreCoralInk,
+                    color = if (isRefreshing) tokens.brandPrimary else tokens.errorSoftInk,
                     textAlign = TextAlign.Center
                 )
 
-                if (!isRefreshing && !reason.isNullOrBlank()) {
+                if (!reason.isNullOrBlank()) {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = ShapeInnerSlot,
-                        color = tokens.scoreCoralBg,
-                        border = BorderStroke(1.dp, tokens.scoreCoralInk.copy(alpha = 0.25f))
+                        color = tokens.errorSoftBg,
+                        border = BorderStroke(1.dp, tokens.errorSoftInk.copy(alpha = 0.25f))
                     ) {
                         Text(
                             text = reason,
                             modifier = Modifier.padding(14.dp),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = tokens.scoreCoralInk,
+                            color = tokens.errorSoftInk,
                             fontWeight = FontWeight.Medium,
                             textAlign = TextAlign.Center
                         )
                     }
                 }
 
-                if (!isRefreshing && !disabledUntil.isNullOrBlank()) {
+                if (!disabledUntil.isNullOrBlank()) {
                     val timeText = remember(disabledUntil) {
                         try {
                             val until = LocalDateTime.parse(disabledUntil, DateTimeFormatter.ISO_DATE_TIME)
@@ -159,14 +159,12 @@ fun DisabledUserOverlay(
                     }
                 }
 
-                if (!isRefreshing) {
-                    Text(
-                        text = "Please contact your class representative or hostel admin for more information.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = tokens.subtitleInk,
-                        textAlign = TextAlign.Center
-                    )
-                }
+                Text(
+                    text = "Please contact your class representative or hostel admin for more information.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = tokens.subtitleInk,
+                    textAlign = TextAlign.Center
+                )
 
                 Spacer(modifier = Modifier.height(4.dp))
 
@@ -199,9 +197,9 @@ fun DisabledUserOverlay(
                             .height(48.dp)
                             .testTag("disabled_logout_button"),
                         shape = ShapePill,
-                        border = BorderStroke(1.dp, tokens.scoreCoralInk.copy(alpha = 0.45f)),
+                        border = BorderStroke(1.dp, tokens.errorSoftInk.copy(alpha = 0.45f)),
                         colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = tokens.scoreCoralInk
+                            contentColor = tokens.errorSoftInk
                         )
                     ) {
                         Icon(

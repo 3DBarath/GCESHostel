@@ -14,20 +14,13 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -133,17 +126,10 @@ class MainActivity : ComponentActivity() {
                                         isUserEnabled = isUserEnabled,
                                         disableReason = disableReason,
                                         disabledUntil = disabledUntil,
-                                        hasNotificationPermission = hasNotificationPermission,
                                         isRefreshing = isRefreshing,
                                         windowSizeClass = windowSizeClass,
                                         onLogout = { viewModel.logout() },
-                                        onRefresh = { viewModel.refreshUserStatus() },
-                                        onGrantNotification = {
-                                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                                requestPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                            }
-                                        },
-                                        onOpenSettings = { openAppSettings() }
+                                        onRefresh = { viewModel.refreshUserStatus() }
                                     )
                                 }
 
@@ -209,10 +195,6 @@ class MainActivity : ComponentActivity() {
                 this,
                 Manifest.permission.POST_NOTIFICATIONS
             ) == PackageManager.PERMISSION_GRANTED
-
-            if (!hasNotificationPermission) {
-                requestPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
         } else {
             hasNotificationPermission = true
         }
@@ -246,13 +228,10 @@ private fun AppContent(
     isUserEnabled: Boolean,
     disableReason: String?,
     disabledUntil: String?,
-    hasNotificationPermission: Boolean,
     isRefreshing: Boolean,
     windowSizeClass: androidx.compose.material3.windowsizeclass.WindowSizeClass,
     onLogout: () -> Unit,
-    onRefresh: () -> Unit,
-    onGrantNotification: () -> Unit,
-    onOpenSettings: () -> Unit
+    onRefresh: () -> Unit
 ) {
     val activity = androidx.activity.compose.LocalActivity.current
     val targetScreen = activity?.intent?.getStringExtra("TARGET_SCREEN")
@@ -281,84 +260,11 @@ private fun AppContent(
             )
         }
 
-        hasNotificationPermission -> {
+        else -> {
             MainApp(
                 windowSizeClass = windowSizeClass,
                 deepLinkDestination = targetScreen
             )
-        }
-
-        else -> {
-            PermissionRequiredScreen(
-                onGrantClick = onGrantNotification,
-                onOpenSettingsClick = onOpenSettings
-            )
-        }
-    }
-}
-
-@Composable
-fun PermissionRequiredScreen(
-    onGrantClick: () -> Unit,
-    onOpenSettingsClick: () -> Unit
-) {
-    val tokens = com.barath.gceshostel.ui.theme.LocalHostelTokens.current
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = tokens.canvasBg
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .safeDrawingPadding()
-                .padding(horizontal = 24.dp, vertical = 16.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Surface(
-                modifier = Modifier.widthIn(max = 460.dp).fillMaxWidth(),
-                shape = com.barath.gceshostel.ui.theme.ShapeHeroCard,
-                color = tokens.cardSurface,
-                border = androidx.compose.foundation.BorderStroke(1.dp, tokens.cardBorder),
-                shadowElevation = 6.dp
-            ) {
-                Column(
-                    modifier = Modifier.padding(28.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Text(
-                        text = "Notifications Required",
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = tokens.headingInk,
-                        textAlign = TextAlign.Center
-                    )
-                    Text(
-                        text = "Enable notifications to receive meal reminders, mess menu updates, token confirmations, and hostel announcements.",
-                        textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = tokens.subtitleInk
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Button(
-                        onClick = onGrantClick,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        shape = com.barath.gceshostel.ui.theme.ShapePill,
-                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                            containerColor = tokens.brandPrimary,
-                            contentColor = tokens.onBrandPrimary
-                        )
-                    ) {
-                        Text("Allow Notifications", style = MaterialTheme.typography.labelLarge)
-                    }
-                    androidx.compose.material3.OutlinedButton(
-                        onClick = onOpenSettingsClick,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        shape = com.barath.gceshostel.ui.theme.ShapePill
-                    ) {
-                        Text("Open App Settings", style = MaterialTheme.typography.labelLarge)
-                    }
-                }
-            }
         }
     }
 }
