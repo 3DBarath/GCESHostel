@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CalendarMonth
@@ -34,13 +36,15 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.barath.common.dto.DisableOption
 import com.barath.gceshostel.ui.theme.LocalHostelTokens
@@ -61,12 +65,13 @@ fun BulkDisableSelectionDialog(
     onConfirm: (enabled: Boolean, option: DisableOption?, date: String?, reason: String?) -> Unit
 ) {
     val tokens = LocalHostelTokens.current
-    var isEnabled by remember { mutableStateOf(initialEnabled) }
-    var disableOption by remember { mutableStateOf(DisableOption.UNTIL_CHANGED) }
-    var customDateIso by remember { mutableStateOf<String?>(null) }
-    var reason by remember { mutableStateOf("") }
+    val focusManager = LocalFocusManager.current
+    var isEnabled by rememberSaveable { mutableStateOf(initialEnabled) }
+    var disableOption by rememberSaveable { mutableStateOf(DisableOption.UNTIL_CHANGED) }
+    var customDateIso by rememberSaveable { mutableStateOf<String?>(null) }
+    var reason by rememberSaveable { mutableStateOf("") }
 
-    var showDatePicker by remember { mutableStateOf(false) }
+    var showDatePicker by rememberSaveable { mutableStateOf(false) }
     val datePickerState = rememberDatePickerState(
         initialSelectedDateMillis = System.currentTimeMillis() + 86400000
     )
@@ -86,7 +91,7 @@ fun BulkDisableSelectionDialog(
                     },
                     modifier = Modifier.minimumInteractiveComponentSize()
                 ) {
-                    Text("OK", color = tokens.brandPrimary, fontWeight = FontWeight.Bold)
+                    Text("Apply date", color = tokens.brandPrimary, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
@@ -226,6 +231,8 @@ fun BulkDisableSelectionDialog(
                     label = { Text("Reason (Optional)") },
                     modifier = Modifier.fillMaxWidth(),
                     shape = ShapeInnerSlot,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = tokens.brandPrimary,
                         unfocusedBorderColor = tokens.cardBorder,

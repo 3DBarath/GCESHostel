@@ -3,12 +3,17 @@ package com.barath.gceshostel.ui.components
 import android.util.Log
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -21,6 +26,7 @@ import com.barath.gceshostel.data.local.SessionManager
 import com.barath.gceshostel.domain.repository.AdminRepository
 import com.barath.gceshostel.ui.theme.LocalHostelTokens
 import com.barath.gceshostel.ui.theme.ShapeHeroCard
+import com.barath.gceshostel.ui.theme.ShapeInnerSlot
 import com.barath.gceshostel.ui.theme.ShapePill
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -64,9 +70,25 @@ fun CompleteProfileDialog(
     viewModel: CompleteProfileViewModel = hiltViewModel()
 ) {
     val tokens = LocalHostelTokens.current
-    var nameInput by remember { mutableStateOf("") }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var nameInput by rememberSaveable { mutableStateOf("") }
+    var errorMessage by rememberSaveable { mutableStateOf<String?>(null) }
     val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
+
+    val submitProfile = {
+        val trimmedName = nameInput.trim()
+        if (trimmedName.isNotBlank()) {
+            viewModel.completeProfile(
+                userId = userId,
+                name = trimmedName,
+                onSuccess = onComplete,
+                onError = { errorMsg ->
+                    errorMessage = errorMsg
+                }
+            )
+        } else {
+            errorMessage = "Name cannot be empty"
+        }
+    }
 
     Dialog(
         onDismissRequest = { },
@@ -80,7 +102,7 @@ fun CompleteProfileDialog(
             shape = ShapeHeroCard,
             color = tokens.cardSurface,
             border = BorderStroke(1.dp, tokens.cardBorder),
-            shadowElevation = 10.dp
+            shadowElevation = if (tokens.isDark) 0.dp else 4.dp
         ) {
             Column(
                 modifier = Modifier
@@ -92,7 +114,6 @@ fun CompleteProfileDialog(
                 Text(
                     "Complete Your Profile",
                     style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
                     color = tokens.headingInk
                 )
 
@@ -113,33 +134,31 @@ fun CompleteProfileDialog(
                     },
                     label = { Text("Full Name") },
                     placeholder = { Text("Enter your full name") },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics {
+                            errorMessage?.let { error(it) }
+                        },
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = ShapeInnerSlot,
                     enabled = !isLoading,
                     isError = errorMessage != null,
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Words,
+                        imeAction = ImeAction.Done
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onDone = { if (nameInput.isNotBlank() && !isLoading) submitProfile() }
+                    ),
                     supportingText = if (errorMessage != null) {
-                        { Text(errorMessage!!, color = tokens.scoreCoralInk) }
+                        { Text(errorMessage!!, color = tokens.errorSoftInk) }
                     } else null
                 )
 
                 LoadingButton(
-                    onClick = {
-                        val trimmedName = nameInput.trim()
-                        if (trimmedName.isNotBlank()) {
-                            viewModel.completeProfile(
-                                userId = userId,
-                                name = trimmedName,
-                                onSuccess = onComplete,
-                                onError = { errorMsg ->
-                                    errorMessage = errorMsg
-                                }
-                            )
-                        } else {
-                            errorMessage = "Name cannot be empty"
-                        }
-                    },
+                    onClick = submitProfile,
                     modifier = Modifier.fillMaxWidth(),
+                    enabled = nameInput.isNotBlank(),
                     loading = isLoading,
                     shape = ShapePill,
                     colors = ButtonDefaults.buttonColors(

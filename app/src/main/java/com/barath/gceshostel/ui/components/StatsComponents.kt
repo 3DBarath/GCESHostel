@@ -4,7 +4,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Female
 import androidx.compose.material.icons.filled.Male
@@ -14,8 +13,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.barath.gceshostel.ui.theme.AppShapes
 import com.barath.gceshostel.ui.theme.LocalHostelTokens
 import com.barath.gceshostel.ui.theme.ShapeBentoTile
 import com.barath.gceshostel.ui.theme.ShapeInnerSlot
@@ -38,7 +37,7 @@ fun MealStatsCard(
         color = tokens.cardSurface,
         shape = ShapeBentoTile,
         border = BorderStroke(1.dp, tokens.cardBorder),
-        shadowElevation = if (tokens.isDark) 2.dp else 4.dp
+        shadowElevation = if (tokens.isDark) 0.dp else 1.dp
     ) {
         Column(
             modifier = Modifier.padding(20.dp),
@@ -70,18 +69,16 @@ fun MealStatsCard(
                     Text(
                         text = mealName,
                         style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
                         color = tokens.headingInk
                     )
                 }
                 Surface(
                     color = tokens.brandContainerActive,
-                    shape = RoundedCornerShape(12.dp)
+                    shape = ShapeInnerSlot
                 ) {
                     Text(
                         text = total.toString(),
                         style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
                         color = tokens.onBrandContainerActive,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                     )
@@ -124,7 +121,6 @@ fun GenderStatsRow(
                 Text(
                     text = gender,
                     style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Medium,
                     color = tokens.headingInk
                 )
             }
@@ -132,7 +128,6 @@ fun GenderStatsRow(
             Text(
                 text = "$totalCount Total",
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
                 color = tokens.headingInk
             )
         }
@@ -141,7 +136,7 @@ fun GenderStatsRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(8.dp)
-                .clip(RoundedCornerShape(4.dp))
+                .clip(AppShapes.extraSmall)
                 .background(tokens.tonalWellFill)
         ) {
             if (verified > 0 && verifiedWeight > 0f) {

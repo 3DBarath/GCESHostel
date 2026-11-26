@@ -1,6 +1,11 @@
 package com.barath.gceshostel.ui.components
 
-import androidx.compose.animation.core.*
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
@@ -8,24 +13,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.graphics.shapes.CornerRounding
-import androidx.graphics.shapes.RoundedPolygon
-import androidx.graphics.shapes.star
-import androidx.graphics.shapes.toPath
-
-private val LoaderStarPath: Path by lazy(LazyThreadSafetyMode.NONE) {
-    RoundedPolygon.star(
-        numVerticesPerRadius = 12,
-        innerRadius = 0.6f,
-        rounding = CornerRounding(radius = 0.5f)
-    ).toPath().asComposePath()
-}
+import com.barath.gceshostel.ui.theme.HostelPolygons
+import com.barath.gceshostel.ui.theme.rememberReducedMotion
 
 @Composable
 fun PolygonLoader(
@@ -34,9 +27,10 @@ fun PolygonLoader(
     size: Dp = 48.dp,
     strokeWidth: Dp = 3.dp
 ) {
-    val infiniteTransition = rememberInfiniteTransition(label = "PolygonLoader")
+    val reducedMotion = rememberReducedMotion()
+    val infiniteTransition = if (!reducedMotion) rememberInfiniteTransition(label = "PolygonLoader") else null
 
-    val rotationState = infiniteTransition.animateFloat(
+    val rotationState = infiniteTransition?.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
         animationSpec = infiniteRepeatable(
@@ -46,7 +40,7 @@ fun PolygonLoader(
         label = "Rotation"
     )
 
-    val scaleState = infiniteTransition.animateFloat(
+    val scaleState = infiniteTransition?.animateFloat(
         initialValue = 0.8f,
         targetValue = 1.1f,
         animationSpec = infiniteRepeatable(
@@ -62,10 +56,10 @@ fun PolygonLoader(
             .drawWithCache {
                 val minDimension = size.toPx()
                 val stroke = Stroke(width = strokeWidth.toPx())
-                val path = LoaderStarPath
+                val path = HostelPolygons.LoaderStarPath
                 onDrawBehind {
-                    val rotation = rotationState.value
-                    val scale = scaleState.value
+                    val rotation = rotationState?.value ?: 0f
+                    val scale = scaleState?.value ?: 1f
                     withTransform({
                         rotate(rotation)
                         scale(scale, scale)

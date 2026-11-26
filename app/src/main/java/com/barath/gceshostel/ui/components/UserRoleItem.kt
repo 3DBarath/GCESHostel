@@ -55,7 +55,7 @@ fun UserRoleItem(
     }
 
     val (chipBg, chipFg) = when (currentRole) {
-        AdminLevel.DEV_ADMIN -> tokens.scoreCoralBg to tokens.scoreCoralInk
+        AdminLevel.DEV_ADMIN -> tokens.errorSoftBg to tokens.errorSoftInk
         AdminLevel.HEAD -> tokens.committeeGoldBg to tokens.committeeGoldInk
         AdminLevel.HEAD_DEPT -> tokens.brandContainerActive to tokens.onBrandContainerActive
         AdminLevel.NORMAL -> tokens.successBg to tokens.successInk
@@ -150,7 +150,7 @@ fun UserRoleItem(
                     }
                     selectableRoles.forEach { role ->
                         val roleFg = when (role) {
-                            AdminLevel.DEV_ADMIN -> tokens.scoreCoralInk
+                            AdminLevel.DEV_ADMIN -> tokens.errorSoftInk
                             AdminLevel.HEAD -> tokens.committeeGoldInk
                             AdminLevel.HEAD_DEPT -> tokens.brandPrimary
                             AdminLevel.NORMAL -> tokens.successInk

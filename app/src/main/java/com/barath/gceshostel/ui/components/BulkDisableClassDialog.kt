@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDropDown
@@ -31,12 +33,16 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.barath.common.dto.DisableOption
 import com.barath.gceshostel.ui.theme.LocalHostelTokens
@@ -56,13 +62,14 @@ fun BulkDisableClassDialog(
     onConfirm: (dept: String, year: Int, enabled: Boolean, option: DisableOption?, date: String?, reason: String?) -> Unit
 ) {
     val tokens = LocalHostelTokens.current
-    var dept by remember { mutableStateOf(initialDept ?: "") }
-    var year by remember { mutableStateOf(initialYear?.toString() ?: "") }
-    var isEnabled by remember { mutableStateOf(false) }
-    var disableOption by remember { mutableStateOf(DisableOption.UNTIL_CHANGED) }
-    var customDateIso by remember { mutableStateOf<String?>(null) }
-    var reason by remember { mutableStateOf("") }
-    var showDatePicker by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
+    var dept by rememberSaveable { mutableStateOf(initialDept ?: "") }
+    var year by rememberSaveable { mutableStateOf(initialYear?.toString() ?: "") }
+    var isEnabled by rememberSaveable { mutableStateOf(false) }
+    var disableOption by rememberSaveable { mutableStateOf(DisableOption.UNTIL_CHANGED) }
+    var customDateIso by rememberSaveable { mutableStateOf<String?>(null) }
+    var reason by rememberSaveable { mutableStateOf("") }
+    var showDatePicker by rememberSaveable { mutableStateOf(false) }
 
     AlertDialog(
         containerColor = tokens.cardSurface,
@@ -72,7 +79,6 @@ fun BulkDisableClassDialog(
             Text(
                 text = "Bulk Class Management",
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
                 color = tokens.headingInk
             )
         },
@@ -96,7 +102,7 @@ fun BulkDisableClassDialog(
                     onShowDatePickerChange = { showDatePicker = it }
                 )
 
-                var deptExpanded by remember { mutableStateOf(false) }
+                var deptExpanded by rememberSaveable { mutableStateOf(false) }
                 val depts = availableDepartments.ifEmpty { listOf("CSE", "CIVIL", "MECH", "ECE", "EEE") }
 
                 Box(modifier = Modifier.fillMaxWidth()) {
@@ -157,7 +163,10 @@ fun BulkDisableClassDialog(
                     label = { Text("Year") },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("bulk_class_year_input"),
+                        .testTag("bulk_class_year_input")
+                        .semantics {
+                            if (isYearError) error(yearValidation.reason)
+                        },
                     shape = ShapeInnerSlot,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = tokens.brandPrimary,
@@ -169,12 +178,19 @@ fun BulkDisableClassDialog(
                         cursorColor = tokens.brandPrimary
                     ),
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Number,
+                        imeAction = ImeAction.Done
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onDone = { focusManager.clearFocus() }
+                    ),
                     isError = isYearError,
                     supportingText = {
                         if (isYearError) {
                             Text(
                                 text = yearValidation.reason,
-                                color = tokens.scoreCoralInk
+                                color = tokens.errorSoftInk
                             )
                         }
                     }
@@ -211,7 +227,7 @@ fun BulkDisableClassDialog(
                     contentColor = tokens.onBrandPrimary
                 )
             ) {
-                Text("Confirm", fontWeight = FontWeight.Bold)
+                Text(if (isEnabled) "Enable class" else "Disable class")
             }
         },
         dismissButton = {

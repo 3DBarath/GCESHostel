@@ -85,8 +85,8 @@ fun StudentDetailsDialog(
                     }
                 } else if (uiState.error != null) {
                     Text(
-                        text = uiState.error ?: "An error occurred",
-                        color = tokens.scoreCoralInk,
+                        text = uiState.error ?: "Couldn't load student profile. Close and try again.",
+                        color = tokens.errorSoftInk,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(vertical = 24.dp)
                     )
@@ -155,8 +155,8 @@ fun StudentDetailsDialog(
                         )
                         Surface(
                             shape = ShapePill,
-                            color = if (student.attendance) tokens.successBg else tokens.scoreCoralBg,
-                            contentColor = if (student.attendance) tokens.successInk else tokens.scoreCoralInk
+                            color = if (student.attendance) tokens.successBg else tokens.errorSoftBg,
+                            contentColor = if (student.attendance) tokens.successInk else tokens.errorSoftInk
                         ) {
                             Text(
                                 text = if (student.attendance) "PRESENT" else "ABSENT",
@@ -180,11 +180,11 @@ fun StudentDetailsDialog(
                         )
                         Surface(
                             shape = ShapePill,
-                            color = if (student.isEnabled) tokens.brandContainerActive else tokens.scoreCoralBg,
-                            contentColor = if (student.isEnabled) tokens.onBrandContainerActive else tokens.scoreCoralInk
+                            color = if (student.isEnabled) tokens.brandContainerActive else tokens.errorSoftBg,
+                            contentColor = if (student.isEnabled) tokens.onBrandContainerActive else tokens.errorSoftInk
                         ) {
                             Text(
-                                text = if (student.isEnabled) "ACTIVE" else "BLOCKED",
+                                text = if (student.isEnabled) "Active" else "Disabled",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
@@ -197,30 +197,30 @@ fun StudentDetailsDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .background(
-                                    color = tokens.scoreCoralBg,
-                                    shape = RoundedCornerShape(14.dp)
+                                    color = tokens.errorSoftBg,
+                                    shape = ShapeInnerSlot
                                 )
                                 .padding(12.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Text(
-                                text = "Block Details",
+                                text = "Disable Details",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = tokens.scoreCoralInk
+                                color = tokens.errorSoftInk
                             )
                             if (!student.disableReason.isNullOrBlank()) {
                                 Text(
                                     text = "Reason: ${student.disableReason}",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = tokens.scoreCoralInk
+                                    color = tokens.errorSoftInk
                                 )
                             }
                             if (!student.disabledUntil.isNullOrBlank()) {
                                 Text(
                                     text = "Until: ${student.disabledUntil?.take(10)}",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = tokens.scoreCoralInk
+                                    color = tokens.errorSoftInk
                                 )
                             }
                         }

@@ -49,4 +49,18 @@
     <string name="about_section">About</string>
     <string name="app_version">Version %1$s</string>
     <string name="about_developer">About Developer</string>
+
+    <!-- Shared Components -->
+    <string name="rate_limit_exceeded">Rate limit exceeded</string>
+    <string name="rate_limit_retry_in">Retry in %1$s</string>
+    <string name="rate_limit_attempt_remaining">1 attempt remaining</string>
+    <string name="rate_limit_attempts_remaining">%1$d attempts remaining</string>
+    <string name="rate_limit_icon_desc">Rate limited</string>
+    <string name="rate_limit_warning_desc">Approaching limit</string>
+    <string name="color_picker_title">Pick Custom Theme Color</string>
+    <string name="color_picker_subtitle">Select a base color. The portal generates matching surfaces, cards, and accent tones automatically.</string>
+    <string name="select_theme_color_desc">Select %1$s theme color</string>
+    <string name="cancel">Cancel</string>
+    <string name="sync_disabled_server">Automatic sync is disabled on this server.</string>
+    <string name="sync_schedule_info">Automatic sync runs every %1$d min with startup recovery.</string>
 </resources>

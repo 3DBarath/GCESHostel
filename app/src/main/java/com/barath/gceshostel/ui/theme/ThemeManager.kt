@@ -166,17 +166,20 @@ class ThemeManager @Inject constructor(
                 surfaceContainerHighest = hslToColor(hue, 0.04f, 0.18f),
             )
         } else {
+            val primary = hslToColor(hue, baseSaturation.coerceAtLeast(0.5f), 0.4f)
+            val secondary = hslToColor((hue + 15) % 360, baseSaturation * 0.4f, 0.45f)
+            val tertiary = hslToColor((hue + 60) % 360, baseSaturation * 0.6f, 0.45f)
             lightColorScheme(
-                primary = hslToColor(hue, baseSaturation.coerceAtLeast(0.5f), 0.4f),
-                onPrimary = Color.White,
+                primary = primary,
+                onPrimary = contrastOnColor(primary),
                 primaryContainer = hslToColor(hue, baseSaturation * 0.8f, 0.9f),
                 onPrimaryContainer = hslToColor(hue, baseSaturation, 0.1f),
-                secondary = hslToColor((hue + 15) % 360, baseSaturation * 0.4f, 0.45f),
-                onSecondary = Color.White,
+                secondary = secondary,
+                onSecondary = contrastOnColor(secondary),
                 secondaryContainer = hslToColor((hue + 15) % 360, baseSaturation * 0.35f, 0.92f),
                 onSecondaryContainer = hslToColor((hue + 15) % 360, baseSaturation * 0.5f, 0.1f),
-                tertiary = hslToColor((hue + 60) % 360, baseSaturation * 0.6f, 0.45f),
-                onTertiary = Color.White,
+                tertiary = tertiary,
+                onTertiary = contrastOnColor(tertiary),
                 tertiaryContainer = hslToColor((hue + 60) % 360, baseSaturation * 0.5f, 0.92f),
                 onTertiaryContainer = hslToColor((hue + 60) % 360, baseSaturation * 0.6f, 0.1f),
                 background = hslToColor(hue, 0.03f, 0.99f),
@@ -194,6 +197,14 @@ class ThemeManager @Inject constructor(
                 surfaceContainerHighest = hslToColor(hue, 0.03f, 0.90f),
             )
         }
+    }
+
+    private fun contrastOnColor(background: Color): Color {
+        val bgArgb = background.toArgb()
+        val whiteContrast = androidx.core.graphics.ColorUtils.calculateContrast(android.graphics.Color.WHITE, bgArgb)
+        val darkInk = Color(0xFF1A1C1E)
+        val darkContrast = androidx.core.graphics.ColorUtils.calculateContrast(darkInk.toArgb(), bgArgb)
+        return if (whiteContrast >= 4.5 || whiteContrast >= darkContrast) Color.White else darkInk
     }
 
     private fun hslToColor(h: Float, s: Float, l: Float): Color {

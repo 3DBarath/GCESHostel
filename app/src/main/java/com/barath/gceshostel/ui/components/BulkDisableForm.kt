@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.CalendarMonth
@@ -36,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.barath.common.dto.DisableOption
 import com.barath.gceshostel.ui.theme.LocalHostelTokens
@@ -84,9 +86,9 @@ fun BulkDisableForm(
                     { Icon(Icons.Rounded.Block, contentDescription = null, modifier = Modifier.size(18.dp)) }
                 } else null,
                 colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = tokens.scoreCoralBg,
-                    selectedLabelColor = tokens.scoreCoralInk,
-                    selectedLeadingIconColor = tokens.scoreCoralInk
+                    selectedContainerColor = tokens.errorSoftBg,
+                    selectedLabelColor = tokens.errorSoftInk,
+                    selectedLeadingIconColor = tokens.errorSoftInk
                 )
             )
             FilterChip(
@@ -222,6 +224,7 @@ fun BulkDisableForm(
             label = { Text("Reason (Optional)") },
             modifier = Modifier.fillMaxWidth(),
             shape = ShapeInnerSlot,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = tokens.brandPrimary,
                 unfocusedBorderColor = tokens.cardBorder,
@@ -257,7 +260,7 @@ fun BulkDisableForm(
                     },
                     modifier = Modifier.minimumInteractiveComponentSize()
                 ) {
-                    Text("OK", color = tokens.brandPrimary, fontWeight = FontWeight.Bold)
+                    Text("Apply date", color = tokens.brandPrimary, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {

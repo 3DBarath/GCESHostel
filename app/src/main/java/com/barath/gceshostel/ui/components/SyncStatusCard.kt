@@ -4,7 +4,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Refresh
@@ -14,14 +13,20 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.barath.common.dto.SyncDashboardResponse
+import com.barath.gceshostel.R
 import com.barath.gceshostel.ui.theme.LocalHostelTokens
 import com.barath.gceshostel.ui.theme.ShapeBentoTile
+import com.barath.gceshostel.ui.theme.ShapeInnerSlot
 import com.barath.gceshostel.ui.theme.ShapePill
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
 @Composable
 fun SyncStatusCard(
@@ -43,7 +48,7 @@ fun SyncStatusCard(
         shape = ShapeBentoTile,
         color = tokens.cardSurface,
         border = BorderStroke(1.dp, tokens.cardBorder),
-        shadowElevation = if (tokens.isDark) 2.dp else 4.dp
+        shadowElevation = if (tokens.isDark) 0.dp else 1.dp
     ) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(
@@ -55,7 +60,7 @@ fun SyncStatusCard(
                     Box(
                         modifier = Modifier
                             .size(38.dp)
-                            .background(tokens.tonalWellFill, RoundedCornerShape(12.dp)),
+                            .background(tokens.tonalWellFill, ShapeInnerSlot),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -68,7 +73,6 @@ fun SyncStatusCard(
                     Text(
                         "DB Sync Status",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
                         color = tokens.headingInk
                     )
                 }
@@ -81,8 +85,7 @@ fun SyncStatusCard(
                         Icon(
                             Icons.Default.Refresh,
                             contentDescription = "Refresh sync status",
-                            tint = tokens.brandPrimary,
-                            modifier = if (isLoading) Modifier.rotate(0f) else Modifier
+                            tint = tokens.brandPrimary
                         )
                     }
                     Button(
@@ -117,7 +120,7 @@ fun SyncStatusCard(
                 if (isLoading) {
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = tokens.brandPrimary)
                     Text(
-                        "Loading sync status...",
+                        "Loading sync status…",
                         style = MaterialTheme.typography.bodySmall,
                         color = tokens.subtitleInk
                     )
@@ -133,14 +136,14 @@ fun SyncStatusCard(
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 val (chipBg, chipInk, chipText) = when {
-                    !syncStatus.enabled -> Triple(tokens.lockedChipBg, tokens.lockedChipInk, "DISABLED")
-                    syncStatus.startupFailed == true -> Triple(tokens.scoreCoralBg, tokens.scoreCoralInk, "FAILED")
+                    !syncStatus.enabled -> Triple(tokens.lockedChipBg, tokens.lockedChipInk, "Disabled")
+                    syncStatus.startupFailed == true -> Triple(tokens.errorSoftBg, tokens.errorSoftInk, "Failed")
                     syncStatus.inSync == true && (syncStatus.lagSeconds ?: 9999) < 600 ->
-                        Triple(tokens.successBg, tokens.successInk, "IN SYNC")
+                        Triple(tokens.successBg, tokens.successInk, "In Sync")
                     syncStatus.cloudReachable && syncStatus.inSync == false ->
-                        Triple(tokens.warningBg, tokens.warningInk, "DRIFT")
-                    !syncStatus.cloudReachable -> Triple(tokens.scoreCoralBg, tokens.scoreCoralInk, "CLOUD UNREACHABLE")
-                    else -> Triple(tokens.brandContainerActive, tokens.onBrandContainerActive, "PENDING")
+                        Triple(tokens.warningBg, tokens.warningInk, "Drift")
+                    !syncStatus.cloudReachable -> Triple(tokens.errorSoftBg, tokens.errorSoftInk, "Cloud Unreachable")
+                    else -> Triple(tokens.brandContainerActive, tokens.onBrandContainerActive, "Pending")
                 }
                 Surface(color = chipBg, shape = ShapePill) {
                     Row(
@@ -152,7 +155,6 @@ fun SyncStatusCard(
                         Text(
                             chipText,
                             style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
                             color = chipInk
                         )
                     }
@@ -183,15 +185,15 @@ fun SyncStatusCard(
             HorizontalDivider(color = tokens.dividerHairline)
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SyncDetailRow("Local last sync", syncStatus.localSyncState?.lastSyncAt ?: "Unknown")
-                SyncDetailRow("Cloud last sync", syncStatus.cloudSyncState?.lastSyncAt ?: "Unreachable")
+                SyncDetailRow("Local last sync", formatSyncTimestamp(syncStatus.localSyncState?.lastSyncAt, "Unknown"))
+                SyncDetailRow("Cloud last sync", formatSyncTimestamp(syncStatus.cloudSyncState?.lastSyncAt, "Unreachable"))
                 SyncDetailRow("Direction", syncStatus.localSyncState?.lastSyncDirection ?: "-")
-                SyncDetailRow("Lag", syncStatus.lagSeconds?.let { "${it}s ago" } ?: "-")
+                SyncDetailRow("Lag", syncStatus.lagSeconds?.let { formatRelativeSeconds(it) } ?: "-")
                 SyncDetailRow(
                     "Startup",
                     when {
                         syncStatus.startupDone == true -> "OK"
-                        syncStatus.startupFailed == true -> "FAILED — manual trigger needed"
+                        syncStatus.startupFailed == true -> "Failed — manual sync needed"
                         else -> "Pending"
                     }
                 )
@@ -203,14 +205,14 @@ fun SyncStatusCard(
                         Icon(
                             Icons.Default.Error,
                             contentDescription = null,
-                            tint = tokens.scoreCoralInk,
+                            tint = tokens.errorSoftInk,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            "SYNC_ENABLED=false on this node",
+                            stringResource(R.string.sync_disabled_server),
                             style = MaterialTheme.typography.labelSmall,
-                            color = tokens.scoreCoralInk
+                            color = tokens.errorSoftInk
                         )
                     }
                 }
@@ -218,7 +220,7 @@ fun SyncStatusCard(
 
             if (syncStatus.enabled) {
                 Text(
-                    "Internal schedule: @Scheduled(fixedDelay=${syncStatus.intervalMs}ms) + startup recovery",
+                    stringResource(R.string.sync_schedule_info, (syncStatus.intervalMs / 60000).toInt()),
                     style = MaterialTheme.typography.bodySmall,
                     color = tokens.subtitleInk
                 )
@@ -230,7 +232,7 @@ fun SyncStatusCard(
                     OutlinedButton(
                         onClick = { showRepairConfirm = true },
                         enabled = !isTriggering && syncStatus.enabled,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = ShapeInnerSlot,
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                         modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp)
                     ) {
@@ -239,9 +241,9 @@ fun SyncStatusCard(
                     OutlinedButton(
                         onClick = { showHardConfirm = "push" },
                         enabled = !isTriggering && syncStatus.enabled,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = ShapeInnerSlot,
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = tokens.scoreCoralInk),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = tokens.errorSoftInk),
                         modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp)
                     ) {
                         Text("Hard Push", style = MaterialTheme.typography.labelMedium)
@@ -249,9 +251,9 @@ fun SyncStatusCard(
                     OutlinedButton(
                         onClick = { showHardConfirm = "pull" },
                         enabled = !isTriggering && syncStatus.enabled,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = ShapeInnerSlot,
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = tokens.scoreCoralInk),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = tokens.errorSoftInk),
                         modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp)
                     ) {
                         Text("Hard Pull", style = MaterialTheme.typography.labelMedium)
@@ -285,7 +287,7 @@ fun SyncStatusCard(
                     colors = ButtonDefaults.buttonColors(containerColor = tokens.brandPrimary, contentColor = tokens.onBrandPrimary)
                 ) { Text("Sync Now") }
             },
-            dismissButton = { TextButton(onClick = { showHardConfirm = null }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { showHardConfirm = null }) { Text(stringResource(R.string.cancel)) } }
         )
     }
 
@@ -296,7 +298,7 @@ fun SyncStatusCard(
             title = { Text("Run repair?", color = tokens.headingInk) },
             text = {
                 Text(
-                    "Scans all tables (count + max updated_at) and upserts drifted rows. Can take minutes and blocks periodic push. Continue?",
+                    "Scans all tables and updates drifted rows. This may take a few minutes and pauses periodic sync. Continue?",
                     color = tokens.bodyInk
                 )
             },
@@ -306,7 +308,7 @@ fun SyncStatusCard(
                     colors = ButtonDefaults.buttonColors(containerColor = tokens.brandPrimary, contentColor = tokens.onBrandPrimary)
                 ) { Text("Repair") }
             },
-            dismissButton = { TextButton(onClick = { showRepairConfirm = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { showRepairConfirm = false }) { Text(stringResource(R.string.cancel)) } }
         )
     }
 }
@@ -315,8 +317,42 @@ fun SyncStatusCard(
 private fun SyncDetailRow(label: String, value: String) {
     val tokens = LocalHostelTokens.current
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, style = MaterialTheme.typography.bodySmall, color = tokens.subtitleInk, fontWeight = FontWeight.Medium)
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = tokens.subtitleInk
+        )
         Spacer(Modifier.width(12.dp))
-        Text(value, style = MaterialTheme.typography.bodySmall, color = tokens.headingInk, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodySmall,
+            color = tokens.headingInk,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
+}
+
+private fun formatRelativeSeconds(seconds: Long): String {
+    return when {
+        seconds < 60 -> "${seconds}s ago"
+        seconds < 3600 -> "${seconds / 60}m ago"
+        seconds < 86400 -> "${seconds / 3600}h ago"
+        else -> "${seconds / 86400}d ago"
+    }
+}
+
+private fun formatSyncTimestamp(iso: String?, fallback: String): String {
+    if (iso.isNullOrBlank()) return fallback
+    return runCatching {
+        val instant = Instant.parse(iso)
+        val secondsAgo = Duration.between(instant, Instant.now()).seconds
+        if (secondsAgo in 0..3599) {
+            if (secondsAgo < 60) "Just now" else "${secondsAgo / 60}m ago"
+        } else {
+            DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT)
+                .withZone(ZoneId.systemDefault())
+                .format(instant)
+        }
+    }.getOrDefault(iso)
 }

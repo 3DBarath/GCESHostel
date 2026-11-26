@@ -22,8 +22,6 @@ val BodyFontFamily = FontFamily(
     Font(R.font.plus_jakarta_sans, FontWeight.Normal)
 )
 
-val AppFontFamily = BodyFontFamily
-
 val Typography = Typography(
     displayLarge = TextStyle(
         fontFamily = DisplayFontFamily,
@@ -63,7 +61,7 @@ val Typography = Typography(
     headlineSmall = TextStyle(
         fontFamily = DisplayFontFamily,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 20.sp,
+        fontSize = 22.sp,
         lineHeight = 28.sp,
         letterSpacing = 0.sp
     ),

@@ -11,8 +11,8 @@ val MaleLightSecondary = Color(0xFF006874)
 val MaleLightOnSecondary = Color(0xFFFFFFFF)
 val MaleLightSecondaryContainer = Color(0xFF9EEFFD)
 val MaleLightOnSecondaryContainer = Color(0xFF001F24)
-val MaleLightTertiary = Color(0xFFD99400)
-val MaleLightOnTertiary = Color(0xFF382600)
+val MaleLightTertiary = Color(0xFF9E6800)
+val MaleLightOnTertiary = Color(0xFFFFFFFF)
 val MaleLightTertiaryContainer = Color(0xFFFFE5B0)
 val MaleLightOnTertiaryContainer = Color(0xFF261900)
 val MaleLightBackground = Color(0xFFE3EEF8)
@@ -39,8 +39,8 @@ val FemaleLightSecondary = Color(0xFF7D5260)
 val FemaleLightOnSecondary = Color(0xFFFFFFFF)
 val FemaleLightSecondaryContainer = Color(0xFFFFD8E4)
 val FemaleLightOnSecondaryContainer = Color(0xFF31111D)
-val FemaleLightTertiary = Color(0xFFD09428)
-val FemaleLightOnTertiary = Color(0xFF3B2700)
+val FemaleLightTertiary = Color(0xFF9E6A10)
+val FemaleLightOnTertiary = Color(0xFFFFFFFF)
 val FemaleLightTertiaryContainer = Color(0xFFFFE4B5)
 val FemaleLightOnTertiaryContainer = Color(0xFF2A1700)
 val FemaleLightBackground = Color(0xFFF6E3EB)
@@ -137,15 +137,21 @@ data class HostelPaletteTokens(
     val committeeGoldBg: Color = Color(0xFFFDEAB5),
     val committeeGoldBorder: Color = Color(0xFFD9A02E),
     val committeeGoldInk: Color = Color(0xFF523400),
-    val scoreCoralBg: Color = Color(0xFFFFD8D6),
-    val scoreCoralInk: Color = Color(0xFFB81D24),
+    val errorSoftBg: Color = Color(0xFFFFD8D6),
+    val errorSoftInk: Color = Color(0xFFB81D24),
     val successBg: Color = Color(0xFFCCF2DC),
     val successInk: Color = Color(0xFF075E33),
     val warningBg: Color = Color(0xFFFEE9B2),
     val warningInk: Color = Color(0xFF914700),
     val lockedChipBg: Color = Color(0xFFD8E7F2),
     val lockedChipInk: Color = Color(0xFF435D6E)
-)
+) {
+    @Deprecated("Use errorSoftBg", ReplaceWith("errorSoftBg"))
+    val scoreCoralBg: Color get() = errorSoftBg
+
+    @Deprecated("Use errorSoftInk", ReplaceWith("errorSoftInk"))
+    val scoreCoralInk: Color get() = errorSoftInk
+}
 
 val BoysCeruleanLightPalette = HostelPaletteTokens(
     isDark = false,
@@ -168,8 +174,8 @@ val BoysCeruleanLightPalette = HostelPaletteTokens(
     committeeGoldBg = Color(0xFFFDEAB5),
     committeeGoldBorder = Color(0xFFD9A02E),
     committeeGoldInk = Color(0xFF523400),
-    scoreCoralBg = Color(0xFFFFD8D6),
-    scoreCoralInk = Color(0xFFB81D24),
+    errorSoftBg = Color(0xFFFFD8D6),
+    errorSoftInk = Color(0xFFB81D24),
     successBg = Color(0xFFCCF2DC),
     successInk = Color(0xFF075E33),
     warningBg = Color(0xFFFEE9B2),
@@ -199,8 +205,8 @@ val BoysCeruleanDarkPalette = HostelPaletteTokens(
     committeeGoldBg = Color(0xFFF5C451).copy(alpha = 0.14f),
     committeeGoldBorder = Color(0xFFE5B84B).copy(alpha = 0.42f),
     committeeGoldInk = Color(0xFFF2D488),
-    scoreCoralBg = Color(0xFFFF6B7A).copy(alpha = 0.14f),
-    scoreCoralInk = Color(0xFFFF9CA8),
+    errorSoftBg = Color(0xFFFF6B7A).copy(alpha = 0.14f),
+    errorSoftInk = Color(0xFFFF9CA8),
     successBg = Color(0xFF34D399).copy(alpha = 0.14f),
     successInk = Color(0xFF7CE0B8),
     warningBg = Color(0xFFF5C451).copy(alpha = 0.14f),
@@ -230,8 +236,8 @@ val GirlsBlossomLightPalette = HostelPaletteTokens(
     committeeGoldBg = Color(0xFFFDEAB5),
     committeeGoldBorder = Color(0xFFD9A02E),
     committeeGoldInk = Color(0xFF523400),
-    scoreCoralBg = Color(0xFFFFD8D6),
-    scoreCoralInk = Color(0xFFB81D24),
+    errorSoftBg = Color(0xFFFFD8D6),
+    errorSoftInk = Color(0xFFB81D24),
     successBg = Color(0xFFCCF2DC),
     successInk = Color(0xFF075E33),
     warningBg = Color(0xFFFEE9B2),
@@ -261,8 +267,8 @@ val GirlsBlossomDarkPalette = HostelPaletteTokens(
     committeeGoldBg = Color(0xFFF5C451).copy(alpha = 0.14f),
     committeeGoldBorder = Color(0xFFE5B84B).copy(alpha = 0.42f),
     committeeGoldInk = Color(0xFFF2D488),
-    scoreCoralBg = Color(0xFFFF6B7A).copy(alpha = 0.14f),
-    scoreCoralInk = Color(0xFFFF9CA8),
+    errorSoftBg = Color(0xFFFF6B7A).copy(alpha = 0.14f),
+    errorSoftInk = Color(0xFFFF9CA8),
     successBg = Color(0xFF34D399).copy(alpha = 0.14f),
     successInk = Color(0xFF7CE0B8),
     warningBg = Color(0xFFF5C451).copy(alpha = 0.14f),

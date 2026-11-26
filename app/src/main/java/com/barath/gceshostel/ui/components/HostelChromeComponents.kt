@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -28,6 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -45,12 +47,14 @@ import com.barath.gceshostel.BuildConfig
 import com.barath.gceshostel.R
 import com.barath.gceshostel.ui.theme.HostelPaletteTokens
 import com.barath.gceshostel.ui.theme.LocalHostelTokens
+import com.barath.gceshostel.ui.theme.MotionTokens
 import com.barath.gceshostel.ui.theme.RevealMode
 import com.barath.gceshostel.ui.theme.ShapeHeroCard
 import com.barath.gceshostel.ui.theme.ShapeInnerSlot
 import com.barath.gceshostel.ui.theme.ShapePill
 import com.barath.gceshostel.ui.theme.ThemeOverride
 import com.barath.gceshostel.ui.theme.ThemeTransitionController
+import com.barath.gceshostel.ui.theme.rememberReducedMotion
 
 /**
  * Standard 48dp touch-target circular tonal icon button used across top bars and actions.
@@ -101,6 +105,7 @@ fun HostelTopBar(
     onNavBack: () -> Unit,
     subtitle: String? = null,
     backButtonTestTag: String = "nav_back_button",
+    scrollBehavior: TopAppBarScrollBehavior? = null,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
     val tokens = LocalHostelTokens.current
@@ -110,7 +115,6 @@ fun HostelTopBar(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
                     color = tokens.headingInk,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -118,7 +122,7 @@ fun HostelTopBar(
                 if (!subtitle.isNullOrBlank()) {
                     Text(
                         text = subtitle,
-                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                        style = MaterialTheme.typography.labelSmall,
                         color = tokens.subtitleInk,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -129,7 +133,7 @@ fun HostelTopBar(
         navigationIcon = {
             HostelCircleIconButton(
                 icon = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = "Back",
+                contentDescription = stringResource(R.string.back_button),
                 onClick = onNavBack,
                 modifier = Modifier
                     .padding(start = 4.dp)
@@ -137,6 +141,7 @@ fun HostelTopBar(
             )
         },
         actions = actions,
+        scrollBehavior = scrollBehavior,
         colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
             containerColor = Color.Transparent,
             scrolledContainerColor = Color.Transparent,
@@ -152,6 +157,7 @@ fun HostelTopBar(
  * and [HostelTopBar] with an optional transparent [headerExtension] (e.g., segmented tabs).
  * Prevents per-screen topBar implementations from painting opaque seams over the backdrop.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HostelSubScreenScaffold(
     title: String,
@@ -159,6 +165,7 @@ fun HostelSubScreenScaffold(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     backButtonTestTag: String = "nav_back_button",
+    scrollBehavior: TopAppBarScrollBehavior? = null,
     actions: @Composable RowScope.() -> Unit = {},
     headerExtension: (@Composable ColumnScope.() -> Unit)? = null,
     floatingActionButton: @Composable () -> Unit = {},
@@ -173,6 +180,11 @@ fun HostelSubScreenScaffold(
         HostelAmbientBackdrop(tokens = tokens)
 
         Scaffold(
+            modifier = if (scrollBehavior != null) {
+                Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)
+            } else {
+                Modifier
+            },
             containerColor = Color.Transparent,
             contentWindowInsets = contentWindowInsets,
             topBar = {
@@ -185,6 +197,7 @@ fun HostelSubScreenScaffold(
                         subtitle = subtitle,
                         onNavBack = onNavBack,
                         backButtonTestTag = backButtonTestTag,
+                        scrollBehavior = scrollBehavior,
                         actions = actions
                     )
                     headerExtension?.invoke(this)
@@ -230,16 +243,18 @@ fun HostelSegmentedTabBar(
     val resolvedInactiveContent = if (inactiveContentColor != Color.Unspecified) inactiveContentColor else tokens.subtitleInk
 
     val safeIndex = selectedIndex.coerceIn(0, tabs.lastIndex)
+    val reducedMotion = rememberReducedMotion()
     val tabProgress = remember { Animatable(safeIndex.toFloat()) }
 
-    LaunchedEffect(safeIndex) {
-        tabProgress.animateTo(
-            targetValue = safeIndex.toFloat(),
-            animationSpec = spring(
-                dampingRatio = 0.76f,
-                stiffness = 460f
+    LaunchedEffect(safeIndex, reducedMotion) {
+        if (reducedMotion) {
+            tabProgress.snapTo(safeIndex.toFloat())
+        } else {
+            tabProgress.animateTo(
+                targetValue = safeIndex.toFloat(),
+                animationSpec = MotionTokens.springSpatial()
             )
-        )
+        }
     }
 
     Surface(
@@ -300,9 +315,7 @@ fun HostelSegmentedTabBar(
                             }
                             Text(
                                 text = item.label,
-                                style = MaterialTheme.typography.labelLarge.copy(
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                                ),
+                                style = MaterialTheme.typography.labelLarge,
                                 color = contentColor,
                                 maxLines = 1,
                                 softWrap = false,
@@ -329,8 +342,8 @@ fun HostelCardGroup(
         modifier = modifier.fillMaxWidth(),
         shape = ShapeHeroCard,
         color = tokens.cardSurface,
-        tonalElevation = 1.dp,
-        shadowElevation = if (tokens.isDark) 0.dp else 2.dp,
+        tonalElevation = if (tokens.isDark) 0.dp else 1.dp,
+        shadowElevation = if (tokens.isDark) 0.dp else 1.dp,
         border = BorderStroke(1.dp, tokens.cardBorder)
     ) {
         Column(
@@ -381,7 +394,7 @@ fun HostelActionRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.titleMedium,
                 color = tokens.headingInk
             )
             if (!subtitle.isNullOrBlank()) {
@@ -401,7 +414,7 @@ fun HostelActionRow(
             ) {
                 Text(
                     text = trailingBadge,
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.labelSmall,
                     color = tokens.brandPrimary,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                 )
@@ -436,7 +449,12 @@ fun HostelSwitchRow(
         modifier = modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 60.dp)
-            .clickable(enabled = enabled) { onCheckedChange(!checked) }
+            .toggleable(
+                value = checked,
+                enabled = enabled,
+                role = Role.Switch,
+                onValueChange = onCheckedChange
+            )
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
@@ -463,7 +481,7 @@ fun HostelSwitchRow(
             Column {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    style = MaterialTheme.typography.titleMedium,
                     color = if (enabled) tokens.headingInk else tokens.subtitleInk
                 )
                 if (!subtitle.isNullOrBlank()) {
@@ -478,7 +496,7 @@ fun HostelSwitchRow(
         Spacer(Modifier.width(12.dp))
         Switch(
             checked = checked,
-            onCheckedChange = onCheckedChange,
+            onCheckedChange = null,
             enabled = enabled,
             modifier = Modifier
                 .onGloballyPositioned(onSwitchPositioned)

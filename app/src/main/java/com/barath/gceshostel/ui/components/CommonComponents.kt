@@ -25,29 +25,19 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.graphics.shapes.CornerRounding
-import androidx.graphics.shapes.RoundedPolygon
-import androidx.graphics.shapes.star
-import androidx.graphics.shapes.toPath
 import com.barath.common.data.AdminLevel
+import com.barath.gceshostel.R
+import com.barath.gceshostel.ui.theme.AppShapes
 import com.barath.gceshostel.ui.theme.HostelPaletteTokens
+import com.barath.gceshostel.ui.theme.HostelPolygons
 import com.barath.gceshostel.ui.theme.LocalHostelTokens
-import com.barath.gceshostel.ui.theme.ShapeBentoTile
 import com.barath.gceshostel.ui.theme.ShapePill
-
-private val SharedScallopedPath: Path by lazy(LazyThreadSafetyMode.NONE) {
-    RoundedPolygon.star(
-        numVerticesPerRadius = 12,
-        innerRadius = 0.74f,
-        rounding = CornerRounding(radius = 0.42f)
-    ).toPath().asComposePath()
-}
 
 /**
  * Shared Ambient Daylight / Midnight Backdrop used across Login, Home, Error, Maintenance, and Update screens
@@ -86,7 +76,7 @@ fun HostelAmbientBackdrop(
                         scale(scale, scale)
                     }
                     val finalPath = Path().apply {
-                        addPath(SharedScallopedPath)
+                        addPath(HostelPolygons.ScallopedPath)
                         transform(matrix)
                     }
                     val blobColor = tokens.blobAccentPrimary.copy(alpha = if (tokens.isDark) 0.34f else 0.85f)
@@ -106,7 +96,7 @@ fun HostelAmbientBackdrop(
                 .align(Alignment.BottomStart)
                 .offset(x = (-58).dp, y = 46.dp)
                 .rotate(-14f)
-                .clip(RoundedCornerShape(42.dp))
+                .clip(AppShapes.extraLarge)
                 .background(tokens.blobAccentSecondary.copy(alpha = if (tokens.isDark) 0.28f else 0.70f))
         )
     }
@@ -135,7 +125,7 @@ fun HostelEmblemMedallion(
                     scale(scale, scale)
                 }
                 val finalPath = Path().apply {
-                    addPath(SharedScallopedPath)
+                    addPath(HostelPolygons.ScallopedPath)
                     transform(matrix)
                 }
                 onDrawBehind {
@@ -158,11 +148,11 @@ fun SectionTitle(title: String, modifier: Modifier = Modifier) {
     val tokens = LocalHostelTokens.current
     Text(
         text = title,
-        style = MaterialTheme.typography.titleSmall.copy(
-            fontWeight = FontWeight.SemiBold
-        ),
+        style = MaterialTheme.typography.titleSmall,
         color = tokens.brandPrimary,
-        modifier = modifier.padding(start = 4.dp, bottom = 4.dp)
+        modifier = modifier
+            .padding(start = 4.dp, bottom = 4.dp)
+            .semantics { heading() }
     )
 }
 
@@ -199,9 +189,7 @@ fun AdminBadge(level: AdminLevel, modifier: Modifier = Modifier) {
             Spacer(Modifier.width(5.dp))
             Text(
                 text = level.displayName,
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontWeight = FontWeight.Bold
-                ),
+                style = MaterialTheme.typography.labelMedium,
                 color = tokens.committeeGoldInk,
                 maxLines = 1
             )
@@ -240,11 +228,11 @@ fun ColorPickerDialog(
 
     AlertDialog(
         containerColor = tokens.cardSurface,
-        shape = ShapeBentoTile,
+        shape = AppShapes.large,
         onDismissRequest = onDismiss,
         title = {
             Text(
-                "Pick Custom Theme Color",
+                stringResource(R.string.color_picker_title),
                 style = MaterialTheme.typography.titleLarge,
                 color = tokens.headingInk
             )
@@ -257,7 +245,7 @@ fun ColorPickerDialog(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Text(
-                    "Select a base color. The portal generates matching surfaces, cards, and accent tones automatically.",
+                    stringResource(R.string.color_picker_subtitle),
                     style = MaterialTheme.typography.bodySmall,
                     color = tokens.subtitleInk
                 )
@@ -268,12 +256,13 @@ fun ColorPickerDialog(
                         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
                     ) {
                         rowColors.forEach { (name, color) ->
+                            val selectDesc = stringResource(R.string.select_theme_color_desc, name)
                             Box(
                                 modifier = Modifier
                                     .minimumInteractiveComponentSize()
                                     .size(48.dp)
                                     .clip(CircleShape)
-                                    .semantics { contentDescription = "Select $name theme color" }
+                                    .semantics { contentDescription = selectDesc }
                                     .clickable { onColorSelected(color, isDark) },
                                 contentAlignment = Alignment.Center
                             ) {
@@ -292,7 +281,7 @@ fun ColorPickerDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.cancel), style = MaterialTheme.typography.labelLarge)
             }
         }
     )

@@ -40,16 +40,21 @@ fun CircularRevealOverlay(
     revealMode: RevealMode = RevealMode.EXPAND,
     onRevealFinished: () -> Unit
 ) {
+    val reducedMotion = rememberReducedMotion()
     // EXPAND: 0→1 (circle grows)   CONTRACT: 1→0 (circle shrinks)
     val animatedFraction = remember {
         Animatable(if (revealMode == RevealMode.EXPAND) 0f else 1f)
     }
 
-    LaunchedEffect(Unit) {
-        animatedFraction.animateTo(
-            targetValue = if (revealMode == RevealMode.EXPAND) 1f else 0f,
-            animationSpec = tween(durationMillis = 580, easing = FastOutSlowInEasing)
-        )
+    LaunchedEffect(reducedMotion) {
+        if (reducedMotion) {
+            animatedFraction.snapTo(if (revealMode == RevealMode.EXPAND) 1f else 0f)
+        } else {
+            animatedFraction.animateTo(
+                targetValue = if (revealMode == RevealMode.EXPAND) 1f else 0f,
+                animationSpec = tween(durationMillis = 580, easing = FastOutSlowInEasing)
+            )
+        }
         onRevealFinished()
     }
 

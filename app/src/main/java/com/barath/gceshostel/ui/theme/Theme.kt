@@ -219,16 +219,16 @@ fun buildCustomHostelTokens(colorScheme: ColorScheme, isDark: Boolean): HostelPa
         headingInk = colorScheme.onBackground,
         bodyInk = colorScheme.onSurface.copy(alpha = 0.90f),
         subtitleInk = colorScheme.onSurfaceVariant,
-        crestGoldHalo = if (isDark) Color(0xFF4A3712) else Color(0xFFF3C668),
-        committeeGoldBg = if (isDark) Color(0xFF3A2B0E) else Color(0xFFFDEAB5),
-        committeeGoldBorder = if (isDark) Color(0xFFF0BE52) else Color(0xFFD9A02E),
-        committeeGoldInk = if (isDark) Color(0xFFFFE39F) else Color(0xFF523400),
-        scoreCoralBg = if (isDark) Color(0xFF42191D) else Color(0xFFFFD8D6),
-        scoreCoralInk = if (isDark) Color(0xFFFFA5A5) else Color(0xFFB81D24),
-        successBg = if (isDark) Color(0xFF123624) else Color(0xFFCCF2DC),
-        successInk = if (isDark) Color(0xFF7BE3A9) else Color(0xFF075E33),
-        warningBg = if (isDark) Color(0xFF3E2D0F) else Color(0xFFFEE9B2),
-        warningInk = if (isDark) Color(0xFFFCD36A) else Color(0xFF914700),
+        crestGoldHalo = if (isDark) Color(0xFFD4AC4A) else Color(0xFFF3C668),
+        committeeGoldBg = if (isDark) Color(0xFFF5C451).copy(alpha = 0.14f) else Color(0xFFFDEAB5),
+        committeeGoldBorder = if (isDark) Color(0xFFE5B84B).copy(alpha = 0.42f) else Color(0xFFD9A02E),
+        committeeGoldInk = if (isDark) Color(0xFFF2D488) else Color(0xFF523400),
+        errorSoftBg = if (isDark) Color(0xFFFF6B7A).copy(alpha = 0.14f) else Color(0xFFFFD8D6),
+        errorSoftInk = if (isDark) Color(0xFFFF9CA8) else Color(0xFFB81D24),
+        successBg = if (isDark) Color(0xFF34D399).copy(alpha = 0.14f) else Color(0xFFCCF2DC),
+        successInk = if (isDark) Color(0xFF7CE0B8) else Color(0xFF075E33),
+        warningBg = if (isDark) Color(0xFFF5C451).copy(alpha = 0.14f) else Color(0xFFFEE9B2),
+        warningInk = if (isDark) Color(0xFFF2D488) else Color(0xFF914700),
         lockedChipBg = colorScheme.surfaceContainerHighest,
         lockedChipInk = colorScheme.onSurfaceVariant
     )
@@ -255,9 +255,10 @@ fun GCESHostelTheme(
         else -> LightColorScheme
     }
 
-    val hostelTokens = remember(customColorScheme, darkTheme, isFemale) {
+    val isDynamicActive = customColorScheme == null && dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val hostelTokens = remember(colorScheme, customColorScheme, isDynamicActive, darkTheme, isFemale) {
         when {
-            customColorScheme != null -> buildCustomHostelTokens(customColorScheme, darkTheme)
+            customColorScheme != null || isDynamicActive -> buildCustomHostelTokens(colorScheme, darkTheme)
             isFemale && darkTheme -> GirlsBlossomDarkPalette
             isFemale && !darkTheme -> GirlsBlossomLightPalette
             darkTheme -> BoysCeruleanDarkPalette
