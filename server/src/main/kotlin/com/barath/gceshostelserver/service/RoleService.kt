@@ -5,16 +5,20 @@ import com.barath.common.exception.PermissionDeniedException
 import com.barath.common.exception.ValidationException
 import com.barath.gceshostelserver.data.entity.AdminAuditLog
 import com.barath.gceshostelserver.repository.AdminAuditRepository
+import com.barath.gceshostelserver.repository.SessionRepository
 import com.barath.gceshostelserver.repository.UserRepository
 import com.barath.gceshostelserver.repository.getOrThrow
 import com.barath.gceshostelserver.repository.getStudentOrThrow
+import com.barath.gceshostelserver.security.JwtAuthenticationFilter
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
 @Service
 class RoleService(
     private val userRepository: UserRepository,
-    private val auditRepository: AdminAuditRepository
+    private val auditRepository: AdminAuditRepository,
+    private val jwtAuthenticationFilter: JwtAuthenticationFilter,
+    private val sessionRepository: SessionRepository
 ) {
 
     @Transactional
@@ -66,6 +70,13 @@ class RoleService(
 
         target.admin_level = newRole.name
         userRepository.save(target)
+        jwtAuthenticationFilter.invalidateUserRoleCache(target.id)
+        if (newRole.priority < oldRole.priority) {
+            sessionRepository.findByUserIdAndIsActive(target.id, true).forEach { s ->
+                s.sessionId?.let { jwtAuthenticationFilter.invalidateSessionCache(it) }
+            }
+            sessionRepository.invalidateAllUserSessions(target.id)
+        }
 
         val auditLog = AdminAuditLog(
             actorId = requester.id,

@@ -19,8 +19,11 @@ class MenuReviewController(
 ) {
 
     @PostMapping
-    fun submitReview(@Valid @RequestBody request: ReviewRequest): ResponseEntity<ApiResponse<String>> {
-        val message = service.submitReview(request)
+    fun submitReview(
+        @CurrentUserId userId: String,
+        @Valid @RequestBody request: ReviewRequest
+    ): ResponseEntity<ApiResponse<String>> {
+        val message = service.submitReview(userId, request)
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
     }
 
@@ -51,7 +54,7 @@ class MenuReviewController(
 
     @GetMapping("/stats/today")
     fun getTodayStats(): ResponseEntity<ApiResponse<com.barath.common.dto.DailyReviewStats>> {
-        val stats = service.getDailyStats(LocalDate.now())
+        val stats = service.getDailyStats(LocalDate.now(java.time.ZoneId.of("Asia/Kolkata")))
         return ResponseEntity.ok(ApiResponse(success = true, data = stats))
     }
 

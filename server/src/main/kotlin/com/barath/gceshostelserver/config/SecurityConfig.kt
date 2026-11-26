@@ -72,6 +72,13 @@ class SecurityConfig(
                 setRoleHierarchy(roleHierarchy)
             }
 
+        val messStaffAuthManager =
+            AuthorityAuthorizationManager.hasAnyAuthority<RequestAuthorizationContext>(
+                "STAFF_MESS", "STAFF_ADMIN", "HEAD", "DEV_ADMIN"
+            ).apply {
+                setRoleHierarchy(roleHierarchy)
+            }
+
         http
             .cors { it.configurationSource(corsConfigurationSource()) }
             .csrf { it.disable() }
@@ -89,21 +96,25 @@ class SecurityConfig(
                 auth.requestMatchers(
                     "/api/login",
                     "/api/register",
-                    "/api/user/fcm-token",
                     "/api/debug/alive",
                     "/api/debug/version",
                     "/api/auth/refresh",
                     "/api/auth/forgot-password",
                     "/api/auth/reset-password",
                     "/api/auth/verify-details",
+                    "/api/auth/student-details",
                     "/api/auth/messreduction-sso",
                     "/api/auth/nodue-portal-sso",
                     "/api/auth/nodue-portal-available",
                     "/nodue-portal",
                     "/api/update-config",
-                    "/api/inventory/**"
-
+                    "/actuator/health",
+                    "/actuator/health/**"
                 ).permitAll()
+
+                auth.requestMatchers("/actuator/**").access(devAdminAuthManager)
+
+                auth.requestMatchers("/api/inventory/**").access(messStaffAuthManager)
 
                 auth.requestMatchers(
                     "/api/admin/add",
@@ -111,7 +122,13 @@ class SecurityConfig(
                     "/api/admin/add-bundle",
                     "/api/admin/students/promote-cascade",
                     "/api/admin/transfer-access",
-                    "/api/notifications/broadcast",
+                    "/api/admin/manage/add",
+                    "/api/admin/manage/add-single",
+                    "/api/admin/manage/add-bundle",
+                    "/api/admin/manage/students/promote-cascade",
+                    "/api/admin/manage/transfer-access",
+                    "/api/admin/tokens/*/toggle-halt",
+                    "/api/notifications/broadcast"
                 ).access(headAuthManager)
 
                 auth.requestMatchers(
@@ -136,14 +153,20 @@ class SecurityConfig(
                     "/api/smart/wastage"
                 ).access(headAuthManager)
 
-                // DEV_ADMIN-only — server monitoring & metrics
+                // DEV_ADMIN-only — server monitoring, metrics, and debug triggers
                 auth.requestMatchers(
-                    "/api/admin/monitor/**"
+                    "/api/admin/monitor/**",
+                    "/api/debug/notify/**",
+                    "/api/debug/trigger/**",
+                    "/api/items/debug"
                 ).access(devAdminAuthManager)
 
                 auth.requestMatchers(
                     "/api/notifications/send",
-                    "/api/admin/**"
+                    "/api/admin/**",
+                    "/api/reports/**",
+                    "/api/reviews/analytics/admin",
+                    "/api/tokens/history"
                 ).access(headDeptAuthManager)
 
                 // Token subscriber lists are readable by NORMAL and above (Mess Committee
@@ -220,16 +243,35 @@ class SecurityConfig(
     }
 
     private fun extractClientIp(request: jakarta.servlet.http.HttpServletRequest): String {
-        request.getHeader("X-Forwarded-For")?.takeIf { it.isNotBlank() }
-            ?.split(",")?.first()?.trim()?.let { return it }
-        request.getHeader("X-Real-IP")?.takeIf { it.isNotBlank() }?.trim()?.let { return it }
-        return request.remoteAddr ?: "unknown"
+        val remoteAddr = request.remoteAddr ?: "unknown"
+        if (isTrustedProxy(remoteAddr)) {
+            request.getHeader("X-Forwarded-For")?.takeIf { it.isNotBlank() }
+                ?.split(",")?.first()?.trim()?.let { return it }
+            request.getHeader("X-Real-IP")?.takeIf { it.isNotBlank() }?.trim()?.let { return it }
+        }
+        return remoteAddr
+    }
+
+    private fun isTrustedProxy(remoteAddr: String): Boolean {
+        return try {
+            val addr = java.net.InetAddress.getByName(remoteAddr)
+            addr.isLoopbackAddress || addr.isSiteLocalAddress || addr.isLinkLocalAddress
+        } catch (_: Exception) {
+            false
+        }
     }
 
     @Bean
     fun corsConfigurationSource(): org.springframework.web.cors.CorsConfigurationSource {
         val configuration = org.springframework.web.cors.CorsConfiguration()
-        configuration.allowedOriginPatterns = listOf("*")
+        configuration.allowedOriginPatterns = listOf(
+            "https://*.gces.net.in",
+            "https://gces.net.in",
+            "https://*.web.app",
+            "https://*.firebaseapp.com",
+            "http://localhost:*",
+            "http://127.0.0.1:*"
+        )
         configuration.allowedMethods = listOf("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH")
         configuration.allowedHeaders = listOf("*")
         configuration.exposedHeaders = listOf("Authorization")

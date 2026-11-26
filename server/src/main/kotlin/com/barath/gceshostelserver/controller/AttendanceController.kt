@@ -20,8 +20,11 @@ import jakarta.validation.Valid
 @RequestMapping("/api")
 open class AttendanceController(protected val userRepository: UserRepository) {
     @PostMapping("/update_attendance")
-    fun updateAttendance(@Valid @RequestBody request: AttendanceRequest): ResponseEntity<MessageResponse> {
-        val user = userRepository.getOrThrow(request.id, "User")
+    fun updateAttendance(
+        @com.barath.gceshostelserver.security.CurrentUserId userId: String,
+        @Valid @RequestBody request: AttendanceRequest
+    ): ResponseEntity<MessageResponse> {
+        val user = userRepository.getOrThrow(userId, "User")
         
         if (user is StudentEntity) {
             if (!user.toDomain().permission.attendanceCap.canPost) {

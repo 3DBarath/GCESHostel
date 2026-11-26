@@ -35,7 +35,19 @@ class CurrentUserIdArgumentResolver : HandlerMethodArgumentResolver {
         val authentication = SecurityContextHolder.getContext().authentication
             ?: throw PermissionDeniedException("No authenticated user found")
 
-        return authentication.principal as? String
+        if (!authentication.isAuthenticated ||
+            authentication is org.springframework.security.authentication.AnonymousAuthenticationToken
+        ) {
+            throw PermissionDeniedException("No authenticated user found")
+        }
+
+        val principal = authentication.principal as? String
             ?: throw PermissionDeniedException("Could not resolve authenticated user ID")
+
+        if (principal.isBlank() || principal == "anonymousUser") {
+            throw PermissionDeniedException("No authenticated user found")
+        }
+
+        return principal
     }
 }

@@ -47,22 +47,30 @@ class JwtAuthenticationFilter(
         .expireAfterWrite(60, java.util.concurrent.TimeUnit.SECONDS)
         .build<String, Boolean>()
 
-    private val userRoleCache = com.github.benmanes.caffeine.cache.Caffeine.newBuilder()
+    private data class CachedUserAuth(val role: String, val isEnabled: Boolean)
+
+    private val userAuthCache = com.github.benmanes.caffeine.cache.Caffeine.newBuilder()
         .maximumSize(2000)
         .expireAfterWrite(60, java.util.concurrent.TimeUnit.SECONDS)
-        .build<String, String>()
+        .build<String, CachedUserAuth>()
+
+    // Throttle session last_activity updates to at most once every 30 minutes per session
+    private val sessionActivityTouchCache = com.github.benmanes.caffeine.cache.Caffeine.newBuilder()
+        .maximumSize(5000)
+        .expireAfterWrite(30, java.util.concurrent.TimeUnit.MINUTES)
+        .build<String, Boolean>()
 
     fun invalidateSessionCache(sessionId: String) {
         sessionValidationCache.invalidate(sessionId)
     }
 
     fun invalidateUserRoleCache(userId: String) {
-        userRoleCache.invalidate(userId)
+        userAuthCache.invalidate(userId)
     }
 
     fun clearAuthCaches() {
         sessionValidationCache.invalidateAll()
-        userRoleCache.invalidateAll()
+        userAuthCache.invalidateAll()
     }
 
     override fun doFilterInternal(
@@ -82,6 +90,7 @@ class JwtAuthenticationFilter(
                 path.contains("/api/login") || 
                 path.contains("/api/register") ||
                 path.contains("/api/auth/verify-details") ||
+                path.contains("/api/auth/student-details") ||
                 path.contains("/api/auth/messreduction-sso") ||
                 path.contains("/api/auth/nodue-portal-sso") ||
                 path.contains("/api/auth/nodue-portal-available") ||
@@ -111,45 +120,75 @@ class JwtAuthenticationFilter(
 
 
                 if (jwtUtils.isTempToken(jwt)) {
-
-                    val authorities = listOf(SimpleGrantedAuthority("TEMP"))
-                    val authentication = UsernamePasswordAuthenticationToken(userId, null, authorities)
-                    SecurityContextHolder.getContext().authentication = authentication
-                } else if (sessionId != null) {
-
-                    val isSessionActive = sessionValidationCache.get(sessionId) { id ->
-                        sessionRepository.findById(id).map { it.isActive }.orElse(false)
-                    } ?: false
-
-                    if (!isSessionActive) {
-                        sessionValidationCache.invalidate(sessionId)
+                    if (!path.startsWith("/api/auth/onboarding/")) {
                         sendErrorResponse(
                             response,
                             HttpServletResponse.SC_UNAUTHORIZED,
-                            "SESSION_REVOKED",
-                            "Your session has been revoked"
+                            "TEMP_TOKEN_NOT_ALLOWED",
+                            "Onboarding must be completed first"
+                        )
+                        return
+                    }
+                    val authorities = listOf(SimpleGrantedAuthority("TEMP"))
+                    val authentication = UsernamePasswordAuthenticationToken(userId, null, authorities)
+                    SecurityContextHolder.getContext().authentication = authentication
+                } else {
+                    if (sessionId != null) {
+                        val isSessionActive = sessionValidationCache.get(sessionId) { id ->
+                            sessionRepository.findById(id).map { it.isActive }.orElse(false)
+                        } ?: false
+
+                        if (!isSessionActive) {
+                            sessionValidationCache.invalidate(sessionId)
+                            sendErrorResponse(
+                                response,
+                                HttpServletResponse.SC_UNAUTHORIZED,
+                                "SESSION_REVOKED",
+                                "Your session has been revoked"
+                            )
+                            return
+                        }
+
+                        if (sessionActivityTouchCache.getIfPresent(sessionId) == null) {
+                            sessionActivityTouchCache.put(sessionId, true)
+                            sessionRepository.findById(sessionId).ifPresent { session ->
+                                session.lastActivity = java.time.LocalDateTime.now()
+                                sessionRepository.save(session)
+                            }
+                        }
+                    } else {
+                        log.warn("Token without sessionId detected for user: $userId. This should be refreshed.")
+                    }
+
+                    // Resolve live user & role from cache/database; never fall back to stale JWT role if deleted
+                    val cachedAuth = userAuthCache.get(userId) { id ->
+                        userRepository.findById(id)
+                            .map { CachedUserAuth(it.role ?: "NONE", it.isEnabled) }
+                            .orElse(CachedUserAuth("", false))
+                    }
+
+                    if (cachedAuth == null || cachedAuth.role.isEmpty()) {
+                        userAuthCache.invalidate(userId)
+                        sendErrorResponse(
+                            response,
+                            HttpServletResponse.SC_UNAUTHORIZED,
+                            "USER_NOT_FOUND",
+                            "User account no longer exists"
                         )
                         return
                     }
 
-                    // Resolve the role from cache/database and expand it through the role hierarchy
-                    val liveRole = userRoleCache.get(userId) { id ->
-                        userRepository.findById(id).map { it.role ?: "NONE" }.orElseGet { role }
-                    } ?: role
+                    if (!cachedAuth.isEnabled) {
+                        sendErrorResponse(
+                            response,
+                            HttpServletResponse.SC_UNAUTHORIZED,
+                            "ACCOUNT_DISABLED",
+                            "Your account has been disabled"
+                        )
+                        return
+                    }
 
-                    val authorities = reachableAuthorities(liveRole)
-                    val authentication = UsernamePasswordAuthenticationToken(userId, null, authorities)
-                    SecurityContextHolder.getContext().authentication = authentication
-                } else {
-
-
-                    log.warn("Token without sessionId detected for user: $userId. This should be refreshed.")
-
-                    val liveRole2 = userRoleCache.get(userId) { id ->
-                        userRepository.findById(id).map { it.role ?: "NONE" }.orElseGet { role }
-                    } ?: role
-
-                    val authorities = reachableAuthorities(liveRole2)
+                    val authorities = reachableAuthorities(cachedAuth.role)
                     val authentication = UsernamePasswordAuthenticationToken(userId, null, authorities)
                     SecurityContextHolder.getContext().authentication = authentication
                 }

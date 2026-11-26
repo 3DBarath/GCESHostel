@@ -14,18 +14,21 @@ class AnnouncementController(
 ) {
 
     @PostMapping
-    fun createAnnouncement(@Valid @RequestBody request: AnnouncementRequest): ApiResponse<String> {
-        val resultMessage = announcementService.sendAnnouncement(request)
+    fun createAnnouncement(
+        @com.barath.gceshostelserver.security.CurrentUserId userId: String,
+        @Valid @RequestBody request: AnnouncementRequest
+    ): ApiResponse<String> {
+        val resultMessage = announcementService.sendAnnouncement(userId, request)
         return ApiResponse(success = true, message = resultMessage)
     }
 
-    @GetMapping
+    @GetMapping("", "/paged")
     fun getAnnouncements(
-        principal: java.security.Principal,
+        @com.barath.gceshostelserver.security.CurrentUserId userId: String,
         @RequestParam(defaultValue = "0") page: Int,
         @RequestParam(defaultValue = "20") size: Int
     ): ApiResponse<AnnouncementPagedResponse> {
-        val result = announcementService.getAnnouncements(principal.name, page, size)
+        val result = announcementService.getAnnouncements(userId, page, size)
         return ApiResponse(success = true, data = result)
     }
 }

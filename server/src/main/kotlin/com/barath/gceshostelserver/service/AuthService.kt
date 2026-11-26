@@ -41,7 +41,8 @@ class AuthService(
     private val systemSettingsRepository: SystemSettingsRepository,
     private val fcmService: FCMService,
     private val afterCommitExecutor: AfterCommitExecutor,
-    private val applicationScope: CoroutineScope
+    private val applicationScope: CoroutineScope,
+    private val jwtAuthenticationFilter: com.barath.gceshostelserver.security.JwtAuthenticationFilter
 ) {
     private val log = LoggerFactory.getLogger(AuthService::class.java)
 
@@ -64,6 +65,14 @@ class AuthService(
             log.debug("User has password: {}", userEntity.password != null)
 
             if (userEntity.password != null && passwordEncoder.matches(password, userEntity.password)) {
+
+                if (!userEntity.isEnabled) {
+                    val reasonMsg = userEntity.disableReason?.takeIf { it.isNotBlank() }?.let { ": $it" } ?: ""
+                    return AuthResponse(
+                        success = false,
+                        message = "Your account has been disabled$reasonMsg"
+                    )
+                }
 
                 if (!userEntity.isProfileComplete) {
                     val tempToken = jwtUtils.generateTempToken(userEntity.id)
@@ -172,7 +181,10 @@ class AuthService(
 
         val userId = refreshTokenEntity.userId
         val user = userRepository.findById(userId).orElse(null)
-        val role = user?.role ?: "STUDENT"
+        if (user == null || !user.isEnabled) {
+            return AuthResponse(success = false, message = "Account is disabled or no longer exists")
+        }
+        val role = user.role ?: "NONE"
 
         val activeSessions = sessionRepository.findByUserIdAndIsActive(userId, true)
         if (activeSessions.isEmpty()) {
@@ -296,6 +308,13 @@ class AuthService(
         user.resetPasswordToken = null
         user.resetPasswordTokenExpiry = null
         userRepository.save(user)
+
+        // Revoke all active sessions & refresh tokens on password reset
+        sessionRepository.findByUserIdAndIsActive(user.id, true).forEach { s ->
+            s.sessionId?.let { jwtAuthenticationFilter.invalidateSessionCache(it) }
+        }
+        refreshTokenRepository.deleteByUserId(user.id)
+        sessionRepository.invalidateAllUserSessions(user.id)
     }
 
     @Transactional(readOnly = true)
@@ -310,6 +329,22 @@ class AuthService(
         }
 
         return true
+    }
+
+    @Transactional(readOnly = true)
+    fun getStudentDetailsForExternal(identifier: String): Map<String, Any?>? {
+        val user = userRepository.findByIdentifier(identifier.trim()) as? com.barath.gceshostelserver.data.entity.StudentEntity
+            ?: return null
+        val regNo = user.rollNumber?.toString() ?: user.id
+        return mapOf(
+            "name" to user.name,
+            "registerNo" to regNo,
+            "rollNo" to user.id,
+            "department" to user.dept,
+            "gender" to user.gender,
+            "currentYear" to user.year,
+            "emailId" to user.email
+        )
     }
 }
 

@@ -21,7 +21,7 @@ class MenuReviewService(
 ) {
 
     @Transactional
-    fun submitReview(request: ReviewRequest): String {
+    fun submitReview(authenticatedUserId: String, request: ReviewRequest): String {
         val date = LocalDate.parse(request.reviewDate)
         val type = try {
             MealTime.valueOf(request.mealTime)
@@ -29,7 +29,7 @@ class MenuReviewService(
             throw IllegalArgumentException("Invalid meal time")
         }
 
-        val user = userRepository.findById(request.studentId)
+        val user = userRepository.findById(authenticatedUserId)
             .orElseThrow { IllegalArgumentException("User not found") }
 
         if (user is StudentEntity) {
@@ -39,7 +39,7 @@ class MenuReviewService(
             }
 
             // 2. Check Diet Plan Opt-in (Default Weekly Plan)
-            val dietPlan = dietPlanRepository.findById(request.studentId).orElse(null)
+            val dietPlan = dietPlanRepository.findById(authenticatedUserId).orElse(null)
             if (dietPlan == null) {
                 throw IllegalArgumentException("Your meal plan is not set.")
             }
@@ -68,7 +68,7 @@ class MenuReviewService(
             }
         }
 
-        if (repository.existsByStudentIdAndReviewDateAndMealTime(request.studentId, date, type)) {
+        if (repository.existsByStudentIdAndReviewDateAndMealTime(authenticatedUserId, date, type)) {
 
             throw IllegalArgumentException("You have already reviewed this meal.")
         }
@@ -99,7 +99,7 @@ class MenuReviewService(
         val sanitizedComment = request.comment?.replace(Regex("<[^>]*>"), "")?.trim()
 
         val entity = MenuReviewEntity(
-            studentId = request.studentId,
+            studentId = authenticatedUserId,
             mealTime = type,
             reviewDate = date,
             rating = request.rating,

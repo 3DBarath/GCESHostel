@@ -22,7 +22,8 @@ class MenuService(
     private val menuTokenRepository: com.barath.gceshostelserver.repository.MenuTokenRepository,
     private val fcmService: FCMService,
     private val jdbcTemplate: org.springframework.jdbc.core.JdbcTemplate,
-    private val systemSettingsRepository: com.barath.gceshostelserver.repository.SystemSettingsRepository
+    private val systemSettingsRepository: com.barath.gceshostelserver.repository.SystemSettingsRepository,
+    private val afterCommitExecutor: com.barath.gceshostelserver.util.AfterCommitExecutor
 ) {
     private val logger = org.slf4j.LoggerFactory.getLogger(MenuService::class.java)
 
@@ -107,11 +108,13 @@ class MenuService(
         settings.tokenVersion = settings.tokenVersion + 1
         systemSettingsRepository.save(settings)
 
-        fcmService.sendTopicNotification(
-            topic = "menu_updates",
-            title = "Fresh Menu Arrived! \uD83C\uDF7D\uFE0F",
-            body = "The weekly menu has been updated. Check it out!"
-        )
+        afterCommitExecutor.execute {
+            fcmService.sendTopicNotification(
+                topic = "menu_updates",
+                title = "Fresh Menu Arrived! \uD83C\uDF7D\uFE0F",
+                body = "The weekly menu has been updated. Check it out!"
+            )
+        }
 
         return "Menu Updated Successfully"
     }

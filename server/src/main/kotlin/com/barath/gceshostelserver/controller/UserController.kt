@@ -20,12 +20,9 @@ class UserController(
 
     @Timed
     @GetMapping("/me")
-    fun getProfile(@RequestHeader("Authorization") authHeader: String): ResponseEntity<ApiResponse<com.barath.common.data.User>> {
-        val token = authHeader.replace("Bearer ", "")
-        if (!jwtUtils.validateToken(token)) {
-            return ResponseEntity.status(401).body(ApiResponse(false, message = "Invalid Token"))
-        }
-        val userId = jwtUtils.getUserIdFromToken(token)
+    fun getProfile(
+        @com.barath.gceshostelserver.security.CurrentUserId userId: String
+    ): ResponseEntity<ApiResponse<com.barath.common.data.User>> {
         val userEntity = userRepository.findProfileById(userId).orElse(null)
             ?: return ResponseEntity.badRequest().body(ApiResponse(false, message = "User not found"))
 
@@ -35,8 +32,11 @@ class UserController(
 
     @Timed
     @PostMapping("/fcm-token")
-    fun updateFcmToken(@Valid @RequestBody request: FcmTokenRequest): ResponseEntity<ApiResponse<String>> {
-        val user = userRepository.findById(request.userId).orElse(null)
+    fun updateFcmToken(
+        @com.barath.gceshostelserver.security.CurrentUserId userId: String,
+        @Valid @RequestBody request: FcmTokenRequest
+    ): ResponseEntity<ApiResponse<String>> {
+        val user = userRepository.findById(userId).orElse(null)
             ?: return ResponseEntity.badRequest().body(ApiResponse(false, message = "User not found"))
 
         user.fcmToken = request.token

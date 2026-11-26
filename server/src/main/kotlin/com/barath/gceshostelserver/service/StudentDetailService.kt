@@ -36,10 +36,17 @@ class StudentDetailService(
         val requesterRole = requester.role ?: "NONE"
         val student = userRepository.getStudentOrThrow(studentId)
 
-        if (requesterRole != "DEV_ADMIN" && requesterRole != "STAFF_ADMIN") {
-            val requesterStudent = userRepository.findById(requesterId).orElse(null) as? StudentEntity
-            if (requesterStudent != null && requesterStudent.gender != student.gender) {
-                throw PermissionDeniedException("Cannot view details of a student from another gender block")
+        if (requesterRole != "DEV_ADMIN" && requesterRole != "STAFF_ADMIN" && requesterRole != "STAFF_WARDEN") {
+            val requesterStudent = requester as? StudentEntity
+            if (requesterStudent != null) {
+                if (requesterStudent.gender != student.gender) {
+                    throw PermissionDeniedException("Cannot view details of a student from another gender block")
+                }
+                if (requesterRole == "HEAD_DEPT" &&
+                    (requesterStudent.dept != student.dept || requesterStudent.year != student.year)
+                ) {
+                    throw PermissionDeniedException("Cannot view details of a student from another class")
+                }
             }
         }
 
@@ -211,17 +218,21 @@ class StudentDetailService(
 
     @Transactional
     fun updateStudentField(adminId: String, request: AdminEditRequest): String {
-        val admin = userRepository.getStudentOrThrow(adminId)
+        val admin = userRepository.getOrThrow(adminId, "User")
         val student = userRepository.getStudentOrThrow(request.targetUserId)
         val adminRole = admin.role ?: "NONE"
 
-        if (adminRole != "DEV_ADMIN" && admin.admin_level !in listOf("HEAD", "HEAD_DEPT")) {
+        if (adminRole !in listOf("DEV_ADMIN", "STAFF_ADMIN", "HEAD", "HEAD_DEPT")) {
             throw PermissionDeniedException("Insufficient permissions to edit students")
         }
 
-        if (admin.admin_level == "HEAD_DEPT") {
+        if (adminRole == "HEAD_DEPT" && admin is StudentEntity) {
             if (student.dept != admin.dept || student.year != admin.year || student.gender != admin.gender) {
                 throw PermissionDeniedException("Cannot edit student from another class")
+            }
+        } else if (adminRole == "HEAD" && admin is StudentEntity) {
+            if (student.gender != admin.gender) {
+                throw PermissionDeniedException("Cannot edit student from another gender block")
             }
         }
 

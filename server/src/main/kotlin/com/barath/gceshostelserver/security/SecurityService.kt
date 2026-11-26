@@ -29,7 +29,10 @@ class SecurityService {
     private val logger = LoggerFactory.getLogger(SecurityService::class.java)
 
 
-    private val bucketCache = ConcurrentHashMap<String, Bucket>()
+    private val bucketCache: Cache<String, Bucket> = Caffeine.newBuilder()
+        .maximumSize(10_000)
+        .expireAfterAccess(1, TimeUnit.HOURS)
+        .build()
 
 
     private val violationCounts: Cache<String, Int> = Caffeine.newBuilder()
@@ -62,7 +65,7 @@ class SecurityService {
 
     fun resolveBucket(ip: String, endpointType: EndpointType): Bucket {
         val key = "${ip}_${endpointType.name}"
-        return bucketCache.computeIfAbsent(key) { createBucket(endpointType) }
+        return bucketCache.get(key) { createBucket(endpointType) }!!
     }
 
     fun recordViolation(ip: String, endpointType: EndpointType) {
