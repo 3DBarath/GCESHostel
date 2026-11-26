@@ -97,20 +97,27 @@ class RateLimitInterceptor(
 
 
     private fun extractClientIp(request: HttpServletRequest): String {
-
-        val xForwardedFor = request.getHeader("X-Forwarded-For")
-        if (!xForwardedFor.isNullOrBlank()) {
-
-            return xForwardedFor.split(",").first().trim()
+        val remoteAddr = request.remoteAddr ?: "unknown"
+        if (isTrustedProxy(remoteAddr)) {
+            val xForwardedFor = request.getHeader("X-Forwarded-For")
+            if (!xForwardedFor.isNullOrBlank()) {
+                return xForwardedFor.split(",").first().trim()
+            }
+            val xRealIp = request.getHeader("X-Real-IP")
+            if (!xRealIp.isNullOrBlank()) {
+                return xRealIp.trim()
+            }
         }
+        return remoteAddr
+    }
 
-        val xRealIp = request.getHeader("X-Real-IP")
-        if (!xRealIp.isNullOrBlank()) {
-            return xRealIp.trim()
+    private fun isTrustedProxy(remoteAddr: String): Boolean {
+        return try {
+            val addr = java.net.InetAddress.getByName(remoteAddr)
+            addr.isLoopbackAddress || addr.isSiteLocalAddress || addr.isLinkLocalAddress
+        } catch (_: Exception) {
+            false
         }
-
-
-        return request.remoteAddr ?: "unknown"
     }
 
 

@@ -76,13 +76,34 @@ class AdminController(
     }
 
     @PostMapping("/manage/complete-profile")
-    fun completeProfile(@Valid @RequestBody request: CompleteProfileRequest): ResponseEntity<ApiResponse<String>> {
-        val message = profileService.completeUserProfile(request.userId, request.name)
+    fun completeProfile(
+        @com.barath.gceshostelserver.security.CurrentUserId requesterId: String,
+        @Valid @RequestBody request: CompleteProfileRequest
+    ): ResponseEntity<ApiResponse<String>> {
+        val targetId = if (requesterId == request.userId) {
+            requesterId
+        } else {
+            val requester = userRepository.findById(requesterId).orElseThrow { ResourceNotFoundException("User", requesterId) }
+            if (requester.role !in setOf("DEV_ADMIN", "HEAD", "STAFF_ADMIN")) {
+                throw PermissionDeniedException("You can only complete your own profile")
+            }
+            request.userId
+        }
+        val message = profileService.completeUserProfile(targetId, request.name)
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
     }
 
     @GetMapping("/manage/profile-status/{userId}")
-    fun getProfileStatus(@PathVariable userId: String): ResponseEntity<ApiResponse<Boolean>> {
+    fun getProfileStatus(
+        @com.barath.gceshostelserver.security.CurrentUserId requesterId: String,
+        @PathVariable userId: String
+    ): ResponseEntity<ApiResponse<Boolean>> {
+        if (requesterId != userId) {
+            val requester = userRepository.findById(requesterId).orElseThrow { ResourceNotFoundException("User", requesterId) }
+            if (requester.role !in setOf("DEV_ADMIN", "HEAD", "HEAD_DEPT", "STAFF_ADMIN")) {
+                throw PermissionDeniedException("You can only check your own profile status")
+            }
+        }
         val isComplete = profileService.checkProfileStatus(userId)
         return ResponseEntity.ok(ApiResponse(success = true, data = isComplete))
     }
@@ -261,7 +282,7 @@ class AdminController(
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
     }
 
-    @PutMapping("/system/lock")
+    @PutMapping("/system/lock", "/manage/system/lock")
     fun updateSystemLock(
         @com.barath.gceshostelserver.security.CurrentUserId requesterId: String,
         @Valid @RequestBody request: UpdateSystemStatusRequest

@@ -46,8 +46,11 @@ class MenuController(
     }
 
     @PostMapping("/weekly")
-    fun updateWeeklyMenu(@Valid @RequestBody request: WeeklyMenuUpdateRequest): ResponseEntity<ApiResponse<String>> {
-        val user = userRepository.getOrThrow(request.userId, "User").toDomain()
+    fun updateWeeklyMenu(
+        @com.barath.gceshostelserver.security.CurrentUserId userId: String,
+        @Valid @RequestBody request: WeeklyMenuUpdateRequest
+    ): ResponseEntity<ApiResponse<String>> {
+        val user = userRepository.getOrThrow(userId, "User").toDomain()
 
         if (!user.permission.menuPermission.canEdit) {
             throw PermissionDeniedException("Permission Denied: Only HEAD students can edit the menu")
@@ -59,14 +62,14 @@ class MenuController(
 
     @GetMapping("/today")
     fun getMenuForToday(): ResponseEntity<ApiResponse<List<MenuResponse>>> {
-        val today = LocalDate.now()
+        val today = LocalDate.now(java.time.ZoneId.of("Asia/Kolkata"))
         val menus = menuService.getMenuForDate(today)
         return ResponseEntity.ok(ApiResponse(success = true, data = menus))
     }
 
     @GetMapping("/tomorrow")
     fun getMenuForTomorrow(): ResponseEntity<ApiResponse<List<MenuResponse>>> {
-        val tomorrow = LocalDate.now().plusDays(1)
+        val tomorrow = LocalDate.now(java.time.ZoneId.of("Asia/Kolkata")).plusDays(1)
         val menus = menuService.getMenuForDate(tomorrow)
         return ResponseEntity.ok(ApiResponse(success = true, data = menus))
     }

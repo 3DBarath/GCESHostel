@@ -27,9 +27,9 @@ class AnnouncementService(
 ) {
 
     @Transactional
-    fun sendAnnouncement(request: AnnouncementRequest): String {
+    fun sendAnnouncement(senderId: String, request: AnnouncementRequest): String {
 
-        val user = userRepository.getOrThrow(request.userId, "User").toDomain()
+        val user = userRepository.getOrThrow(senderId, "User").toDomain()
         val caps = user.permission.announcementCapabilities
 
         if (!caps.canSend) {
@@ -42,7 +42,7 @@ class AnnouncementService(
 
 
         val entity = AnnouncementEntity(
-            userId = request.userId,
+            userId = senderId,
             title = request.title,
             message = request.message,
             level = request.level,

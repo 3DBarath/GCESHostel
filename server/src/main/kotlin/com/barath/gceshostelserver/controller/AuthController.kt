@@ -1,11 +1,13 @@
 package com.barath.gceshostelserver.controller
 
+import com.barath.common.dto.ApiResponse
 import com.barath.common.dto.AuthResponse
 import com.barath.common.dto.RefreshTokenRequest
 import com.barath.gceshostelserver.dto.ForgotPasswordRequest
 import com.barath.gceshostelserver.dto.ResetPasswordRequest
 import com.barath.gceshostelserver.security.CurrentUserId
 import com.barath.gceshostelserver.service.AuthService
+import com.barath.gceshostelserver.service.SsoTicketService
 import org.springframework.http.CacheControl
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
@@ -18,8 +20,15 @@ import java.util.concurrent.TimeUnit
 @RequestMapping("/api/auth")
 class AuthController(
     private val authService: AuthService,
+    private val ssoTicketService: SsoTicketService,
     @Value("\${app.verification-api-key}") private val verificationApiKey: String
 ) {
+
+    @PostMapping("/sso-ticket")
+    fun issueSsoTicket(@CurrentUserId userId: String): ResponseEntity<ApiResponse<String>> {
+        val ticket = ssoTicketService.issueTicket(userId)
+        return ResponseEntity.ok(ApiResponse(success = true, data = ticket))
+    }
 
 
     @GetMapping("/system/status")
@@ -62,6 +71,19 @@ class AuthController(
         }
         val result = authService.verifyStudentDetails(request)
         return ResponseEntity.ok(result)
+    }
+
+    @GetMapping("/student-details")
+    fun getStudentDetails(
+        @RequestHeader(value = "X-Api-Key", required = false) apiKey: String?,
+        @RequestParam identifier: String
+    ): ResponseEntity<Map<String, Any?>> {
+        if (apiKey == null || apiKey != verificationApiKey) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build()
+        }
+        val details = authService.getStudentDetailsForExternal(identifier)
+            ?: return ResponseEntity.notFound().build()
+        return ResponseEntity.ok(details)
     }
 }
 

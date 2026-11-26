@@ -8,10 +8,8 @@ import org.springframework.web.bind.annotation.*
  * DEV_ADMIN-only endpoint that exposes real-time performance metrics
  * collected by [PerformanceMonitorAspect].
  *
- * SECURITY: Access is restricted to DEV_ADMIN role in [SecurityConfig].
- * All paths are under /api/admin/monitor which already falls under
- * the headDeptAuthManager in SecurityConfig, but we add an explicit
- * DEV_ADMIN-only check here as an additional guard.
+ * SECURITY: Access is restricted to DEV_ADMIN role in [SecurityConfig]
+ * via devAdminAuthManager on /api/admin/monitor/**.
  */
 @RestController
 @RequestMapping("/api/admin/monitor")

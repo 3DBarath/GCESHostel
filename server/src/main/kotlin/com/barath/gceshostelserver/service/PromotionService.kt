@@ -21,7 +21,8 @@ class PromotionService(
     private val studentRepository: StudentRepository,
     private val fcmService: FCMService,
     private val auditLogRepository: AdminAuditLogRepository,
-    private val entityManager: EntityManager
+    private val entityManager: EntityManager,
+    private val afterCommitExecutor: com.barath.gceshostelserver.util.AfterCommitExecutor
 ) {
     private val log = LoggerFactory.getLogger(PromotionService::class.java)
 
@@ -108,15 +109,17 @@ class PromotionService(
 
         val tokens = studentRepository.findTokensByUserIds(studentsToPromoteIds)
         if (tokens.isNotEmpty()) {
-            fcmService.sendMulticastNotification(
-                tokens = tokens,
-                title = "Congratulation you have been promoted",
-                body = "You have been promoted to Year $toYear. Please reload or wait for auto-update.",
-                data = mapOf(
-                    "action" to "PROMOTION",
-                    "newYear" to toYear.toString()
+            afterCommitExecutor.execute {
+                fcmService.sendMulticastNotification(
+                    tokens = tokens,
+                    title = "Congratulation you have been promoted",
+                    body = "You have been promoted to Year $toYear. Please reload or wait for auto-update.",
+                    data = mapOf(
+                        "action" to "PROMOTION",
+                        "newYear" to toYear.toString()
+                    )
                 )
-            )
+            }
         }
 
         val scopeMsg = targetDept ?: "All Departments"
@@ -149,13 +152,17 @@ class PromotionService(
         }
 
         val tokenRows = userRepository.findFcmTokensByIds(studentIds)
-        tokenRows.forEach { row ->
-            val id = row[0] as? String ?: return@forEach
+        val logoutTokens = tokenRows.mapNotNull { row ->
             val token = row[1] as? String
-            if (!token.isNullOrBlank()) {
+            token?.takeIf { it.isNotBlank() }
+        }
+        if (logoutTokens.isNotEmpty()) {
+            afterCommitExecutor.execute {
                 try {
-                    fcmService.sendDataNotification(
-                        targetUserId = id,
+                    fcmService.sendMulticastNotification(
+                        tokens = logoutTokens,
+                        title = "Account Removed",
+                        body = "Graduated - Account removed by admin",
                         data = mapOf(
                             "action" to "FORCE_LOGOUT",
                             "reason" to "Graduated - Account removed by admin"
@@ -201,13 +208,17 @@ class PromotionService(
 
         if (year4Ids.isNotEmpty()) {
             val tokenRows = userRepository.findFcmTokensByIds(year4Ids)
-            tokenRows.forEach { row ->
-                val id = row[0] as? String ?: return@forEach
+            val logoutTokens = tokenRows.mapNotNull { row ->
                 val token = row[1] as? String
-                if (!token.isNullOrBlank()) {
+                token?.takeIf { it.isNotBlank() }
+            }
+            if (logoutTokens.isNotEmpty()) {
+                afterCommitExecutor.execute {
                     try {
-                        fcmService.sendDataNotification(
-                            targetUserId = id,
+                        fcmService.sendMulticastNotification(
+                            tokens = logoutTokens,
+                            title = "Account Removed",
+                            body = "Graduated - Account removed by admin",
                             data = mapOf(
                                 "action" to "FORCE_LOGOUT",
                                 "reason" to "Graduated - Account removed by admin"

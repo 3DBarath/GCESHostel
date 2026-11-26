@@ -30,7 +30,8 @@ class SmartFoodSchedulerService(
     private val notificationLogRepository: NotificationLogRepository,
     private val jdbcTemplate: org.springframework.jdbc.core.JdbcTemplate,
     private val menuTokenRepository: MenuTokenRepository,
-    private val systemSettingsRepository: SystemSettingsRepository
+    private val systemSettingsRepository: SystemSettingsRepository,
+    private val selfProvider: org.springframework.beans.factory.ObjectProvider<SmartFoodSchedulerService>
 ) {
     private val logger = LoggerFactory.getLogger(SmartFoodSchedulerService::class.java)
 
@@ -39,7 +40,7 @@ class SmartFoodSchedulerService(
     @Transactional
     fun resetDailyStatus() {
         try {
-            val today = LocalDate.now().dayOfWeek
+            val today = LocalDate.now(ZoneId.of("Asia/Kolkata")).dayOfWeek
             val targetDay = today.plus(2)
 
             logger.info("Running Noon Reset. Today is $today. Applying plan for $targetDay.")
@@ -88,10 +89,9 @@ class SmartFoodSchedulerService(
 
     @Scheduled(cron = "0 0 11 * * *", zone = "Asia/Kolkata")
     @SchedulerLock(name = "takeSnapshot", lockAtMostFor = "5m", lockAtLeastFor = "30s")
-    @Transactional
     fun takeSnapshot() {
         try {
-            takeSnapshotInternal()
+            (selfProvider.ifAvailable ?: this).takeSnapshotInternal()
             logger.info("Food count snapshot completed successfully")
         } catch (e: Exception) {
             logger.error("CRITICAL: Food count snapshot failed!", e)

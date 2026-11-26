@@ -6,12 +6,14 @@ import com.google.firebase.messaging.*
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import org.springframework.transaction.support.TransactionTemplate
 
 @Service
 class FCMService(
     private val userRepository: UserRepository,
     private val firebaseApp: com.google.firebase.FirebaseApp?,
-    private val jdbcTemplate: org.springframework.jdbc.core.JdbcTemplate
+    private val jdbcTemplate: org.springframework.jdbc.core.JdbcTemplate,
+    private val transactionTemplate: TransactionTemplate
 ) {
     private val logger = LoggerFactory.getLogger(FCMService::class.java)
 
@@ -245,26 +247,28 @@ class FCMService(
         logger.info("Multicast result - Success: ${response.successCount}, Failure: ${response.failureCount}")
     }
 
-    @Transactional
     protected fun invalidateTokenByUserId(userId: String, token: String) {
-        val user = userRepository.findById(userId).orElse(null)
-        if (user != null && user.fcmToken == token) {
-            user.fcmToken = null
-            userRepository.save(user)
-            logger.info("Invalidated token for user $userId")
+        transactionTemplate.execute {
+            val user = userRepository.findById(userId).orElse(null)
+            if (user != null && user.fcmToken == token) {
+                user.fcmToken = null
+                userRepository.save(user)
+                logger.info("Invalidated token for user $userId")
+            }
         }
     }
 
-    @Transactional
     protected fun invalidateTokenByValue(token: String) {
         try {
-            val user = userRepository.findByFcmToken(token)
-            if (user != null) {
-                user.fcmToken = null
-                userRepository.save(user)
-                logger.info("Invalidated token via lookup: ...${token.takeLast(6)}")
-            } else {
-                logger.debug("Token invalidation requested but not found in DB: ...${token.takeLast(6)}")
+            transactionTemplate.execute {
+                val user = userRepository.findByFcmToken(token)
+                if (user != null) {
+                    user.fcmToken = null
+                    userRepository.save(user)
+                    logger.info("Invalidated token via lookup: ...${token.takeLast(6)}")
+                } else {
+                    logger.debug("Token invalidation requested but not found in DB: ...${token.takeLast(6)}")
+                }
             }
         } catch (e: Exception) {
             logger.error("Failed to invalidate token in DB", e)

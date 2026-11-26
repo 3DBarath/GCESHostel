@@ -4,10 +4,13 @@ import com.barath.common.exception.PermissionDeniedException
 import com.barath.common.exception.ValidationException
 import com.barath.gceshostelserver.data.entity.StudentEntity
 import com.barath.gceshostelserver.service.FCMService
+import com.barath.gceshostelserver.repository.SessionRepository
 import com.barath.gceshostelserver.repository.StudentRepository
 import com.barath.gceshostelserver.repository.UserRepository
 import com.barath.gceshostelserver.repository.getOrThrow
 import com.barath.gceshostelserver.repository.getStudentOrThrow
+import com.barath.gceshostelserver.security.JwtAuthenticationFilter
+import com.barath.gceshostelserver.util.AfterCommitExecutor
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.slf4j.LoggerFactory
@@ -16,7 +19,10 @@ import org.slf4j.LoggerFactory
 class RoleManagementService(
     private val userRepository: UserRepository,
     private val fcmService: FCMService,
-    private val studentRepository: StudentRepository
+    private val studentRepository: StudentRepository,
+    private val jwtAuthenticationFilter: JwtAuthenticationFilter,
+    private val sessionRepository: SessionRepository,
+    private val afterCommitExecutor: AfterCommitExecutor
 ) {
     private val log = LoggerFactory.getLogger(RoleManagementService::class.java)
 
@@ -71,19 +77,30 @@ class RoleManagementService(
 
         targetUser.admin_level = newRole
         userRepository.save(targetUser)
-
-        try {
-            if (targetUser.fcmToken != null) {
-                fcmService.sendDataNotification(
-                    targetUserId = targetUser.id,
-                    data = mapOf(
-                        "action" to "ROLE_UPDATED",
-                        "newRole" to newRole
-                    )
-                )
+        jwtAuthenticationFilter.invalidateUserRoleCache(targetUser.id)
+        if (newRole == "NONE") {
+            sessionRepository.findByUserIdAndIsActive(targetUser.id, true).forEach { s ->
+                s.sessionId?.let { jwtAuthenticationFilter.invalidateSessionCache(it) }
             }
-        } catch (e: Exception) {
-            log.warn("Failed to send role update notification to {}: {}", targetUser.id, e.message)
+            sessionRepository.invalidateAllUserSessions(targetUser.id)
+        }
+
+        val targetToken = targetUser.fcmToken
+        val targetUserId = targetUser.id
+        afterCommitExecutor.execute {
+            try {
+                if (targetToken != null) {
+                    fcmService.sendDataNotification(
+                        targetUserId = targetUserId,
+                        data = mapOf(
+                            "action" to "ROLE_UPDATED",
+                            "newRole" to newRole
+                        )
+                    )
+                }
+            } catch (e: Exception) {
+                log.warn("Failed to send role update notification to {}: {}", targetUserId, e.message)
+            }
         }
 
         return "User role updated to $newRole"
@@ -123,25 +140,39 @@ class RoleManagementService(
         studentRepository.save(currentHead)
         studentRepository.save(targetUser)
 
-        listOf<StudentEntity>(currentHead, targetUser).forEach { user ->
-            try {
-                if (user.fcmToken != null) {
-                    val reason = if (user.id == currentHeadId) {
-                        "Admin access transferred to ${targetUser.name ?: targetUser.id}"
-                    } else {
-                        "You have been promoted to HEAD by ${currentHead.name ?: currentHead.id}"
-                    }
+        listOf(currentHead.id, targetUser.id).forEach { uid ->
+            jwtAuthenticationFilter.invalidateUserRoleCache(uid)
+            sessionRepository.findByUserIdAndIsActive(uid, true).forEach { s ->
+                s.sessionId?.let { jwtAuthenticationFilter.invalidateSessionCache(it) }
+            }
+            sessionRepository.invalidateAllUserSessions(uid)
+        }
 
+        val notifications = listOf(currentHead, targetUser).mapNotNull { user ->
+            if (user.fcmToken == null) null
+            else {
+                val reason = if (user.id == currentHeadId) {
+                    "Admin access transferred to ${targetUser.name ?: targetUser.id}"
+                } else {
+                    "You have been promoted to HEAD by ${currentHead.name ?: currentHead.id}"
+                }
+                user.id to reason
+            }
+        }
+
+        afterCommitExecutor.execute {
+            notifications.forEach { (uid, reason) ->
+                try {
                     fcmService.sendDataNotification(
-                        targetUserId = user.id,
+                        targetUserId = uid,
                         data = mapOf(
                             "action" to "FORCE_LOGOUT",
                             "reason" to reason
                         )
                     )
+                } catch (e: Exception) {
+                    log.warn("Failed to send logout notification to {}: {}", uid, e.message)
                 }
-            } catch (e: Exception) {
-                log.warn("Failed to send logout notification to {}: {}", user.id, e.message)
             }
         }
 

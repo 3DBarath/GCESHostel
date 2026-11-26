@@ -113,7 +113,9 @@ class GlobalExceptionHandler {
     @ExceptionHandler(DataIntegrityViolationException::class)
     fun handleDataIntegrityViolation(ex: DataIntegrityViolationException): ResponseEntity<ApiResponse<Nothing>> {
         val message = when {
-            ex.message?.contains("Duplicate entry", ignoreCase = true) == true ->
+            ex.message?.contains("Duplicate entry", ignoreCase = true) == true ||
+                ex.message?.contains("duplicate key", ignoreCase = true) == true ||
+                ex.message?.contains("unique constraint", ignoreCase = true) == true ->
                 "This record already exists. Please use a different ID."
 
             ex.message?.contains("foreign key", ignoreCase = true) == true ->

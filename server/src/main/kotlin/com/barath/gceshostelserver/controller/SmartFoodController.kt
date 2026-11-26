@@ -16,7 +16,10 @@ import org.springframework.web.bind.annotation.*
 import org.springframework.cache.annotation.CacheEvict
 import jakarta.validation.Valid
 import org.springframework.cache.annotation.Cacheable
+import com.barath.common.exception.PermissionDeniedException
 import com.barath.gceshostelserver.monitoring.Timed
+import com.barath.gceshostelserver.security.CurrentUserId
+import com.barath.gceshostelserver.service.SmartFoodDailyStatusService
 import java.time.Instant
 import java.time.LocalDate
 
@@ -27,15 +30,27 @@ class SmartFoodController(
     private val studentDailyStatusRepository: StudentDailyStatusRepository,
     private val userRepository: UserRepository,
     private val dailyMessStatsRepository: com.barath.gceshostelserver.repository.DailyMessStatsRepository,
-    private val messWastageRepository: com.barath.gceshostelserver.repository.MessWastageRepository
+    private val messWastageRepository: com.barath.gceshostelserver.repository.MessWastageRepository,
+    private val smartFoodDailyStatusService: SmartFoodDailyStatusService
 ) {
+
+    private fun resolveAuthorizedTargetId(requesterId: String, requestedUserId: String): String {
+        if (requesterId == requestedUserId) return requesterId
+        val requester = userRepository.findById(requesterId).orElse(null)
+        val role = requester?.role ?: "NONE"
+        if (role == "DEV_ADMIN" || role == "HEAD" || role == "HEAD_DEPT" || role.startsWith("STAFF_")) {
+            return requestedUserId
+        }
+        throw PermissionDeniedException("You can only access your own food plan")
+    }
 
     @CacheEvict(value = ["tomorrowStats"], allEntries = true)
     @PostMapping("/weekly")
     fun updateWeeklyPlan(
+        @CurrentUserId currentUserId: String,
         @Valid @RequestBody request: WeeklyDietPlanRequest
     ): ResponseEntity<String> {
-        val userOpt = userRepository.findById(request.userId)
+        val userOpt = userRepository.findById(currentUserId)
         if (userOpt.isEmpty) return ResponseEntity.status(404).body("User not found")
 
         val student = userOpt.get() as? StudentEntity ?: return ResponseEntity.status(403).body("Not a student")
@@ -62,8 +77,12 @@ class SmartFoodController(
 
     @Timed
     @GetMapping("/weekly/{userId}")
-    fun getWeeklyPlan(@PathVariable userId: String): ResponseEntity<WeeklyDietPlanRequest> {
-        val userOpt = userRepository.findById(userId)
+    fun getWeeklyPlan(
+        @CurrentUserId currentUserId: String,
+        @PathVariable userId: String
+    ): ResponseEntity<WeeklyDietPlanRequest> {
+        val targetId = resolveAuthorizedTargetId(currentUserId, userId)
+        val userOpt = userRepository.findById(targetId)
         if (userOpt.isEmpty) return ResponseEntity.status(404).build()
 
         val student = userOpt.get() as? StudentEntity ?: return ResponseEntity.status(403).build()
@@ -90,8 +109,12 @@ class SmartFoodController(
 
     @Timed
     @GetMapping("/next-day/{userId}")
-    fun getNextDayStatus(@PathVariable userId: String): ResponseEntity<DailyStatusResponse> {
-        val userOpt = userRepository.findById(userId)
+    fun getNextDayStatus(
+        @CurrentUserId currentUserId: String,
+        @PathVariable userId: String
+    ): ResponseEntity<DailyStatusResponse> {
+        val targetId = resolveAuthorizedTargetId(currentUserId, userId)
+        val userOpt = userRepository.findById(targetId)
         if (userOpt.isEmpty) return ResponseEntity.status(404).build()
 
         val student = userOpt.get() as? StudentEntity ?: return ResponseEntity.status(403).build()
@@ -123,12 +146,13 @@ class SmartFoodController(
 
     @PostMapping("/next-day")
     fun updateNextDayStatus(
+        @CurrentUserId currentUserId: String,
         @Valid @RequestBody request: DailyStatusRequest
     ): ResponseEntity<DailyStatusResponse> {
         var attempts = 0
         while (attempts < 3) {
             try {
-                return performUpdateNextDayStatus(request)
+                return smartFoodDailyStatusService.performUpdateNextDayStatus(currentUserId, request)
             } catch (e: org.springframework.orm.ObjectOptimisticLockingFailureException) {
                 attempts++
                 if (attempts >= 3) {
@@ -139,49 +163,6 @@ class SmartFoodController(
             }
         }
         return ResponseEntity.status(500).build()
-    }
-
-    @CacheEvict(value = ["tomorrowStats"], allEntries = true)
-    @org.springframework.transaction.annotation.Transactional
-    protected fun performUpdateNextDayStatus(request: DailyStatusRequest): ResponseEntity<DailyStatusResponse> {
-        val now = java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Kolkata"))
-        if (now.hour == 11) {
-            throw com.barath.common.exception.ValidationException("Verification time has ended for tomorrow's counts. Please try again after 12:00 PM.")
-        }
-        val userOpt = userRepository.findById(request.userId)
-        if (userOpt.isEmpty) return ResponseEntity.status(404).build()
-
-        val student = userOpt.get() as? StudentEntity ?: return ResponseEntity.status(403).body(null)
-
-        val status = studentDailyStatusRepository.findById(student.id).orElse(
-            StudentDailyStatusEntity(student.id, student)
-        ).apply {
-            next_day_bf = request.next_day_bf
-            next_day_ln = request.next_day_ln
-            next_day_dn = request.next_day_dn
-            isVerified = true
-        }
-
-        studentDailyStatusRepository.save(status)
-
-
-        val isAfterNoon = now.hour >= 12
-        val planDate = if (isAfterNoon) now.toLocalDate().plusDays(2) else now.toLocalDate().plusDays(1)
-        val dayName = planDate.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH)
-        val planLabel = "$dayName's Plan"
-
-        return ResponseEntity.ok(
-            DailyStatusResponse(
-                next_day_bf = status.next_day_bf,
-                next_day_ln = status.next_day_ln,
-                next_day_dn = status.next_day_dn,
-                confirmationCount = 0,
-                hasConfirmedToday = true,
-                isVerified = status.isVerified,
-                plan_label = planLabel,
-                plan_date = planDate.toString()
-            )
-        )
     }
 
     @Timed
