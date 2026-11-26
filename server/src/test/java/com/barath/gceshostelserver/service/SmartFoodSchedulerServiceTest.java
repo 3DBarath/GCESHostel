@@ -70,7 +70,7 @@ class SmartFoodSchedulerServiceTest {
         void resetsToWednesday_whenTodayIsMonday() {
             LocalDate monday = LocalDate.of(2026, 4, 6);
             try (MockedStatic<LocalDate> mockedDate = mockStatic(LocalDate.class, CALLS_REAL_METHODS)) {
-                mockedDate.when(LocalDate::now).thenReturn(monday);
+                mockedDate.when(() -> LocalDate.now(any(ZoneId.class))).thenReturn(monday);
 
                 schedulerService.resetDailyStatus();
 
@@ -84,7 +84,7 @@ class SmartFoodSchedulerServiceTest {
         void resetsToMonday_whenTodayIsSaturday() {
             LocalDate saturday = LocalDate.of(2026, 4, 11);
             try (MockedStatic<LocalDate> mockedDate = mockStatic(LocalDate.class, CALLS_REAL_METHODS)) {
-                mockedDate.when(LocalDate::now).thenReturn(saturday);
+                mockedDate.when(() -> LocalDate.now(any(ZoneId.class))).thenReturn(saturday);
 
                 schedulerService.resetDailyStatus();
 
@@ -243,10 +243,8 @@ class SmartFoodSchedulerServiceTest {
                 schedulerService.sendUnverifiedReminder(); // 08:00
                 schedulerService.sendUnverifiedReminder0900(); // 09:00
 
-                verify(fcmService, times(2)).sendMulticastNotification(
+                verify(fcmService, times(2)).sendMulticastDataMessage(
                         eq(List.of("u1")),
-                        eq("Action Required"),
-                        anyString(),
                         anyMap()
                 );
             }

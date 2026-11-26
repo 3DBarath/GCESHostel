@@ -76,7 +76,7 @@ class MenuReviewServiceTest {
     @Test
     @DisplayName("WF-HAPPY-08: an eligible student posts a review successfully")
     void eligibleStudent_submitsReview() {
-        String msg = menuReviewService.submitReview(new ReviewRequest(
+        String msg = menuReviewService.submitReview("s-1", new ReviewRequest(
                 "s-1", "BREAKFAST", LocalDate.now().minusDays(1).toString(), 5, "Great breakfast"));
 
         assertNotNull(msg);
@@ -86,7 +86,7 @@ class MenuReviewServiceTest {
     @Test
     @DisplayName("WF-ABUSE-06: script tag in the review comment is stripped (no stored XSS)")
     void submitReviewWithScriptComment_isSanitized() {
-        menuReviewService.submitReview(request("<script>alert(1)</script>Nice meal"));
+        menuReviewService.submitReview("s-1", request("<script>alert(1)</script>Nice meal"));
 
         ArgumentCaptor<com.barath.gceshostelserver.data.entity.MenuReviewEntity> captor =
                 ArgumentCaptor.forClass(com.barath.gceshostelserver.data.entity.MenuReviewEntity.class);
@@ -108,7 +108,7 @@ class MenuReviewServiceTest {
                 new WeeklyDietPlanEntity("s-1", student, json)));
 
         assertThrows(IllegalArgumentException.class,
-                () -> menuReviewService.submitReview(request("Food was ok")));
+                () -> menuReviewService.submitReview("s-1", request("Food was ok")));
     }
 
     @Test
@@ -118,7 +118,7 @@ class MenuReviewServiceTest {
                 any(LocalDate.class), any(MealTime.class))).thenReturn(true);
 
         assertThrows(IllegalArgumentException.class,
-                () -> menuReviewService.submitReview(request("Second review")));
+                () -> menuReviewService.submitReview("s-1", request("Second review")));
         verify(repository, never()).save(any());
     }
 }

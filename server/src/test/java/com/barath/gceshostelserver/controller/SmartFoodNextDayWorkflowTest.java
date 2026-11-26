@@ -10,6 +10,7 @@ import com.barath.gceshostelserver.repository.MessWastageRepository;
 import com.barath.gceshostelserver.repository.StudentDailyStatusRepository;
 import com.barath.gceshostelserver.repository.UserRepository;
 import com.barath.gceshostelserver.repository.WeeklyDietPlanRepository;
+import com.barath.gceshostelserver.service.SmartFoodDailyStatusService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
@@ -39,7 +40,7 @@ import static org.mockito.Mockito.*;
  *   <li>WF-BOUND-02 — submit at the 11:00-12:00 lockout boundary</li>
  * </ul>
  */
-@ContextConfiguration(classes = {SmartFoodController.class})
+@ContextConfiguration(classes = {SmartFoodController.class, SmartFoodDailyStatusService.class})
 @ExtendWith(SpringExtension.class)
 @Tag("controller")
 class SmartFoodNextDayWorkflowTest {
@@ -83,7 +84,7 @@ class SmartFoodNextDayWorkflowTest {
             when(studentDailyStatusRepository.findById("u-1")).thenReturn(Optional.of(status));
 
             ResponseEntity<DailyStatusResponse> response = controller.updateNextDayStatus(
-                    new DailyStatusRequest("u-1", true, true, false));
+                    "u-1", new DailyStatusRequest("u-1", true, true, false));
 
             assertEquals(200, response.getStatusCode().value());
             DailyStatusResponse body = response.getBody();
@@ -104,7 +105,7 @@ class SmartFoodNextDayWorkflowTest {
         when(userRepository.findById("u-1")).thenReturn(Optional.of(student));
         when(studentDailyStatusRepository.findById("u-1")).thenReturn(Optional.of(status));
 
-        ResponseEntity<DailyStatusResponse> response = controller.getNextDayStatus("u-1");
+        ResponseEntity<DailyStatusResponse> response = controller.getNextDayStatus("u-1", "u-1");
 
         assertEquals(200, response.getStatusCode().value());
         assertFalse(response.getBody().getNext_day_bf());
@@ -124,10 +125,10 @@ class SmartFoodNextDayWorkflowTest {
             when(studentDailyStatusRepository.findById("u-1")).thenReturn(Optional.of(status));
 
             // First confirm both bf+ln
-            controller.updateNextDayStatus(new DailyStatusRequest("u-1", true, true, false));
+            controller.updateNextDayStatus("u-1", new DailyStatusRequest("u-1", true, true, false));
             // Change mind: turn breakfast off
             ResponseEntity<DailyStatusResponse> second = controller.updateNextDayStatus(
-                    new DailyStatusRequest("u-1", false, true, false));
+                    "u-1", new DailyStatusRequest("u-1", false, true, false));
 
             assertEquals(200, second.getStatusCode().value());
             assertFalse(second.getBody().getNext_day_bf());
@@ -145,7 +146,7 @@ class SmartFoodNextDayWorkflowTest {
     void submitAt1100_rejected() {
         runAt(LocalDateTime.of(2026, 8, 10, 11, 30, 0), () -> {
             assertThrows(ValidationException.class, () ->
-                    controller.updateNextDayStatus(new DailyStatusRequest("u-1", true, true, true)));
+                    controller.updateNextDayStatus("u-1", new DailyStatusRequest("u-1", true, true, true)));
             verify(studentDailyStatusRepository, never()).save(any());
         });
     }
@@ -158,7 +159,7 @@ class SmartFoodNextDayWorkflowTest {
             when(studentDailyStatusRepository.findById("u-1")).thenReturn(Optional.of(status));
 
             ResponseEntity<DailyStatusResponse> response = controller.updateNextDayStatus(
-                    new DailyStatusRequest("u-1", true, true, true));
+                    "u-1", new DailyStatusRequest("u-1", true, true, true));
 
             assertEquals(200, response.getStatusCode().value());
         });

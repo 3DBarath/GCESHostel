@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.*
  * collected by [PerformanceMonitorAspect].
  *
  * SECURITY: Access is restricted to DEV_ADMIN role in [SecurityConfig]
- * via devAdminAuthManager on /api/admin/monitor/**.
+ * via devAdminAuthManager on /api/admin/monitor/...
  */
 @RestController
 @RequestMapping("/api/admin/monitor")

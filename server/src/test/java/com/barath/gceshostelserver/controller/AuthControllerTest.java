@@ -6,6 +6,7 @@ import com.barath.common.dto.VerifyStudentRequest;
 import com.barath.gceshostelserver.dto.ForgotPasswordRequest;
 import com.barath.gceshostelserver.dto.ResetPasswordRequest;
 import com.barath.gceshostelserver.service.AuthService;
+import com.barath.gceshostelserver.service.SsoTicketService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -40,6 +41,9 @@ class AuthControllerTest {
 
     @MockitoBean
     private AuthService authService;
+
+    @MockitoBean
+    private SsoTicketService ssoTicketService;
 
     // ─────────────────────────────────────────────
     // WF-HAPPY-05 — forgot password

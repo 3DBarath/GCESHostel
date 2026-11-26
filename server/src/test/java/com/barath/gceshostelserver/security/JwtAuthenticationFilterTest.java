@@ -252,6 +252,10 @@ class JwtAuthenticationFilterTest {
 
             SessionEntity session = activeSession("sess-abc", "user-1");
             when(sessionRepository.findById("sess-abc")).thenReturn(Optional.of(session));
+            when(userRepository.findById("user-1")).thenReturn(Optional.of(
+                    new com.barath.gceshostelserver.data.entity.StudentEntity(
+                            "user-1", "Student", "hash", "CSE", 2, "MALE",
+                            false, "STUDENT", true, "STANDARD", new java.util.HashSet<>(), new java.util.HashSet<>())));
 
             filter.doFilterInternal(request, response, chain);
 
@@ -281,6 +285,9 @@ class JwtAuthenticationFilterTest {
             when(jwtUtils.getSessionIdFromToken(anyString())).thenReturn("sess-admin");
             when(jwtUtils.isTempToken(anyString())).thenReturn(false);
             when(sessionRepository.findById("sess-admin")).thenReturn(Optional.of(activeSession("sess-admin", "admin-1")));
+            when(userRepository.findById("admin-1")).thenReturn(Optional.of(
+                    new com.barath.gceshostelserver.data.entity.StaffEntity(
+                            "admin-1", "Admin", "hash", "ADMIN", null, null, null)));
 
             filter.doFilterInternal(request, response, chain);
 
@@ -356,6 +363,9 @@ class JwtAuthenticationFilterTest {
             when(jwtUtils.getRoleFromToken(anyString())).thenReturn("MAINTAINER");
             when(jwtUtils.getSessionIdFromToken(anyString())).thenReturn(null); // no sessionId
             when(jwtUtils.isTempToken(anyString())).thenReturn(false);
+            when(userRepository.findById("user-2")).thenReturn(Optional.of(
+                    new com.barath.gceshostelserver.data.entity.StaffEntity(
+                            "user-2", "Maintainer", "hash", "MAINTAINER", null, null, null)));
 
             filter.doFilterInternal(request, response, chain);
 
@@ -379,9 +389,9 @@ class JwtAuthenticationFilterTest {
     class TempToken {
 
         @Test
-        @DisplayName("Valid temp token — sets 'TEMP' authority, chain called, session NOT checked")
+        @DisplayName("Valid temp token on onboarding route — sets 'TEMP' authority, chain called, session NOT checked")
         void validTempToken_setsTempAuthority_sessionNotChecked() throws Exception {
-            MockHttpServletRequest request = bearerRequest("/api/auth/verify-otp", "temp.jwt.token");
+            MockHttpServletRequest request = bearerRequest("/api/auth/onboarding/complete", "temp.jwt.token");
             MockHttpServletResponse response = new MockHttpServletResponse();
             FilterChain chain = mock(FilterChain.class);
 
@@ -667,6 +677,11 @@ class JwtAuthenticationFilterTest {
             when(jwtUtils.getRoleFromToken("student.token")).thenReturn("STUDENT");
             when(jwtUtils.getSessionIdFromToken("student.token")).thenReturn(null);
             when(jwtUtils.isTempToken("student.token")).thenReturn(false);
+            com.barath.gceshostelserver.data.entity.StudentEntity studentUser =
+                    new com.barath.gceshostelserver.data.entity.StudentEntity(
+                            "student-1", "Student", "hash", "CSE", 2, "MALE",
+                            false, "STUDENT", true, "STANDARD", new java.util.HashSet<>(), new java.util.HashSet<>());
+            when(userRepository.findById("student-1")).thenReturn(Optional.of(studentUser));
 
             filter.doFilterInternal(req1, res1, chain1);
             assertEquals("student-1", SecurityContextHolder.getContext().getAuthentication().getPrincipal());
@@ -684,6 +699,10 @@ class JwtAuthenticationFilterTest {
             when(jwtUtils.getRoleFromToken("admin.token")).thenReturn("ADMIN");
             when(jwtUtils.getSessionIdFromToken("admin.token")).thenReturn(null);
             when(jwtUtils.isTempToken("admin.token")).thenReturn(false);
+            com.barath.gceshostelserver.data.entity.StaffEntity adminUser =
+                    new com.barath.gceshostelserver.data.entity.StaffEntity(
+                            "admin-1", "Admin", "hash", "ADMIN", null, null, null);
+            when(userRepository.findById("admin-1")).thenReturn(Optional.of(adminUser));
 
             filter.doFilterInternal(req2, res2, chain2);
             Authentication auth2 = SecurityContextHolder.getContext().getAuthentication();

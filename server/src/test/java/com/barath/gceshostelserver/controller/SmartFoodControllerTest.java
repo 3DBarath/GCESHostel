@@ -20,11 +20,12 @@ import com.barath.common.dto.DailyStatusResponse;
 import com.barath.common.exception.ValidationException;
 import com.barath.gceshostelserver.repository.*;
 import com.barath.gceshostelserver.data.entity.*;
+import com.barath.gceshostelserver.service.SmartFoodDailyStatusService;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-@ContextConfiguration(classes = {SmartFoodController.class})
+@ContextConfiguration(classes = {SmartFoodController.class, SmartFoodDailyStatusService.class})
 @ExtendWith(SpringExtension.class)
 @Tag("controller")
 class SmartFoodControllerTest {
@@ -47,7 +48,7 @@ class SmartFoodControllerTest {
             mockedDateTime.when(() -> LocalDateTime.now(any(ZoneId.class))).thenReturn(lockoutTime);
 
             DailyStatusRequest request = new DailyStatusRequest("user1", true, true, true);
-            assertThrows(ValidationException.class, () -> smartFoodController.updateNextDayStatus(request));
+            assertThrows(ValidationException.class, () -> smartFoodController.updateNextDayStatus("user1", request));
         }
     }
 
@@ -66,7 +67,7 @@ class SmartFoodControllerTest {
             when(studentDailyStatusRepository.findById("user1")).thenReturn(Optional.of(statusEntity));
 
             DailyStatusRequest request = new DailyStatusRequest("user1", true, true, true);
-            ResponseEntity<DailyStatusResponse> response = smartFoodController.updateNextDayStatus(request);
+            ResponseEntity<DailyStatusResponse> response = smartFoodController.updateNextDayStatus("user1", request);
 
             assertNotNull(response);
             assertEquals(200, response.getStatusCode().value());

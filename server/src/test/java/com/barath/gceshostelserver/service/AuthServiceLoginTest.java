@@ -57,6 +57,7 @@ class AuthServiceLoginTest {
     @MockitoBean private FCMService fcmService;
     @MockitoBean private AfterCommitExecutor afterCommitExecutor;
     @MockitoBean private kotlinx.coroutines.CoroutineScope applicationScope;
+    @MockitoBean private com.barath.gceshostelserver.security.JwtAuthenticationFilter jwtAuthenticationFilter;
 
     private SessionEntity savedSession;
 
@@ -108,16 +109,16 @@ class AuthServiceLoginTest {
     }
 
     @Test
-    @DisplayName("WF-NEG-05 (GAP): a disabled account is still able to log in — isEnabled is not checked")
-    void login_disabledAccount_isNotBlocked() {
+    @DisplayName("WF-NEG-05: a disabled account is blocked from logging in")
+    void login_disabledAccount_isBlocked() {
         StudentEntity user = student("std-11", true, false); // disabled
         when(userRepository.findByIdentifier("std-11")).thenReturn(user);
 
-        // Actual behaviour: login succeeds even though the account is disabled.
         AuthResponse response = authService.login("std-11", RAW_PASSWORD, "device-1", null);
 
-        assertTrue(response.getSuccess(),
-                "GAP: disabled accounts currently bypass the login block (WF-NEG-05 expects rejection)");
+        assertFalse(response.getSuccess());
+        verify(sessionRepository, never()).save(any());
+        verify(refreshTokenRepository, never()).save(any());
     }
 
     @Test

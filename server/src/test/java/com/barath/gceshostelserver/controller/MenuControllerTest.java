@@ -90,7 +90,7 @@ class MenuControllerTest {
                 new WeeklyMenuDto("LUNCH", "A", "B", "C", "D", "E", "F", "G", Collections.emptyList())));
 
         PermissionDeniedException ex = assertThrows(PermissionDeniedException.class,
-                () -> menuController.updateWeeklyMenu(req));
+                () -> menuController.updateWeeklyMenu("fh-1", req));
 
         assertTrue(ex.getMessage().contains("edit the menu"));
         verify(menuService, never()).updateWeeklyMenu(any());
@@ -105,7 +105,7 @@ class MenuControllerTest {
 
         WeeklyMenuUpdateRequest req = new WeeklyMenuUpdateRequest("mh-1", Collections.emptyList());
 
-        ResponseEntity<ApiResponse<String>> response = menuController.updateWeeklyMenu(req);
+        ResponseEntity<ApiResponse<String>> response = menuController.updateWeeklyMenu("mh-1", req);
 
         assertEquals(200, response.getStatusCode().value());
         verify(menuService).updateWeeklyMenu(eq(req));

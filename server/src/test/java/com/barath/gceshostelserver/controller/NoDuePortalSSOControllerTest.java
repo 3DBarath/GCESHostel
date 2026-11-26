@@ -1,8 +1,13 @@
 package com.barath.gceshostelserver.controller;
 
+import com.barath.gceshostelserver.data.entity.StaffEntity;
+import com.barath.gceshostelserver.data.entity.StudentEntity;
+import com.barath.gceshostelserver.repository.SessionRepository;
+import com.barath.gceshostelserver.repository.UserRepository;
 import com.barath.gceshostelserver.security.JwtUtils;
 import com.barath.gceshostelserver.service.HostelSsoParams;
 import com.barath.gceshostelserver.service.NoDuePortalSSOService;
+import com.barath.gceshostelserver.service.SsoTicketService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -14,6 +19,7 @@ import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.util.Map;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -37,6 +43,15 @@ class NoDuePortalSSOControllerTest {
     @MockitoBean
     private NoDuePortalSSOService ssoService;
 
+    @MockitoBean
+    private SsoTicketService ssoTicketService;
+
+    @MockitoBean
+    private UserRepository userRepository;
+
+    @MockitoBean
+    private SessionRepository sessionRepository;
+
     private final HostelSsoParams params =
             new HostelSsoParams("1700000000", "abcdefghijklmnopqrstuvwx", "warden01", "deadbeef");
 
@@ -45,7 +60,7 @@ class NoDuePortalSSOControllerTest {
     void missingTokenReturnsUnauthorized() throws Exception {
         MockHttpServletResponse response = new MockHttpServletResponse();
 
-        controller.openNoDuePortal(null, new MockHttpServletRequest(), response);
+        controller.openNoDuePortal(null, null, new MockHttpServletRequest(), response);
 
         assertEquals(401, response.getStatus());
         verifyNoInteractions(ssoService);
@@ -57,7 +72,7 @@ class NoDuePortalSSOControllerTest {
         MockHttpServletResponse response = new MockHttpServletResponse();
         when(jwtUtils.validateToken("bad_token")).thenReturn(false);
 
-        controller.openNoDuePortal("bad_token", new MockHttpServletRequest(), response);
+        controller.openNoDuePortal(null, "bad_token", new MockHttpServletRequest(), response);
 
         assertEquals(401, response.getStatus());
         verifyNoInteractions(ssoService);
@@ -68,9 +83,12 @@ class NoDuePortalSSOControllerTest {
     void studentTokenReturnsForbidden() throws Exception {
         MockHttpServletResponse response = new MockHttpServletResponse();
         when(jwtUtils.validateToken("student_token")).thenReturn(true);
-        when(jwtUtils.getRoleFromToken("student_token")).thenReturn("STUDENT");
+        when(jwtUtils.getUserIdFromToken("student_token")).thenReturn("s-1");
+        StudentEntity student = new StudentEntity("s-1", "Student", "hash", "CSE", 2, "MALE",
+                false, "NONE", true, "STANDARD", new java.util.HashSet<>(), new java.util.HashSet<>());
+        when(userRepository.findById("s-1")).thenReturn(Optional.of(student));
 
-        controller.openNoDuePortal("student_token", new MockHttpServletRequest(), response);
+        controller.openNoDuePortal(null, "student_token", new MockHttpServletRequest(), response);
 
         assertEquals(403, response.getStatus());
         verifyNoInteractions(ssoService);
@@ -81,10 +99,12 @@ class NoDuePortalSSOControllerTest {
     void missingSecretReturnsServiceUnavailable() throws Exception {
         MockHttpServletResponse response = new MockHttpServletResponse();
         when(jwtUtils.validateToken("staff_token")).thenReturn(true);
-        when(jwtUtils.getRoleFromToken("staff_token")).thenReturn("STAFF_ADMIN");
+        when(jwtUtils.getUserIdFromToken("staff_token")).thenReturn("warden01");
+        StaffEntity staff = new StaffEntity("warden01", "Warden", "hash", "STAFF_ADMIN", null, null, null);
+        when(userRepository.findById("warden01")).thenReturn(Optional.of(staff));
         when(ssoService.isConfigured()).thenReturn(false);
 
-        controller.openNoDuePortal("staff_token", new MockHttpServletRequest(), response);
+        controller.openNoDuePortal(null, "staff_token", new MockHttpServletRequest(), response);
 
         assertEquals(503, response.getStatus());
         verify(ssoService, never()).buildHostelSsoParams(anyString());
@@ -95,13 +115,14 @@ class NoDuePortalSSOControllerTest {
     void adminTokenRendersAutoSubmittingForm() throws Exception {
         MockHttpServletResponse response = new MockHttpServletResponse();
         when(jwtUtils.validateToken("staff_token")).thenReturn(true);
-        when(jwtUtils.getRoleFromToken("staff_token")).thenReturn("STAFF_ADMIN");
         when(jwtUtils.getUserIdFromToken("staff_token")).thenReturn("warden01");
+        StaffEntity staff = new StaffEntity("warden01", "Warden", "hash", "STAFF_ADMIN", null, null, null);
+        when(userRepository.findById("warden01")).thenReturn(Optional.of(staff));
         when(ssoService.isConfigured()).thenReturn(true);
         when(ssoService.getPortalUrl()).thenReturn("https://nodue.gces.net.in");
         when(ssoService.buildHostelSsoParams("warden01")).thenReturn(params);
 
-        controller.openNoDuePortal("staff_token", new MockHttpServletRequest(), response);
+        controller.openNoDuePortal(null, "staff_token", new MockHttpServletRequest(), response);
 
         assertEquals(200, response.getStatus());
         assertTrue(response.getContentType().startsWith("text/html"));

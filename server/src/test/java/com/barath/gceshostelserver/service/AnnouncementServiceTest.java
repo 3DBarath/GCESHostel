@@ -61,7 +61,7 @@ class AnnouncementServiceTest {
     void headDeptSendAll_succeeds() {
         when(userRepository.findById("head-1")).thenReturn(Optional.of(headDept));
 
-        String result = announcementService.sendAnnouncement(new AnnouncementRequest(
+        String result = announcementService.sendAnnouncement("head-1", new AnnouncementRequest(
                 "head-1", "Title", "Message body", AnnouncementLevel.ALL,
                 new TargetFilters("CSE", "2", "MALE", null)));
 
@@ -80,6 +80,7 @@ class AnnouncementServiceTest {
         when(userRepository.findById("head-1")).thenReturn(Optional.of(normal));
 
         assertThrows(PermissionDeniedException.class, () -> announcementService.sendAnnouncement(
+                "head-1",
                 new AnnouncementRequest("head-1", "t", "m", AnnouncementLevel.FULL,
                         new TargetFilters("CSE", "2", "MALE", null))));
         verify(announcementRepository, never()).save(any());
@@ -96,7 +97,7 @@ class AnnouncementServiceTest {
         when(userRepository.findById("head-2")).thenReturn(Optional.of(head));
 
         // Attempt to reach ECE students by spoofing the dept filter.
-        String result = announcementService.sendAnnouncement(new AnnouncementRequest(
+        String result = announcementService.sendAnnouncement("head-2", new AnnouncementRequest(
                 "head-2", "t", "m", AnnouncementLevel.FULL,
                 new TargetFilters("ECE", "2", "MALE", null)));
 

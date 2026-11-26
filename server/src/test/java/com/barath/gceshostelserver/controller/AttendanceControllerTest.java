@@ -69,7 +69,7 @@ class AttendanceControllerTest {
         when(userRepository.save(any())).thenReturn(student);
 
         ResponseEntity<MessageResponse> response =
-                attendanceController.updateAttendance(new AttendanceRequest("s-001", true));
+                attendanceController.updateAttendance("s-001", new AttendanceRequest("s-001", true));
 
         assertEquals(200, response.getStatusCode().value());
         MessageResponse body = response.getBody();
@@ -86,7 +86,7 @@ class AttendanceControllerTest {
         when(userRepository.findById("s-001")).thenReturn(Optional.of(student));
         when(userRepository.save(any())).thenReturn(student);
 
-        attendanceController.updateAttendance(new AttendanceRequest("s-001", false));
+        attendanceController.updateAttendance("s-001", new AttendanceRequest("s-001", false));
 
         assertFalse(student.getAttendance());
     }
@@ -98,10 +98,10 @@ class AttendanceControllerTest {
         when(userRepository.save(any())).thenReturn(student);
 
         // First mark
-        attendanceController.updateAttendance(new AttendanceRequest("s-001", true));
+        attendanceController.updateAttendance("s-001", new AttendanceRequest("s-001", true));
         // Second toggle on the same day
         ResponseEntity<MessageResponse> second =
-                attendanceController.updateAttendance(new AttendanceRequest("s-001", true));
+                attendanceController.updateAttendance("s-001", new AttendanceRequest("s-001", true));
 
         assertEquals(200, second.getStatusCode().value());
         // One student entity carries the single attendance boolean -> inherently one row per day.
@@ -116,7 +116,7 @@ class AttendanceControllerTest {
         when(userRepository.findById("s-001")).thenReturn(Optional.of(student));
         when(userRepository.save(any())).thenReturn(student);
 
-        attendanceController.updateAttendance(new AttendanceRequest("s-001", false));
+        attendanceController.updateAttendance("s-001", new AttendanceRequest("s-001", false));
 
         assertFalse(student.getAttendance());
     }
@@ -132,7 +132,7 @@ class AttendanceControllerTest {
         when(userRepository.findById("staff-1")).thenReturn(Optional.of(staff));
 
         assertThrows(PermissionDeniedException.class,
-                () -> attendanceController.updateAttendance(new AttendanceRequest("staff-1", true)));
+                () -> attendanceController.updateAttendance("staff-1", new AttendanceRequest("staff-1", true)));
         verify(userRepository, never()).save(any());
     }
 
@@ -142,7 +142,7 @@ class AttendanceControllerTest {
         when(userRepository.findById("missing")).thenReturn(Optional.empty());
 
         assertThrows(ResourceNotFoundException.class,
-                () -> attendanceController.updateAttendance(new AttendanceRequest("missing", true)));
+                () -> attendanceController.updateAttendance("missing", new AttendanceRequest("missing", true)));
     }
 
     // ─────────────────────────────────────────────

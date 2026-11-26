@@ -1,8 +1,14 @@
 package com.barath.gceshostelserver.controller;
 
+import com.barath.gceshostelserver.data.entity.StaffEntity;
+import com.barath.gceshostelserver.data.entity.StudentEntity;
+import com.barath.gceshostelserver.repository.SessionRepository;
+import com.barath.gceshostelserver.repository.UserRepository;
 import com.barath.gceshostelserver.security.JwtUtils;
 import com.barath.gceshostelserver.service.MessReductionAuthResult;
 import com.barath.gceshostelserver.service.MessReductionSSOService;
+import com.barath.gceshostelserver.service.MessReductionStudentSsoParams;
+import com.barath.gceshostelserver.service.SsoTicketService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -15,6 +21,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -36,6 +43,15 @@ class MessReductionSSOControllerTest {
     @MockitoBean
     private MessReductionSSOService ssoService;
 
+    @MockitoBean
+    private SsoTicketService ssoTicketService;
+
+    @MockitoBean
+    private UserRepository userRepository;
+
+    @MockitoBean
+    private SessionRepository sessionRepository;
+
     @Test
     @DisplayName("Invalid or missing token redirects to staff login with error=unauthorized")
     void missingOrInvalidToken_redirectsUnauthorized() throws Exception {
@@ -44,24 +60,80 @@ class MessReductionSSOControllerTest {
 
         when(jwtUtils.validateToken(null)).thenReturn(false);
 
-        controller.messReductionSSO(null, request, response);
+        controller.messReductionSSO(null, null, request, response);
 
         assertEquals("https://messreduction.gces.net.in/staff-login?error=unauthorized", response.getRedirectedUrl());
         verifyNoInteractions(ssoService);
     }
 
     @Test
-    @DisplayName("Student token redirects to staff login with error=forbidden")
-    void studentToken_redirectsForbidden() throws Exception {
+    @DisplayName("Student token returns auto-submitting POST form when SSO is configured")
+    void studentToken_returnsAutoSubmitForm() throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest();
         MockHttpServletResponse response = new MockHttpServletResponse();
 
         when(jwtUtils.validateToken("student_token")).thenReturn(true);
-        when(jwtUtils.getRoleFromToken("student_token")).thenReturn("STUDENT");
+        when(jwtUtils.getUserIdFromToken("student_token")).thenReturn("22CS001");
+        StudentEntity student = new StudentEntity("22CS001", "Student", "hash", "CSE", 2, "MALE",
+                false, "NONE", true, "STANDARD", new java.util.HashSet<>(), new java.util.HashSet<>());
+        when(userRepository.findById("22CS001")).thenReturn(Optional.of(student));
+        when(ssoService.isStudentSsoConfigured()).thenReturn(true);
+        when(ssoService.buildStudentSsoParams("22CS001")).thenReturn(
+                new MessReductionStudentSsoParams("1700000000", "nonce_123", "22CS001", "sig_abc")
+        );
 
-        controller.messReductionSSO("student_token", request, response);
+        controller.messReductionSSO(null, "student_token", request, response);
 
-        assertEquals("https://messreduction.gces.net.in/staff-login?error=forbidden", response.getRedirectedUrl());
+        assertEquals(200, response.getStatus());
+        assertEquals("no-store", response.getHeader("Cache-Control"));
+        assertEquals("no-referrer", response.getHeader("Referrer-Policy"));
+        assertTrue(response.getContentType().startsWith("text/html"));
+
+        String body = response.getContentAsString();
+        assertTrue(body.contains("action=\"https://messreduction.gces.net.in/api/auth/hostel-sso\""));
+        assertTrue(body.contains("name=\"ts\" value=\"1700000000\""));
+        assertTrue(body.contains("name=\"nonce\" value=\"nonce_123\""));
+        assertTrue(body.contains("name=\"regno\" value=\"22CS001\""));
+        assertTrue(body.contains("name=\"sig\" value=\"sig_abc\""));
+        assertTrue(body.contains("document.getElementById(\"sso\").submit()"));
+        verify(ssoService, never()).authenticateStaff();
+    }
+
+    @Test
+    @DisplayName("Student token redirects to student-login when SSO secret is not configured")
+    void studentToken_whenNotConfigured_redirectsSsoNotConfigured() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        when(jwtUtils.validateToken("student_token")).thenReturn(true);
+        when(jwtUtils.getUserIdFromToken("student_token")).thenReturn("22CS001");
+        StudentEntity student = new StudentEntity("22CS001", "Student", "hash", "CSE", 2, "MALE",
+                false, "NONE", true, "STANDARD", new java.util.HashSet<>(), new java.util.HashSet<>());
+        when(userRepository.findById("22CS001")).thenReturn(Optional.of(student));
+        when(ssoService.isStudentSsoConfigured()).thenReturn(false);
+
+        controller.messReductionSSO(null, "student_token", request, response);
+
+        assertEquals("https://messreduction.gces.net.in/student-login?error=sso_not_configured", response.getRedirectedUrl());
+        verify(ssoService, never()).buildStudentSsoParams(anyString());
+        verify(ssoService, never()).authenticateStaff();
+    }
+
+    @Test
+    @DisplayName("Student token with blank regno redirects to student-login with error=unauthorized")
+    void studentToken_blankRegno_redirectsUnauthorized() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        when(jwtUtils.validateToken("student_token")).thenReturn(true);
+        when(jwtUtils.getUserIdFromToken("student_token")).thenReturn("   ");
+        StudentEntity student = new StudentEntity("   ", "Student", "hash", "CSE", 2, "MALE",
+                false, "NONE", true, "STANDARD", new java.util.HashSet<>(), new java.util.HashSet<>());
+        when(userRepository.findById("   ")).thenReturn(Optional.of(student));
+
+        controller.messReductionSSO(null, "student_token", request, response);
+
+        assertEquals("https://messreduction.gces.net.in/student-login?error=unauthorized", response.getRedirectedUrl());
         verifyNoInteractions(ssoService);
     }
 
@@ -72,7 +144,9 @@ class MessReductionSSOControllerTest {
         MockHttpServletResponse response = new MockHttpServletResponse();
 
         when(jwtUtils.validateToken("staff_token")).thenReturn(true);
-        when(jwtUtils.getRoleFromToken("staff_token")).thenReturn("STAFF_ADMIN");
+        when(jwtUtils.getUserIdFromToken("staff_token")).thenReturn("staff_1");
+        StaffEntity staff = new StaffEntity("staff_1", "Staff", "hash", "STAFF_ADMIN", null, null, null);
+        when(userRepository.findById("staff_1")).thenReturn(Optional.of(staff));
 
         when(ssoService.authenticateStaff()).thenReturn(new MessReductionAuthResult(
                 true,
@@ -82,7 +156,7 @@ class MessReductionSSOControllerTest {
                 null
         ));
 
-        controller.messReductionSSO("staff_token", request, response);
+        controller.messReductionSSO(null, "staff_token", request, response);
 
         assertEquals("https://messreduction.gces.net.in/office", response.getRedirectedUrl());
 

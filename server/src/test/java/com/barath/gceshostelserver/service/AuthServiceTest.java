@@ -76,6 +76,7 @@ class AuthServiceTest {
     @MockitoBean private FCMService fcmService;
     @MockitoBean private com.barath.gceshostelserver.util.AfterCommitExecutor afterCommitExecutor;
     @MockitoBean private kotlinx.coroutines.CoroutineScope applicationScope;
+    @MockitoBean private com.barath.gceshostelserver.security.JwtAuthenticationFilter jwtAuthenticationFilter;
 
     // The PasswordEncoder bean is a real BCryptPasswordEncoder provided by
     // BCryptPasswordEncoder.class in @ContextConfiguration above.
@@ -300,8 +301,12 @@ class AuthServiceTest {
         void validToken_noActiveSessions_returnsSessionExpired() {
             RefreshTokenEntity rt = buildRefreshToken("rt-1", "u-1",
                     LocalDateTime.now().plusDays(1), false);
+            com.barath.gceshostelserver.data.entity.StudentEntity student =
+                    new com.barath.gceshostelserver.data.entity.StudentEntity(
+                    "u-1", "Student", "hash", "CSE", 2, "MALE",
+                    false, "NONE", true, "STANDARD", new java.util.HashSet<>(), new java.util.HashSet<>());
             when(refreshTokenRepository.findByToken("rt-1")).thenReturn(rt);
-            when(userRepository.findById("u-1")).thenReturn(Optional.empty()); // user not found too
+            when(userRepository.findById("u-1")).thenReturn(Optional.of(student));
             when(sessionRepository.findByUserIdAndIsActive("u-1", true)).thenReturn(List.of());
 
             AuthResponse response = authService.refreshToken(new RefreshTokenRequest("rt-1"));
@@ -311,24 +316,18 @@ class AuthServiceTest {
         }
 
         @Test
-        @DisplayName("User not found in DB — role falls back to STUDENT in generated token")
-        void userNotFound_roleDefaultsToStudent() {
+        @DisplayName("User not found in DB — refresh token is rejected")
+        void userNotFound_returnsFailure() {
             RefreshTokenEntity rt = buildRefreshToken("rt-2", "u-unknown",
                     LocalDateTime.now().plusDays(1), false);
-            SessionEntity session = buildSession("u-unknown", "sess-xyz");
 
             when(refreshTokenRepository.findByToken("rt-2")).thenReturn(rt);
             when(userRepository.findById("u-unknown")).thenReturn(Optional.empty());
-            when(sessionRepository.findByUserIdAndIsActive("u-unknown", true))
-                    .thenReturn(List.of(session));
-            when(sessionRepository.save(any())).thenReturn(session);
-            when(refreshTokenRepository.save(any())).thenReturn(rt);
 
             AuthResponse response = authService.refreshToken(new RefreshTokenRequest("rt-2"));
 
-            // Success is still expected — STUDENT is the safe default
-            assertTrue(response.getSuccess());
-            assertNotNull(response.getToken());
+            assertFalse(response.getSuccess());
+            assertNull(response.getToken());
         }
 
         @Test
