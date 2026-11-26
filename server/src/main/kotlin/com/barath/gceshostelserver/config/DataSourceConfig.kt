@@ -1,7 +1,9 @@
 package com.barath.gceshostelserver.config
 
 import com.zaxxer.hikari.HikariDataSource
+import io.micrometer.core.instrument.MeterRegistry
 import org.slf4j.LoggerFactory
+import org.springframework.beans.factory.ObjectProvider
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.context.annotation.Primary
@@ -15,7 +17,10 @@ class DataSourceConfig {
 
     @Bean
     @Primary
-    fun dataSource(env: Environment): DataSource {
+    fun dataSource(
+        env: Environment,
+        meterRegistryProvider: ObjectProvider<MeterRegistry>
+    ): DataSource {
         var dbUrl = env.getProperty("DB_URL")
             ?: throw IllegalStateException("DB_URL is not set. Configure it in server/.env or system environment.")
         val dbUser = env.getProperty("DB_USERNAME")
@@ -32,7 +37,8 @@ class DataSourceConfig {
             }
         }
 
-        log.info("Using LOCAL database")
+        val isLocal = dbUrl.contains("localhost") || dbUrl.contains("127.0.0.1")
+        log.info("Using {} database", if (isLocal) "LOCAL" else "REMOTE/CLOUD")
 
         val ds = HikariDataSource()
         ds.jdbcUrl = dbUrl
@@ -40,14 +46,16 @@ class DataSourceConfig {
         ds.password = dbPass
         ds.driverClassName = "org.postgresql.Driver"
 
-        // Pool settings for high-throughput local & cloud connections
-        ds.connectionTimeout = 10000
-        ds.maximumPoolSize = 10
-        ds.minimumIdle = 3
-        ds.idleTimeout = 300000
-        ds.maxLifetime = 600000
-        ds.keepaliveTime = 60000
-        ds.leakDetectionThreshold = 30000
+        // Pool settings from spring.datasource.hikari.* (with production defaults)
+        ds.connectionTimeout = env.getProperty("spring.datasource.hikari.connection-timeout", Long::class.java, 10000L)
+        ds.validationTimeout = env.getProperty("spring.datasource.hikari.validation-timeout", Long::class.java, 3000L)
+        ds.maximumPoolSize = env.getProperty("spring.datasource.hikari.maximum-pool-size", Int::class.java, 10)
+        ds.minimumIdle = env.getProperty("spring.datasource.hikari.minimum-idle", Int::class.java, 2)
+        ds.idleTimeout = env.getProperty("spring.datasource.hikari.idle-timeout", Long::class.java, 300000L)
+        ds.maxLifetime = env.getProperty("spring.datasource.hikari.max-lifetime", Long::class.java, 600000L)
+        ds.keepaliveTime = env.getProperty("spring.datasource.hikari.keepalive-time", Long::class.java, 60000L)
+        ds.leakDetectionThreshold = env.getProperty("spring.datasource.hikari.leak-detection-threshold", Long::class.java, 30000L)
+        meterRegistryProvider.ifAvailable?.let { ds.metricRegistry = it }
 
         // PostgreSQL performance properties
         ds.addDataSourceProperty("reWriteBatchedInserts", "true")

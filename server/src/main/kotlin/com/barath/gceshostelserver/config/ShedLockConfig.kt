@@ -6,6 +6,7 @@ import net.javacrumbs.shedlock.spring.annotation.EnableSchedulerLock
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.beans.factory.annotation.Qualifier
+import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.jdbc.core.JdbcTemplate
@@ -29,9 +30,16 @@ class ShedLockConfig {
     @Bean
     fun lockProvider(
         jdbcTemplate: JdbcTemplate,
-        @Qualifier("cloudJdbcTemplate") cloudJdbcProvider: ObjectProvider<JdbcTemplate>
+        @Qualifier("cloudJdbcTemplate") cloudJdbcProvider: ObjectProvider<JdbcTemplate>,
+        @Value("\${app.sync.enabled:false}") syncEnabled: Boolean
     ): LockProvider {
         val cloudJdbc = cloudJdbcProvider.ifAvailable
+        if (syncEnabled && cloudJdbc == null) {
+            throw IllegalStateException(
+                "SYNC_ENABLED=true requires CLOUD_DB_URL / cloudJdbcTemplate for shared ShedLock coordination; " +
+                    "refusing to fall back to local DataSource"
+            )
+        }
         val chosen = cloudJdbc ?: jdbcTemplate
         log.info(
             "ShedLock store -> {}",

@@ -57,6 +57,8 @@ google-services.json
 /server/src/main/resources/static/
 /server/src/main/resources/templates/
 /server/src/main/resources/application.properties.bk
+*.bk
+*.bak
 /server/src/main/resources/keystore.p12
 /.kotlin/sessions/kotlin-compiler-4693039437459912974.salive
 /app/release/

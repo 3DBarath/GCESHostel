@@ -62,7 +62,7 @@ class TelegramLogbackAppender : AppenderBase<ILoggingEvent>() {
     )
 
     // ── ring buffer ────────────────────────────────────────────────
-    private val buffer = arrayOfNulls<ILoggingEvent?>(ringBufferSize)
+    private var buffer: Array<ILoggingEvent?> = emptyArray()
     private var cursor = 0
     private val lock = Any()
 
@@ -81,9 +81,13 @@ class TelegramLogbackAppender : AppenderBase<ILoggingEvent>() {
         // read credentials from env / system props
         TelegramNotifier.init()
 
-        // validate buffer size
+        // validate buffer size and allocate AFTER Joran sets ringBufferSize
         if (ringBufferSize < 16) ringBufferSize = 16
         if (ringBufferSize > 500) ringBufferSize = 500
+        synchronized(lock) {
+            buffer = arrayOfNulls(ringBufferSize)
+            cursor = 0
+        }
 
         super.start()
         addStatus(InfoStatus("TelegramLogbackAppender started (trigger=$triggerLevel, buffer=$ringBufferSize)", this))
@@ -94,8 +98,9 @@ class TelegramLogbackAppender : AppenderBase<ILoggingEvent>() {
 
         // store in ring buffer
         synchronized(lock) {
+            if (buffer.isEmpty()) return
             buffer[cursor] = event
-            cursor = (cursor + 1) % ringBufferSize
+            cursor = (cursor + 1) % buffer.size
         }
 
         // check if this event should trigger a notification
@@ -145,22 +150,25 @@ class TelegramLogbackAppender : AppenderBase<ILoggingEvent>() {
     private fun getRecentLines(n: Int): String {
         val lines = mutableListOf<String>()
         synchronized(lock) {
+            val cap = buffer.size
+            if (cap == 0) return@getRecentLines ""
             val total = buffer.count { it != null }
             val count = minOf(n, total)
             if (count == 0) return@getRecentLines ""
 
             // walk backwards from cursor
-            var i = (cursor - 1 + ringBufferSize) % ringBufferSize
+            val startIdx = (cursor - 1 + cap) % cap
+            var i = startIdx
             var collected = 0
             while (collected < count) {
                 val ev = buffer[i] ?: break
-                if (ev !== buffer[(cursor - 1 + ringBufferSize) % ringBufferSize]
+                if (ev !== buffer[startIdx]
                     || total == 1) {  // skip the trigger event if we have others
                     lines.add(formatEvent(ev))
                     collected++
                 }
-                i = (i - 1 + ringBufferSize) % ringBufferSize
-                if (i == (cursor - 1 + ringBufferSize) % ringBufferSize) break
+                i = (i - 1 + cap) % cap
+                if (i == startIdx) break
             }
         }
         // we walked backwards, so reverse

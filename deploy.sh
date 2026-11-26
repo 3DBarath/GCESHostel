@@ -1,7 +1,9 @@
 #!/bin/bash
+set -euo pipefail
 
 MODULE_NAME="server"
 JAR_SOURCE_DIR="$MODULE_NAME/build/libs"
+DEPLOY_DIR="${DEPLOY_DIR:-/home/barath/IdeaProjects/GCESJAR}"
 
 COMMIT_MSG="${1:-Deploy: Update split JARs for Render}"
 
@@ -10,21 +12,28 @@ echo "Starting Deployment Script..."
 echo "Building JAR with Gradle (low-mem mode for 7GB box)..."
 # Free Gradle/Kotlin daemons on exit so bootJar doesn't hold ~2.5GB resident
 trap "./gradlew --stop >/dev/null 2>&1 || true" EXIT
-if [ -z "$MODULE_NAME" ]; then
-    ./gradlew bootJar -x test --no-daemon --max-workers=1 --no-parallel --no-configuration-cache \
+
+run_gradle() {
+    local task="$1"
+    ./gradlew "$task" --no-daemon --max-workers=1 --no-parallel --no-configuration-cache \
         -Dorg.gradle.caching=true \
         -Dorg.gradle.jvmargs="-Xmx1024m -Xms256m -XX:MaxMetaspaceSize=384m -Dfile.encoding=UTF-8" \
         -Dkotlin.daemon.jvmargs="-Xmx512m -XX:TieredStopAtLevel=1"
-else
-    ./gradlew :$MODULE_NAME:bootJar -x test --no-daemon --max-workers=1 --no-parallel --no-configuration-cache \
-        -Dorg.gradle.caching=true \
-        -Dorg.gradle.jvmargs="-Xmx1024m -Xms256m -XX:MaxMetaspaceSize=384m -Dfile.encoding=UTF-8" \
-        -Dkotlin.daemon.jvmargs="-Xmx512m -XX:TieredStopAtLevel=1"
+}
+
+if [ "${SKIP_TESTS:-0}" != "1" ]; then
+    echo "Running tests..."
+    if [ -z "$MODULE_NAME" ]; then
+        run_gradle test
+    else
+        run_gradle ":$MODULE_NAME:test"
+    fi
 fi
 
-if [ $? -ne 0 ]; then
-    echo "Build Failed! Stopping."
-    exit 1
+if [ -z "$MODULE_NAME" ]; then
+    run_gradle bootJar
+else
+    run_gradle ":$MODULE_NAME:bootJar"
 fi
 
 VERSION=$(grep "^appVersion=" gradle.properties | cut -d'=' -f2)
@@ -37,10 +46,10 @@ fi
 
 echo "Found JAR: $JAR_FILE"
 
-mkdir -p "/home/barath/IdeaProjects/GCESJAR/"
+mkdir -p "$DEPLOY_DIR"
 
-cp "$JAR_FILE" "/home/barath/IdeaProjects/GCESJAR/app.jar"
-cd "/home/barath/IdeaProjects/GCESJAR/" || exit 1
+cp "$JAR_FILE" "$DEPLOY_DIR/app.jar"
+cd "$DEPLOY_DIR"
 
 rm -f chunk_*
 
@@ -62,17 +71,27 @@ git config core.bigFileThreshold 10m >/dev/null 2>&1 || true
 
 git remote set-url origin git@github.com:3DBarath/GCESJAR.git 2>/dev/null || true
 
+add_deploy_files() {
+    local files=(chunk_* Dockerfile)
+    [ -f .gitattributes ] && files+=(.gitattributes)
+    [ -d .github ] && files+=(.github)
+    git add "${files[@]}"
+}
+
 # Squash to single commit so remote stays ~150M not 11GB.
 # Previous flow appended 136M per deploy -> 87 commits -> 11GB loose objects -> git pack OOM.
 # Orphan + force push keeps Render working (Dockerfile cats chunk_*) while history stays 1 commit.
 if git rev-parse --verify HEAD >/dev/null 2>&1; then
-  git checkout --orphan _tmp-deploy >/dev/null 2>&1
+  if ! git checkout --orphan _tmp-deploy; then
+    echo "Error: git checkout --orphan _tmp-deploy failed!"
+    exit 1
+  fi
   git reset >/dev/null 2>&1 || true
-  git add chunk_* Dockerfile .gitattributes .github 2>/dev/null || git add chunk_* Dockerfile .github
+  add_deploy_files
   git commit -m "$COMMIT_MSG"
   git branch -M main
 else
-  git add chunk_* Dockerfile .gitattributes .github 2>/dev/null || git add chunk_* Dockerfile .github
+  add_deploy_files
   git commit -m "$COMMIT_MSG"
   git branch -M main 2>/dev/null || true
 fi

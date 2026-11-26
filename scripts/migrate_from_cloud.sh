@@ -72,10 +72,10 @@ CLOUD_DB="postgres"
 # Helper to extract host/port from jdbc URL (e.g. jdbc:postgresql://aws-1-ap-southeast-1.pooler.supabase.com:6543/postgres)
 TARGET_URL="${C_URL_VAL:-$DB_URL_VAL}"
 
-if [[ "$TARGET_URL" =~ jdbc:postgresql://([^:/]+):?([0-9]*)/([^?]+) ]]; then
-    EXTRACTED_HOST="${BASH_REMATCH[1]}"
-    EXTRACTED_PORT="${BASH_REMATCH[2]}"
-    EXTRACTED_DB="${BASH_REMATCH[3]}"
+if [[ "$TARGET_URL" =~ ^(jdbc:)?postgres(ql)?://([^:@/]+(:[^@/]*)?@)?([^:/]+):?([0-9]*)/([^?]+) ]]; then
+    EXTRACTED_HOST="${BASH_REMATCH[4]}"
+    EXTRACTED_PORT="${BASH_REMATCH[5]}"
+    EXTRACTED_DB="${BASH_REMATCH[6]}"
     
     # If host is not localhost, it is our cloud host
     if [[ "$EXTRACTED_HOST" != "localhost" && "$EXTRACTED_HOST" != "127.0.0.1" ]]; then
@@ -120,6 +120,7 @@ echo "Cloud export completed: $DUMP_FILE"
 
 echo "Step 2: Restoring data into Local PostgreSQL ($LOCAL_HOST:$LOCAL_PORT/$LOCAL_DB)..."
 PGPASSWORD="$LOCAL_PASS" psql \
+    -v ON_ERROR_STOP=1 \
     -h "$LOCAL_HOST" \
     -p "$LOCAL_PORT" \
     -U "$LOCAL_USER" \

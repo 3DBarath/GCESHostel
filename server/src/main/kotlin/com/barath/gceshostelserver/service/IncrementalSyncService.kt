@@ -66,14 +66,21 @@ class IncrementalSyncService(
         try {
             val lastSync = getLastSync()
             log.info("Last sync: {}", lastSync)
-            val pulled = syncDirection(cloudJdbc, localJdbc, lastSync, "pull")
-            val pushed = syncDirection(localJdbc, cloudJdbc, lastSync, "push")
-            updateLastSync()
-            startupDone.set(true)
+            val pullRes = syncDirection(cloudJdbc, localJdbc, lastSync, "pull")
+            val pushRes = syncDirection(localJdbc, cloudJdbc, lastSync, "push")
+            val totalFailed = pullRes.failedTables + pushRes.failedTables
+            if (totalFailed == 0) {
+                updateLastSync()
+                startupDone.set(true)
+            } else {
+                startupFailed.set(true)
+                log.warn("Startup sync partial failure: {} tables failed, NOT advancing sync_state watermark", totalFailed)
+            }
             val finished = OffsetDateTime.now(ZoneOffset.UTC)
-            val result = SyncRunResult(started, finished, Duration.between(started, finished).toMillis(), pulled, pushed, null)
+            val err = if (totalFailed > 0) "$totalFailed tables failed; watermark NOT advanced" else null
+            val result = SyncRunResult(started, finished, Duration.between(started, finished).toMillis(), pullRes.rows, pushRes.rows, err)
             lastStartupResult.set(result)
-            log.info("Startup sync done: pulled {} + pushed {} rows", pulled, pushed)
+            log.info("Startup sync done: pulled {} + pushed {} rows (failedTables={})", pullRes.rows, pushRes.rows, totalFailed)
         } catch (e: Exception) {
             startupFailed.set(true)
             val finished = OffsetDateTime.now(ZoneOffset.UTC)
@@ -306,15 +313,18 @@ class IncrementalSyncService(
         val started = OffsetDateTime.now(ZoneOffset.UTC)
         try {
             val lastSync = getLastSync()
-            val count = syncDirection(localJdbc, cloudJdbc, lastSync, "push")
-            if (count > 0) {
+            val res = syncDirection(localJdbc, cloudJdbc, lastSync, "push")
+            if (res.failedTables > 0) {
+                log.warn("Periodic push partial failure: {} tables failed, NOT advancing sync_state watermark", res.failedTables)
+            } else if (res.rows > 0) {
                 updateLastSync()
-                log.info("Periodic push: {} rows since {}", count, lastSync)
+                log.info("Periodic push: {} rows since {}", res.rows, lastSync)
             } else {
                 log.debug("Periodic push: 0 deltas since {}", lastSync)
             }
             val finished = OffsetDateTime.now(ZoneOffset.UTC)
-            lastPeriodicResult.set(SyncRunResult(started, finished, Duration.between(started, finished).toMillis(), 0, count, null))
+            val err = if (res.failedTables > 0) "${res.failedTables} tables failed; watermark NOT advanced" else null
+            lastPeriodicResult.set(SyncRunResult(started, finished, Duration.between(started, finished).toMillis(), 0, res.rows, err))
         } catch (e: Exception) {
             val finished = OffsetDateTime.now(ZoneOffset.UTC)
             lastPeriodicResult.set(SyncRunResult(started, finished, Duration.between(started, finished).toMillis(), 0, 0, e.message))
@@ -336,10 +346,15 @@ class IncrementalSyncService(
         val started = OffsetDateTime.now(ZoneOffset.UTC)
         return try {
             val lastSync = getLastSync()
-            val count = syncDirection(localJdbc, cloudJdbc, lastSync, "push")
-            if (count > 0) updateLastSync()
+            val res = syncDirection(localJdbc, cloudJdbc, lastSync, "push")
+            if (res.failedTables == 0 && res.rows > 0) {
+                updateLastSync()
+            } else if (res.failedTables > 0) {
+                log.warn("Manual sync partial failure: {} tables failed, NOT advancing sync_state watermark", res.failedTables)
+            }
             val finished = OffsetDateTime.now(ZoneOffset.UTC)
-            val result = SyncRunResult(started, finished, Duration.between(started, finished).toMillis(), 0, count, null)
+            val err = if (res.failedTables > 0) "${res.failedTables} tables failed; watermark NOT advanced" else null
+            val result = SyncRunResult(started, finished, Duration.between(started, finished).toMillis(), 0, res.rows, err)
             lastPeriodicResult.set(result)
             result
         } catch (e: Exception) {
@@ -597,8 +612,11 @@ class IncrementalSyncService(
         try { java.io.File(System.getProperty("user.home") + "/.cache/gces_last_sync").apply { parentFile.mkdirs(); writeText(now.toString()) } } catch (_: Exception) {}
     }
 
-    private fun syncDirection(src: JdbcTemplate, dst: JdbcTemplate, lastSync: OffsetDateTime, dir: String): Int {
+    private data class DirectionResult(val rows: Int, val failedTables: Int)
+
+    private fun syncDirection(src: JdbcTemplate, dst: JdbcTemplate, lastSync: OffsetDateTime, dir: String): DirectionResult {
         var total = 0
+        var failed = 0
         for (table in tables) {
             try {
                 if (!tableExists(src, table) || !tableExists(dst, table)) continue
@@ -624,10 +642,11 @@ class IncrementalSyncService(
                     offset += 5000
                 }
             } catch (e: Exception) {
+                failed++
                 log.warn("  {} {} failed: {}", dir, table, e.message)
             }
         }
-        return total
+        return DirectionResult(total, failed)
     }
 
     private fun tableExists(jdbc: JdbcTemplate, table: String): Boolean {

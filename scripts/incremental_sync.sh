@@ -64,7 +64,7 @@ if ! python3 -c "import psycopg2" 2>/dev/null; then echo "ERROR: psycopg2-binary
 
 echo "Using python helper for delta sync..."
 python3 - "$MODE" "$LAST_SYNC" "$LOCAL_HOST" "$LOCAL_PORT" "$LOCAL_DB" "$LOCAL_USER" "$LOCAL_PASS" "$CLOUD_HOST" "$CLOUD_PORT" "$CLOUD_DB" "$CLOUD_USER" "$CLOUD_PASS" <<'PY'
-import sys, psycopg2, psycopg2.extras, datetime
+import os, sys, psycopg2, psycopg2.extras, datetime
 mode, last_sync, lh, lp, ld, lu, lpw, ch, cp, cd, cu, cpw = sys.argv[1:13]
 lp=int(lp); cp=int(cp)
 
@@ -86,6 +86,26 @@ def cols_and_pk(conn, table):
         has_updated=cur.fetchone() is not None
         return cols, pk, has_updated
 
+def disable_user_triggers(dst, table):
+    try:
+        with dst.cursor() as cur:
+            cur.execute(f'ALTER TABLE "{table}" DISABLE TRIGGER USER')
+        dst.commit()
+        return True
+    except Exception as e:
+        dst.rollback()
+        print(f"  {table}: WARN DISABLE TRIGGER USER failed ({e})")
+        return False
+
+def enable_user_triggers(dst, table):
+    try:
+        with dst.cursor() as cur:
+            cur.execute(f'ALTER TABLE "{table}" ENABLE TRIGGER USER')
+        dst.commit()
+    except Exception as e:
+        dst.rollback()
+        print(f"  {table}: WARN ENABLE TRIGGER USER failed ({e})")
+
 def sync_one(src, dst, table, last_sync):
     cols, pk, has_updated = cols_and_pk(src, table)
     if not cols:
@@ -97,30 +117,37 @@ def sync_one(src, dst, table, last_sync):
     pk_q = ",".join(f'"{c}"' for c in pk) if pk else None
     total=0
     offset=0
-    while True:
-        with src.cursor() as cur:
-            # parameterized WHERE to avoid injection
-            cur.execute(f'SELECT {cols_q} FROM "{table}" WHERE "updated_at" > %s ORDER BY "updated_at" ASC LIMIT 5000 OFFSET %s', (last_sync, offset))
-            rows = cur.fetchall()
-            if not rows:
-                if offset==0: print(f"  {table}: 0 deltas")
-                break
-            with dst.cursor() as dcur:
-                placeholders = ",".join(["%s"]*len(cols))
-                if pk_q:
-                    set_clause = ",".join(f'"{c}"=EXCLUDED."{c}"' for c in cols if c not in pk)
-                    if not set_clause: set_clause = f'"{cols[0]}"=EXCLUDED."{cols[0]}"'
-                    sql = f'INSERT INTO "{table}" ({cols_q}) VALUES ({placeholders}) ON CONFLICT ({pk_q}) DO UPDATE SET {set_clause} WHERE EXCLUDED."updated_at" > "{table}"."updated_at"'
-                    psycopg2.extras.execute_batch(dcur, sql, rows, page_size=500)
-                else:
-                    sql = f'INSERT INTO "{table}" ({cols_q}) VALUES ({placeholders}) ON CONFLICT DO NOTHING'
-                    psycopg2.extras.execute_batch(dcur, sql, rows, page_size=500)
-            dst.commit()
-            total+=len(rows)
-            print(f"  {table}: {len(rows)} rows (offset {offset})")
-            if len(rows) < 5000:
-                break
-            offset+=5000
+    triggers_disabled = False
+    try:
+        while True:
+            with src.cursor() as cur:
+                # parameterized WHERE to avoid injection
+                cur.execute(f'SELECT {cols_q} FROM "{table}" WHERE "updated_at" > %s ORDER BY "updated_at" ASC LIMIT 5000 OFFSET %s', (last_sync, offset))
+                rows = cur.fetchall()
+                if not rows:
+                    if offset==0: print(f"  {table}: 0 deltas")
+                    break
+                if not triggers_disabled:
+                    triggers_disabled = disable_user_triggers(dst, table)
+                with dst.cursor() as dcur:
+                    placeholders = ",".join(["%s"]*len(cols))
+                    if pk_q:
+                        set_clause = ",".join(f'"{c}"=EXCLUDED."{c}"' for c in cols if c not in pk)
+                        if not set_clause: set_clause = f'"{cols[0]}"=EXCLUDED."{cols[0]}"'
+                        sql = f'INSERT INTO "{table}" ({cols_q}) VALUES ({placeholders}) ON CONFLICT ({pk_q}) DO UPDATE SET {set_clause} WHERE EXCLUDED."updated_at" > "{table}"."updated_at"'
+                        psycopg2.extras.execute_batch(dcur, sql, rows, page_size=500)
+                    else:
+                        sql = f'INSERT INTO "{table}" ({cols_q}) VALUES ({placeholders}) ON CONFLICT DO NOTHING'
+                        psycopg2.extras.execute_batch(dcur, sql, rows, page_size=500)
+                dst.commit()
+                total+=len(rows)
+                print(f"  {table}: {len(rows)} rows (offset {offset})")
+                if len(rows) < 5000:
+                    break
+                offset+=5000
+    finally:
+        if triggers_disabled:
+            enable_user_triggers(dst, table)
     return total
 
 try:
@@ -130,21 +157,28 @@ except Exception as e:
     print(f"DB connect failed: {e}"); sys.exit(1)
 
 total=0
+errors=0
 if mode in ("push","auto"):
     print(f"[push] local -> cloud (deltas since {last_sync})")
     for t in tables(local):
         try: total+=sync_one(local, cloud, t, last_sync)
-        except Exception as e: print(f"  {t}: ERROR {e}"); cloud.rollback()
+        except Exception as e: errors+=1; print(f"  {t}: ERROR {e}"); cloud.rollback()
 if mode in ("pull","auto"):
     if mode=="auto": print(f"[pull] cloud -> local (last-write-wins)")
     else: print(f"[pull] cloud -> local")
     for t in tables(cloud):
         try: total+=sync_one(cloud, local, t, last_sync)
-        except Exception as e: print(f"  {t}: ERROR {e}"); local.rollback()
-print(f"Done. Total delta rows synced: {total}")
+        except Exception as e: errors+=1; print(f"  {t}: ERROR {e}"); local.rollback()
+print(f"Done. Total delta rows synced: {total} (errors: {errors})")
+if errors > 0:
+    print("WARNING: Partial failure occurred; NOT advancing last_sync_at watermark.")
+    sys.exit(1)
 now = datetime.datetime.now(datetime.timezone.utc)
 now_str = now.isoformat()
-open(f"{__import__('os').path.expanduser('~')}/.cache/gces_last_sync","w").write(now_str)
+cache_path = os.path.join(os.path.expanduser("~"), ".cache", "gces_last_sync")
+os.makedirs(os.path.dirname(cache_path), exist_ok=True)
+with open(cache_path, "w") as f:
+    f.write(now_str)
 for conn, name in [(local,"local"),(cloud,"cloud")]:
     try:
         with conn.cursor() as c: c.execute("UPDATE sync_state SET last_sync_at=%s, last_sync_direction=%s WHERE id=1",(now,mode)); conn.commit()

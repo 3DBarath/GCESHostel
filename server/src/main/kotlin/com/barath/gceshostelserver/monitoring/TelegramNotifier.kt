@@ -112,12 +112,12 @@ object TelegramNotifier {
 
     /** Returns true if this message should be sent (respects 30s rate limit). */
     private fun rateLimitPass(): Boolean {
-        val now = System.currentTimeMillis()
-        val last = lastSent.get()
-        return if (now - last >= rateWindowMs) {
-            lastSent.set(now)
-            true
-        } else false
+        while (true) {
+            val now = System.currentTimeMillis()
+            val last = lastSent.get()
+            if (now - last < rateWindowMs) return false
+            if (lastSent.compareAndSet(last, now)) return true
+        }
     }
 
     private fun doSend(text: String) {
@@ -139,19 +139,25 @@ object TelegramNotifier {
         }
 
         val conn = url.openConnection() as HttpURLConnection
-        conn.apply {
-            requestMethod = "POST"
-            setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
-            doOutput = true
-            connectTimeout = 5000
-            readTimeout = 5000
-        }
-        OutputStreamWriter(conn.outputStream).use { it.write(body) }
+        try {
+            conn.apply {
+                requestMethod = "POST"
+                setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+                doOutput = true
+                connectTimeout = 5000
+                readTimeout = 5000
+            }
+            OutputStreamWriter(conn.outputStream).use { it.write(body) }
 
-        val code = conn.responseCode
-        if (code != 200) {
-            val resp = conn.errorStream?.bufferedReader()?.readText() ?: ""
-            log.debug("Telegram API responded {}: {}", code, resp.take(200))
+            val code = conn.responseCode
+            if (code == 200) {
+                conn.inputStream?.use { it.readBytes() }
+            } else {
+                val resp = conn.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
+                log.debug("Telegram API responded {}: {}", code, resp.take(200))
+            }
+        } finally {
+            conn.disconnect()
         }
     }
 
