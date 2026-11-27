@@ -51,7 +51,11 @@ fun ViewAttendanceRoute(onShowToast: (String) -> Unit) {
 fun ViewAttendanceScreen(attendanceData: List<SQLAttendance>, isLoading: Boolean = false) {
     val tokens = LocalHostelTokens.current
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(tokens.canvasBg)
+    ) {
         HostelAmbientBackdrop(tokens = tokens)
 
         Scaffold(

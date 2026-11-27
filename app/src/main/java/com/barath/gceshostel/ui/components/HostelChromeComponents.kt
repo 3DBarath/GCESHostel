@@ -176,7 +176,11 @@ fun HostelSubScreenScaffold(
 ) {
     val tokens = LocalHostelTokens.current
 
-    Box(modifier = modifier.fillMaxSize()) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(tokens.canvasBg)
+    ) {
         HostelAmbientBackdrop(tokens = tokens)
 
         Scaffold(

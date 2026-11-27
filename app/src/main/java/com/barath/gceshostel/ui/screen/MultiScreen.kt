@@ -1,5 +1,6 @@
 package com.barath.gceshostel.ui.screen
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -36,7 +37,11 @@ fun MultiScreen(
     val useListLayout = isColumn == true || (isColumn == null && screens.size <= 2)
     val columns = if (useListLayout) GridCells.Fixed(1) else GridCells.Fixed(2)
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(tokens.canvasBg)
+    ) {
         HostelAmbientBackdrop(tokens = tokens)
 
         Scaffold(
