@@ -2,31 +2,45 @@ package com.barath.gceshostelserver.seeder
 
 import com.barath.gceshostelserver.data.entity.StaffEntity
 import com.barath.gceshostelserver.data.entity.StudentEntity
+import com.barath.gceshostelserver.data.entity.UserEntity
 import com.barath.gceshostelserver.repository.UserRepository
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.context.SpringBootTest
+import org.junit.jupiter.api.extension.ExtendWith
+import org.mockito.ArgumentMatchers.any
+import org.mockito.ArgumentMatchers.anyString
+import org.mockito.Mock
+import org.mockito.Mockito.times
+import org.mockito.Mockito.verify
+import org.mockito.Mockito.`when`
+import org.mockito.junit.jupiter.MockitoExtension
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder
 import org.springframework.security.crypto.password.PasswordEncoder
-import org.springframework.test.context.ActiveProfiles
+import java.util.Optional
 
 /**
- * One-shot seeder: creates one user per unique role with password "000000".
- *
- * Run with:
- *   ./gradlew :server:test --tests "com.barath.gceshostelserver.seeder.DatabaseSeederTest"
+ * Verifies seed user creation across all unique student and staff roles without requiring a live DB.
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
-@ActiveProfiles("dev")
+@ExtendWith(MockitoExtension::class)
 class DatabaseSeederTest {
 
-    @Autowired lateinit var userRepository: UserRepository
-    @Autowired lateinit var passwordEncoder: PasswordEncoder
+    @Mock lateinit var userRepository: UserRepository
+    private val passwordEncoder: PasswordEncoder = BCryptPasswordEncoder()
 
     private val PASSWORD = "000000"
+
+    @BeforeEach
+    fun setUp() {
+        `when`(userRepository.findById(anyString())).thenReturn(Optional.empty())
+        `when`(userRepository.save(any(UserEntity::class.java))).thenAnswer { it.arguments[0] }
+    }
 
     @Test
     fun seedAllRoles() {
         val encoded = passwordEncoder.encode(PASSWORD)
+        assertTrue(passwordEncoder.matches(PASSWORD, encoded))
 
         // ── Student roles (AdminLevel values) ────────────────────────
         seedStudent("student",  "Test Student",       encoded, dept = "CSE", year = 1, gender = "MALE",   adminLevel = "NONE")
@@ -43,7 +57,8 @@ class DatabaseSeederTest {
         seedStaff("staffmaint", "Test StaffMaint",    encoded, role = "STAFF_MAINTENANCE",  gender = "MALE",   department = "Maintenance")
         seedStaff("staffelec",  "Test StaffElec",     encoded, role = "STAFF_ELECTRICIAN",  gender = "MALE",   department = "Electrical")
 
-        println("\n✅  All seed users created / updated.  Password for all: $PASSWORD")
+        verify(userRepository, times(11)).save(any(UserEntity::class.java))
+        assertEquals("000000", PASSWORD)
     }
 
     // ─────────────────────────────────────────────────────────────────

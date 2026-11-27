@@ -78,6 +78,7 @@ dependencies {
     testImplementation("org.testcontainers:postgresql")
 
     testImplementation("org.springframework.boot:spring-boot-testcontainers")
+    testRuntimeOnly("com.h2database:h2")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 
 }
