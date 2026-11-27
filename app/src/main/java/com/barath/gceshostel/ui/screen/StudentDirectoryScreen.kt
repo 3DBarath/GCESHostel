@@ -25,6 +25,7 @@ import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.*
@@ -41,7 +42,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -51,7 +54,6 @@ import com.barath.common.dto.ManagedStudentDTO
 import com.barath.common.dto.StudentDetailsDTO
 import com.barath.gceshostel.ui.components.BulkDisableClassDialog
 import com.barath.gceshostel.ui.components.BulkDisableSelectionDialog
-import com.barath.gceshostel.ui.components.ExpressiveCard
 import com.barath.gceshostel.ui.components.HostelAmbientBackdrop
 import com.barath.gceshostel.ui.components.HostelCircleIconButton
 import com.barath.gceshostel.ui.components.HostelSegmentedTabBar
@@ -60,6 +62,7 @@ import com.barath.gceshostel.ui.components.LoadingButton
 import com.barath.gceshostel.ui.components.PolygonLoader
 import com.barath.gceshostel.ui.screen.token.FoodTile
 import com.barath.gceshostel.ui.screen.token.TokenItem
+import com.barath.gceshostel.ui.theme.GCESHostelTheme
 import com.barath.gceshostel.ui.theme.Haptics
 import com.barath.gceshostel.ui.theme.HostelPaletteTokens
 import com.barath.gceshostel.ui.theme.LocalHostelTokens
@@ -85,9 +88,97 @@ fun StudentDirectoryScreen(
     viewModel: StudentDirectoryViewModel = hiltViewModel(),
     windowSizeClass: WindowSizeClass
 ) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(uiState.error) {
+        uiState.error?.let {
+            onShowToast(it)
+            viewModel.clearMessages()
+        }
+    }
+    LaunchedEffect(uiState.successMessage) {
+        uiState.successMessage?.let {
+            onShowToast(it)
+            viewModel.clearMessages()
+        }
+    }
+    LaunchedEffect(Unit) {
+        viewModel.loadStudents()
+    }
+
+    BackHandler(enabled = uiState.isFilterExpanded) {
+        viewModel.toggleFilterExpanded()
+    }
+    BackHandler(enabled = !uiState.isFilterExpanded && uiState.isSelectionMode) {
+        viewModel.clearSelection()
+    }
+
+    StudentDirectoryContent(
+        uiState = uiState,
+        windowSizeClass = windowSizeClass,
+        onNavigateBack = onNavigateBack,
+        onNavigateToEdit = onNavigateToEdit,
+        onLoadStudents = viewModel::loadStudents,
+        onSearchQueryChanged = viewModel::onSearchQueryChanged,
+        onScopeChange = viewModel::setScope,
+        onToggleFilterExpanded = viewModel::toggleFilterExpanded,
+        onSetIsViewingList = viewModel::setIsViewingList,
+        onClearSelection = viewModel::clearSelection,
+        onSelectAll = viewModel::selectAll,
+        onToggleStudentSelection = viewModel::toggleStudentSelection,
+        onOpenBulkTokenDialog = viewModel::openBulkTokenDialog,
+        onCloseBulkTokenDialog = viewModel::closeBulkTokenDialog,
+        onToggleBulkToken = viewModel::toggleBulkToken,
+        onShowBulkDisableSelectDialog = viewModel::showBulkDisableSelectDialog,
+        onShowBulkDisableClassDialog = viewModel::showBulkDisableClassDialog,
+        onShowBulkDeleteDialog = viewModel::showBulkDeleteDialog,
+        onDeleteSelected = viewModel::deleteSelected,
+        onBulkDeleteByFilter = viewModel::bulkDeleteByFilter,
+        onDisableClass = viewModel::disableClass,
+        onDisableSelectedStudents = viewModel::disableSelectedStudents,
+        onCloseGlobalFilterDialog = viewModel::closeGlobalFilterDialog,
+        onApplyGlobalFilter = viewModel::applyGlobalFilter,
+        onPrevPage = viewModel::prevPage,
+        onNextPage = viewModel::nextPage,
+        onSetSort = viewModel::setSort,
+        onApplyFilterSort = viewModel::applyFilterSort
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun StudentDirectoryContent(
+    uiState: StudentDirectoryUiState,
+    windowSizeClass: WindowSizeClass,
+    onNavigateBack: () -> Unit,
+    onNavigateToEdit: (String) -> Unit,
+    onLoadStudents: () -> Unit = {},
+    onSearchQueryChanged: (String) -> Unit = {},
+    onScopeChange: (ViewScope) -> Unit = {},
+    onToggleFilterExpanded: () -> Unit = {},
+    onSetIsViewingList: (Boolean) -> Unit = {},
+    onClearSelection: () -> Unit = {},
+    onSelectAll: () -> Unit = {},
+    onToggleStudentSelection: (String) -> Unit = {},
+    onOpenBulkTokenDialog: () -> Unit = {},
+    onCloseBulkTokenDialog: () -> Unit = {},
+    onToggleBulkToken: (String, Boolean, Boolean, Boolean) -> Unit = { _, _, _, _ -> },
+    onShowBulkDisableSelectDialog: (Boolean) -> Unit = {},
+    onShowBulkDisableClassDialog: (Boolean) -> Unit = {},
+    onShowBulkDeleteDialog: (Boolean) -> Unit = {},
+    onDeleteSelected: () -> Unit = {},
+    onBulkDeleteByFilter: (Int?, String?) -> Unit = { _, _ -> },
+    onDisableClass: (String, Int, Boolean, com.barath.common.dto.DisableOption?, String?, String?) -> Unit = { _, _, _, _, _, _ -> },
+    onDisableSelectedStudents: (Boolean, com.barath.common.dto.DisableOption?, String?, String?) -> Unit = { _, _, _, _ -> },
+    onCloseGlobalFilterDialog: () -> Unit = {},
+    onApplyGlobalFilter: (String, Int) -> Unit = { _, _ -> },
+    onPrevPage: () -> Unit = {},
+    onNextPage: () -> Unit = {},
+    onSetSort: (SortBy) -> Unit = {},
+    onApplyFilterSort: (SortBy, SortOrder, String?, Int?, String?, String?, Boolean?, Boolean?) -> Unit = { _, _, _, _, _, _, _, _ -> }
+) {
     val tokens = LocalHostelTokens.current
     val view = LocalView.current
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val isHead = uiState.userRole == "HEAD" || uiState.userRole == "DEV_ADMIN"
     val selectionMode = uiState.isSelectionMode
     val isViewingList = uiState.isViewingList
@@ -112,30 +203,11 @@ fun StudentDirectoryScreen(
 
     val effectiveIsViewingList = isViewingList || uiState.searchQuery.isNotEmpty()
 
-    LaunchedEffect(uiState.error) {
-        uiState.error?.let {
-            onShowToast(it)
-            viewModel.clearMessages()
-        }
-    }
-    LaunchedEffect(uiState.successMessage) {
-        uiState.successMessage?.let {
-            onShowToast(it)
-            viewModel.clearMessages()
-        }
-    }
-    LaunchedEffect(Unit) {
-        viewModel.loadStudents()
-    }
-
-    BackHandler(enabled = uiState.isFilterExpanded) {
-        viewModel.toggleFilterExpanded()
-    }
-    BackHandler(enabled = !uiState.isFilterExpanded && selectionMode) {
-        viewModel.clearSelection()
-    }
-
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(tokens.canvasBg)
+    ) {
         HostelAmbientBackdrop(tokens = tokens)
 
         Scaffold(
@@ -146,11 +218,11 @@ fun StudentDirectoryScreen(
                         count = selectedCount,
                         allActive = allActive,
                         allDisabled = allDisabled,
-                        onClear = { viewModel.clearSelection() },
-                        onSelectAll = { viewModel.selectAll() },
-                        onTokens = { viewModel.openBulkTokenDialog() },
-                        onToggleStatus = { viewModel.showBulkDisableSelectDialog(true) },
-                        onDelete = { viewModel.showBulkDeleteDialog(true) },
+                        onClear = onClearSelection,
+                        onSelectAll = onSelectAll,
+                        onTokens = onOpenBulkTokenDialog,
+                        onToggleStatus = { onShowBulkDisableSelectDialog(true) },
+                        onDelete = { onShowBulkDeleteDialog(true) },
                         showDeleteOption = uiState.userRole == "DEV_ADMIN" || uiState.userRole == "STAFF",
                         showTokensOption = uiState.userRole == "DEV_ADMIN"
                             || uiState.userRole == "HEAD"
@@ -160,14 +232,14 @@ fun StudentDirectoryScreen(
                     DirectoryTopBar(
                         onBack = onNavigateBack,
                         searchQuery = uiState.searchQuery,
-                        onSearchChange = viewModel::onSearchQueryChanged,
+                        onSearchChange = onSearchQueryChanged,
                         isHead = isHead,
                         viewScope = uiState.viewScope,
-                        onScopeChange = viewModel::setScope,
-                        onFilterClick = viewModel::toggleFilterExpanded,
+                        onScopeChange = onScopeChange,
+                        onFilterClick = onToggleFilterExpanded,
                         hasActiveFilters = uiState.filterDept != null || uiState.filterYear != null || uiState.filterStatus != null || uiState.filterAttendance != null,
                         isViewingList = effectiveIsViewingList,
-                        onToggleView = { viewModel.setIsViewingList(!isViewingList) }
+                        onToggleView = { onSetIsViewingList(!isViewingList) }
                     )
                 }
             }
@@ -214,8 +286,8 @@ fun StudentDirectoryScreen(
                                 icon = Icons.Default.PersonOff,
                                 onClearFilters = if (hasActiveFilters) {
                                     {
-                                        viewModel.onSearchQueryChanged("")
-                                        viewModel.applyFilterSort(
+                                        onSearchQueryChanged("")
+                                        onApplyFilterSort(
                                             SortBy.NAME,
                                             SortOrder.ASCENDING,
                                             null,
@@ -232,19 +304,19 @@ fun StudentDirectoryScreen(
                             val showClassMetadata = uiState.viewScope == ViewScope.GLOBAL || uiState.userRole == "STAFF"
                             PullToRefreshBox(
                                 isRefreshing = uiState.isLoading,
-                                onRefresh = { viewModel.loadStudents() },
+                                onRefresh = onLoadStudents,
                                 modifier = Modifier.fillMaxSize()
                             ) {
                                 LazyVerticalGrid(
                                     columns = GridCells.Adaptive(minSize = 310.dp),
                                     contentPadding = PaddingValues(
                                         bottom = 128.dp,
-                                        top = 12.dp,
-                                        start = 16.dp,
-                                        end = 16.dp
+                                        top = 4.dp,
+                                        start = 0.dp,
+                                        end = 0.dp
                                     ),
-                                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(0.dp),
+                                    verticalArrangement = Arrangement.spacedBy(0.dp),
                                     modifier = Modifier.fillMaxSize()
                                 ) {
                                     items(
@@ -261,14 +333,14 @@ fun StudentDirectoryScreen(
                                             onClick = {
                                                 if (selectionMode) {
                                                     Haptics.clockTick(view)
-                                                    viewModel.toggleStudentSelection(student.id)
+                                                    onToggleStudentSelection(student.id)
                                                 } else {
                                                     onNavigateToEdit(student.id)
                                                 }
                                             },
                                             onLongClick = {
                                                 Haptics.clockTick(view)
-                                                viewModel.toggleStudentSelection(student.id)
+                                                onToggleStudentSelection(student.id)
                                             },
                                             onEditClick = { onNavigateToEdit(student.id) }
                                         )
@@ -319,7 +391,7 @@ fun StudentDirectoryScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     IconButton(
-                                        onClick = { viewModel.prevPage() },
+                                        onClick = onPrevPage,
                                         enabled = currentPage > 0,
                                         modifier = Modifier
                                             .minimumInteractiveComponentSize()
@@ -336,7 +408,7 @@ fun StudentDirectoryScreen(
                                     )
 
                                     IconButton(
-                                        onClick = { viewModel.nextPage() },
+                                        onClick = onNextPage,
                                         enabled = (currentPage + 1) * pageSize < totalCount,
                                         modifier = Modifier
                                             .minimumInteractiveComponentSize()
@@ -355,7 +427,7 @@ fun StudentDirectoryScreen(
         if (uiState.isFilterExpanded) {
             val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
             ModalBottomSheet(
-                onDismissRequest = viewModel::toggleFilterExpanded,
+                onDismissRequest = onToggleFilterExpanded,
                 sheetState = sheetState,
                 containerColor = tokens.cardSurface
             ) {
@@ -364,11 +436,11 @@ fun StudentDirectoryScreen(
                     isHead = isHead,
                     hasIncompleteProfiles = uiState.hasIncompleteProfiles,
                     filterIncomplete = uiState.filterIncomplete,
-                    onClose = viewModel::toggleFilterExpanded,
+                    onClose = onToggleFilterExpanded,
                     onApply = { sortBy, sortOrder, dept, year, role, status, attendance, incomplete ->
-                        viewModel.setSort(sortBy)
-                        viewModel.applyFilterSort(sortBy, sortOrder, dept, year, role, status, attendance, incomplete)
-                        viewModel.toggleFilterExpanded()
+                        onSetSort(sortBy)
+                        onApplyFilterSort(sortBy, sortOrder, dept, year, role, status, attendance, incomplete)
+                        onToggleFilterExpanded()
                     }
                 )
             }
@@ -381,12 +453,12 @@ fun StudentDirectoryScreen(
             count = deleteCount,
             isFilterMode = !selectionMode,
             isLoading = uiState.isLoading,
-            onDismiss = { viewModel.showBulkDeleteDialog(false) },
+            onDismiss = { onShowBulkDeleteDialog(false) },
             onConfirm = {
                 if (selectionMode) {
-                    viewModel.deleteSelected()
+                    onDeleteSelected()
                 } else {
-                    viewModel.bulkDeleteByFilter(uiState.filterYear, uiState.filterDept)
+                    onBulkDeleteByFilter(uiState.filterYear, uiState.filterDept)
                 }
             }
         )
@@ -396,10 +468,10 @@ fun StudentDirectoryScreen(
         BulkDisableClassDialog(
             isLoading = uiState.isLoading,
             availableDepartments = uiState.availableDepartments,
-            onDismiss = { viewModel.showBulkDisableClassDialog(false) },
+            onDismiss = { onShowBulkDisableClassDialog(false) },
             onConfirm = { dept, year, enabled, option, date, reason ->
-                viewModel.disableClass(dept, year, enabled, option, date, reason)
-                viewModel.showBulkDisableClassDialog(false)
+                onDisableClass(dept, year, enabled, option, date, reason)
+                onShowBulkDisableClassDialog(false)
             }
         )
     }
@@ -409,9 +481,9 @@ fun StudentDirectoryScreen(
             count = selectedCount,
             initialEnabled = allDisabled,
             isLoading = uiState.isLoading,
-            onDismiss = { viewModel.showBulkDisableSelectDialog(false) },
+            onDismiss = { onShowBulkDisableSelectDialog(false) },
             onConfirm = { enabled, option, date, reason ->
-                viewModel.disableSelectedStudents(enabled, option, date, reason)
+                onDisableSelectedStudents(enabled, option, date, reason)
             }
         )
     }
@@ -423,10 +495,8 @@ fun StudentDirectoryScreen(
             details = uiState.bulkTokenDetails,
             isLoading = uiState.bulkTokenLoading,
             togglingKeys = uiState.bulkTokenToggling,
-            onDismiss = { viewModel.closeBulkTokenDialog() },
-            onToggle = { key, isTaken, isAlways, isAlwaysToggle ->
-                viewModel.toggleBulkToken(key, isTaken, isAlways, isAlwaysToggle)
-            }
+            onDismiss = onCloseBulkTokenDialog,
+            onToggle = onToggleBulkToken
         )
     }
 
@@ -435,10 +505,8 @@ fun StudentDirectoryScreen(
             initialDept = uiState.filterDept ?: "",
             initialYear = uiState.filterYear,
             availableDepartments = uiState.availableDepartments,
-            onDismiss = { viewModel.closeGlobalFilterDialog() },
-            onConfirm = { dept, year ->
-                viewModel.applyGlobalFilter(dept, year)
-            }
+            onDismiss = onCloseGlobalFilterDialog,
+            onConfirm = onApplyGlobalFilter
         )
     }
 }
@@ -504,166 +572,206 @@ fun SummaryMetrics(
         )
 
         if (isExpanded) {
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                MetricBentoCard(
-                    title = "Total Students",
-                    primaryValue = totalStudents.toString(),
-                    details = listOf("Active $activeStudents" to tokens.successInk, "Disabled $disabledStudents" to tokens.errorSoftInk),
-                    icon = Icons.Default.Groups,
-                    accentBg = tokens.brandContainerActive,
-                    accentInk = tokens.onBrandContainerActive,
-                    modifier = Modifier.weight(1f)
-                )
-                MetricBentoCard(
-                    title = "Presence Today",
-                    primaryValue = presentStudents.toString(),
-                    details = listOf("Present $presentStudents" to tokens.successInk, "Absent $absentStudents" to tokens.subtitleInk),
-                    icon = Icons.Default.Event,
-                    accentBg = tokens.tonalWellFill,
-                    accentInk = tokens.brandPrimary,
-                    modifier = Modifier.weight(1f)
-                )
-                MetricBentoCard(
-                    title = "Verification",
-                    primaryValue = verifiedStudents.toString(),
-                    details = listOf("Verified $verifiedStudents" to tokens.successInk, "Pending $unverifiedStudents" to tokens.warningInk),
-                    icon = Icons.Default.Verified,
-                    accentBg = tokens.committeeGoldBg,
-                    accentInk = tokens.committeeGoldInk,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        } else {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = ShapeHeroCard,
-                color = tokens.cardSurface,
-                shadowElevation = if (tokens.isDark) 0.dp else 2.dp,
-                border = BorderStroke(1.dp, tokens.cardBorder)
+                shape = ShapeBentoTile,
+                color = tokens.cardSurface.copy(alpha = if (tokens.isDark) 0.52f else 0.72f)
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 22.dp, vertical = 20.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                        .height(IntrinsicSize.Min)
+                        .padding(vertical = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            "TOTAL STUDENTS",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.8.sp,
-                            color = tokens.brandPrimary
-                        )
-                        Text(
-                            text = totalStudents.toString(),
-                            style = MaterialTheme.typography.displayLarge,
-                            fontWeight = FontWeight.Black,
-                            color = tokens.headingInk
-                        )
-                    }
+                    SplitMetricCell(
+                        title = "Total Students",
+                        primaryValue = totalStudents.toString(),
+                        details = listOf("Active $activeStudents" to tokens.successInk, "Disabled $disabledStudents" to tokens.errorSoftInk),
+                        icon = Icons.Default.Groups,
+                        accentBg = tokens.brandContainerActive,
+                        accentInk = tokens.onBrandContainerActive,
+                        modifier = Modifier.weight(1f)
+                    )
                     Box(
                         modifier = Modifier
-                            .size(56.dp)
-                            .clip(ShapeBentoTile)
-                            .background(tokens.tonalWellFill),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Groups,
-                            contentDescription = null,
-                            tint = tokens.brandPrimary,
-                            modifier = Modifier.size(30.dp)
-                        )
-                    }
+                            .width(1.dp)
+                            .fillMaxHeight()
+                            .padding(vertical = 6.dp)
+                            .background(tokens.dividerHairline)
+                    )
+                    SplitMetricCell(
+                        title = "Presence Today",
+                        primaryValue = presentStudents.toString(),
+                        details = listOf("Present $presentStudents" to tokens.successInk, "Absent $absentStudents" to tokens.subtitleInk),
+                        icon = Icons.Default.Event,
+                        accentBg = tokens.tonalWellFill,
+                        accentInk = tokens.brandPrimary,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .width(1.dp)
+                            .fillMaxHeight()
+                            .padding(vertical = 6.dp)
+                            .background(tokens.dividerHairline)
+                    )
+                    SplitMetricCell(
+                        title = "Verification",
+                        primaryValue = verifiedStudents.toString(),
+                        details = listOf("Verified $verifiedStudents" to tokens.successInk, "Pending $unverifiedStudents" to tokens.warningInk),
+                        icon = Icons.Default.Verified,
+                        accentBg = tokens.committeeGoldBg,
+                        accentInk = tokens.committeeGoldInk,
+                        modifier = Modifier.weight(1f)
+                    )
                 }
             }
-
-            Row(
+        } else {
+            Surface(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                shape = ShapeBentoTile,
+                color = tokens.cardSurface.copy(alpha = if (tokens.isDark) 0.52f else 0.72f)
             ) {
-                MetricBentoCard(
-                    title = "Account Status",
-                    primaryValue = activeStudents.toString(),
-                    details = listOf("Active $activeStudents" to tokens.successInk, "Disabled $disabledStudents" to tokens.errorSoftInk),
-                    icon = Icons.Default.VerifiedUser,
-                    accentBg = tokens.successBg,
-                    accentInk = tokens.successInk,
-                    modifier = Modifier.weight(1f)
-                )
-                MetricBentoCard(
-                    title = "Attendance",
-                    primaryValue = presentStudents.toString(),
-                    details = listOf("Present $presentStudents" to tokens.successInk, "Absent $absentStudents" to tokens.subtitleInk),
-                    icon = Icons.Default.Event,
-                    accentBg = tokens.tonalWellFill,
-                    accentInk = tokens.brandPrimary,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            ExpressiveCard(
-                onClick = null,
-                modifier = Modifier.fillMaxWidth(),
-                containerColor = tokens.cardSurface
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            "Verification Status",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = tokens.headingInk
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                            Surface(color = tokens.successBg, shape = ShapePill) {
-                                Text(
-                                    "Verified: $verifiedStudents",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = tokens.successInk,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                )
-                            }
-                            Surface(color = tokens.warningBg, shape = ShapePill) {
-                                Text(
-                                    "Pending: $unverifiedStudents",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = tokens.warningInk,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                )
-                            }
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 18.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                "TOTAL STUDENTS",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.8.sp,
+                                color = tokens.brandPrimary
+                            )
+                            Text(
+                                text = totalStudents.toString(),
+                                style = MaterialTheme.typography.displayLarge,
+                                fontWeight = FontWeight.Black,
+                                color = tokens.headingInk
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(52.dp)
+                                .clip(ShapeBentoTile)
+                                .background(tokens.tonalWellFill),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Groups,
+                                contentDescription = null,
+                                tint = tokens.brandPrimary,
+                                modifier = Modifier.size(28.dp)
+                            )
                         }
                     }
-                    Box(
+
+                    HorizontalDivider(color = tokens.dividerHairline)
+
+                    Row(
                         modifier = Modifier
-                            .size(44.dp)
-                            .clip(ShapeInnerSlot)
-                            .background(tokens.tonalWellFill),
-                        contentAlignment = Alignment.Center
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min)
+                            .padding(vertical = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Verified,
-                            contentDescription = null,
-                            tint = tokens.brandPrimary,
-                            modifier = Modifier.size(22.dp)
+                        SplitMetricCell(
+                            title = "Account Status",
+                            primaryValue = activeStudents.toString(),
+                            details = listOf("Active $activeStudents" to tokens.successInk, "Disabled $disabledStudents" to tokens.errorSoftInk),
+                            icon = Icons.Default.VerifiedUser,
+                            accentBg = tokens.successBg,
+                            accentInk = tokens.successInk,
+                            modifier = Modifier.weight(1f)
                         )
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .fillMaxHeight()
+                                .padding(vertical = 4.dp)
+                                .background(tokens.dividerHairline)
+                        )
+                        SplitMetricCell(
+                            title = "Attendance",
+                            primaryValue = presentStudents.toString(),
+                            details = listOf("Present $presentStudents" to tokens.successInk, "Absent $absentStudents" to tokens.subtitleInk),
+                            icon = Icons.Default.Event,
+                            accentBg = tokens.tonalWellFill,
+                            accentInk = tokens.brandPrimary,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    HorizontalDivider(color = tokens.dividerHairline)
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                "Verification Status",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = tokens.headingInk
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Surface(color = tokens.successBg, shape = ShapePill) {
+                                    Text(
+                                        "Verified: $verifiedStudents",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = tokens.successInk,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+                                Surface(color = tokens.warningBg, shape = ShapePill) {
+                                    Text(
+                                        "Pending: $unverifiedStudents",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = tokens.warningInk,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(ShapeInnerSlot)
+                                .background(tokens.tonalWellFill),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Verified,
+                                contentDescription = null,
+                                tint = tokens.brandPrimary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
                 }
             }
         }
+        HorizontalDivider(
+            color = tokens.dividerHairline,
+            modifier = Modifier.padding(horizontal = 16.dp)
+        )
     }
 }
 
 @Composable
-private fun MetricBentoCard(
+private fun SplitMetricCell(
     title: String,
     primaryValue: String,
     details: List<Pair<String, Color>>,
@@ -673,51 +781,52 @@ private fun MetricBentoCard(
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalHostelTokens.current
-    ExpressiveCard(
-        onClick = null,
-        modifier = modifier,
-        containerColor = tokens.cardSurface
+    Column(
+        modifier = modifier.padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = tokens.headingInk,
-                    modifier = Modifier.weight(1f)
-                )
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(ShapeInnerSlot)
-                        .background(accentBg),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(icon, null, tint = accentInk, modifier = Modifier.size(18.dp))
-                }
-            }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
             Text(
-                text = primaryValue,
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Black,
-                color = tokens.headingInk
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = tokens.headingInk,
+                modifier = Modifier.weight(1f)
             )
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                details.forEach { (text, ink) ->
-                    Text(
-                        text = text,
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = ink
-                    )
-                }
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(ShapeInnerSlot)
+                    .background(accentBg),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, null, tint = accentInk, modifier = Modifier.size(16.dp))
             }
         }
+        Text(
+            text = primaryValue,
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Black,
+            color = tokens.headingInk
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            details.forEach { (text, ink) ->
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = ink
+                )
+            }
+        }
+        HorizontalDivider(
+            color = tokens.dividerHairline,
+            modifier = Modifier.padding(horizontal = 16.dp)
+        )
     }
 }
 
@@ -751,10 +860,9 @@ fun StudentCard(
         label = "pressScale"
     )
 
-    val cardBackground = if (isSelected) tokens.brandContainerActive else tokens.cardSurface
-    val cardBorderColor = if (isSelected) tokens.brandPrimary.copy(alpha = 0.6f) else tokens.cardBorder
+    val rowBackground = if (isSelected) tokens.brandContainerActive.copy(alpha = 0.55f) else Color.Transparent
 
-    Surface(
+    Column(
         modifier = modifier
             .fillMaxWidth()
             .semantics(mergeDescendants = true) {}
@@ -763,24 +871,20 @@ fun StudentCard(
                 scaleX = s
                 scaleY = s
             }
-            .clip(ShapeBentoTile)
+            .background(rowBackground)
             .combinedClickable(
                 interactionSource = interactionSource,
                 indication = ripple(),
                 onClick = onClick,
                 onLongClick = onLongClick
             )
-            .testTag("student_card_${student.id}"),
-        shape = ShapeBentoTile,
-        color = cardBackground,
-        shadowElevation = if (tokens.isDark) 0.dp else 2.dp,
-        border = BorderStroke(1.dp, cardBorderColor)
+            .testTag("student_card_${student.id}")
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -841,7 +945,7 @@ fun StudentCard(
                         Surface(
                             shape = CircleShape,
                             color = attendanceDotColor,
-                            border = BorderStroke(1.5.dp, cardBackground),
+                            border = BorderStroke(1.5.dp, tokens.canvasBg),
                             modifier = Modifier
                                 .size(13.dp)
                                 .align(Alignment.BottomEnd)
@@ -931,8 +1035,7 @@ fun StudentCard(
             if (showClassMetadata) {
                 Surface(
                     shape = ShapeInnerSlot,
-                    color = tokens.tonalWellFill,
-                    border = BorderStroke(1.dp, tokens.cardBorder),
+                    color = tokens.tonalWellFill.copy(alpha = 0.55f),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -960,6 +1063,10 @@ fun StudentCard(
                 }
             }
         }
+        HorizontalDivider(
+            color = tokens.dividerHairline,
+            modifier = Modifier.padding(horizontal = 16.dp)
+        )
     }
 }
 
@@ -1388,6 +1495,10 @@ fun ContextualTopBar(
                 }
             }
         }
+        HorizontalDivider(
+            color = tokens.dividerHairline,
+            modifier = Modifier.padding(horizontal = 16.dp)
+        )
     }
 }
 
@@ -1467,6 +1578,10 @@ fun EmptyState(
                 Text("Clear filters")
             }
         }
+        HorizontalDivider(
+            color = tokens.dividerHairline,
+            modifier = Modifier.padding(horizontal = 16.dp)
+        )
     }
 }
 
@@ -2034,4 +2149,86 @@ fun GlobalFilterDialog(
             }
         }
     )
+}
+
+private val previewStudents = listOf(
+    ManagedStudentDTO(
+        id = "1",
+        name = "Arjun Kumar",
+        isProfileComplete = true,
+        year = 3,
+        dept = "CSE",
+        gender = "MALE",
+        adminLevel = "HEAD_DEPT",
+        isEnabled = true,
+        attendance = true,
+        isVerified = true,
+        registerNumber = "717722104012"
+    ),
+    ManagedStudentDTO(
+        id = "2",
+        name = "Priya Dharshini",
+        isProfileComplete = true,
+        year = 2,
+        dept = "ECE",
+        gender = "FEMALE",
+        adminLevel = "NONE",
+        isEnabled = true,
+        attendance = false,
+        isVerified = true,
+        registerNumber = "717723106045"
+    ),
+    ManagedStudentDTO(
+        id = "3",
+        name = "Karthik Raja",
+        isProfileComplete = true,
+        year = 4,
+        dept = "MECH",
+        gender = "MALE",
+        adminLevel = "NONE",
+        isEnabled = false,
+        attendance = false,
+        isVerified = false,
+        registerNumber = "717721114008"
+    )
+)
+
+@OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
+@Preview(name = "Student Directory - Light", showBackground = true, widthDp = 390, heightDp = 844)
+@Composable
+private fun StudentDirectoryPreviewLight() {
+    GCESHostelTheme(darkTheme = false, isFemale = false) {
+        StudentDirectoryContent(
+            uiState = StudentDirectoryUiState(
+                students = previewStudents,
+                totalCount = 48,
+                userRole = "HEAD",
+                isViewingList = true,
+                viewScope = ViewScope.GLOBAL
+            ),
+            windowSizeClass = WindowSizeClass.calculateFromSize(DpSize(390.dp, 844.dp)),
+            onNavigateBack = {},
+            onNavigateToEdit = {}
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
+@Preview(name = "Student Directory - Dark", showBackground = true, widthDp = 390, heightDp = 844)
+@Composable
+private fun StudentDirectoryPreviewDark() {
+    GCESHostelTheme(darkTheme = true, isFemale = false) {
+        StudentDirectoryContent(
+            uiState = StudentDirectoryUiState(
+                students = previewStudents,
+                totalCount = 48,
+                userRole = "HEAD",
+                isViewingList = true,
+                viewScope = ViewScope.GLOBAL
+            ),
+            windowSizeClass = WindowSizeClass.calculateFromSize(DpSize(390.dp, 844.dp)),
+            onNavigateBack = {},
+            onNavigateToEdit = {}
+        )
+    }
 }
