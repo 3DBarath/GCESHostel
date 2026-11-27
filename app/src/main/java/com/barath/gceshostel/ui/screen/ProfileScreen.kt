@@ -11,8 +11,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material3.*
+import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.*
@@ -21,30 +21,25 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.data.*
 import com.barath.common.dto.AdminLogEntryDTO
-import com.barath.gceshostel.R
-import com.barath.gceshostel.Screen
 import com.barath.gceshostel.ui.components.AdminBadge
 import com.barath.gceshostel.ui.components.HostelActionRow
 import com.barath.gceshostel.ui.components.HostelAmbientBackdrop
-import com.barath.gceshostel.ui.components.HostelCardGroup
 import com.barath.gceshostel.ui.components.HostelEmblemMedallion
 import com.barath.gceshostel.ui.components.SectionTitle
 import com.barath.gceshostel.ui.components.SkeletonCard
@@ -500,7 +495,6 @@ private fun ProfileLogoutButton(onClick: () -> Unit) {
             containerColor = tokens.errorSoftBg,
             contentColor = tokens.errorSoftInk
         ),
-        border = BorderStroke(1.dp, tokens.errorSoftInk.copy(alpha = 0.25f)),
         elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
         modifier = Modifier
             .fillMaxWidth()
@@ -526,226 +520,185 @@ fun ProfileHeader(
         formatDisplayId((user as? Student)?.registerNumber?.toString(), user.id).ifBlank { "N/A" }
     }
 
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = ShapeHeroCard,
-        color = tokens.cardSurface,
-        tonalElevation = 1.dp,
-        shadowElevation = if (tokens.isDark) 0.dp else 3.dp,
-        border = BorderStroke(1.dp, tokens.cardBorder)
+    val idLabel = if (user is Student) "Register No." else "User ID"
+    val deptLabel = if (user is Student) "Department" else "Role"
+    val deptValue = if (user is Student) {
+        user.dept?.takeIf { it.isNotBlank() } ?: "—"
+    } else {
+        (user as? Staff)?.role?.displayName ?: "Staff"
+    }
+    val yearLabel = if (user is Student) "Year" else "Hostel"
+    val yearValue = if (user is Student) {
+        user.year?.let { if (it > 0) "Year $it" else "—" } ?: "—"
+    } else {
+        (user as? Staff)?.gender?.name?.lowercase()?.replaceFirstChar { it.uppercase() } ?: "All"
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Box(modifier = Modifier.fillMaxWidth()) {
-            // Subtle theme-matched ambient wash
-            Spacer(
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            val avatarBg = if (tokens.isDark) tokens.brandContainerActive else tokens.brandPrimary
+            val avatarInk = if (tokens.isDark) tokens.onBrandContainerActive else tokens.onBrandPrimary
+            val avatarRing = when {
+                isPrivileged -> tokens.committeeGoldBorder
+                tokens.isDark -> tokens.brandPrimary.copy(alpha = 0.55f)
+                else -> tokens.crestGoldHalo
+            }
+
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(88.dp)
-                    .drawWithCache {
-                        val washBrush = Brush.verticalGradient(
-                            colors = listOf(
-                                tokens.brandContainerActive.copy(alpha = if (tokens.isDark) 0.16f else 0.36f),
-                                Color.Transparent
-                            )
-                        )
-                        onDrawBehind {
-                            drawRect(brush = washBrush)
-                        }
-                    }
+                    .size(64.dp)
+                    .border(
+                        width = 2.dp,
+                        color = avatarRing,
+                        shape = CircleShape
+                    )
+                    .clip(CircleShape)
+                    .background(avatarBg),
+                contentAlignment = Alignment.Center
+            ) {
+                val initial = user.name.firstOrNull()?.uppercaseChar() ?: 'U'
+                Text(
+                    text = initial.toString(),
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontFamily = DisplayFontFamily,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = avatarInk
+                )
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = user.name,
+                    style = MaterialTheme.typography.headlineSmall.copy(
+                        fontFamily = DisplayFontFamily,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = tokens.headingInk,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                if (isPrivileged) {
+                    AdminBadge(adminLevel!!)
+                } else {
+                    Text(
+                        text = if (user is Student) "Student" else (user as? Staff)?.role?.displayName ?: "Staff",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = tokens.subtitleInk,
+                        modifier = Modifier
+                            .clip(ShapePill)
+                            .background(tokens.tonalWellFill.copy(alpha = 0.7f))
+                            .padding(horizontal = 12.dp, vertical = 4.dp)
+                    )
+                }
+            }
+        }
+
+        HorizontalDivider(color = tokens.dividerHairline, thickness = 1.dp)
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min)
+                .clip(ShapeInnerSlot)
+                .background(tokens.tonalWellFill.copy(alpha = 0.35f))
+                .padding(vertical = 12.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .weight(1.25f)
+                    .padding(horizontal = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    text = idLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = tokens.subtitleInk,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = displayId,
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontFamily = FontFamily.Monospace,
+                        fontFeatureSettings = "tnum",
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = tokens.headingInk,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .width(1.dp)
+                    .fillMaxHeight()
+                    .background(tokens.dividerHairline)
             )
 
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                    .weight(1f)
+                    .padding(horizontal = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    val avatarBg = if (tokens.isDark) tokens.brandContainerActive else tokens.brandPrimary
-                    val avatarInk = if (tokens.isDark) tokens.onBrandContainerActive else tokens.onBrandPrimary
-                    val avatarRing = when {
-                        isPrivileged -> tokens.committeeGoldBorder
-                        tokens.isDark -> tokens.brandPrimary.copy(alpha = 0.55f)
-                        else -> tokens.crestGoldHalo
-                    }
+                Text(
+                    text = deptLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = tokens.subtitleInk,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = deptValue,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    color = tokens.headingInk,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
 
-                    Box(
-                        modifier = Modifier
-                            .size(64.dp)
-                            .border(
-                                width = 2.dp,
-                                color = avatarRing,
-                                shape = CircleShape
-                            )
-                            .clip(CircleShape)
-                            .background(avatarBg),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        val initial = user.name.firstOrNull()?.uppercaseChar() ?: 'U'
-                        Text(
-                            text = initial.toString(),
-                            style = MaterialTheme.typography.headlineMedium.copy(
-                                fontFamily = DisplayFontFamily,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = avatarInk
-                        )
-                    }
+            Box(
+                modifier = Modifier
+                    .width(1.dp)
+                    .fillMaxHeight()
+                    .background(tokens.dividerHairline)
+            )
 
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            text = user.name,
-                            style = MaterialTheme.typography.titleLarge.copy(
-                                fontFamily = DisplayFontFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 21.sp
-                            ),
-                            color = tokens.headingInk,
-                            maxLines = 2
-                        )
-
-                        if (isPrivileged) {
-                            AdminBadge(adminLevel!!)
-                        } else {
-                            Surface(
-                                shape = ShapePill,
-                                color = tokens.tonalWellFill,
-                                border = BorderStroke(1.dp, tokens.cardBorder)
-                            ) {
-                                Text(
-                                    text = if (user is Student) "Student" else (user as? Staff)?.role?.displayName ?: "Staff",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                    color = tokens.subtitleInk,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Embedded Campus ID Tray — uniform left padding and stacked label/value alignment
-                Surface(
-                    shape = ShapeInnerSlot,
-                    color = tokens.tonalWellFill,
-                    border = BorderStroke(1.dp, tokens.dividerHairline),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
-                                Text(
-                                    text = if (user is Student) "Register Number" else "User ID",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = tokens.subtitleInk
-                                )
-                                Text(
-                                    text = displayId,
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        fontFamily = FontFamily.Monospace,
-                                        fontFeatureSettings = "tnum",
-                                        fontWeight = FontWeight.Bold
-                                    ),
-                                    color = tokens.headingInk
-                                )
-                            }
-
-                            Surface(
-                                shape = ShapeInnerSlot,
-                                color = tokens.cardSurface,
-                                border = BorderStroke(1.dp, tokens.dividerHairline),
-                                modifier = Modifier.size(36.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.AccountCircle,
-                                        contentDescription = null,
-                                        tint = tokens.brandPrimary,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
-                        }
-
-                        HorizontalDivider(color = tokens.dividerHairline, thickness = 1.dp)
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(IntrinsicSize.Min)
-                        ) {
-                            val leftLabel = if (user is Student) "Department" else "Role"
-                            val leftValue = if (user is Student) {
-                                user.dept?.takeIf { it.isNotBlank() } ?: "—"
-                            } else {
-                                (user as? Staff)?.role?.displayName ?: "Staff"
-                            }
-                            val rightLabel = if (user is Student) "Year" else "Hostel"
-                            val rightValue = if (user is Student) {
-                                user.year?.let { if (it > 0) "Year $it" else "—" } ?: "—"
-                            } else {
-                                (user as? Staff)?.gender?.name?.lowercase()?.replaceFirstChar { it.uppercase() } ?: "All"
-                            }
-
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
-                                Text(
-                                    text = leftLabel,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = tokens.subtitleInk
-                                )
-                                Text(
-                                    text = leftValue,
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = tokens.headingInk
-                                )
-                            }
-
-                            Box(
-                                modifier = Modifier
-                                    .width(1.dp)
-                                    .fillMaxHeight()
-                                    .background(tokens.dividerHairline)
-                            )
-
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
-                                Text(
-                                    text = rightLabel,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = tokens.subtitleInk
-                                )
-                                Text(
-                                    text = rightValue,
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = tokens.headingInk
-                                )
-                            }
-                        }
-                    }
-                }
+            Column(
+                modifier = Modifier
+                    .weight(0.9f)
+                    .padding(horizontal = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    text = yearLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = tokens.subtitleInk,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = yearValue,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    color = tokens.headingInk,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }
@@ -761,52 +714,59 @@ fun ProfileDetailsSection(
 ) {
     val tokens = LocalHostelTokens.current
     val showAuditLogs = user is Student && auditLogs.isNotEmpty()
+    val sectionBg = tokens.cardSurface.copy(alpha = if (tokens.isDark) 0.52f else 0.70f)
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionTitle("Services & Tools")
 
-        HostelCardGroup(tokens = tokens) {
-            HostelActionRow(
-                icon = Icons.Default.School,
-                title = "No Due Clearance Portal",
-                tokens = tokens,
-                iconContainerColor = tokens.brandContainerActive,
-                iconTint = tokens.onBrandContainerActive,
-                onClick = onNavigateToClearancePortal,
-                modifier = Modifier.testTag("profile_clearance_portal_row")
-            )
+        Surface(
+            shape = ShapeBentoTile,
+            color = sectionBg,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                HostelActionRow(
+                    icon = Icons.Default.School,
+                    title = "No Due Clearance Portal",
+                    tokens = tokens,
+                    iconContainerColor = tokens.brandContainerActive,
+                    iconTint = tokens.onBrandContainerActive,
+                    onClick = onNavigateToClearancePortal,
+                    modifier = Modifier.testTag("profile_clearance_portal_row")
+                )
 
-            HorizontalDivider(
-                color = tokens.dividerHairline,
-                thickness = 1.dp,
-                modifier = Modifier.padding(horizontal = 16.dp)
-            )
-            HostelActionRow(
-                icon = Icons.Default.RestaurantMenu,
-                title = "Mess Reduction",
-                tokens = tokens,
-                iconContainerColor = tokens.brandContainerActive,
-                iconTint = tokens.onBrandContainerActive,
-                onClick = onNavigateToMessReduction,
-                modifier = Modifier.testTag("profile_mess_reduction_row")
-            )
-
-            if (showAuditLogs) {
                 HorizontalDivider(
                     color = tokens.dividerHairline,
                     thickness = 1.dp,
                     modifier = Modifier.padding(horizontal = 16.dp)
                 )
                 HostelActionRow(
-                    icon = Icons.Default.History,
-                    title = "Profile Edit History",
+                    icon = Icons.Default.RestaurantMenu,
+                    title = "Mess Reduction",
                     tokens = tokens,
                     iconContainerColor = tokens.brandContainerActive,
                     iconTint = tokens.onBrandContainerActive,
-                    trailingBadge = auditLogs.size.toString(),
-                    onClick = onShowAuditLogs,
-                    modifier = Modifier.testTag("profile_audit_logs_row")
+                    onClick = onNavigateToMessReduction,
+                    modifier = Modifier.testTag("profile_mess_reduction_row")
                 )
+
+                if (showAuditLogs) {
+                    HorizontalDivider(
+                        color = tokens.dividerHairline,
+                        thickness = 1.dp,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                    HostelActionRow(
+                        icon = Icons.Default.History,
+                        title = "Profile Edit History",
+                        tokens = tokens,
+                        iconContainerColor = tokens.brandContainerActive,
+                        iconTint = tokens.onBrandContainerActive,
+                        trailingBadge = auditLogs.size.toString(),
+                        onClick = onShowAuditLogs,
+                        modifier = Modifier.testTag("profile_audit_logs_row")
+                    )
+                }
             }
         }
     }
@@ -815,10 +775,16 @@ fun ProfileDetailsSection(
 @Composable
 fun ClearancePortalCard(onNavigateToClearancePortal: () -> Unit) {
     val tokens = LocalHostelTokens.current
+    val sectionBg = tokens.cardSurface.copy(alpha = if (tokens.isDark) 0.52f else 0.70f)
+
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionTitle("University Services")
 
-        HostelCardGroup(tokens = tokens) {
+        Surface(
+            shape = ShapeBentoTile,
+            color = sectionBg,
+            modifier = Modifier.fillMaxWidth()
+        ) {
             HostelActionRow(
                 icon = Icons.Default.School,
                 title = "No Due Clearance Portal",
@@ -829,6 +795,52 @@ fun ClearancePortalCard(onNavigateToClearancePortal: () -> Unit) {
                 modifier = Modifier.testTag("profile_clearance_portal_row")
             )
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
+@Preview(name = "Profile Screen Light", showBackground = true, widthDp = 390, heightDp = 844)
+@Preview(
+    name = "Profile Screen Dark",
+    showBackground = true,
+    widthDp = 390,
+    heightDp = 844,
+    uiMode = Configuration.UI_MODE_NIGHT_YES
+)
+@Composable
+private fun ProfileScreenPreview() {
+    GCESHostelTheme(isFemale = false) {
+        ProfileScreen(
+            user = Student(
+                id = "25CS501",
+                name = "Barath B",
+                dept = "CSE",
+                gender = Gender.MALE,
+                year = 3,
+                attendance = true,
+                isEnabled = true,
+                admin_level = AdminLevel.HEAD,
+                registerNumber = "617723104012"
+            ),
+            auditLogs = listOf(
+                AdminLogEntryDTO(
+                    id = 1L,
+                    message = "Attendance Status changed from 'false' to 'true' by Warden (STAFF_WARDEN)",
+                    timestamp = "2026-11-26T09:15:00"
+                ),
+                AdminLogEntryDTO(
+                    id = 2L,
+                    message = "Weekly Diet Plan changed from 'BF:1,LN:1,DN:0' to 'BF:1,LN:1,DN:1' by Arun (HEAD)",
+                    timestamp = "2026-11-25T18:30:00"
+                )
+            ),
+            logsLoading = false,
+            onFetchLogs = {},
+            onClearLog = {},
+            onLogout = {},
+            onShowToast = {},
+            windowSizeClass = WindowSizeClass.calculateFromSize(DpSize(390.dp, 844.dp))
+        )
     }
 }
 
