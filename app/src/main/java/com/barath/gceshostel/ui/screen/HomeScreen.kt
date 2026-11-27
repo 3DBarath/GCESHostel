@@ -404,16 +404,10 @@ fun HomeExpressiveHeader(
 private fun rememberDashboardItems(user: User): List<DashboardItem> {
     val student = user as? Student
     val isAttendanceActive = student?.attendance ?: true
-    val activeTokenCount = student?.active_tokens?.size ?: 0
-
     val attendanceSubtitle = ""
     val viewStatusSubtitle = ""
     val menuSubtitle = ""
-    val tokenSubtitle = if (activeTokenCount > 0) {
-        stringResource(R.string.subtitle_token_active, activeTokenCount)
-    } else {
-        ""
-    }
+    val tokenSubtitle = ""
     val complaintsSubtitle = ""
     val studentListSubtitle = ""
 
@@ -421,7 +415,6 @@ private fun rememberDashboardItems(user: User): List<DashboardItem> {
         user.permission,
         user is Staff,
         isAttendanceActive,
-        activeTokenCount,
         attendanceSubtitle,
         viewStatusSubtitle,
         menuSubtitle,
