@@ -339,7 +339,7 @@ class AuthService(
         return mapOf(
             "name" to user.name,
             "registerNo" to regNo,
-            "rollNo" to user.id,
+            "rollNo" to regNo,
             "department" to user.dept,
             "gender" to user.gender,
             "currentYear" to user.year,
