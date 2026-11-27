@@ -200,7 +200,7 @@ fun MyStatusScreen(
                                 )
                             }
 
-                            if (canEnterMealCount) {
+                            if (canEnterMealCount && (uiState.attendanceState || !canPostAttendance)) {
                                 WeeklyRoutineTriggerCard(
                                     weeklyUpdateCount = uiState.weeklyUpdateCount,
                                     tokens = tokens,
@@ -241,7 +241,7 @@ fun MyStatusScreen(
                                 )
                             }
 
-                            if (canEnterMealCount) {
+                            if (canEnterMealCount && (uiState.attendanceState || !canPostAttendance)) {
                                 WeeklyRoutineTriggerCard(
                                     weeklyUpdateCount = uiState.weeklyUpdateCount,
                                     tokens = tokens,
@@ -368,43 +368,39 @@ private fun TomorrowDiningBentoCard(
                     )
                 }
             } else {
-                // Three-Column Tactile Meal Pill Selector
-                Row(
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     MealColumnPill(
                         name = "Breakfast",
                         mealCode = "BF",
                         dishName = bfItem,
-                        icon = Icons.Default.WbSunny,
                         isActive = bf,
                         isEnabled = areTogglesEnabled,
                         tokens = tokens,
                         onClick = { bf = !bf },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.fillMaxWidth()
                     )
                     MealColumnPill(
                         name = "Lunch",
                         mealCode = "LN",
                         dishName = lnItem,
-                        icon = Icons.Default.Restaurant,
                         isActive = ln,
                         isEnabled = areTogglesEnabled,
                         tokens = tokens,
                         onClick = { ln = !ln },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.fillMaxWidth()
                     )
                     MealColumnPill(
                         name = "Dinner",
                         mealCode = "DN",
                         dishName = dnItem,
-                        icon = Icons.Default.NightsStay,
                         isActive = dn,
                         isEnabled = areTogglesEnabled,
                         tokens = tokens,
                         onClick = { dn = !dn },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
 
@@ -550,7 +546,6 @@ private fun MealColumnPill(
     name: String,
     mealCode: String,
     dishName: String,
-    icon: ImageVector,
     isActive: Boolean,
     isEnabled: Boolean,
     tokens: HostelPaletteTokens,
@@ -564,15 +559,6 @@ private fun MealColumnPill(
             stiffness = Spring.StiffnessMediumLow
         ),
         label = "mealPillBg"
-    )
-
-    val pillInkColor by animateColorAsState(
-        targetValue = if (isActive) tokens.brandPrimary else tokens.subtitleInk.copy(alpha = 0.75f),
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMediumLow
-        ),
-        label = "mealPillInk"
     )
 
     val pillBorderColor by animateColorAsState(
@@ -594,36 +580,34 @@ private fun MealColumnPill(
                 com.barath.gceshostel.ui.theme.Haptics.toggle(view, !isActive)
                 onClick()
             })
-            .padding(vertical = 12.dp, horizontal = 8.dp),
-        contentAlignment = Alignment.Center
+            .padding(vertical = 12.dp, horizontal = 14.dp)
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            // Icon glyph with active dot
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(if (isActive) tokens.cardSurface else tokens.tonalWellFill),
-                contentAlignment = Alignment.Center
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = name,
-                    tint = pillInkColor,
-                    modifier = Modifier.size(18.dp)
+                Text(
+                    text = name,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = if (isActive) tokens.headingInk else tokens.subtitleInk,
+                    maxLines = 1
                 )
+                if (dishName.isNotBlank()) {
+                    Text(
+                        text = dishName,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = tokens.subtitleInk,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
-
-            Text(
-                text = name,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                color = if (isActive) tokens.headingInk else tokens.subtitleInk,
-                maxLines = 1
-            )
 
             // Tactile Status Pill
             Surface(
@@ -649,17 +633,6 @@ private fun MealColumnPill(
                     )
                 }
             }
-
-            Text(
-                text = parseMenuText(dishName),
-                style = MaterialTheme.typography.labelSmall,
-                fontSize = 11.sp,
-                color = tokens.subtitleInk,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 2.dp)
-            )
         }
     }
 }
@@ -914,7 +887,33 @@ fun MyStatusScreenPresentPreview() {
                 weeklyUpdateCount = 2,
                 hasConfirmedToday = true,
                 canEdit = true,
-                user = null
+                tomorrowMenu = listOf(
+                    com.barath.common.dto.MenuResponse(
+                        date = "2026-11-28",
+                        mealTime = com.barath.common.dto.MealTime.BREAKFAST,
+                        items = listOf("Masala Dosa & Sambar with Coconut Chutney")
+                    ),
+                    com.barath.common.dto.MenuResponse(
+                        date = "2026-11-28",
+                        mealTime = com.barath.common.dto.MealTime.LUNCH,
+                        items = listOf("Steamed Rice, Dal Tadka & Paneer Butter Masala")
+                    ),
+                    com.barath.common.dto.MenuResponse(
+                        date = "2026-11-28",
+                        mealTime = com.barath.common.dto.MealTime.DINNER,
+                        items = listOf("Chapati & Mixed Veg Curry")
+                    )
+                ),
+                user = com.barath.common.data.Student(
+                    id = "25CS501",
+                    name = "Barath B",
+                    dept = "CSE",
+                    gender = com.barath.common.data.Gender.MALE,
+                    year = 3,
+                    attendance = true,
+                    isEnabled = true,
+                    admin_level = com.barath.common.data.AdminLevel.NORMAL
+                )
             ),
             onToggleAttendance = {},
             onUpdateDaily = { _, _, _ -> },
@@ -943,7 +942,16 @@ fun MyStatusScreenAbsentPreview() {
                 weeklyUpdateCount = 0,
                 hasConfirmedToday = false,
                 canEdit = true,
-                user = null
+                user = com.barath.common.data.Student(
+                    id = "25CS501",
+                    name = "Barath B",
+                    dept = "CSE",
+                    gender = com.barath.common.data.Gender.MALE,
+                    year = 3,
+                    attendance = false,
+                    isEnabled = true,
+                    admin_level = com.barath.common.data.AdminLevel.NORMAL
+                )
             ),
             onToggleAttendance = {},
             onUpdateDaily = { _, _, _ -> },
