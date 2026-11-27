@@ -330,7 +330,8 @@ fun NavGraph(
                 url = "https://nodue.gces.net.in/",
                 title = "No Due Clearance",
                 allowedHost = "gces.net.in",
-                onNavigateBack = { navController.popBackStack() }
+                onNavigateBack = { navController.popBackStack() },
+                showTopBar = false
             )
         }
 
@@ -350,7 +351,8 @@ fun NavGraph(
                 url = url,
                 title = "Mess Reduction",
                 allowedHost = "gces.net.in",
-                onNavigateBack = { navController.popBackStack() }
+                onNavigateBack = { navController.popBackStack() },
+                showTopBar = false
             )
         }
 

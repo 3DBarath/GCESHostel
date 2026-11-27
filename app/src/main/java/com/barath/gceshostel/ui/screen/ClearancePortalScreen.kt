@@ -27,7 +27,8 @@ fun ClearancePortalScreen(
     url: String,
     title: String,
     allowedHost: String,
-    onNavigateBack: () -> Unit
+    onNavigateBack: () -> Unit,
+    showTopBar: Boolean = true
 ) {
     val tokens = LocalHostelTokens.current
     var isLoading by remember { mutableStateOf(false) }
@@ -53,21 +54,8 @@ fun ClearancePortalScreen(
         webView?.goBack()
     }
 
-    HostelSubScreenScaffold(
-        title = title,
-        onNavBack = {
-            if (webView != null && webView!!.canGoBack()) {
-                webView?.goBack()
-            } else {
-                onNavigateBack()
-            }
-        }
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .padding(innerPadding)
-                .fillMaxSize()
-        ) {
+    val content: @Composable (Modifier) -> Unit = { modifier ->
+        Box(modifier = modifier.fillMaxSize()) {
             ClearanceWebContainer(
                 url = url,
                 allowedHost = allowedHost,
@@ -98,6 +86,23 @@ fun ClearancePortalScreen(
                 )
             }
         }
+    }
+
+    if (showTopBar) {
+        HostelSubScreenScaffold(
+            title = title,
+            onNavBack = {
+                if (webView != null && webView!!.canGoBack()) {
+                    webView?.goBack()
+                } else {
+                    onNavigateBack()
+                }
+            }
+        ) { innerPadding ->
+            content(Modifier.padding(innerPadding))
+        }
+    } else {
+        content(Modifier)
     }
 }
 
