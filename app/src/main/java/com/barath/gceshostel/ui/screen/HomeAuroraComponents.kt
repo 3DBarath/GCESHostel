@@ -115,11 +115,11 @@ fun AuroraAccordionMenuHeroCard(
     mealEligibility: Map<String, Boolean>,
     tokens: HostelPaletteTokens,
     modifier: Modifier = Modifier,
+    todayDishes: Map<String, String> = emptyMap(),
     statsError: String? = null,
     onRetryStats: () -> Unit = {}
 ) {
     val view = LocalView.current
-    val reducedMotion = rememberReducedMotion()
     val breakfastRating = stats?.breakfastStats?.averageRating?.toFloat() ?: 0f
     val lunchRating = stats?.lunchStats?.averageRating?.toFloat() ?: 0f
     val dinnerRating = stats?.dinnerStats?.averageRating?.toFloat() ?: 0f
@@ -157,28 +157,28 @@ fun AuroraAccordionMenuHeroCard(
         Calendar.getInstance(TimeZone.getTimeZone("Asia/Kolkata"))
             .let { cal -> cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE) }
     }
+    val activeMealKey = remember(currentMinutes) {
+        when {
+            currentMinutes < 9 * 60 + 30 -> "BREAKFAST"
+            currentMinutes < 14 * 60 + 30 -> "LUNCH"
+            else -> "DINNER"
+        }
+    }
 
     val isUserAtHome = user is Student && !user.attendance
     val hasReviewPermission = user.permission.reviewCap.canPost
     val canViewMenu = user.permission.menuPermission.canView
-    val auroraBorder = rememberAuroraRimBrush(tokens)
+    val auroraBorder = rememberAuroraRimBrush(tokens = tokens)
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .clip(ShapeHeroCard)
-            .background(
-                Brush.linearGradient(
-                    listOf(
-                        tokens.cardSurface,
-                        tokens.brandContainerActive.copy(alpha = if (tokens.isDark) 0.24f else 0.36f)
-                    )
-                )
-            )
-            .border(1.2.dp, auroraBorder, ShapeHeroCard)
-            .padding(12.dp)
+            .background(tokens.cardSurface)
+            .border(1.dp, auroraBorder, ShapeHeroCard)
+            .padding(16.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -261,6 +261,14 @@ fun AuroraAccordionMenuHeroCard(
                 val isTimeOpen = currentMinutes >= meal.openMinute
                 val isEnrolled = mealEligibility[meal.key] ?: true
                 val isOpen = isTimeOpen && hasReviewPermission && !isUserAtHome && isEnrolled
+                val isActiveSlot = meal.key == activeMealKey
+                val isNow = currentMinutes in meal.openMinute until (meal.openMinute + 120)
+                val isUpcoming = currentMinutes < meal.openMinute
+                val timingBadge = when {
+                    isNow -> "Now"
+                    isUpcoming -> "Next"
+                    else -> null
+                }
 
                 val (mealBadgeBg, mealBadgeInk) = when (meal.key) {
                     "BREAKFAST" -> tokens.committeeGoldBg to tokens.committeeGoldInk
@@ -271,6 +279,7 @@ fun AuroraAccordionMenuHeroCard(
                 val formattedRating = remember(meal.rating) {
                     if (meal.rating > 0f) "%.1f ★".format(meal.rating) else ""
                 }
+                val dishPreview = todayDishes[meal.key]?.takeIf { it.isNotBlank() } ?: meal.timeWindow
 
                 val onRateClick = remember(
                     meal.key,
@@ -298,75 +307,205 @@ fun AuroraAccordionMenuHeroCard(
                     }
                 }
 
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(ShapeInnerSlot)
-                        .clickable(onClick = onRateClick)
-                        .padding(horizontal = 10.dp, vertical = 6.dp)
-                        .defaultMinSize(minHeight = 32.dp)
-                        .testTag("home_review_${meal.title.lowercase()}"),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Box(
+                if (isActiveSlot) {
+                    Column(
                         modifier = Modifier
-                            .size(28.dp)
-                            .clip(CircleShape)
-                            .background(mealBadgeBg),
-                        contentAlignment = Alignment.Center
+                            .fillMaxWidth()
+                            .clip(ShapeInnerSlot)
+                            .background(tokens.tonalWellFill.copy(alpha = if (tokens.isDark) 0.55f else 0.45f))
+                            .border(1.dp, mealBadgeInk.copy(alpha = 0.20f), ShapeInnerSlot)
+                            .clickable(onClick = onRateClick)
+                            .padding(12.dp)
+                            .testTag("home_review_${meal.title.lowercase()}"),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(
-                            imageVector = meal.icon,
-                            contentDescription = meal.title,
-                            tint = mealBadgeInk,
-                            modifier = Modifier.size(15.dp)
-                        )
-                    }
-                    Text(
-                        text = meal.title,
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                        color = if (isEnrolled) tokens.headingInk else tokens.subtitleInk,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                    if (isLoading) {
-                        Box(
-                            modifier = Modifier
-                                .size(width = 44.dp, height = 22.dp)
-                                .clip(ShapePill)
-                                .background(tokens.cardBorder)
-                        )
-                    } else if (formattedRating.isNotEmpty()) {
-                        Text(
-                            text = formattedRating,
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                            color = tokens.committeeGoldInk,
-                            modifier = Modifier
-                                .clip(ShapePill)
-                                .background(tokens.committeeGoldBg)
-                                .padding(horizontal = 8.dp, vertical = 3.dp)
-                        )
-                    }
-                    if (isOpen) {
-                        Surface(
-                            onClick = onRateClick,
-                            shape = ShapePill,
-                            color = tokens.brandPrimary,
-                            contentColor = tokens.onBrandPrimary,
-                            modifier = Modifier.testTag("home_rate_${meal.title.lowercase()}")
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(mealBadgeBg),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = meal.icon,
+                                    contentDescription = meal.title,
+                                    tint = mealBadgeInk,
+                                    modifier = Modifier.size(17.dp)
+                                )
+                            }
+                            Text(
+                                text = meal.title,
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = if (isEnrolled) tokens.headingInk else tokens.subtitleInk,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (timingBadge != null) {
+                                Text(
+                                    text = timingBadge,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = mealBadgeInk,
+                                    modifier = Modifier
+                                        .clip(ShapePill)
+                                        .background(mealBadgeBg)
+                                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.weight(1f))
+                            if (isLoading) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(width = 44.dp, height = 22.dp)
+                                        .clip(ShapePill)
+                                        .background(tokens.cardBorder)
+                                )
+                            } else if (formattedRating.isNotEmpty()) {
+                                Text(
+                                    text = formattedRating,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = tokens.committeeGoldInk,
+                                    modifier = Modifier
+                                        .clip(ShapePill)
+                                        .background(tokens.committeeGoldBg)
+                                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Text(
-                                text = stringResource(R.string.rate_action),
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                text = dishPreview,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = tokens.bodyInk,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
                             )
+                            if (isOpen) {
+                                Surface(
+                                    onClick = onRateClick,
+                                    shape = ShapePill,
+                                    color = tokens.brandPrimary.copy(alpha = 0.12f),
+                                    contentColor = tokens.brandPrimary,
+                                    modifier = Modifier.testTag("home_rate_${meal.title.lowercase()}")
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.rate_action),
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                    )
+                                }
+                            } else {
+                                val lockedLabel = when {
+                                    isUserAtHome -> "Away"
+                                    !isEnrolled -> "Not enrolled"
+                                    else -> null
+                                }
+                                if (lockedLabel != null) {
+                                    Text(
+                                        text = lockedLabel,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                        color = tokens.lockedChipInk,
+                                        maxLines = 1,
+                                        modifier = Modifier
+                                            .clip(ShapePill)
+                                            .background(tokens.lockedChipBg)
+                                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(ShapeInnerSlot)
+                            .clickable(onClick = onRateClick)
+                            .padding(horizontal = 10.dp, vertical = 8.dp)
+                            .testTag("home_review_${meal.title.lowercase()}"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(CircleShape)
+                                .background(mealBadgeBg),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = meal.icon,
+                                contentDescription = meal.title,
+                                tint = mealBadgeInk,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(1.dp)
+                        ) {
+                            Text(
+                                text = meal.title,
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = if (isEnrolled) tokens.headingInk else tokens.subtitleInk,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = dishPreview,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = tokens.subtitleInk,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        if (isLoading) {
+                            Box(
+                                modifier = Modifier
+                                    .size(width = 44.dp, height = 22.dp)
+                                    .clip(ShapePill)
+                                    .background(tokens.cardBorder)
+                            )
+                        } else if (formattedRating.isNotEmpty()) {
+                            Text(
+                                text = formattedRating,
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = tokens.committeeGoldInk,
+                                modifier = Modifier
+                                    .clip(ShapePill)
+                                    .background(tokens.committeeGoldBg)
+                                    .padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
+                        if (isOpen) {
+                            Surface(
+                                onClick = onRateClick,
+                                shape = ShapePill,
+                                color = tokens.brandPrimary.copy(alpha = 0.12f),
+                                contentColor = tokens.brandPrimary,
+                                modifier = Modifier.testTag("home_rate_${meal.title.lowercase()}")
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.rate_action),
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                )
+                            }
                         }
                     }
                 }
 
-                if (idx < meals.lastIndex) {
+                if (idx < meals.lastIndex && !isActiveSlot && meals[idx + 1].key != activeMealKey) {
                     HorizontalDivider(
                         color = tokens.dividerHairline.copy(alpha = 0.45f),
                         thickness = 0.5.dp,
@@ -415,7 +554,7 @@ fun ChromaticAuroraBentoTile(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = if (isFullWidth) 72.dp else 112.dp)
+            .defaultMinSize(minHeight = if (isFullWidth) 68.dp else 96.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -450,7 +589,8 @@ fun ChromaticAuroraBentoTile(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                    .defaultMinSize(minHeight = 68.dp)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
@@ -471,27 +611,14 @@ fun ChromaticAuroraBentoTile(
                     }
                 }
 
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Text(
-                        text = item.label,
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = tokens.headingInk,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (item.subtitle.isNotBlank()) {
-                        Text(
-                            text = item.subtitle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = tokens.subtitleInk,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
+                Text(
+                    text = item.label,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = tokens.headingInk,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
 
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
@@ -503,9 +630,10 @@ fun ChromaticAuroraBentoTile(
         } else {
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 96.dp)
                     .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
                 horizontalAlignment = Alignment.Start
             ) {
                 Row(
@@ -515,7 +643,7 @@ fun ChromaticAuroraBentoTile(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(44.dp)
+                            .size(42.dp)
                             .clip(ShapeInnerSlot)
                             .background(resolvedHaloBg),
                         contentAlignment = Alignment.Center
@@ -525,7 +653,7 @@ fun ChromaticAuroraBentoTile(
                                 imageVector = item.icon,
                                 contentDescription = null,
                                 tint = resolvedIconTint,
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier.size(21.dp)
                             )
                         }
                     }
@@ -538,24 +666,13 @@ fun ChromaticAuroraBentoTile(
                     )
                 }
 
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = item.label,
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = tokens.headingInk,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (item.subtitle.isNotBlank()) {
-                        Text(
-                            text = item.subtitle,
-                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                            color = resolvedIconTint,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
+                Text(
+                    text = item.label,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = tokens.headingInk,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }

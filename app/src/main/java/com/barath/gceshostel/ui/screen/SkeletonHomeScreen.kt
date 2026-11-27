@@ -42,8 +42,8 @@ fun SkeletonHomeScreen() {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
                 contentPadding = PaddingValues(
-                    start = 20.dp,
-                    end = 20.dp,
+                    start = 16.dp,
+                    end = 16.dp,
                     top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 14.dp,
                     bottom = bottomPadding
                 ),
@@ -55,32 +55,23 @@ fun SkeletonHomeScreen() {
             ) {
                 // Greeting Header Skeleton
                 item(span = { GridItemSpan(2) }) {
-                    Column(
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 4.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                ShimmerBox(modifier = Modifier.width(110.dp), height = 16.dp, cornerRadius = 6.dp)
-                                ShimmerBox(modifier = Modifier.width(170.dp), height = 32.dp, cornerRadius = 8.dp)
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(CircleShape)
-                                    .shimmerBackground()
-                            )
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            ShimmerBox(modifier = Modifier.width(110.dp), height = 16.dp, cornerRadius = 6.dp)
+                            ShimmerBox(modifier = Modifier.width(170.dp), height = 32.dp, cornerRadius = 8.dp)
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            ShimmerBox(modifier = Modifier.width(96.dp), height = 28.dp, cornerRadius = 14.dp)
-                            ShimmerBox(modifier = Modifier.width(104.dp), height = 28.dp, cornerRadius = 14.dp)
-                        }
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .shimmerBackground()
+                        )
                     }
                 }
 
@@ -191,7 +182,7 @@ fun SkeletonHomeScreen() {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(112.dp)
+                            .height(96.dp)
                             .clip(ShapeBentoTile)
                             .background(tokens.cardSurface.copy(alpha = if (tokens.isDark) 0.88f else 0.97f))
                             .border(1.dp, auroraBorder, ShapeBentoTile)
@@ -201,11 +192,8 @@ fun SkeletonHomeScreen() {
                             modifier = Modifier.fillMaxSize(),
                             verticalArrangement = Arrangement.SpaceBetween
                         ) {
-                            ShimmerBox(modifier = Modifier.size(44.dp), height = 44.dp, cornerRadius = 12.dp)
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                ShimmerBox(modifier = Modifier.fillMaxWidth(0.65f), height = 16.dp)
-                                ShimmerBox(modifier = Modifier.fillMaxWidth(0.45f), height = 12.dp)
-                            }
+                            ShimmerBox(modifier = Modifier.size(42.dp), height = 42.dp, cornerRadius = 12.dp)
+                            ShimmerBox(modifier = Modifier.fillMaxWidth(0.65f), height = 16.dp)
                         }
                     }
                 }

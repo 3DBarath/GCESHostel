@@ -5,6 +5,7 @@ import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -29,8 +31,8 @@ import androidx.compose.material.icons.filled.RestaurantMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -62,7 +64,7 @@ import com.barath.common.data.Staff
 import com.barath.common.data.Student
 import com.barath.common.data.User
 import com.barath.common.dto.DailyReviewStats
-import com.barath.gceshostel.R
+import com.barath.common.dto.ReviewSummary
 import com.barath.gceshostel.Screen
 import com.barath.gceshostel.ui.common.UiEvent
 import com.barath.gceshostel.ui.common.UiState
@@ -213,8 +215,8 @@ fun HomeScreen(
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(2),
                     contentPadding = PaddingValues(
-                        start = 20.dp,
-                        end = 20.dp,
+                        start = 16.dp,
+                        end = 16.dp,
                         top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 14.dp,
                         bottom = bottomPadding
                     ),
@@ -252,31 +254,34 @@ fun HomeScreen(
                                 onNav = onNav,
                                 onShowToast = onShowToast,
                                 mealEligibility = mealEligibility,
+                                todayDishes = todayDishes,
                                 tokens = tokens
                             )
                         }
                     }
 
-                    itemsIndexed(
-                        items = menuItems,
-                        key = { _, item -> item.label },
-                        contentType = { _, _ -> "home_action_tile" },
-                        span = { index, _ ->
+                    if (menuItems.isNotEmpty()) {
+                        itemsIndexed(
+                            items = menuItems,
+                            key = { _, item -> item.label },
+                            contentType = { _, _ -> "home_action_tile" },
+                            span = { index, _ ->
+                                val isOddTrailing = menuItems.size % 2 == 1 && index == menuItems.lastIndex
+                                GridItemSpan(if (isOddTrailing) maxLineSpan else 1)
+                            }
+                        ) { index, item ->
                             val isOddTrailing = menuItems.size % 2 == 1 && index == menuItems.lastIndex
-                            GridItemSpan(if (isOddTrailing) maxLineSpan else 1)
-                        }
-                    ) { index, item ->
-                        val isOddTrailing = menuItems.size % 2 == 1 && index == menuItems.lastIndex
-                        StaggeredItem(index = index + 1) {
-                            ChromaticAuroraBentoTile(
-                                item = item,
-                                tokens = tokens,
-                                isFullWidth = isOddTrailing,
-                                onClick = {
-                                    Haptics.clockTick(view)
-                                    onNav(item.route)
-                                }
-                            )
+                            StaggeredItem(index = index + 1) {
+                                ChromaticAuroraBentoTile(
+                                    item = item,
+                                    tokens = tokens,
+                                    isFullWidth = isOddTrailing,
+                                    onClick = {
+                                        Haptics.clockTick(view)
+                                        onNav(item.route)
+                                    }
+                                )
+                            }
                         }
                     }
                 }
@@ -343,11 +348,14 @@ fun HomeExpressiveHeader(
             )
         }
 
+        val avatarInteraction = remember { MutableInteractionSource() }
         val avatarClickable = if (onProfileClick != null) {
-            Modifier
-                .minimumInteractiveComponentSize()
-                .clip(CircleShape)
-                .clickable(role = Role.Button, onClick = onProfileClick)
+            Modifier.clickable(
+                interactionSource = avatarInteraction,
+                indication = ripple(bounded = false, radius = 24.dp),
+                role = Role.Button,
+                onClick = onProfileClick
+            )
         } else {
             Modifier
         }
@@ -370,7 +378,7 @@ fun HomeExpressiveHeader(
         ) {
             Box(
                 modifier = Modifier
-                    .matchParentSize()
+                    .size(44.dp)
                     .clip(CircleShape)
                     .background(avatarBg)
                     .border(2.dp, avatarRing, CircleShape),
@@ -390,7 +398,8 @@ fun HomeExpressiveHeader(
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
-                        .size(13.dp)
+                        .offset((-1).dp, (-1).dp)
+                        .size(12.dp)
                         .clip(CircleShape)
                         .background(statusColor)
                         .border(2.dp, tokens.canvasBg, CircleShape)
@@ -404,12 +413,12 @@ fun HomeExpressiveHeader(
 private fun rememberDashboardItems(user: User): List<DashboardItem> {
     val student = user as? Student
     val isAttendanceActive = student?.attendance ?: true
-    val attendanceSubtitle = ""
-    val viewStatusSubtitle = ""
-    val menuSubtitle = ""
-    val tokenSubtitle = ""
-    val complaintsSubtitle = ""
-    val studentListSubtitle = ""
+    val attendanceSubtitle = if (isAttendanceActive) "Present in hostel" else "Away / on leave"
+    val viewStatusSubtitle = "Daily hostel counts"
+    val menuSubtitle = "Today's mess menu"
+    val tokenSubtitle = "Manage meal tokens"
+    val complaintsSubtitle = "Report an issue"
+    val studentListSubtitle = "Directory & roles"
 
     return remember(
         user.permission,
@@ -529,7 +538,13 @@ fun HomeScreenPreview() {
                 isEnabled = true,
                 admin_level = AdminLevel.NORMAL
             ),
-            stats = null,
+            stats = DailyReviewStats(
+                overallAverage = 4.3,
+                totalReviews = 48,
+                breakfastStats = ReviewSummary(averageRating = 4.1, totalReviews = 18),
+                lunchStats = ReviewSummary(averageRating = 4.5, totalReviews = 22),
+                dinnerStats = ReviewSummary(averageRating = 0.0, totalReviews = 0)
+            ),
             isLoadingStats = false,
             todayDishes = mapOf(
                 "BREAKFAST" to "Idly, Vada, Sambar & Coconut Chutney",
