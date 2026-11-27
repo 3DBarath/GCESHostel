@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -65,7 +66,11 @@ fun AnnouncementScreen(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(tokens.canvasBg)
+    ) {
         HostelAmbientBackdrop(tokens = tokens)
 
         Scaffold(
@@ -124,18 +129,23 @@ fun AnnouncementScreen(
                         }
                     } else {
                         LazyColumn(
-                            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 88.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                            contentPadding = PaddingValues(top = 4.dp, bottom = 88.dp)
                         ) {
-                            items(
+                            itemsIndexed(
                                 items = uiState.announcements,
-                                key = { it.id },
-                                contentType = { "announcement_card" }
-                            ) { announcement ->
+                                key = { _, it -> it.id },
+                                contentType = { _, _ -> "announcement_card" }
+                            ) { index, announcement ->
                                 AnnouncementCard(
                                     announcement = announcement,
                                     modifier = Modifier.animateItem()
                                 )
+                                if (index < uiState.announcements.lastIndex) {
+                                    HorizontalDivider(
+                                        color = tokens.dividerHairline,
+                                        modifier = Modifier.padding(horizontal = 20.dp)
+                                    )
+                                }
                             }
 
                             if (uiState.hasMore) {
@@ -188,74 +198,65 @@ fun AnnouncementCard(
     val accentBg = if (isAll) tokens.brandContainerActive else tokens.tonalWellFill
     val accentInk = if (isAll) tokens.onBrandContainerActive else tokens.brandPrimary
 
-    Surface(
+    Row(
         modifier = modifier
             .fillMaxWidth()
-            .semantics(mergeDescendants = true) {},
-        color = tokens.cardSurface,
-        border = BorderStroke(1.dp, tokens.cardBorder),
-        shape = ShapeBentoTile
+            .height(IntrinsicSize.Min)
+            .padding(horizontal = 20.dp, vertical = 14.dp)
+            .semantics(mergeDescendants = true) {}
     ) {
-        Row(
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .height(IntrinsicSize.Min)
-        ) {
-            Box(
-                modifier = Modifier
-                    .width(5.dp)
-                    .fillMaxHeight()
-                    .background(accentInk)
-            )
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 16.dp, vertical = 14.dp)
+                .width(3.dp)
+                .fillMaxHeight()
+                .clip(ShapePill)
+                .background(accentInk)
+        )
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth()
+                Text(
+                    text = announcement.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = tokens.headingInk,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(Modifier.width(8.dp))
+                Surface(
+                    shape = ShapePill,
+                    color = accentBg
                 ) {
                     Text(
-                        text = announcement.title,
-                        style = MaterialTheme.typography.titleMedium,
+                        text = announcement.level.name,
+                        style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
-                        color = tokens.headingInk,
-                        modifier = Modifier.weight(1f)
+                        color = accentInk,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                     )
-                    Spacer(Modifier.width(8.dp))
-                    Surface(
-                        shape = ShapePill,
-                        color = accentBg
-                    ) {
-                        Text(
-                            text = announcement.level.name,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = accentInk,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                        )
-                    }
                 }
-
-                Spacer(modifier = Modifier.height(6.dp))
-
-                Text(
-                    text = announcement.message,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = tokens.bodyInk
-                )
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                val formattedDate = remember(announcement.date) { formatAnnouncementDate(announcement.date) }
-                Text(
-                    text = formattedDate,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = tokens.subtitleInk
-                )
             }
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            Text(
+                text = announcement.message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = tokens.bodyInk
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            val formattedDate = remember(announcement.date) { formatAnnouncementDate(announcement.date) }
+            Text(
+                text = formattedDate,
+                style = MaterialTheme.typography.labelSmall,
+                color = tokens.subtitleInk
+            )
         }
     }
 }
