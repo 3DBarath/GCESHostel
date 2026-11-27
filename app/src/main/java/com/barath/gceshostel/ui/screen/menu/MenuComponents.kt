@@ -36,9 +36,9 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.barath.common.dto.WeeklyMenuDto
-import com.barath.gceshostel.ui.components.ExpressiveCard
 import com.barath.gceshostel.ui.theme.Haptics
 import com.barath.gceshostel.ui.theme.LocalHostelTokens
+import com.barath.gceshostel.ui.theme.ShapeBentoTile
 import com.barath.gceshostel.ui.theme.ShapeInnerSlot
 import com.barath.gceshostel.ui.theme.ShapePill
 import com.barath.gceshostel.ui.theme.rememberReducedMotion
@@ -124,8 +124,7 @@ fun DaySelector(
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp),
         shape = ShapePill,
-        color = tokens.cardSurface,
-        border = BorderStroke(1.dp, tokens.cardBorder)
+        color = tokens.cardSurface.copy(alpha = if (tokens.isDark) 0.52f else 0.72f)
     ) {
         Row(
             modifier = Modifier
@@ -247,12 +246,12 @@ fun GenericMenuCard(
         )
     }
 
-    ExpressiveCard(
-        onClick = null,
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        containerColor = tokens.cardSurface
+        shape = ShapeBentoTile,
+        color = tokens.cardSurface.copy(alpha = if (tokens.isDark) 0.52f else 0.72f)
     ) {
-        Column(modifier = Modifier.padding(4.dp)) {
+        Column(modifier = Modifier.padding(16.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth()

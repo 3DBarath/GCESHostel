@@ -117,7 +117,11 @@ fun ReviewScreen(
             .replaceFirstChar { it.titlecase(java.util.Locale.getDefault()) }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(tokens.canvasBg)
+    ) {
         HostelAmbientBackdrop(tokens = tokens)
 
         Scaffold(
@@ -204,85 +208,78 @@ fun CommunityRatingCard(
     uiState: ReviewUiState,
     tokens: HostelPaletteTokens = LocalHostelTokens.current
 ) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = BentoCardShape,
-        color = tokens.cardSurface,
-        tonalElevation = 1.dp,
-        shadowElevation = if (tokens.isDark) 0.dp else 3.dp,
-        border = BorderStroke(1.dp, tokens.cardBorder)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            if (uiState.stats != null) {
+        if (uiState.stats != null) {
+            Text(
+                text = "Community Rating",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = tokens.subtitleInk
+            )
+
+            Spacer(modifier = Modifier.height(2.dp))
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 Text(
-                    text = "Community Rating",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = tokens.subtitleInk
+                    text = String.format("%.1f", uiState.stats.averageRating),
+                    style = MaterialTheme.typography.displayMedium.copy(
+                        fontSize = 44.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontFeatureSettings = "tnum"
+                    ),
+                    color = tokens.headingInk
                 )
 
-                Spacer(modifier = Modifier.height(4.dp))
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Text(
-                        text = String.format("%.1f", uiState.stats.averageRating),
-                        style = MaterialTheme.typography.displayMedium.copy(
-                            fontSize = 44.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontFeatureSettings = "tnum"
-                        ),
-                        color = tokens.headingInk
-                    )
-
-                    Surface(
-                        modifier = Modifier.size(46.dp),
-                        shape = CircleShape,
-                        color = tokens.committeeGoldBg,
-                        border = BorderStroke(1.dp, tokens.committeeGoldBorder)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Filled.Star,
-                                contentDescription = "Rating star",
-                                tint = RatingStarGold,
-                                modifier = Modifier.size(26.dp)
-                            )
-                        }
-                    }
-                }
-
-                Text(
-                    text = "${uiState.stats.totalReviews} student reviews logged",
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.Medium,
-                    color = tokens.subtitleInk
-                )
-            } else if (uiState.isLoading) {
-                CircularProgressIndicator(
+                Box(
                     modifier = Modifier
-                        .size(36.dp)
-                        .padding(4.dp),
-                    color = tokens.brandPrimary,
-                    strokeWidth = 3.dp
-                )
-            } else {
-                Text(
-                    text = "No ratings yet",
-                    style = MaterialTheme.typography.bodyMedium,
-                    textAlign = TextAlign.Center,
-                    color = tokens.subtitleInk
-                )
+                        .size(46.dp)
+                        .clip(CircleShape)
+                        .background(tokens.committeeGoldBg),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Star,
+                        contentDescription = "Rating star",
+                        tint = RatingStarGold,
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
             }
+
+            Text(
+                text = "${uiState.stats.totalReviews} student reviews logged",
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.Medium,
+                color = tokens.subtitleInk
+            )
+        } else if (uiState.isLoading) {
+            CircularProgressIndicator(
+                modifier = Modifier
+                    .size(36.dp)
+                    .padding(4.dp),
+                color = tokens.brandPrimary,
+                strokeWidth = 3.dp
+            )
+        } else {
+            Text(
+                text = "No ratings yet",
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+                color = tokens.subtitleInk
+            )
         }
+
+        Spacer(modifier = Modifier.height(8.dp))
+        HorizontalDivider(color = tokens.dividerHairline)
     }
 }
 
@@ -293,10 +290,7 @@ fun ReviewEligibilityLoadingCard(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = BentoCardShape,
-        color = tokens.cardSurface,
-        tonalElevation = 1.dp,
-        shadowElevation = if (tokens.isDark) 0.dp else 2.dp,
-        border = BorderStroke(1.dp, tokens.cardBorder)
+        color = tokens.cardSurface.copy(alpha = if (tokens.isDark) 0.52f else 0.72f)
     ) {
         Box(
             modifier = Modifier
@@ -320,8 +314,7 @@ fun ReviewLockedCard(uiState: ReviewUiState) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = BentoCardShape,
-        color = tokens.warningBg,
-        border = BorderStroke(1.dp, tokens.warningInk.copy(alpha = 0.25f))
+        color = tokens.warningBg.copy(alpha = if (tokens.isDark) 0.45f else 0.72f)
     ) {
         Column(
             modifier = Modifier
@@ -378,8 +371,7 @@ fun ReviewIneligibleCard(uiState: ReviewUiState) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = BentoCardShape,
-        color = tokens.warningBg,
-        border = BorderStroke(1.dp, tokens.warningInk.copy(alpha = 0.25f))
+        color = tokens.warningBg.copy(alpha = if (tokens.isDark) 0.45f else 0.72f)
     ) {
         Column(
             modifier = Modifier
@@ -441,10 +433,7 @@ fun ReviewInputCard(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = BentoCardShape,
-        color = tokens.cardSurface,
-        tonalElevation = 1.dp,
-        shadowElevation = if (tokens.isDark) 0.dp else 3.dp,
-        border = BorderStroke(1.dp, tokens.cardBorder)
+        color = tokens.cardSurface.copy(alpha = if (tokens.isDark) 0.52f else 0.72f)
     ) {
         Column(
             modifier = Modifier
@@ -526,8 +515,7 @@ fun ReviewInputCard(
 
                 Surface(
                     color = tokens.tonalWellFill,
-                    shape = PillChipShape,
-                    border = BorderStroke(1.dp, tokens.cardBorder)
+                    shape = PillChipShape
                 ) {
                     Text(
                         text = ratingLabel,
@@ -599,10 +587,6 @@ fun ReviewInputCard(
                                 },
                                 shape = PillChipShape,
                                 color = pillBgColor,
-                                border = BorderStroke(
-                                    1.dp,
-                                    if (isSelected) tokens.brandPrimary else tokens.cardBorder
-                                ),
                                 modifier = Modifier
                                     .defaultMinSize(minHeight = 48.dp)
                                     .testTag("review_chip_${chipText.lowercase().replace(" ", "_")}")
@@ -631,8 +615,7 @@ fun ReviewInputCard(
                 ) {
                     Surface(
                         shape = TonalInputShape,
-                        color = tokens.tonalWellFill,
-                        border = BorderStroke(1.dp, tokens.cardBorder),
+                        color = tokens.tonalWellFill.copy(alpha = 0.65f),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Box(
@@ -679,8 +662,7 @@ fun ReviewInputCard(
             } else if (uiState.comment.isNotBlank()) {
                 Surface(
                     shape = TonalInputShape,
-                    color = tokens.tonalWellFill,
-                    border = BorderStroke(1.dp, tokens.cardBorder),
+                    color = tokens.tonalWellFill.copy(alpha = 0.65f),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(

@@ -90,9 +90,8 @@ fun TokenRoute(onShowToast: (String) -> Unit) {
                     contentAlignment = Alignment.Center
                 ) {
                     Surface(
-                        color = tokens.cardSurface,
-                        shape = ShapeBentoTile,
-                        border = BorderStroke(1.dp, tokens.cardBorder)
+                        color = tokens.cardSurface.copy(alpha = if (tokens.isDark) 0.52f else 0.72f),
+                        shape = ShapeBentoTile
                     ) {
                         Column(
                             modifier = Modifier.padding(horizontal = 24.dp, vertical = 24.dp),
@@ -322,9 +321,8 @@ private fun EmptyTokensState(onRefresh: () -> Unit) {
         contentAlignment = Alignment.Center
     ) {
         Surface(
-            color = tokens.cardSurface,
-            shape = ShapeBentoTile,
-            border = BorderStroke(1.dp, tokens.cardBorder)
+            color = tokens.cardSurface.copy(alpha = if (tokens.isDark) 0.52f else 0.72f),
+            shape = ShapeBentoTile
         ) {
             Column(
                 modifier = Modifier.padding(horizontal = 28.dp, vertical = 24.dp),
@@ -373,11 +371,11 @@ fun HaltControlRow(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = ShapeBentoTile,
-        color = if (token.isHalted) tokens.scoreCoralBg else tokens.cardSurface,
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (token.isHalted) tokens.scoreCoralInk.copy(alpha = 0.35f) else tokens.cardBorder
-        )
+        color = if (token.isHalted) {
+            tokens.scoreCoralBg.copy(alpha = if (tokens.isDark) 0.55f else 0.78f)
+        } else {
+            tokens.cardSurface.copy(alpha = if (tokens.isDark) 0.52f else 0.72f)
+        }
     ) {
         Row(
             modifier = Modifier
@@ -459,8 +457,7 @@ fun ClosingTimeRow(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = ShapeBentoTile,
-        color = tokens.cardSurface,
-        border = BorderStroke(1.dp, tokens.cardBorder)
+        color = tokens.cardSurface.copy(alpha = if (tokens.isDark) 0.52f else 0.72f)
     ) {
         Row(
             modifier = Modifier
@@ -692,20 +689,16 @@ fun FoodTile(
     val tokens = LocalHostelTokens.current
     val isActiveTaken = isTaken && !isHalted
     val containerColor by animateColorAsState(
-        if (isActiveTaken) tokens.brandContainerActive else tokens.cardSurface,
+        when {
+            isHalted -> tokens.scoreCoralBg.copy(alpha = if (tokens.isDark) 0.55f else 0.78f)
+            isActiveTaken -> tokens.brandContainerActive
+            else -> tokens.cardSurface.copy(alpha = if (tokens.isDark) 0.52f else 0.72f)
+        },
         label = "TileBg"
     )
     val contentColor by animateColorAsState(
         if (isActiveTaken) tokens.onBrandContainerActive else tokens.headingInk,
         label = "TileContent"
-    )
-    val borderColor by animateColorAsState(
-        when {
-            isHalted -> tokens.scoreCoralInk.copy(alpha = 0.50f)
-            isActiveTaken -> tokens.brandPrimary
-            else -> tokens.cardBorder
-        },
-        label = "TileBorder"
     )
 
     val isDisabled = isHalted || isLocked
@@ -714,18 +707,11 @@ fun FoodTile(
     Surface(
         modifier = Modifier
             .aspectRatio(0.86f)
-            .border(
-                width = if (isActiveTaken) 1.5.dp else 1.dp,
-                color = borderColor,
-                shape = tileShape
-            )
             .clip(tileShape)
             .testTag("token_tile_${label.lowercase().replace(" ", "_")}")
             .clickable(enabled = !isLoading && !isDisabled) { onToggleTaken(!isTaken) },
         shape = tileShape,
-        color = containerColor,
-        tonalElevation = if (isActiveTaken) 2.dp else 1.dp,
-        shadowElevation = if (tokens.isDark) 0.dp else if (isActiveTaken) 3.dp else 2.dp
+        color = containerColor
     ) {
         Box(
             modifier = Modifier
@@ -884,8 +870,7 @@ fun SubscriptionBadge(
         Surface(
             modifier = Modifier.size(34.dp),
             color = bgColor,
-            shape = CircleShape,
-            border = if (!isAlways) BorderStroke(1.dp, tokens.cardBorder) else null
+            shape = CircleShape
         ) {
             Box(contentAlignment = Alignment.Center) {
                 if (isLoading) {
