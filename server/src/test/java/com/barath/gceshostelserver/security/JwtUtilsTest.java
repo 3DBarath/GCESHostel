@@ -8,11 +8,11 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import java.nio.charset.StandardCharsets;
 import java.security.Key;
@@ -34,12 +34,9 @@ import static org.junit.jupiter.api.Assertions.*;
  *       use the property-sourced key.
  * </ul>
  */
-@SpringBootTest(
-        classes = {},
-        webEnvironment = SpringBootTest.WebEnvironment.NONE
-)
+@ContextConfiguration(classes = {JwtUtils.class})
 @TestPropertySource(locations = "classpath:application-test.properties")
-@ActiveProfiles("test")
+@ExtendWith(SpringExtension.class)
 @Tag("security")
 class JwtUtilsTest {
 
