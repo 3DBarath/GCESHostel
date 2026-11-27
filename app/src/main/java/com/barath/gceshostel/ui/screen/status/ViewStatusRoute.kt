@@ -1,5 +1,6 @@
 package com.barath.gceshostel.ui.screen.status
 
+import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -44,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -70,6 +72,7 @@ import com.barath.gceshostel.ui.components.HostelSegmentedTabItem
 import com.barath.gceshostel.ui.components.HostelSubScreenScaffold
 import com.barath.gceshostel.ui.components.PolygonLoader
 import com.barath.gceshostel.ui.screen.LocalOnBack
+import com.barath.gceshostel.ui.theme.GCESHostelTheme
 import com.barath.gceshostel.ui.theme.Haptics
 import com.barath.gceshostel.ui.theme.LocalHostelTokens
 import com.barath.gceshostel.ui.theme.MotionTokens
@@ -421,16 +424,11 @@ fun AttendanceHeroCard(
         else -> Triple(tokens.errorSoftBg, tokens.errorSoftInk, "Low Occupancy")
     }
 
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = tokens.cardSurface,
-        shape = ShapeHeroCard,
-        border = BorderStroke(1.dp, tokens.cardBorder)
-    ) {
+    Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 22.dp, vertical = 22.dp),
+                .padding(horizontal = 4.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -519,6 +517,7 @@ fun AttendanceHeroCard(
                 )
             }
         }
+        HorizontalDivider(color = tokens.dividerHairline)
     }
 }
 
@@ -556,12 +555,15 @@ fun YearAttendanceCard(
     }
     val yearPct = if (totalStudents > 0) yearTotal.toFloat() / totalStudents else 0f
 
-    ExpressiveCard(
-        onClick = null,
+    Surface(
         modifier = modifier.fillMaxWidth(),
-        containerColor = tokens.cardSurface
+        shape = ShapeBentoTile,
+        color = tokens.cardSurface.copy(alpha = if (tokens.isDark) 0.52f else 0.72f)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier
@@ -1207,7 +1209,11 @@ fun WastageDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
         BackHandler(enabled = !isSaving) { requestClose() }
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(tokens.canvasBg)
+        ) {
             HostelAmbientBackdrop(tokens = tokens)
 
             Column(
@@ -1449,19 +1455,13 @@ fun FoodHeroCard(
     meals: List<Any>
 ) {
     val tokens = LocalHostelTokens.current
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = tokens.cardSurface,
-        shape = ShapeHeroCard,
-        border = BorderStroke(1.dp, tokens.cardBorder)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 22.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
             val dayName = getDayOfWeekName(planDate.ifBlank { planLabel }).uppercase()
             val labelText = if (dayName.isNotBlank()) "TOTAL MEALS FOR $dayName" else "TOTAL MEALS TODAY"
             Surface(
@@ -1488,8 +1488,9 @@ fun FoodHeroCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = tokens.subtitleInk
             )
+            Spacer(Modifier.height(6.dp))
+            HorizontalDivider(color = tokens.dividerHairline)
         }
-    }
 }
 
 @Composable
@@ -1513,12 +1514,15 @@ fun MealDetailCard(
         label = "mealPct"
     )
 
-    ExpressiveCard(
-        onClick = null,
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        containerColor = tokens.cardSurface
+        shape = ShapeBentoTile,
+        color = tokens.cardSurface.copy(alpha = if (tokens.isDark) 0.52f else 0.72f)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier
@@ -1656,8 +1660,7 @@ fun GenderMealChip(
     Surface(
         modifier = modifier,
         color = containerColor,
-        shape = ShapeInnerSlot,
-        border = BorderStroke(1.dp, tokens.cardBorder)
+        shape = ShapeInnerSlot
     ) {
         Column(
             modifier = Modifier.padding(12.dp),
@@ -2028,12 +2031,15 @@ fun TokenDetailCard(
     val tokens = LocalHostelTokens.current
     var expandedYear by remember { mutableStateOf<Int?>(null) }
 
-    ExpressiveCard(
-        onClick = null,
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        containerColor = tokens.cardSurface
+        shape = ShapeBentoTile,
+        color = tokens.cardSurface.copy(alpha = if (tokens.isDark) 0.52f else 0.72f)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier
@@ -2077,8 +2083,7 @@ fun TokenDetailCard(
                 Surface(
                     modifier = Modifier.weight(1f),
                     color = tokens.tonalWellFill,
-                    shape = ShapeInnerSlot,
-                    border = BorderStroke(1.dp, tokens.cardBorder)
+                    shape = ShapeInnerSlot
                 ) {
                     Column(
                         modifier = Modifier.padding(12.dp),
@@ -2107,8 +2112,7 @@ fun TokenDetailCard(
                 Surface(
                     modifier = Modifier.weight(1f),
                     color = tokens.tonalWellFill,
-                    shape = ShapeInnerSlot,
-                    border = BorderStroke(1.dp, tokens.cardBorder)
+                    shape = ShapeInnerSlot
                 ) {
                     Column(
                         modifier = Modifier.padding(12.dp),
@@ -2742,4 +2746,50 @@ private fun offsetDateString(dateStr: String, days: Int): String {
         LocalDate.now()
     }
     return baseDate.plusDays(days.toLong()).format(DateTimeFormatter.ISO_LOCAL_DATE)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Preview(name = "View Status Light", showBackground = true, widthDp = 390, heightDp = 844)
+@Preview(
+    name = "View Status Dark",
+    showBackground = true,
+    widthDp = 390,
+    heightDp = 844,
+    uiMode = Configuration.UI_MODE_NIGHT_YES
+)
+@Composable
+private fun ViewStatusPreview() {
+    GCESHostelTheme(isFemale = false) {
+        val tokens = LocalHostelTokens.current
+        HostelSubScreenScaffold(
+            title = "View Status",
+            onNavBack = {}
+        ) { padding ->
+            Column(
+                modifier = Modifier
+                    .padding(padding)
+                    .fillMaxSize()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                AttendanceHeroCard(
+                    present = 342,
+                    total = 420,
+                    label = "Present Today",
+                    date = "Nov 27, 2026",
+                    dayOfWeek = "Friday"
+                )
+                YearAttendanceCard(
+                    year = 3,
+                    yearTotal = 98,
+                    departments = listOf(
+                        "CSE" to DeptAttendanceStats(present = 38, capacity = 42),
+                        "ECE" to DeptAttendanceStats(present = 32, capacity = 40),
+                        "MECH" to DeptAttendanceStats(present = 28, capacity = 36)
+                    ),
+                    totalStudents = 342
+                )
+            }
+        }
+    }
 }
