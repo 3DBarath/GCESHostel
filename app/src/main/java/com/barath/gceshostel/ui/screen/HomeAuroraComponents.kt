@@ -178,7 +178,7 @@ fun AuroraAccordionMenuHeroCard(
             .border(1.dp, auroraBorder, ShapeHeroCard)
             .padding(16.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -431,14 +431,14 @@ fun AuroraAccordionMenuHeroCard(
                             .fillMaxWidth()
                             .clip(ShapeInnerSlot)
                             .clickable(onClick = onRateClick)
-                            .padding(horizontal = 10.dp, vertical = 8.dp)
+                            .padding(horizontal = 10.dp, vertical = 5.dp)
                             .testTag("home_review_${meal.title.lowercase()}"),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(30.dp)
+                                .size(28.dp)
                                 .clip(CircleShape)
                                 .background(mealBadgeBg),
                             contentAlignment = Alignment.Center
@@ -447,35 +447,45 @@ fun AuroraAccordionMenuHeroCard(
                                 imageVector = meal.icon,
                                 contentDescription = meal.title,
                                 tint = mealBadgeInk,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(15.dp)
                             )
                         }
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(1.dp)
-                        ) {
-                            Text(
-                                text = meal.title,
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                                color = if (isEnrolled) tokens.headingInk else tokens.subtitleInk,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = dishPreview,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = tokens.subtitleInk,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                        Text(
+                            text = meal.title,
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = if (isEnrolled) tokens.headingInk else tokens.subtitleInk,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
                         if (isLoading) {
                             Box(
                                 modifier = Modifier
-                                    .size(width = 44.dp, height = 22.dp)
+                                    .size(width = 64.dp, height = 24.dp)
                                     .clip(ShapePill)
                                     .background(tokens.cardBorder)
                             )
+                        } else if (isOpen) {
+                            val rateLabel = stringResource(R.string.rate_action)
+                            val pillText = if (meal.rating > 0f) {
+                                "★ %.1f · %s".format(meal.rating, rateLabel)
+                            } else {
+                                "★ %s".format(rateLabel)
+                            }
+                            Surface(
+                                onClick = onRateClick,
+                                shape = ShapePill,
+                                color = tokens.brandPrimary.copy(alpha = 0.12f),
+                                contentColor = tokens.brandPrimary,
+                                modifier = Modifier.testTag("home_rate_${meal.title.lowercase()}")
+                            ) {
+                                Text(
+                                    text = pillText,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                )
+                            }
                         } else if (formattedRating.isNotEmpty()) {
                             Text(
                                 text = formattedRating,
@@ -486,21 +496,6 @@ fun AuroraAccordionMenuHeroCard(
                                     .background(tokens.committeeGoldBg)
                                     .padding(horizontal = 8.dp, vertical = 3.dp)
                             )
-                        }
-                        if (isOpen) {
-                            Surface(
-                                onClick = onRateClick,
-                                shape = ShapePill,
-                                color = tokens.brandPrimary.copy(alpha = 0.12f),
-                                contentColor = tokens.brandPrimary,
-                                modifier = Modifier.testTag("home_rate_${meal.title.lowercase()}")
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.rate_action),
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
-                                )
-                            }
                         }
                     }
                 }
