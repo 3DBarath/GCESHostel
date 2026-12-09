@@ -155,6 +155,13 @@ open class StudentEntity(
 
 }
 
+enum class OutpassRole {
+    FACULTY_ADVISOR,
+    WARDEN,
+    CONTROLLER,
+    ADMIN
+}
+
 @Entity
 @Table(name = "staffs")
 @PrimaryKeyJoinColumn(name = "user_id")
@@ -169,7 +176,12 @@ open class StaffEntity @JvmOverloads constructor(
     var department: String? = null,
     @Column(name = "phone_number")
     var phoneNumber: String? = null,
-    isProfileComplete: Boolean = true
+    isProfileComplete: Boolean = true,
+    @Enumerated(EnumType.STRING)
+    @Column(name = "outpass_role", length = 30)
+    var outpassRole: OutpassRole? = null,
+    @Column(name = "outpass_year")
+    var outpassYear: Int? = null
 ) : UserEntity(id, name) {
     init {
         this.password = password

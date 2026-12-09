@@ -172,7 +172,9 @@ data class ManagedStaffDTO(
     val department: String?,
     val phoneNumber: String?,
     @SerialName("enabled")
-    val isEnabled: Boolean = true
+    val isEnabled: Boolean = true,
+    val outpassRole: String? = null,
+    val outpassYear: Int? = null
 )
 
 @Serializable
@@ -187,7 +189,9 @@ data class AddStaffRequest(
     val role: String,
     val gender: String? = null,
     val department: String? = null,
-    val phoneNumber: String? = null
+    val phoneNumber: String? = null,
+    val outpassRole: String? = null,
+    val outpassYear: Int? = null
 )
 
 @Serializable
@@ -196,7 +200,10 @@ data class UpdateStaffRequest(
     val role: String? = null,
     val gender: String? = null,
     val department: String? = null,
-    val phoneNumber: String? = null
+    val phoneNumber: String? = null,
+    val outpassRole: String? = null,
+    val outpassYear: Int? = null,
+    val clearOutpassRole: Boolean = false
 )
 
 
