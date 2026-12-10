@@ -6,6 +6,9 @@ import com.barath.common.dto.UpdateStaffRequest
 import com.barath.common.exception.PermissionDeniedException
 import com.barath.common.exception.ValidationException
 import com.barath.gceshostelserver.data.entity.StaffEntity
+import com.barath.gceshostelserver.security.JwtAuthenticationFilter
+import com.barath.gceshostelserver.repository.RefreshTokenRepository
+import com.barath.gceshostelserver.repository.SessionRepository
 import com.barath.gceshostelserver.repository.UserRepository
 import com.barath.gceshostelserver.repository.getOrThrow
 import org.springframework.security.crypto.password.PasswordEncoder
@@ -16,7 +19,10 @@ import org.springframework.transaction.annotation.Transactional
 class StaffManagementService(
     private val userRepository: UserRepository,
     private val passwordEncoder: PasswordEncoder,
-    private val staffAppAccessService: StaffAppAccessService
+    private val staffAppAccessService: StaffAppAccessService,
+    private val sessionRepository: SessionRepository,
+    private val refreshTokenRepository: RefreshTokenRepository,
+    private val jwtAuthenticationFilter: JwtAuthenticationFilter
 ) {
 
     private val emailPattern = Regex("^[^\\s@]+@[^\\s@]+\\.[A-Za-z0-9-]{2,}$")
@@ -184,6 +190,13 @@ class StaffManagementService(
         targetUser.password = passwordEncoder.encode(targetUser.id)
         targetUser.isProfileComplete = false
         userRepository.save(targetUser)
+
+        // A reset (often for a lost or compromised account) ends every existing sign-in, as a self-service reset does.
+        sessionRepository.findByUserIdAndIsActive(targetUser.id, true).forEach { s ->
+            s.sessionId?.let { jwtAuthenticationFilter.invalidateSessionCache(it) }
+        }
+        refreshTokenRepository.deleteByUserId(targetUser.id)
+        sessionRepository.invalidateAllUserSessions(targetUser.id)
         return "Password for ${targetUser.name} (${targetUser.id}) has been reset to default."
     }
 }
