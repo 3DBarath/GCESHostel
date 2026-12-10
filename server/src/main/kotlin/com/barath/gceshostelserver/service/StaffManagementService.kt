@@ -15,8 +15,25 @@ import org.springframework.transaction.annotation.Transactional
 @Service
 class StaffManagementService(
     private val userRepository: UserRepository,
-    private val passwordEncoder: PasswordEncoder
+    private val passwordEncoder: PasswordEncoder,
+    private val staffAppAccessService: StaffAppAccessService
 ) {
+
+    private val emailPattern = Regex("^[^\\s@]+@[^\\s@]+\\.[A-Za-z0-9-]{2,}$")
+
+    /** Returns the cleaned email, or null to clear it. Rejects invalid or duplicate addresses. */
+    private fun cleanEmail(raw: String?, ownerId: String): String? {
+        val email = raw?.trim()?.lowercase()
+        if (email.isNullOrEmpty()) return null
+        if (!emailPattern.matches(email)) {
+            throw ValidationException("Enter a valid email address")
+        }
+        val holder = userRepository.findByEmail(email).orElse(null)
+        if (holder != null && holder.id != ownerId) {
+            throw ValidationException("Email $email is already used by another account")
+        }
+        return email
+    }
 
     @Transactional(readOnly = true)
     fun getStaffs(adminId: String): ManagedStaffsResponse {
@@ -27,7 +44,10 @@ class StaffManagementService(
             throw PermissionDeniedException("Only STAFF_ADMIN can view staff members")
         }
 
-        val staffs = userRepository.findManagedStaffDTOs().filter { it.id != adminId }
+        val rolesByUser = staffAppAccessService.activeRolesByUser()
+        val staffs = userRepository.findManagedStaffDTOs()
+            .filter { it.id != adminId }
+            .map { it.copy(appRoles = rolesByUser[it.id] ?: emptyList()) }
         return ManagedStaffsResponse(staffs = staffs)
     }
 
@@ -53,6 +73,10 @@ class StaffManagementService(
             throw ValidationException("User with ID ${request.id} already exists")
         }
 
+        val email = cleanEmail(request.email, request.id)
+        // Validate application access before anything is written.
+        val appRoles = staffAppAccessService.validate(request.appRoles ?: emptyList())
+
         val staff = StaffEntity(
             id = request.id,
             name = request.name,
@@ -63,8 +87,12 @@ class StaffManagementService(
             phoneNumber = request.phoneNumber,
             isProfileComplete = false
         )
+        staff.email = email
 
-        userRepository.save(staff)
+        userRepository.saveAndFlush(staff)
+        if (appRoles.isNotEmpty()) {
+            staffAppAccessService.replaceRoles(adminId, staff.id, appRoles)
+        }
         return "Staff ${request.name} (${request.id}) added successfully."
     }
 
@@ -91,12 +119,24 @@ class StaffManagementService(
             throw PermissionDeniedException("Promoting staff to ${request.role} is restricted to DEV_ADMIN.")
         }
 
+        val newName = request.name?.trim()
+        if (request.name != null && newName.isNullOrEmpty()) {
+            throw ValidationException("Name cannot be empty")
+        }
+        val emailChange = request.email?.let { cleanEmail(it, targetUser.id) to true }
+        val appRoles = request.appRoles?.let { staffAppAccessService.validate(it) }
+
+        newName?.let { targetUser.name = it }
         request.role?.let { targetUser.role = it }
         request.gender?.let { targetUser.gender = it }
         request.department?.let { targetUser.department = it }
         request.phoneNumber?.let { targetUser.phoneNumber = it }
+        if (emailChange != null) targetUser.email = emailChange.first
 
         userRepository.save(targetUser)
+        if (appRoles != null) {
+            staffAppAccessService.replaceRoles(adminId, targetUser.id, appRoles)
+        }
         return "Staff details for ${targetUser.name} updated successfully."
     }
 

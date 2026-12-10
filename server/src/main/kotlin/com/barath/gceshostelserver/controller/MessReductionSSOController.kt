@@ -1,12 +1,11 @@
 package com.barath.gceshostelserver.controller
 
 import com.barath.gceshostelserver.data.entity.StudentEntity
-import com.barath.gceshostelserver.repository.SessionRepository
 import com.barath.gceshostelserver.repository.UserRepository
-import com.barath.gceshostelserver.security.JwtUtils
+import com.barath.gceshostelserver.security.SsoRequestAuthenticator
+import com.barath.gceshostelserver.service.AppSsoSigner
 import com.barath.gceshostelserver.service.MessReductionSSOService
 import com.barath.gceshostelserver.service.MessReductionStudentSsoParams
-import com.barath.gceshostelserver.service.SsoTicketService
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import org.slf4j.LoggerFactory
@@ -16,27 +15,26 @@ import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.util.HtmlUtils
-import java.net.URLEncoder
-import java.nio.charset.StandardCharsets
 
+/**
+ * Opens MessReduction for the signed-in GCESHostel user without a second login.
+ *
+ * Students: v1 signed student handoff to POST {MR}/api/auth/hostel-sso.
+ * Staff:    v2 signed handoff (AppSsoSigner, audience MESS_REDUCTION) to
+ *           POST {MR}/api/auth/hostel-staff-sso. MessReduction signs the
+ *           person in as themselves with the responsibilities assigned to them
+ *           in GCESOffice (staff_app_roles); there is no shared account.
+ */
 @Controller
 @RequestMapping("/api/auth")
 class MessReductionSSOController(
-    private val jwtUtils: JwtUtils,
+    private val ssoRequestAuthenticator: SsoRequestAuthenticator,
     private val messReductionSSOService: MessReductionSSOService,
-    private val ssoTicketService: SsoTicketService,
     private val userRepository: UserRepository,
-    private val sessionRepository: SessionRepository,
     @Value("\${app.messreduction.url:https://messreduction.gces.net.in}")
-    private val messReductionUrl: String,
-    @Value("\${app.messreduction.cookie-domain:.gces.net.in}")
-    private val cookieDomain: String
+    private val messReductionUrl: String
 ) {
     private val log = LoggerFactory.getLogger(MessReductionSSOController::class.java)
-
-    private val staffSsoRoles = setOf(
-        "STAFF_ADMIN", "STAFF_WARDEN", "STAFF_MAINTENANCE", "STAFF_MESS", "DEV_ADMIN"
-    )
 
     @GetMapping("/messreduction-sso")
     fun messReductionSSO(
@@ -45,7 +43,8 @@ class MessReductionSSOController(
         request: HttpServletRequest,
         response: HttpServletResponse
     ) {
-        val userId = resolveAuthenticatedUserId(ticket, queryToken, request)
+        // ?token= is still accepted for already-installed Android builds; new clients use one-time tickets.
+        val userId = ssoRequestAuthenticator.resolveUserId(ticket, queryToken, request, allowQueryToken = true)
         if (userId == null) {
             log.warn("Unauthorized Mess Reduction SSO attempt (missing, invalid, or revoked credentials)")
             response.sendRedirect("$messReductionUrl/staff-login?error=unauthorized")
@@ -59,56 +58,31 @@ class MessReductionSSOController(
             return
         }
 
-        val liveRole = user.role?.trim()?.uppercase() ?: "NONE"
-        if (user is StudentEntity || liveRole !in staffSsoRoles) {
+        if (user is StudentEntity) {
             handleStudentSso(user.id, response)
             return
         }
 
-        val authResult = messReductionSSOService.authenticateStaff()
-        if (!authResult.success || authResult.token.isNullOrBlank()) {
-            log.error("Mess Reduction SSO authentication failed: {}", authResult.errorMessage)
-            response.sendRedirect("$messReductionUrl/staff-login?error=sso_failed")
-            return
-        }
-
-        // Set cookies on parent domain so messreduction.gces.net.in receives and can read them
-        val maxAgeSeconds = 7 * 24 * 60 * 60 // 7 days
-        val staffToken = authResult.token
-        val staffUsername = authResult.username ?: "office"
-        val staffRole = authResult.role ?: "Office"
-
-        addDomainCookie(response, "staffToken", staffToken, maxAgeSeconds)
-        addDomainCookie(response, "staffUsername", staffUsername, maxAgeSeconds)
-        addDomainCookie(response, "staffRole", staffRole, maxAgeSeconds)
-        addDomainCookie(response, "auth_token", staffToken, maxAgeSeconds)
-        addDomainCookie(response, "staff_role", staffRole, maxAgeSeconds)
-        addDomainCookie(response, "user_type", "STAFF", maxAgeSeconds)
-
-        // Redirect directly to the office dashboard
-        val targetPath = if (staffRole.equals("Office", ignoreCase = true)) "/office" else "/staff-login"
-        response.sendRedirect("$messReductionUrl$targetPath")
+        handleStaffSso(user.id, response)
     }
 
-    private fun resolveAuthenticatedUserId(
-        ticket: String?,
-        queryToken: String?,
-        request: HttpServletRequest
-    ): String? {
-        if (!ticket.isNullOrBlank()) {
-            return ssoTicketService.consumeTicket(ticket)
+    private fun handleStaffSso(userId: String, response: HttpServletResponse) {
+        val baseUrl = messReductionUrl.trim().trimEnd('/')
+        if (!messReductionSSOService.isStudentSsoConfigured) {
+            log.error("Mess Reduction staff SSO rejected: MESSREDUCTION_SSO_SECRET is not configured")
+            response.sendRedirect("$baseUrl/staff-login?error=sso_not_configured")
+            return
         }
-        val token = request.getHeader("Authorization")?.takeIf { it.startsWith("Bearer ") }?.substring(7)
-            ?: queryToken
-        if (token.isNullOrBlank() || !jwtUtils.validateToken(token) || jwtUtils.isTempToken(token)) {
-            return null
-        }
-        val sessionId = jwtUtils.getSessionIdFromToken(token)
-        if (sessionId != null) {
-            val isActive = sessionRepository.findById(sessionId).map { it.isActive }.orElse(false)
-            if (!isActive) return null
-        }
-        return jwtUtils.getUserIdFromToken(token)
+        val params = messReductionSSOService.buildStaffSsoParams(userId)
+        writeHtml(response, AppSsoSigner.renderForm("$baseUrl/api/auth/hostel-staff-sso", "Mess Reduction Portal", params))
+    }
+
+    private fun writeHtml(response: HttpServletResponse, html: String) {
+        response.status = HttpServletResponse.SC_OK
+        response.setHeader("Cache-Control", "no-store")
+        response.setHeader("Referrer-Policy", "no-referrer")
+        response.contentType = "text/html;charset=UTF-8"
+        response.writer.write(html)
     }
 
     private fun handleStudentSso(userId: String, response: HttpServletResponse) {
@@ -155,18 +129,5 @@ class MessReductionSSOController(
               <script>document.getElementById("sso").submit();</script>
             </body></html>
         """.trimIndent()
-    }
-
-    private fun addDomainCookie(
-        response: HttpServletResponse,
-        name: String,
-        value: String,
-        maxAge: Int
-    ) {
-        val encodedValue = URLEncoder.encode(value, StandardCharsets.UTF_8)
-        val domainAttr = if (cookieDomain.isNotBlank()) "; Domain=$cookieDomain" else ""
-        // Note: Do NOT mark HttpOnly because messreduction's frontend React app reads document.cookie via xl()
-        val cookieHeader = "$name=$encodedValue; Path=/; Max-Age=$maxAge$domainAttr; Secure; SameSite=Lax"
-        response.addHeader("Set-Cookie", cookieHeader)
     }
 }

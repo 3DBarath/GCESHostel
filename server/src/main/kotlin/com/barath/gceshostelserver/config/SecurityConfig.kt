@@ -104,6 +104,8 @@ class SecurityConfig(
                     "/api/auth/verify-details",
                     "/api/auth/student-details",
                     "/api/auth/messreduction-sso",
+                    "/api/auth/outpass-sso",
+                    "/api/auth/outpass-available",
                     "/api/auth/nodue-portal-sso",
                     "/api/auth/nodue-portal-available",
                     "/nodue-portal",

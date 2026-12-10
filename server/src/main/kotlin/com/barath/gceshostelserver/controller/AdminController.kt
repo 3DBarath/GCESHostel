@@ -241,6 +241,11 @@ class AdminController(
         @Valid @RequestBody request: DisableYearRequest
     ) = ResponseEntity.ok(ApiResponse(success = true, data = userDisableService.disableYear(requesterId, request.year, request.enabled, request.disableOption, request.customDate, request.reason)))
 
+    /** Roles of the other hostel applications and the scope each needs (drives the GCESOffice staff form). */
+    @GetMapping("/manage/app-access/catalog")
+    fun getAppAccessCatalog() =
+        ResponseEntity.ok(ApiResponse(success = true, data = com.barath.gceshostelserver.service.AppAccessCatalog.catalog))
+
     @GetMapping("/manage/staffs")
     fun getStaffs(
         @com.barath.gceshostelserver.security.CurrentUserId requesterId: String

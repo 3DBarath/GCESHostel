@@ -92,6 +92,8 @@ class JwtAuthenticationFilter(
                 path.contains("/api/auth/verify-details") ||
                 path.contains("/api/auth/student-details") ||
                 path.contains("/api/auth/messreduction-sso") ||
+                path.contains("/api/auth/outpass-sso") ||
+                path.contains("/api/auth/outpass-available") ||
                 path.contains("/api/auth/nodue-portal-sso") ||
                 path.contains("/api/auth/nodue-portal-available") ||
                 path.contains("/nodue-portal") ||
