@@ -7,6 +7,7 @@ import com.barath.common.exception.ValidationException
 import com.barath.gceshostelserver.data.entity.AdminAuditLog
 import com.barath.gceshostelserver.repository.AdminAuditLogRepository
 import com.barath.gceshostelserver.repository.UserRepository
+import com.barath.gceshostelserver.service.lifecycle.Stay
 import com.fasterxml.jackson.core.type.TypeReference
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.jdbc.core.RowCallbackHandler
@@ -36,7 +37,8 @@ class MessBillingService(
     private val userRepository: UserRepository,
     private val adminAuditLogRepository: AdminAuditLogRepository,
     private val objectMapper: ObjectMapper,
-    private val roomRecords: com.barath.gceshostelserver.service.rooms.RoomRecordService
+    private val roomRecords: com.barath.gceshostelserver.service.rooms.RoomRecordService,
+    private val lifecycle: com.barath.gceshostelserver.service.lifecycle.StudentLifecycleService
 ) {
 
     // ── Reads ────────────────────────────────────────────────────────────
@@ -63,7 +65,16 @@ class MessBillingService(
         requireBillingRole(actorId)
         val ym = yearMonth(year, month)
         val period = findPeriod(ym)
-        if (period != null && period.status == "FINALIZED") return finalizedView(period)
+        if (period != null && period.status == "FINALIZED") {
+            val finalized = finalizedView(period)
+            // What the records give now, so a late approval or a corrected stay is visible
+            // without changing the finalized bill. The office reopens the month to apply it.
+            val live = draftView(ym, period, period.config, MessBillCalculator.calculate(loadInput(period.config, period.id, loadMenu())), loadMenu())
+            return finalized.copy(
+                changesSinceFinalization = compareLines(finalized.lines, live.lines),
+                liveBlocking = live.issues.filter { it.severity == Severity.BLOCKING }
+            )
+        }
         val config = period?.config ?: emptyConfig(ym)
         val menu = loadMenu()
         val result = MessBillCalculator.calculate(loadInput(config, period?.id, menu))
@@ -154,30 +165,25 @@ class MessBillingService(
         val ym = yearMonth(year, month)
         val existing = lockPeriod(ym)
         existing?.let { requireDraft(it) }
-        val student = loadStudents(ym).firstOrNull { it.studentId == studentId }
+        val student = loadStudents(ym).students.firstOrNull { it.studentId == studentId }
             ?: throw ResourceNotFoundException("Student", studentId)
+        if (req.joinedOn != null || req.vacatedOn != null) {
+            throw ValidationException(
+                "Joining and leaving dates are kept in the student's hostel stay, not in a month's bill. " +
+                    "Open the student's bill and use Hostel stay to record or correct them."
+            )
+        }
 
         val dues = req.previousDues ?: BigDecimal.ZERO
         if (dues.signum() < 0) throw ValidationException("Previous dues cannot be negative.")
         if (dues.scale() > 2) throw ValidationException("Previous dues can have at most two decimal places.")
         if (dues > BigDecimal("9999999999")) throw ValidationException("Previous dues are too large.")
-        val joined = req.joinedOn?.let { parseDate(it, "Joining date") }
-        val vacated = req.vacatedOn?.let { parseDate(it, "Vacating date") }
-        if (joined != null && vacated != null && joined.isAfter(vacated)) throw ValidationException("The joining date is after the vacating date.")
-        listOfNotNull(joined, vacated).forEach {
-            if (it.isBefore(ym.atDay(1).minusYears(1)) || it.isAfter(ym.atEndOfMonth().plusYears(1))) {
-                throw ValidationException("Date $it is too far from ${ym}.")
-            }
-        }
         val remarks = req.remarks?.trim()?.takeIf { it.isNotEmpty() }
         if ((remarks?.length ?: 0) > 500) throw ValidationException("Remarks can be at most 500 characters.")
-        if ((joined != null || vacated != null) && remarks == null) {
-            throw ValidationException("Add a remark that explains the joining or vacating date.")
-        }
 
         val periodId = existing?.id ?: insertPeriod(ym, actorId)
         val before = loadAdjustments(periodId)[studentId]
-        val after = BillAdjustment(joined, vacated, dues.setScale(2), remarks)
+        val after = BillAdjustment(dues.setScale(2), remarks)
         if (before == after || (before == null && after == BillAdjustment(previousDues = BigDecimal.ZERO.setScale(2)))) {
             return getMonth(actorId, year, month)
         }
@@ -186,8 +192,8 @@ class MessBillingService(
                VALUES (:p, :s, :j, :v, :d, :r, :a, now())
                ON CONFLICT (period_id, student_id) DO UPDATE SET joined_on = EXCLUDED.joined_on, vacated_on = EXCLUDED.vacated_on,
                  previous_dues = EXCLUDED.previous_dues, remarks = EXCLUDED.remarks, updated_by = EXCLUDED.updated_by, updated_at = now()""",
-            MapSqlParameterSource().addValue("p", periodId).addValue("s", studentId).addValue("j", joined)
-                .addValue("v", vacated).addValue("d", after.previousDues).addValue("r", remarks).addValue("a", actorId)
+            MapSqlParameterSource().addValue("p", periodId).addValue("s", studentId).addValue("j", null)
+                .addValue("v", null).addValue("d", after.previousDues).addValue("r", remarks).addValue("a", actorId)
         )
         jdbc.update("UPDATE mess_bill_periods SET updated_by = :a, updated_at = now(), version = version + 1 WHERE id = :id",
             MapSqlParameterSource().addValue("a", actorId).addValue("id", periodId))
@@ -226,7 +232,10 @@ class MessBillingService(
                 .addValue("ma", l.messAmount).addValue("tokens", json(l.tokens)).addValue("sa", l.salaryAmount)
                 .addValue("cur", l.currentAmount).addValue("prev", l.previousDues).addValue("tot", l.totalAmount)
                 .addValue("j", l.joinedOn).addValue("v", l.vacatedOn)
-                .addValue("detail", json(mapOf("remarks" to l.remarks, "reductions" to l.reductions, "salaryApplies" to l.salaryApplies)))
+                .addValue("detail", json(mapOf(
+                    "remarks" to l.remarks, "reductions" to l.reductions, "salaryApplies" to l.salaryApplies,
+                    "stays" to l.stays, "accountActive" to l.accountActive, "unbilledTokens" to l.unbilledTokens
+                )))
         }
         jdbc.batchUpdate(
             """INSERT INTO mess_bill_lines (period_id, revision, hostel, serial_no, student_id, register_no, student_name, dept, study_year,
@@ -307,23 +316,22 @@ class MessBillingService(
         val ym = config.month
         val first = ym.atDay(1)
         val last = ym.atEndOfMonth()
-        val students = loadStudents(ym)
+        val loaded = loadStudents(ym)
+        val students = loaded.students
 
-        val tokenCounts = HashMap<String, MutableMap<String, Int>>()
+        // Token history stays under the account that booked it; a student who left and
+        // rejoined has history under both accounts, billed on their one line.
+        val lineOf = loaded.accountsByLine.flatMap { (line, ids) -> ids.map { it to line } }.toMap()
         val tokenDates = HashMap<String, MutableMap<String, MutableList<LocalDate>>>()
         jdbc.query(
             "SELECT student_id, token_name, date FROM student_token_history WHERE date BETWEEN :f AND :l",
             MapSqlParameterSource().addValue("f", first).addValue("l", last),
             RowCallbackHandler { rs: ResultSet ->
-                val sid = rs.getString("student_id")
+                val line = lineOf[rs.getString("student_id")] ?: return@RowCallbackHandler
                 val name = rs.getString("token_name")?.trim()?.takeIf { it.isNotEmpty() } ?: return@RowCallbackHandler
-                tokenCounts.getOrPut(sid) { HashMap() }.merge(name, 1, Int::plus)
-                tokenDates.getOrPut(sid) { HashMap() }.getOrPut(name) { ArrayList() }.add(rs.getObject("date", LocalDate::class.java))
+                tokenDates.getOrPut(line) { HashMap() }.getOrPut(name) { ArrayList() }.add(rs.getObject("date", LocalDate::class.java))
             }
         )
-        val studentIds = students.map { it.studentId }.toSet()
-        tokenCounts.keys.retainAll(studentIds)
-        tokenDates.keys.retainAll(studentIds)
 
         val byRegister = students.filter { !it.registerNo.isNullOrBlank() }.associateBy { it.registerNo!! }
         val reductions = mutableListOf<ApprovedReduction>()
@@ -368,8 +376,8 @@ class MessBillingService(
         }
         val adjustments = periodId?.let { loadAdjustments(it) } ?: emptyMap()
         return BillInput(
-            config, students, tokenCounts, tokenDates, reductions, adjustments,
-            if (mrAvailable) unmatched else emptyList(), pending, menu.map { it.name }
+            config, students, tokenDates, reductions, adjustments,
+            if (mrAvailable) unmatched else emptyList(), pending, menu.map { it.name }, loaded.excluded
         )
     }
 
@@ -389,37 +397,101 @@ class MessBillingService(
             MapSqlParameterSource(), Boolean::class.java
         ) == true
 
-    /** Students with their room for the month, from the academic-period room records. */
-    private fun loadStudents(ym: YearMonth): List<BillStudent> {
+    private data class LoadedStudents(
+        val students: List<BillStudent>,
+        /** Line student id -> every account id of that student (more than one after a rejoin). */
+        val accountsByLine: Map<String, Set<String>>,
+        val excluded: List<Pair<BillStudent, String>>
+    )
+
+    /**
+     * The month's residents, from their hostel stays (not from the active student
+     * list): a student who left during the month, or later, is still billed for
+     * the days they were in the hostel. Stays are joined by register number, so a
+     * student who left and rejoined is billed once. Identity comes from the
+     * current account when there is one, otherwise from the stay as it was when
+     * the student left. Rooms come from the academic-period room records.
+     */
+    private fun loadStudents(ym: YearMonth): LoadedStudents {
+        val last = ym.atEndOfMonth()
         val rooms = roomRecords.roomsForMonth(ym, LocalDate.now(ZONE))
-        return jdbc.query(
-            """SELECT u.id, CAST(u.register_number AS text) AS register_no, u.name, s.dept, s.year, s.gender, s.created_at
-               FROM students s JOIN users u ON u.id = s.user_id
-               WHERE s.year > 0""",
+        data class Live(val registerNo: String?, val name: String, val dept: String?, val year: Int?, val gender: String?)
+        val live = jdbc.query(
+            """SELECT u.id, CAST(u.register_number AS text) AS register_no, u.name, s.dept, s.year, s.gender
+               FROM students s JOIN users u ON u.id = s.user_id""",
             MapSqlParameterSource()
         ) { rs, _ ->
-            BillStudent(
-                studentId = rs.getString("id"),
-                registerNo = rs.getString("register_no"),
-                name = rs.getString("name") ?: "",
-                dept = rs.getString("dept"),
-                year = rs.getInt("year").takeIf { !rs.wasNull() },
-                gender = rs.getString("gender"),
-                roomNumber = rooms[rs.getString("id")]?.roomNumber,
-                createdAt = rs.getObject("created_at", OffsetDateTime::class.java)?.atZoneSameInstant(ZONE)?.toLocalDate(),
-                roomMovedFrom = rooms[rs.getString("id")]?.movedFrom,
-                roomMovedOn = rooms[rs.getString("id")]?.movedOn
+            rs.getString("id") to Live(
+                rs.getString("register_no"), rs.getString("name") ?: "", rs.getString("dept"),
+                rs.getInt("year").takeIf { !rs.wasNull() }, rs.getString("gender")
             )
+        }.toMap()
+
+        val stays = lifecycle.staysTouching(ym)
+        // Every account a register number has had, so tokens booked on an earlier
+        // account (before a rejoin) are still counted on that person's stay days.
+        val accountsOfRegister = jdbc.query(
+            "SELECT DISTINCT TRIM(register_no) AS reg, student_id FROM student_hostel_stays WHERE register_no IS NOT NULL",
+            MapSqlParameterSource()
+        ) { rs, _ -> rs.getString("reg") to rs.getString("student_id") }
+            .groupBy({ it.first }, { it.second })
+        val firstDay = ym.atDay(1)
+        // A stay recorded as "resident before tracking" has no joining date. Its account
+        // creation date is the only evidence: if the account was created after the first
+        // day of this month, the joining date is unknown for this month and must be recorded.
+        fun joinUnknown(st: Stay) = st.joinMissing ||
+            (st.joinedOn == null && st.residentBeforeTracking && st.accountCreatedOn != null && st.accountCreatedOn.isAfter(firstDay))
+        val groups = stays.groupBy { st ->
+            (live[st.studentId]?.registerNo ?: st.registerNo)?.trim()?.takeIf { it.isNotEmpty() } ?: "id:${st.studentId}"
         }
+        val students = mutableListOf<BillStudent>()
+        val accounts = HashMap<String, Set<String>>()
+        val excluded = mutableListOf<Pair<BillStudent, String>>()
+        for ((_, group) in groups) {
+            val lineStay = group.firstOrNull { it.studentId in live } ?: group.maxBy { it.id }
+            val who = live[lineStay.studentId]
+            val room = rooms[lineStay.studentId] ?: group.asSequence().mapNotNull { rooms[it.studentId] }.firstOrNull()
+            // A stay with no joining date whose account was created after the month did not touch it.
+            val counted = group.filterNot { joinUnknown(it) && it.accountCreatedOn != null && it.accountCreatedOn.isAfter(last) }
+            val student = BillStudent(
+                studentId = lineStay.studentId,
+                registerNo = who?.registerNo ?: lineStay.registerNo,
+                name = who?.name ?: lineStay.name,
+                dept = who?.dept ?: lineStay.dept,
+                year = who?.year ?: lineStay.year,
+                gender = who?.gender ?: lineStay.gender,
+                roomNumber = room?.roomNumber,
+                stays = counted.map { st ->
+                    StayPeriod(
+                        stayId = st.id, from = st.joinedOn, to = st.lastDay,
+                        admissionCategory = st.category.name, admissionLabel = st.category.label,
+                        exitReason = st.exitReason?.name, exitLabel = st.exitReason?.label,
+                        joinMissing = joinUnknown(st), lastDayMissing = st.lastDayMissing,
+                        accountCreatedOn = st.accountCreatedOn
+                    )
+                },
+                roomMovedFrom = room?.movedFrom,
+                roomMovedOn = room?.movedOn,
+                accountActive = who != null
+            )
+            when {
+                counted.isEmpty() -> excluded += student to "Added on ${group.mapNotNull { it.accountCreatedOn }.minOrNull()}, after this month, without a joining date."
+                who != null && (who.year ?: 0) <= 0 -> excluded += student to "Year of study is not set."
+                else -> {
+                    students += student
+                    val reg = student.registerNo?.trim()
+                    accounts[student.studentId] = group.map { it.studentId }.toSet() + (reg?.let { accountsOfRegister[it] } ?: emptyList())
+                }
+            }
+        }
+        return LoadedStudents(students, accounts, excluded)
     }
 
     private fun loadAdjustments(periodId: Long): Map<String, BillAdjustment> = jdbc.query(
-        "SELECT student_id, joined_on, vacated_on, previous_dues, remarks FROM mess_bill_adjustments WHERE period_id = :p",
+        "SELECT student_id, previous_dues, remarks FROM mess_bill_adjustments WHERE period_id = :p",
         MapSqlParameterSource("p", periodId)
     ) { rs, _ ->
         rs.getString("student_id") to BillAdjustment(
-            joinedOn = rs.getObject("joined_on", LocalDate::class.java),
-            vacatedOn = rs.getObject("vacated_on", LocalDate::class.java),
             previousDues = rs.getBigDecimal("previous_dues"),
             remarks = rs.getString("remarks")
         )
@@ -492,8 +564,9 @@ class MessBillingService(
                 messAmount = l.messAmount, tokens = l.tokens.map { LineTokenView(it.name, it.count, it.amount) },
                 salaryAmount = l.salaryAmount, salaryApplies = l.salaryApplies,
                 currentAmount = l.currentAmount, previousDues = l.previousDues, totalAmount = l.totalAmount,
-                joinedOn = l.adjustment.joinedOn, vacatedOn = l.adjustment.vacatedOn, remarks = l.adjustment.remarks,
-                reductions = l.reductionsUsed
+                joinedOn = l.joinedOn, vacatedOn = l.vacatedOn, remarks = l.adjustment.remarks,
+                reductions = l.reductionsUsed, stays = l.student.stays, accountActive = l.student.accountActive,
+                unbilledTokens = l.unbilledTokens
             )
         }
         val menuByName = menu.associateBy { it.name }
@@ -538,7 +611,10 @@ class MessBillingService(
                 totalAmount = rs.getBigDecimal("total_amount"),
                 joinedOn = rs.getObject("joined_on", LocalDate::class.java), vacatedOn = rs.getObject("vacated_on", LocalDate::class.java),
                 remarks = detail.path("remarks").takeIf { !it.isNull && !it.isMissingNode }?.asText(),
-                reductions = objectMapper.convertValue(detail.path("reductions"), object : TypeReference<List<ReductionUse>>() {})
+                reductions = objectMapper.convertValue(detail.path("reductions"), object : TypeReference<List<ReductionUse>>() {}),
+                stays = if (detail.has("stays")) objectMapper.convertValue(detail.path("stays"), object : TypeReference<List<StayPeriod>>() {}) else emptyList(),
+                accountActive = detail.path("accountActive").asBoolean(true),
+                unbilledTokens = detail.path("unbilledTokens").asInt(0)
             )
         }
         return summary.copy(
@@ -655,10 +731,37 @@ class MessBillingService(
         return plain + tokens
     }
 
-    private fun adjustmentMap(a: BillAdjustment) = mapOf(
-        "joinedOn" to a.joinedOn?.toString(), "vacatedOn" to a.vacatedOn?.toString(),
-        "previousDues" to a.previousDues, "remarks" to a.remarks
-    )
+    private fun adjustmentMap(a: BillAdjustment) = mapOf("previousDues" to a.previousDues, "remarks" to a.remarks)
+
+    /**
+     * Students whose bill would be different if the finalized month were
+     * calculated again from today's records: added, gone, or with other days,
+     * tokens or totals.
+     */
+    private fun compareLines(finalized: List<LineView>, live: List<LineView>): List<LineChangeView> {
+        // One line per person: a rejoin gives a new account, so match on the register number.
+        fun key(l: LineView) = l.registerNo?.trim()?.takeIf { it.isNotEmpty() } ?: "id:${l.studentId}"
+        val before = finalized.associateBy(::key)
+        val now = live.associateBy(::key)
+        fun tokens(l: LineView) = l.tokens.filter { it.count > 0 }.associate { it.name to it.count }
+        return (before.keys + now.keys).mapNotNull { id ->
+            val b = before[id]
+            val n = now[id]
+            val changes = when {
+                b == null -> listOf("not in the finalized bill")
+                n == null -> listOf("no longer billed for this month")
+                else -> listOfNotNull(
+                    if (b.messDays != n.messDays) "mess days ${b.messDays} to ${n.messDays}" else null,
+                    if (b.admissionDays != n.admissionDays) "admission reduction ${b.admissionDays} to ${n.admissionDays}" else null,
+                    if (b.reductionDays != n.reductionDays) "individual reduction ${b.reductionDays} to ${n.reductionDays}" else null,
+                    if (tokens(b) != tokens(n)) "tokens ${tokens(b)} to ${tokens(n)}" else null,
+                    if (b.totalAmount.compareTo(n.totalAmount) != 0) "total ${b.totalAmount.toPlainString()} to ${n.totalAmount.toPlainString()}" else null
+                )
+            }
+            if (changes.isEmpty()) null
+            else LineChangeView((n ?: b)!!.studentId, (n ?: b)!!.registerNo, (n ?: b)!!.name, changes, b?.totalAmount, n?.totalAmount)
+        }.sortedBy { it.name.uppercase() }
+    }
 
     private fun audit(periodId: Long, actorId: String, action: String, detail: Map<String, Any?>) {
         jdbc.update(

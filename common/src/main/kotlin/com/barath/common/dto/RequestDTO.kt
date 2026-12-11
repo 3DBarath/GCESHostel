@@ -45,7 +45,7 @@ data class ViewTokenRequest(
 )
 
 @Serializable
-data class BundleAddRequest(
+data class BundleAddRequest @JvmOverloads constructor(
     val headId: String = "",
     @field:NotBlank(message = "Start Register Number / Sequence is required")
     val startRegNo: String,
@@ -56,7 +56,12 @@ data class BundleAddRequest(
     val year: Int,
     @field:NotBlank(message = "Gender is required")
     val gender: String,
-    val excludeRegNos: List<String> = emptyList()
+    val excludeRegNos: List<String> = emptyList(),
+    /** Hostel admission (optional): NEW, LATERAL, TRANSFER, REJOIN or OTHER. */
+    val admissionCategory: String? = null,
+    /** First day in the hostel, YYYY-MM-DD (optional; billing asks for it when missing). */
+    val joinedOn: String? = null,
+    val admissionNote: String? = null
 )
 
 @Serializable

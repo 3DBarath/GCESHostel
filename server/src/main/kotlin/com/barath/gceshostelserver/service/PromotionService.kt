@@ -24,7 +24,8 @@ class PromotionService(
     private val entityManager: EntityManager,
     private val afterCommitExecutor: com.barath.gceshostelserver.util.AfterCommitExecutor,
     private val roomRecordService: com.barath.gceshostelserver.service.rooms.RoomRecordService,
-    private val notificationCentre: com.barath.gceshostelserver.service.notifications.NotificationCentreService
+    private val notificationCentre: com.barath.gceshostelserver.service.notifications.NotificationCentreService,
+    private val lifecycle: com.barath.gceshostelserver.service.lifecycle.StudentLifecycleService
 ) {
     private val log = LoggerFactory.getLogger(PromotionService::class.java)
 
@@ -180,6 +181,13 @@ class PromotionService(
             }
         }
 
+        // Graduates leave the hostel: their stays are closed (reason "completed the course"). The last day
+        // in the hostel is not known here, so it is left for the office to record before billing.
+        lifecycle.recordExits(
+            headId, studentIds,
+            com.barath.gceshostelserver.service.lifecycle.ExitDetails(exitReason = "GRADUATED"),
+            com.barath.gceshostelserver.service.lifecycle.ExitVia.FINAL_YEAR_DELETE
+        )
         userRepository.bulkDeleteActiveTokens(studentIds)
         userRepository.bulkDeletePermanentSubscriptions(studentIds)
         userRepository.bulkDeleteDietPlans(studentIds)
@@ -245,6 +253,11 @@ class PromotionService(
                 }
             }
 
+            lifecycle.recordExits(
+                headId, year4Ids,
+                com.barath.gceshostelserver.service.lifecycle.ExitDetails(exitReason = "GRADUATED"),
+                com.barath.gceshostelserver.service.lifecycle.ExitVia.CASCADE_PROMOTION
+            )
             userRepository.bulkDeleteActiveTokens(year4Ids)
             userRepository.bulkDeletePermanentSubscriptions(year4Ids)
             userRepository.bulkDeleteDietPlans(year4Ids)

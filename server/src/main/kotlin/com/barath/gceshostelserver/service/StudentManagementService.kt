@@ -33,7 +33,8 @@ class StudentManagementService(
     private val fcmService: FCMService,
     private val studentRepository: StudentRepository,
     private val auditLogRepository: AdminAuditLogRepository,
-    private val departmentRepository: DepartmentRepository
+    private val departmentRepository: DepartmentRepository,
+    private val lifecycle: com.barath.gceshostelserver.service.lifecycle.StudentLifecycleService
 ) {
     private val log = LoggerFactory.getLogger(StudentManagementService::class.java)
 
@@ -123,7 +124,12 @@ class StudentManagementService(
     }
 
     @Transactional
-    fun addSkeletonStudent(headId: String, regno: String): String {
+    @JvmOverloads
+    fun addSkeletonStudent(
+        headId: String,
+        regno: String,
+        admission: com.barath.gceshostelserver.service.lifecycle.AdmissionDetails? = null
+    ): String {
         val head = userRepository.getOrThrow(headId, "User")
         val role = head.role ?: "NONE"
 
@@ -163,16 +169,19 @@ class StudentManagementService(
         ).also { it.rollNumber = registerNo }
 
         userRepository.save(skeletonStudent)
+        lifecycle.admit(headId, listOf(skeletonStudent), admission)
         return "Student $registerNo added successfully. Default password: $registerNo"
     }
 
     @Transactional
+    @JvmOverloads
     fun addSingleStudent(
         headId: String,
         regno: String,
         dept: String,
         year: Int,
-        gender: String
+        gender: String,
+        admission: com.barath.gceshostelserver.service.lifecycle.AdmissionDetails? = null
     ): String {
         val head = userRepository.getOrThrow(headId, "User")
         val role = head.role ?: "NONE"
@@ -212,10 +221,12 @@ class StudentManagementService(
         ).also { it.rollNumber = registerNo }
 
         userRepository.save(student)
+        lifecycle.admit(headId, listOf(student), admission)
         return "Student $registerNo added successfully"
     }
 
     @Transactional
+    @JvmOverloads
     fun addBundleStudents(
         headId: String,
         startRegNo: String,
@@ -223,7 +234,8 @@ class StudentManagementService(
         dept: String,
         year: Int,
         gender: String,
-        excludeRegNos: List<String> = emptyList()
+        excludeRegNos: List<String> = emptyList(),
+        admission: com.barath.gceshostelserver.service.lifecycle.AdmissionDetails? = null
     ): String {
         val head = userRepository.getOrThrow(headId, "User")
         val role = head.role ?: "NONE"
@@ -302,11 +314,18 @@ class StudentManagementService(
         }
 
         userRepository.saveAll(toCreate)
+        lifecycle.admit(headId, toCreate, admission)
         return "Added ${toCreate.size} students, skipped $skipped"
     }
 
     @Transactional
-    fun removeStudent(headId: String, regno: String): String {
+    @JvmOverloads
+    fun removeStudent(
+        headId: String,
+        regno: String,
+        exit: com.barath.gceshostelserver.service.lifecycle.ExitDetails? = null,
+        via: com.barath.gceshostelserver.service.lifecycle.ExitVia = com.barath.gceshostelserver.service.lifecycle.ExitVia.APP
+    ): String {
         val head = userRepository.getOrThrow(headId, "User")
         val role = head.role ?: "NONE"
 
@@ -355,6 +374,9 @@ class StudentManagementService(
         }
 
         val displayIdentifier = student.rollNumber?.toString() ?: student.name
+        // The hostel stay is closed first and keeps who the student was, so their
+        // final mess bill, token history and room records stay linked to them.
+        lifecycle.recordExits(headId, listOf(student.id), exit, via)
         userRepository.deleteStudentCascade(student.id)
         return "Student $displayIdentifier removed successfully"
     }
@@ -558,11 +580,13 @@ class StudentManagementService(
     }
 
     @Transactional
+    @JvmOverloads
     fun bulkDeleteStudents(
         headId: String,
         year: Int? = null,
         dept: String? = null,
-        regnos: List<String>? = null
+        regnos: List<String>? = null,
+        exit: com.barath.gceshostelserver.service.lifecycle.ExitDetails? = null
     ): String {
         val head = userRepository.getOrThrow(headId, "User")
         val role = head.role ?: "NONE"
@@ -613,6 +637,7 @@ class StudentManagementService(
             }
         }
 
+        lifecycle.recordExits(headId, studentIds, exit, com.barath.gceshostelserver.service.lifecycle.ExitVia.BULK_DELETE)
         userRepository.bulkDeleteActiveTokens(studentIds)
         userRepository.bulkDeletePermanentSubscriptions(studentIds)
         userRepository.bulkDeleteDietPlans(studentIds)

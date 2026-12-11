@@ -53,6 +53,7 @@ class StudentManagementServiceTest {
     @MockitoBean private StudentRepository studentRepository;
     @MockitoBean private AdminAuditLogRepository auditLogRepository;
     @MockitoBean private DepartmentRepository departmentRepository;
+    @MockitoBean private com.barath.gceshostelserver.service.lifecycle.StudentLifecycleService lifecycle;
 
     private static final String REGNO = "123123104001";
     private static final long REGNO_LONG = 123123104001L;

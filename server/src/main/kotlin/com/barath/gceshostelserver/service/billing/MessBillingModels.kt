@@ -33,7 +33,9 @@ data class BillConfigRequest(
 )
 
 data class BillAdjustmentRequest(
+    /** No longer accepted here: joining and leaving dates belong to the student's hostel stay. */
     val joinedOn: String? = null,
+    /** No longer accepted here: joining and leaving dates belong to the student's hostel stay. */
     val vacatedOn: String? = null,
     val previousDues: BigDecimal? = null,
     val remarks: String? = null
@@ -125,10 +127,28 @@ data class LineView(
     val currentAmount: BigDecimal,
     val previousDues: BigDecimal,
     val totalAmount: BigDecimal,
+    /** First day in the hostel, when the student was not there on the 1st. */
     val joinedOn: LocalDate?,
+    /** Last day in the hostel, when the student was not there at the end of the month. */
     val vacatedOn: LocalDate?,
     val remarks: String?,
-    val reductions: List<ReductionUse>
+    val reductions: List<ReductionUse>,
+    /** The hostel stays behind this line's days. */
+    val stays: List<StayPeriod> = emptyList(),
+    /** False when the student's account has been removed. */
+    val accountActive: Boolean = true,
+    /** Tokens dated outside the stays, not billed. */
+    val unbilledTokens: Int = 0
+)
+
+/** A student whose bill would differ if a finalized month were calculated again today. */
+data class LineChangeView(
+    val studentId: String,
+    val registerNo: String?,
+    val name: String,
+    val changes: List<String>,
+    val finalizedTotal: java.math.BigDecimal?,
+    val liveTotal: java.math.BigDecimal?
 )
 
 data class BillMonthView(
@@ -153,7 +173,11 @@ data class BillMonthView(
     val updatedBy: String?,
     val updatedAt: OffsetDateTime?,
     val finalizedBy: String?,
-    val finalizedAt: OffsetDateTime?
+    val finalizedAt: OffsetDateTime?,
+    /** Finalized months only: students whose figures differ in today's records. */
+    val changesSinceFinalization: List<LineChangeView> = emptyList(),
+    /** Finalized months only: what would block finalizing again with today's records. */
+    val liveBlocking: List<IssueView> = emptyList()
 )
 
 data class AuditEntry(

@@ -55,7 +55,7 @@ class AdminControllerTest {
     @Test
     @DisplayName("WF-HAPPY-04: STAFF_ADMIN adds a single student (delegated to service)")
     void addSingleStudent_delegates() {
-        when(studentManagementService.addSingleStudent("admin-1", "830123104001", "CSE", 2, "MALE"))
+        when(studentManagementService.addSingleStudent("admin-1", "830123104001", "CSE", 2, "MALE", null))
                 .thenReturn("Student 830123104001 added successfully");
 
         ResponseEntity<ApiResponse<String>> response = adminController.addSingleStudent("admin-1",
@@ -64,7 +64,7 @@ class AdminControllerTest {
         assertEquals(200, response.getStatusCode().value());
         assertTrue(response.getBody().getSuccess());
         // (@SerialName("id") means the DTO serializes as "id", but the Java field stays regnos)
-        verify(studentManagementService).addSingleStudent("admin-1", "830123104001", "CSE", 2, "MALE");
+        verify(studentManagementService).addSingleStudent("admin-1", "830123104001", "CSE", 2, "MALE", null);
     }
 
     @Test

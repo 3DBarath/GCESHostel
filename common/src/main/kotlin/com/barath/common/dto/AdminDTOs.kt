@@ -7,14 +7,19 @@ import kotlinx.serialization.Serializable
 
 
 @Serializable
-data class AddSkeletonUserRequest(
+data class AddSkeletonUserRequest @JvmOverloads constructor(
     @field:NotBlank
-    val regno: String
+    val regno: String,
+    /** Hostel admission (optional): NEW, LATERAL, TRANSFER, REJOIN or OTHER. */
+    val admissionCategory: String? = null,
+    /** First day in the hostel, YYYY-MM-DD (optional; billing asks for it when missing). */
+    val joinedOn: String? = null,
+    val admissionNote: String? = null
 )
 
 
 @Serializable
-data class AddSingleStudentRequest(
+data class AddSingleStudentRequest @JvmOverloads constructor(
     @field:NotBlank
     @SerialName("id")
     val regno: String,
@@ -24,7 +29,12 @@ data class AddSingleStudentRequest(
     @field:Positive
     val year: Int,
     @field:NotBlank
-    val gender: String
+    val gender: String,
+    /** Hostel admission (optional): NEW, LATERAL, TRANSFER, REJOIN or OTHER. */
+    val admissionCategory: String? = null,
+    /** First day in the hostel, YYYY-MM-DD (optional; billing asks for it when missing). */
+    val joinedOn: String? = null,
+    val admissionNote: String? = null
 )
 
 
@@ -74,11 +84,16 @@ data class PromoteYearRequest(
 
 
 @Serializable
-data class BulkDeleteRequest(
+data class BulkDeleteRequest @JvmOverloads constructor(
     val headId: String,
     val year: Int? = null,
     val dept: String? = null,
-    val regnos: List<String>? = null
+    val regnos: List<String>? = null,
+    /** Why the students left (optional): VACATED, TRANSFERRED, DISCONTINUED, GRADUATED or OTHER. */
+    val exitReason: String? = null,
+    /** Last day in the hostel, YYYY-MM-DD (optional; billing asks for it when missing). */
+    val lastDay: String? = null,
+    val exitNote: String? = null
 )
 
 

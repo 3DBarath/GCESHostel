@@ -124,8 +124,12 @@ class SecurityConfig(
                     AuthorityAuthorizationManager.hasAnyAuthority<RequestAuthorizationContext>("STAFF_ADMIN", "DEV_ADMIN")
                 )
 
-                // Room records and the notification centre: the hostel office only, for the same reason.
-                auth.requestMatchers("/api/office/rooms/**", "/api/office/notifications/**").access(
+                // Room records, the notification centre, hostel stays and the application
+                // settings of Mess Reduction and Outpass: the hostel office only, for the same reason.
+                auth.requestMatchers(
+                    "/api/office/rooms/**", "/api/office/notifications/**",
+                    "/api/office/stays/**", "/api/office/app-settings/**"
+                ).access(
                     AuthorityAuthorizationManager.hasAnyAuthority<RequestAuthorizationContext>("STAFF_ADMIN", "DEV_ADMIN")
                 )
 

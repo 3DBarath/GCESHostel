@@ -24,11 +24,35 @@ data class BillStudent(
     val year: Int?,
     val gender: String?,
     val roomNumber: String?,
-    val createdAt: LocalDate?,
+    /** The student's hostel stays that touch the month. A day is billable only inside a stay. */
+    val stays: List<StayPeriod>,
     /** The room at the start of the month, when the student moved during it. */
     val roomMovedFrom: String? = null,
-    val roomMovedOn: LocalDate? = null
+    val roomMovedOn: LocalDate? = null,
+    /** False once the student's account has been removed (they are billed for their days in the hostel). */
+    val accountActive: Boolean = true
 )
+
+/**
+ * One continuous period in the hostel. [from] is the first day in the hostel and
+ * [to] the last; both days are charged. Null means "before this month" for [from]
+ * and "still in the hostel" for [to]. A date that was never recorded is null too,
+ * with [joinMissing] or [lastDayMissing] set, and blocks finalization.
+ */
+data class StayPeriod(
+    val stayId: Long,
+    val from: LocalDate?,
+    val to: LocalDate?,
+    val admissionCategory: String,
+    val admissionLabel: String,
+    val exitReason: String? = null,
+    val exitLabel: String? = null,
+    val joinMissing: Boolean = false,
+    val lastDayMissing: Boolean = false,
+    val accountCreatedOn: LocalDate? = null
+) {
+    fun covers(day: LocalDate) = (from == null || !day.isBefore(from)) && (to == null || !day.isAfter(to))
+}
 
 /** An approved MessReduction request, already matched to a central student. */
 data class ApprovedReduction(
@@ -41,10 +65,11 @@ data class ApprovedReduction(
     val mrReportDays: Long? = null
 )
 
-/** Per-student values the office decides for one month. */
+/**
+ * Per-student values the office decides for one month. Joining and leaving
+ * dates are not here: they belong to the student's hostel stays.
+ */
 data class BillAdjustment(
-    val joinedOn: LocalDate? = null,
-    val vacatedOn: LocalDate? = null,
     val previousDues: BigDecimal = BigDecimal.ZERO,
     val remarks: String? = null
 )
@@ -79,9 +104,7 @@ data class BillConfig(
 data class BillInput(
     val config: BillConfig,
     val students: List<BillStudent>,
-    /** studentId -> tokenName -> count of archived (consumed) tokens in the month */
-    val tokenCounts: Map<String, Map<String, Int>>,
-    /** studentId -> tokenName -> dates of those tokens in the month */
+    /** studentId -> tokenName -> dates of the archived (consumed) tokens in the month, one entry per token */
     val tokenDates: Map<String, Map<String, List<LocalDate>>>,
     val reductions: List<ApprovedReduction>,
     val adjustments: Map<String, BillAdjustment>,
@@ -90,7 +113,9 @@ data class BillInput(
     /** Requests that touch the month but are still waiting for a decision. */
     val pendingReductions: Int,
     /** Token names in weekly-menu order (day, then meal), as the mess head arranged them. */
-    val menuOrder: List<String> = emptyList()
+    val menuOrder: List<String> = emptyList(),
+    /** Students the loader found but who are not billed this month, with the reason. */
+    val excluded: List<Pair<BillStudent, String>> = emptyList()
 )
 
 enum class Severity { BLOCKING, WARNING }
@@ -127,7 +152,13 @@ data class BillLine(
     val totalAmount: BigDecimal,
     val adjustment: BillAdjustment,
     val reductionsUsed: List<ReductionUse>,
-    val salaryApplies: Boolean
+    val salaryApplies: Boolean,
+    /** First day in the hostel, when the student was not in the hostel on the 1st. */
+    val joinedOn: LocalDate?,
+    /** Last day in the hostel, when the student was not in the hostel at the end of the month. */
+    val vacatedOn: LocalDate?,
+    /** Tokens dated outside the student's stays: not billed. */
+    val unbilledTokens: Int
 )
 
 data class RateFigure(
@@ -168,9 +199,16 @@ data class BillResult(
  *   total          = current bill + previous dues
  *
  * Every day of the month falls in exactly one class, in this order, so no day is
- * reduced twice: common reduction date, before the joining date (admission
- * reduction), approved MessReduction leave or after the vacating date
- * (individual reduction), otherwise a mess day.
+ * reduced twice: common reduction date; outside the student's hostel stays,
+ * before the first one (admission reduction) or after leaving or between two
+ * stays (individual reduction); approved MessReduction leave (individual
+ * reduction); otherwise a mess day. Joining and last days are inside the stay,
+ * so both are charged, and a day shared by a stay ending and the next one
+ * starting is counted once. Approved leave reduces only days inside a stay.
+ *
+ * Tokens are billed only on days inside a stay: a token dated after the student
+ * left (for example an auto-subscription that ran before the departure was
+ * recorded) is not billed and does not count in its type's divisor.
  *
  * Token types are not fixed. They are the tokens the mess head created in the
  * weekly menu that students consumed this month, plus any type the office has
@@ -200,17 +238,26 @@ object MessBillCalculator {
             issues += BillIssue(Severity.BLOCKING, "COMMON_DATE_OUTSIDE_MONTH", "A common reduction date is outside $month.")
         }
 
-        val tokenTypes = tokenTypes(input)
+        val days = generateSequence(first) { it.plusDays(1) }.takeWhile { !it.isAfter(last) }.toList()
+        val memberDaysBy = input.students.associate { st -> st.studentId to days.filter { d -> st.stays.any { it.covers(d) } }.toSet() }
+        // Token types come from billable tokens only, so a type consumed only outside the stays asks for nothing.
+        val billableDates = input.tokenDates.mapValues { (sid, byName) ->
+            val m = memberDaysBy[sid].orEmpty()
+            byName.mapValues { (_, ds) -> ds.filter { it in m } }
+        }
+        val tokenTypes = tokenTypes(input.copy(tokenDates = billableDates))
         val reductionsByStudent = input.reductions.groupBy { it.studentId }
-        val excluded = mutableListOf<Pair<BillStudent, String>>()
+        val excluded = input.excluded.toMutableList()
         val lineDrafts = mutableListOf<LineDraft>()
 
         for (student in input.students) {
-            if (student.createdAt != null && student.createdAt.isAfter(last)) {
-                excluded += student to "Record created on ${student.createdAt}, after the month ended."
+            val adj = input.adjustments[student.studentId] ?: BillAdjustment()
+            val stays = student.stays.sortedWith(compareBy(nullsFirst()) { it.from })
+            val memberDays = memberDaysBy.getValue(student.studentId)
+            if (memberDays.isEmpty()) {
+                excluded += student to "Not in the hostel during $month."
                 continue
             }
-            val adj = input.adjustments[student.studentId] ?: BillAdjustment()
             val hostel = Hostel.ofGender(student.gender)
             if (hostel == null) {
                 issues += BillIssue(Severity.BLOCKING, "NO_HOSTEL", "${label(student)} has no hostel: gender is \"${student.gender ?: ""}\".", student.studentId)
@@ -228,21 +275,37 @@ object MessBillCalculator {
                     student.studentId
                 )
             }
-            if (student.createdAt != null && !student.createdAt.isBefore(first) && adj.joinedOn == null) {
+
+            // Hostel stays: a missing date is never assumed. Until it is recorded the
+            // student is billed for the whole month on that side, and the month cannot be finalized.
+            stays.filter { it.joinMissing }.forEach {
                 issues += BillIssue(
-                    Severity.WARNING, "CREATED_IN_MONTH",
-                    "${label(student)} was added on ${student.createdAt}. Set the joining date if they joined the hostel this month.",
+                    Severity.BLOCKING, "JOINING_DATE_MISSING",
+                    "${label(student)} has no joining date${it.accountCreatedOn?.let { c -> " (added on $c)" } ?: ""}. Record the day they joined the hostel; until then the whole month is counted.",
                     student.studentId
                 )
             }
-            adj.joinedOn?.let {
-                if (it.isAfter(last)) issues += BillIssue(Severity.BLOCKING, "JOINED_AFTER_MONTH", "${label(student)} joins on $it, after this month. Remove the joining date or the student is billed nothing.", student.studentId)
+            stays.filter { it.lastDayMissing }.forEach {
+                issues += BillIssue(
+                    Severity.BLOCKING, "LAST_DAY_MISSING",
+                    "${label(student)} has left the hostel${it.exitLabel?.let { r -> " (${r.lowercase()})" } ?: ""}, but their last day there is not recorded. Record it; until then the whole month is counted.",
+                    student.studentId
+                )
             }
-            adj.vacatedOn?.let {
-                if (it.isBefore(first)) issues += BillIssue(Severity.WARNING, "VACATED_BEFORE_MONTH", "${label(student)} vacated on $it, before this month.", student.studentId)
+            stays.zipWithNext().forEach { (a, b) ->
+                if (a.to == null || b.from == null || !b.from.isAfter(a.to)) {
+                    issues += BillIssue(
+                        Severity.BLOCKING, "STAYS_OVERLAP",
+                        "${label(student)} has two hostel stays that overlap or have no dates between them. Correct the dates so each day belongs to one stay.",
+                        student.studentId
+                    )
+                }
             }
+            val firstMemberDay = memberDays.minOrNull()!!
+            val joinedOn = if (first !in memberDays) firstMemberDay else null
+            val vacatedOn = if (last !in memberDays) memberDays.maxOrNull() else null
 
-            // Individual reduction dates from approved MessReduction forms.
+            // Individual reduction dates from approved MessReduction forms, inside the stays only.
             val reduced = sortedSetOf<LocalDate>()
             val uses = mutableListOf<ReductionUse>()
             val studentForms = reductionsByStudent[student.studentId].orEmpty().sortedBy { it.leaveDate }
@@ -264,10 +327,19 @@ object MessBillCalculator {
                     )
                 }
                 val inMonth = dates.filter { !it.isBefore(first) && !it.isAfter(last) }
-                if (inMonth.any { it in reduced }) {
+                val outsideStay = inMonth.filter { it !in memberDays }
+                val applied = inMonth.filter { it in memberDays }
+                if (applied.any { it in reduced }) {
                     issues += BillIssue(
                         Severity.WARNING, "REDUCTION_OVERLAP",
                         "Reduction #${form.formId} of ${label(student)} overlaps another approved reduction; overlapping days are counted once.",
+                        student.studentId
+                    )
+                }
+                if (outsideStay.isNotEmpty()) {
+                    issues += BillIssue(
+                        Severity.WARNING, "REDUCTION_OUTSIDE_STAY",
+                        "Reduction #${form.formId} of ${label(student)} covers ${outsideStay.size} day${if (outsideStay.size == 1) "" else "s"} when they were not in the hostel; those days are already not charged and are not reduced again.",
                         student.studentId
                     )
                 }
@@ -278,45 +350,47 @@ object MessBillCalculator {
                         student.studentId
                     )
                 }
-                reduced.addAll(inMonth)
-                uses += ReductionUse(form.formId, form.leaveDate, form.lastLeaveDate, form.reducedDays, dates.firstOrNull(), inMonth.size)
+                reduced.addAll(applied)
+                uses += ReductionUse(form.formId, form.leaveDate, form.lastLeaveDate, form.reducedDays, dates.firstOrNull(), applied.size)
             }
 
             var admission = 0
             var common = 0
             var individual = 0
             var mess = 0
-            var day = first
-            while (!day.isAfter(last)) {
+            for (day in days) {
                 when {
                     day in commonDates -> common++
-                    adj.joinedOn != null && day.isBefore(adj.joinedOn) -> admission++
-                    day in reduced || (adj.vacatedOn != null && day.isAfter(adj.vacatedOn)) -> individual++
+                    day !in memberDays && day.isBefore(firstMemberDay) -> admission++
+                    day !in memberDays || day in reduced -> individual++
                     else -> mess++
                 }
-                day = day.plusDays(1)
             }
 
-            val counts = input.tokenCounts[student.studentId].orEmpty()
-            val tokenCounts = tokenTypes.map { counts[it] ?: 0 }
-
-            // Tokens dated on a day the student is not charged for: billed as consumed, flagged for review.
-            val offDays = input.tokenDates[student.studentId].orEmpty()
-                .values.flatten()
-                .count { d ->
-                    d in reduced || (adj.joinedOn != null && d.isBefore(adj.joinedOn)) ||
-                        (adj.vacatedOn != null && d.isAfter(adj.vacatedOn))
-                }
-            if (offDays > 0) {
+            // Tokens: billed only on days inside a stay.
+            val dated = input.tokenDates[student.studentId].orEmpty()
+            val tokenCounts = tokenTypes.map { name -> dated[name].orEmpty().count { it in memberDays } }
+            val outside = dated.values.flatten().count { it !in memberDays }
+            if (outside > 0) {
+                issues += BillIssue(
+                    Severity.WARNING, "TOKENS_OUTSIDE_STAY",
+                    "${label(student)} has " + (if (outside == 1) "1 token dated on a day they were not in the hostel; it is not billed."
+                        else "$outside tokens dated on days they were not in the hostel; they are not billed."),
+                    student.studentId
+                )
+            }
+            // Tokens on approved leave inside a stay: billed as consumed, flagged for review.
+            val onLeave = dated.values.flatten().count { it in memberDays && it in reduced }
+            if (onLeave > 0) {
                 issues += BillIssue(
                     Severity.WARNING, "TOKENS_ON_REDUCED_DAYS",
-                    "${label(student)} has " + (if (offDays == 1) "1 token on a day that is reduced; it is billed because it was booked and not cancelled."
-                        else "$offDays tokens on days that are reduced; they are billed because they were booked and not cancelled."),
+                    "${label(student)} has " + (if (onLeave == 1) "1 token on a day that is reduced; it is billed because it was booked and not cancelled."
+                        else "$onLeave tokens on days that are reduced; they are billed because they were booked and not cancelled."),
                     student.studentId
                 )
             }
 
-            lineDrafts += LineDraft(student, hostel, adj, admission, common, individual, mess, tokenCounts, uses)
+            lineDrafts += LineDraft(student, hostel, adj, admission, common, individual, mess, tokenCounts, uses, joinedOn, vacatedOn, outside)
         }
 
         // Divisors come from the same lines that are billed.
@@ -377,7 +451,7 @@ object MessBillCalculator {
                 messAmount = messAmount, tokens = lineTokens,
                 salaryAmount = salaryAmount, currentAmount = current, previousDues = previous,
                 totalAmount = current + previous, adjustment = d.adj, reductionsUsed = d.uses,
-                salaryApplies = salaryApplies
+                salaryApplies = salaryApplies, joinedOn = d.joinedOn, vacatedOn = d.vacatedOn, unbilledTokens = d.unbilledTokens
             )
         }.sortedWith(reportOrder)
 
@@ -394,7 +468,7 @@ object MessBillCalculator {
      * on the menu follow, in name order.
      */
     fun tokenTypes(input: BillInput): List<String> {
-        val consumed = input.tokenCounts.values.flatMap { byName -> byName.filterValues { it > 0 }.keys }
+        val consumed = input.tokenDates.values.flatMap { byName -> byName.filterValues { it.isNotEmpty() }.keys }
         val entered = input.config.tokenCharges.filter { it.purchase != null || it.approvedRate != null }.map { it.name }
         val position = input.menuOrder.withIndex().associate { (i, n) -> n to i }
         return (consumed + entered).distinct()
@@ -461,6 +535,7 @@ object MessBillCalculator {
     private class LineDraft(
         val student: BillStudent, val hostel: Hostel?, val adj: BillAdjustment,
         val admission: Int, val common: Int, val individual: Int, val mess: Int,
-        val tokenCounts: List<Int>, val uses: List<ReductionUse>
+        val tokenCounts: List<Int>, val uses: List<ReductionUse>,
+        val joinedOn: LocalDate?, val vacatedOn: LocalDate?, val unbilledTokens: Int
     )
 }
