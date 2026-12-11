@@ -118,6 +118,17 @@ class SecurityConfig(
 
                 auth.requestMatchers("/api/inventory/**").access(messStaffAuthManager)
 
+                // Monthly mess billing: the hostel office only. No role hierarchy here,
+                // because HEAD (a student role) ranks above STAFF_ADMIN in it.
+                auth.requestMatchers("/api/office/mess-billing/**").access(
+                    AuthorityAuthorizationManager.hasAnyAuthority<RequestAuthorizationContext>("STAFF_ADMIN", "DEV_ADMIN")
+                )
+
+                // Room records and the notification centre: the hostel office only, for the same reason.
+                auth.requestMatchers("/api/office/rooms/**", "/api/office/notifications/**").access(
+                    AuthorityAuthorizationManager.hasAnyAuthority<RequestAuthorizationContext>("STAFF_ADMIN", "DEV_ADMIN")
+                )
+
                 auth.requestMatchers(
                     "/api/admin/add",
                     "/api/admin/add-single",

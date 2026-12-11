@@ -50,7 +50,7 @@ interface AdminRepository {
 
     suspend fun getStudentCounts(dept: String? = null): Result<StudentCountResponse>
     suspend fun deleteFinalYearStudents(dept: String? = null, confirmation: String): Result<String>
-    suspend fun promoteCascade(dept: String? = null, confirmation: String): Result<String>
+    suspend fun promoteCascade(dept: String? = null, confirmation: String, academicYear: String? = null): Result<String>
 
     suspend fun completeProfile(userId: String, name: String): Result<String>
     suspend fun getProfileStatus(userId: String): Result<Boolean>

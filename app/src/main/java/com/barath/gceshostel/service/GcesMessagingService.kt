@@ -66,6 +66,27 @@ class GcesMessagingService : FirebaseMessagingService() {
             return
         }
 
+        // Notification-centre messages are data only and name their recipient account. On a
+        // shared phone the signed-in account may differ: such a message is never shown.
+        if (message.data["type"] == "INBOX") {
+            serviceScope.launch {
+                val signedIn = try { sessionManager.getUserId() } catch (_: Exception) { null }
+                val recipient = message.data["recipientId"]
+                if (signedIn == null || recipient == null || signedIn != recipient) {
+                    Log.d("FCM", "Inbox message not shown: it is not for the account signed in on this device")
+                    return@launch
+                }
+                val screen = message.data["screen"]?.takeIf { it in setOf("room", "notifications", "menu", "token") } ?: "notifications"
+                com.barath.gceshostel.utils.NotificationHelper.showNotification(
+                    applicationContext,
+                    message.data["title"] ?: "Hostel office",
+                    message.data["body"] ?: "",
+                    screen
+                )
+            }
+            return
+        }
+
         if (message.data["type"] == "FOOD_REMINDER") {
             val title = message.data["title"] ?: message.notification?.title ?: "Action Required"
             val body = message.data["body"] ?: message.notification?.body ?: "You haven't verified your food status for tomorrow. Please confirm now."

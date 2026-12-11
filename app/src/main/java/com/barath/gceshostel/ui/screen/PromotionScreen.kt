@@ -89,6 +89,7 @@ fun PromotionScreen(
     val snackbarHostState = remember { SnackbarHostState() }
 
     var targetDept by rememberSaveable { mutableStateOf("") }
+    var academicYear by rememberSaveable { mutableStateOf("") }
 
     LaunchedEffect(targetDept) {
         viewModel.loadStudentCounts(targetDept.ifBlank { null })
@@ -199,6 +200,28 @@ fun PromotionScreen(
                                             }
                                         }
                                     }
+                                )
+                                OutlinedTextField(
+                                    value = academicYear,
+                                    onValueChange = { academicYear = it.take(40) },
+                                    label = { Text("New academic year (optional)") },
+                                    placeholder = { Text("For example 2027-28") },
+                                    supportingText = { Text("Names the new room period. Used only when promoting all departments.") },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("promotion_academic_year_input"),
+                                    shape = ShapeInnerSlot,
+                                    singleLine = true,
+                                    enabled = targetDept.isBlank(),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedBorderColor = tokens.brandPrimary,
+                                        unfocusedBorderColor = tokens.cardBorder,
+                                        focusedLabelColor = tokens.brandPrimary,
+                                        unfocusedLabelColor = tokens.subtitleInk,
+                                        focusedTextColor = tokens.headingInk,
+                                        unfocusedTextColor = tokens.headingInk,
+                                        cursorColor = tokens.brandPrimary
+                                    )
                                 )
                                 Text(
                                     text = "Operations below will apply to: ${targetDept.ifBlank { "ALL Departments" }}",
@@ -365,11 +388,14 @@ fun PromotionScreen(
                     "3. Promote 2nd -> 3rd Year\n" +
                     "4. Promote 1st -> 2nd Year\n\n" +
                     "Scope: ${targetDept.ifBlank { "ALL" }}\n\n" +
+                    (if (targetDept.isBlank()) "New academic year: ${academicYear.trim().ifBlank { "named by today's date" }}\n" +
+                        "Every student of your hostel confirms their room number for the new year.\n\n"
+                    else "The promoted students confirm their room number again.\n\n") +
                     "Type 'DELETE YEAR 4' to confirm (as Year 4 will be deleted).",
                 confirmString = "DELETE YEAR 4",
                 confirmButtonLabel = "Promote all batches",
                 onConfirm = { confirmation ->
-                    viewModel.promoteCascade(targetDept.ifBlank { null }, confirmation)
+                    viewModel.promoteCascade(targetDept.ifBlank { null }, confirmation, academicYear.trim().ifBlank { null })
                 },
                 onDismiss = { viewModel.toggleCascadePromoteDialog(false) },
                 isLoading = uiState.isLoading

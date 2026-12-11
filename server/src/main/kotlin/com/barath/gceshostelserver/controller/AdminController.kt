@@ -180,7 +180,7 @@ class AdminController(
         @com.barath.gceshostelserver.security.CurrentUserId requesterId: String,
         @Valid @RequestBody request: CascadePromoteRequest
     ): ResponseEntity<ApiResponse<String>> {
-        val message = promotionService.cascadePromotion(requesterId, request.dept, request.confirmation)
+        val message = promotionService.cascadePromotion(requesterId, request.dept, request.confirmation, request.academicYear)
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
     }
 

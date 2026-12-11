@@ -83,11 +83,11 @@ class PromotionViewModel @Inject constructor(
         }
     }
 
-    fun promoteCascade(dept: String? = null, confirmation: String) {
+    fun promoteCascade(dept: String? = null, confirmation: String, academicYear: String? = null) {
         if (_uiState.value.isLoading) return
         _uiState.update { it.copy(isLoading = true) }
         viewModelScope.launch {
-            promoteStudentsUseCase.promoteCascade(dept, confirmation).fold(
+            promoteStudentsUseCase.promoteCascade(dept, confirmation, academicYear).fold(
                 onSuccess = { message ->
                     _uiState.update { 
                         it.copy(

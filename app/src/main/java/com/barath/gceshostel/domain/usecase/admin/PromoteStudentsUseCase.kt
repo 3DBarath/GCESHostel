@@ -11,8 +11,8 @@ class PromoteStudentsUseCase @Inject constructor(
         return adminRepository.promoteStudents(fromYear, toYear, dept)
     }
 
-    suspend fun promoteCascade(dept: String? = null, confirmation: String): Result<String> {
-        return adminRepository.promoteCascade(dept, confirmation)
+    suspend fun promoteCascade(dept: String? = null, confirmation: String, academicYear: String? = null): Result<String> {
+        return adminRepository.promoteCascade(dept, confirmation, academicYear)
     }
 
     suspend fun deleteFinalYearStudents(dept: String? = null, confirmation: String): Result<String> {

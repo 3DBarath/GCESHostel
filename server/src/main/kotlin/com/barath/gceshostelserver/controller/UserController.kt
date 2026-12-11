@@ -15,7 +15,8 @@ import jakarta.validation.Valid
 class UserController(
     private val userRepository: UserRepository,
     private val jwtUtils: com.barath.gceshostelserver.security.JwtUtils,
-    private val auditLogService: AuditLogService
+    private val auditLogService: AuditLogService,
+    private val fcmService: com.barath.gceshostelserver.service.FCMService
 ) {
 
     @Timed
@@ -39,6 +40,7 @@ class UserController(
         val user = userRepository.findById(userId).orElse(null)
             ?: return ResponseEntity.badRequest().body(ApiResponse(false, message = "User not found"))
 
+        request.token.takeIf { it.isNotBlank() }?.let { fcmService.releaseTokenFromOtherUsers(userId, it) }
         user.fcmToken = request.token
         userRepository.save(user)
         return ResponseEntity.ok(ApiResponse(true, message = "Token Synced", data = "Success"))

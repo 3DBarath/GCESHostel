@@ -213,9 +213,9 @@ class AdminRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun promoteCascade(dept: String?, confirmation: String): Result<String> {
+    override suspend fun promoteCascade(dept: String?, confirmation: String, academicYear: String?): Result<String> {
         return com.barath.gceshostel.data.cloud.safeApiMessage {
-            val request = CascadePromoteRequest("IGNORED", dept, confirmation)
+            val request = CascadePromoteRequest("IGNORED", dept, confirmation, academicYear?.trim()?.takeIf { it.isNotEmpty() })
             apiService.promoteCascade(request)
         }
     }

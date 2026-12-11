@@ -17,8 +17,13 @@ class MainViewModel @Inject constructor(
     private val sessionManager: SessionManager,
     private val getUserUseCase: GetUserUseCase,
     private val authRepository: AuthRepository,
-    private val themeManager: ThemeManager
+    private val themeManager: ThemeManager,
+    private val roomRepository: com.barath.gceshostel.data.repository.RoomRepository
 ) : ViewModel() {
+    /** True while the server requires this student's room number; persisted, so it holds across restarts. */
+    val roomUpdateRequired = sessionManager.isRoomUpdateRequired()
+        .stateIn(viewModelScope, started = SharingStarted.WhileSubscribed(5000), false)
+
     val systemStatus = sessionManager.isAppLocked().map { isLocked ->
         if (isLocked) {
             val msg = sessionManager.getAppLockMessage().firstOrNull()
@@ -105,6 +110,11 @@ class MainViewModel @Inject constructor(
                 .onFailure {
                     // Ignore failure
                 }
+            // Ask the server whether a room number is needed (after a promotion, a new
+            // admission or a correction request). Staff get a refusal, which changes nothing.
+            if (sessionManager.getUserId() != null) {
+                roomRepository.status()
+            }
             _isRefreshing.value = false
         }
     }

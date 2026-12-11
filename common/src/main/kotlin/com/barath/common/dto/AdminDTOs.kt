@@ -108,7 +108,9 @@ data class DeleteFinalYearRequest(
 data class CascadePromoteRequest(
     val headId: String,
     val dept: String? = null,
-    val confirmation: String
+    val confirmation: String,
+    /** Name of the new academic period, for example "2027-28". Optional; the office can rename it. */
+    val academicYear: String? = null
 )
 
 
