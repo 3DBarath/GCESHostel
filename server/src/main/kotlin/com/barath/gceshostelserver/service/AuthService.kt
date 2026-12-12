@@ -138,7 +138,10 @@ class AuthService(
                 try {
                     // Update FCM token and last login in a separate new transaction
                     userRepository.findById(userId).ifPresent { user ->
-                        if (!fcmToken.isNullOrBlank()) user.fcmToken = fcmToken
+                        if (!fcmToken.isNullOrBlank()) {
+                            fcmService.releaseTokenFromOtherUsers(userId, fcmToken)
+                            user.fcmToken = fcmToken
+                        }
                         user.lastLogin = LocalDateTime.now()
                         userRepository.save(user)
                     }

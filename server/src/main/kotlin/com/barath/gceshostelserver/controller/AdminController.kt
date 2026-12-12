@@ -27,6 +27,11 @@ class AdminController(
     private val userRepository: UserRepository
 ) {
 
+    /** Admission details sent with a new student, or null when the client sent none. */
+    private fun admission(category: String?, joinedOn: String?, note: String?) =
+        if (category == null && joinedOn == null && note == null) null
+        else com.barath.gceshostelserver.service.lifecycle.AdmissionDetails(category, joinedOn, note)
+
     @GetMapping("/manage/students")
     fun getMyStudents(
         @com.barath.gceshostelserver.security.CurrentUserId requesterId: String,
@@ -44,7 +49,7 @@ class AdminController(
         @com.barath.gceshostelserver.security.CurrentUserId requesterId: String,
         @Valid @RequestBody request: AddSkeletonUserRequest
     ): ResponseEntity<ApiResponse<String>> {
-        val message = studentManagementService.addSkeletonStudent(requesterId, request.regno)
+        val message = studentManagementService.addSkeletonStudent(requesterId, request.regno, admission(request.admissionCategory, request.joinedOn, request.admissionNote))
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
     }
 
@@ -53,7 +58,7 @@ class AdminController(
         @com.barath.gceshostelserver.security.CurrentUserId requesterId: String,
         @Valid @RequestBody request: AddSingleStudentRequest
     ): ResponseEntity<ApiResponse<String>> {
-        val message = studentManagementService.addSingleStudent(requesterId, request.regno, request.dept, request.year, request.gender)
+        val message = studentManagementService.addSingleStudent(requesterId, request.regno, request.dept, request.year, request.gender, admission(request.admissionCategory, request.joinedOn, request.admissionNote))
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
     }
 
@@ -62,17 +67,46 @@ class AdminController(
         @com.barath.gceshostelserver.security.CurrentUserId requesterId: String,
         @Valid @RequestBody request: BundleAddRequest
     ): ResponseEntity<ApiResponse<String>> {
-        val message = studentManagementService.addBundleStudents(requesterId, request.startRegNo, request.endRegNo, request.dept, request.year, request.gender, request.excludeRegNos)
+        val message = studentManagementService.addBundleStudents(requesterId, request.startRegNo, request.endRegNo, request.dept, request.year, request.gender, request.excludeRegNos, admission(request.admissionCategory, request.joinedOn, request.admissionNote))
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
     }
 
     @DeleteMapping("/manage/remove/{regno}")
     fun removeStudent(
         @com.barath.gceshostelserver.security.CurrentUserId requesterId: String,
-        @PathVariable regno: String
+        @PathVariable regno: String,
+        @RequestParam(required = false) exitReason: String?,
+        @RequestParam(required = false) lastDay: String?,
+        @RequestParam(required = false) note: String?,
+        @RequestParam(required = false) via: String?
     ): ResponseEntity<ApiResponse<String>> {
-        val message = studentManagementService.removeStudent(requesterId, regno)
+        val exit = if (exitReason == null && lastDay == null && note == null) null
+            else com.barath.gceshostelserver.service.lifecycle.ExitDetails(exitReason, lastDay, note)
+        val channel = if (via.equals("OFFICE", ignoreCase = true)) com.barath.gceshostelserver.service.lifecycle.ExitVia.OFFICE
+            else com.barath.gceshostelserver.service.lifecycle.ExitVia.APP
+        val message = studentManagementService.removeStudent(requesterId, regno, exit, channel)
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
+    }
+
+    /** Records a departure known in advance; the student stays until the last day. */
+    @PutMapping("/manage/students/{regno}/planned-departure")
+    fun planDeparture(
+        @com.barath.gceshostelserver.security.CurrentUserId requesterId: String,
+        @PathVariable regno: String,
+        @RequestBody request: com.barath.gceshostelserver.service.lifecycle.PlannedDepartureRequest
+    ): ResponseEntity<ApiResponse<com.barath.gceshostelserver.service.lifecycle.StayView>> {
+        val view = studentManagementService.planDeparture(requesterId, regno, request)
+        return ResponseEntity.ok(ApiResponse(success = true, message = "Departure on ${view.plannedLastDay} recorded", data = view))
+    }
+
+    @DeleteMapping("/manage/students/{regno}/planned-departure")
+    fun cancelPlannedDeparture(
+        @com.barath.gceshostelserver.security.CurrentUserId requesterId: String,
+        @PathVariable regno: String,
+        @RequestParam(required = false) reason: String?
+    ): ResponseEntity<ApiResponse<com.barath.gceshostelserver.service.lifecycle.StayView>> {
+        val view = studentManagementService.cancelPlannedDeparture(requesterId, regno, reason)
+        return ResponseEntity.ok(ApiResponse(success = true, message = "Planned departure cancelled", data = view))
     }
 
     @PostMapping("/manage/complete-profile")
@@ -122,7 +156,11 @@ class AdminController(
         @com.barath.gceshostelserver.security.CurrentUserId requesterId: String,
         @Valid @RequestBody request: BulkDeleteRequest
     ): ResponseEntity<ApiResponse<String>> {
-        val message = studentManagementService.bulkDeleteStudents(requesterId, request.year, request.dept, request.regnos)
+        val message = studentManagementService.bulkDeleteStudents(
+            requesterId, request.year, request.dept, request.regnos,
+            if (request.exitReason == null && request.lastDay == null && request.exitNote == null) null
+            else com.barath.gceshostelserver.service.lifecycle.ExitDetails(request.exitReason, request.lastDay, request.exitNote)
+        )
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
     }
 
@@ -171,7 +209,7 @@ class AdminController(
         @com.barath.gceshostelserver.security.CurrentUserId requesterId: String,
         @Valid @RequestBody request: DeleteFinalYearRequest
     ): ResponseEntity<ApiResponse<String>> {
-        val message = promotionService.deleteFinalYearStudents(requesterId, request.dept, request.confirmation)
+        val message = promotionService.deleteFinalYearStudents(requesterId, request.dept, request.confirmation, request.lastDay)
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
     }
 
@@ -180,7 +218,7 @@ class AdminController(
         @com.barath.gceshostelserver.security.CurrentUserId requesterId: String,
         @Valid @RequestBody request: CascadePromoteRequest
     ): ResponseEntity<ApiResponse<String>> {
-        val message = promotionService.cascadePromotion(requesterId, request.dept, request.confirmation)
+        val message = promotionService.cascadePromotion(requesterId, request.dept, request.confirmation, request.academicYear, request.lastDay)
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
     }
 
@@ -240,6 +278,11 @@ class AdminController(
         @com.barath.gceshostelserver.security.CurrentUserId requesterId: String,
         @Valid @RequestBody request: DisableYearRequest
     ) = ResponseEntity.ok(ApiResponse(success = true, data = userDisableService.disableYear(requesterId, request.year, request.enabled, request.disableOption, request.customDate, request.reason)))
+
+    /** Roles of the other hostel applications and the scope each needs (drives the GCESOffice staff form). */
+    @GetMapping("/manage/app-access/catalog")
+    fun getAppAccessCatalog() =
+        ResponseEntity.ok(ApiResponse(success = true, data = com.barath.gceshostelserver.service.AppAccessCatalog.catalog))
 
     @GetMapping("/manage/staffs")
     fun getStaffs(

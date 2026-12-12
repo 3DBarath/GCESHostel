@@ -6,9 +6,11 @@ import com.barath.common.dto.UpdateStaffRequest
 import com.barath.common.exception.PermissionDeniedException
 import com.barath.common.exception.ValidationException
 import com.barath.gceshostelserver.data.entity.AdminAuditLog
-import com.barath.gceshostelserver.data.entity.OutpassRole
 import com.barath.gceshostelserver.data.entity.StaffEntity
+import com.barath.gceshostelserver.security.JwtAuthenticationFilter
 import com.barath.gceshostelserver.repository.AdminAuditLogRepository
+import com.barath.gceshostelserver.repository.RefreshTokenRepository
+import com.barath.gceshostelserver.repository.SessionRepository
 import com.barath.gceshostelserver.repository.UserRepository
 import com.barath.gceshostelserver.repository.getOrThrow
 import org.springframework.security.crypto.password.PasswordEncoder
@@ -19,8 +21,28 @@ import org.springframework.transaction.annotation.Transactional
 class StaffManagementService(
     private val userRepository: UserRepository,
     private val passwordEncoder: PasswordEncoder,
+    private val staffAppAccessService: StaffAppAccessService,
+    private val sessionRepository: SessionRepository,
+    private val refreshTokenRepository: RefreshTokenRepository,
+    private val jwtAuthenticationFilter: JwtAuthenticationFilter,
     private val auditLogRepository: AdminAuditLogRepository
 ) {
+
+    private val emailPattern = Regex("^[^\\s@]+@[^\\s@]+\\.[A-Za-z0-9-]{2,}$")
+
+    /** Returns the cleaned email, or null to clear it. Rejects invalid or duplicate addresses. */
+    private fun cleanEmail(raw: String?, ownerId: String): String? {
+        val email = raw?.trim()?.lowercase()
+        if (email.isNullOrEmpty()) return null
+        if (!emailPattern.matches(email)) {
+            throw ValidationException("Enter a valid email address")
+        }
+        val holder = userRepository.findByEmail(email).orElse(null)
+        if (holder != null && holder.id != ownerId) {
+            throw ValidationException("Email $email is already used by another account")
+        }
+        return email
+    }
 
     @Transactional(readOnly = true)
     fun getStaffs(adminId: String): ManagedStaffsResponse {
@@ -31,7 +53,10 @@ class StaffManagementService(
             throw PermissionDeniedException("Only STAFF_ADMIN can view staff members")
         }
 
-        val staffs = userRepository.findManagedStaffDTOs().filter { it.id != adminId }
+        val rolesByUser = staffAppAccessService.activeRolesByUser()
+        val staffs = userRepository.findManagedStaffDTOs()
+            .filter { it.id != adminId }
+            .map { it.copy(appRoles = rolesByUser[it.id] ?: emptyList()) }
         return ManagedStaffsResponse(staffs = staffs)
     }
 
@@ -57,12 +82,9 @@ class StaffManagementService(
             throw ValidationException("User with ID ${request.id} already exists")
         }
 
-        val parsedOutpassRole = parseOutpassRole(request.outpassRole)
-        val normalizedOutpassYear = validateAndNormalizeOutpassScope(
-            outpassRole = parsedOutpassRole,
-            outpassYear = request.outpassYear,
-            department = request.department
-        )
+        val email = cleanEmail(request.email, request.id)
+        // Validate application access before anything is written.
+        val appRoles = staffAppAccessService.validate(request.appRoles ?: emptyList())
 
         val staff = StaffEntity(
             id = request.id,
@@ -72,22 +94,13 @@ class StaffManagementService(
             gender = request.gender,
             department = request.department,
             phoneNumber = request.phoneNumber,
-            isProfileComplete = false,
-            outpassRole = parsedOutpassRole,
-            outpassYear = normalizedOutpassYear
+            isProfileComplete = false
         )
+        staff.email = email
 
-        userRepository.save(staff)
-        if (parsedOutpassRole != null) {
-            auditLogRepository.save(
-                AdminAuditLog(
-                    actorId = adminId,
-                    targetId = staff.id,
-                    actionType = "OUTPASS_ROLE_CHANGE",
-                    previousValue = null,
-                    newValue = "${parsedOutpassRole.name}:${normalizedOutpassYear ?: "null"}"
-                )
-            )
+        userRepository.saveAndFlush(staff)
+        if (appRoles.isNotEmpty()) {
+            staffAppAccessService.replaceRoles(adminId, staff.id, appRoles)
         }
         return "Staff ${request.name} (${request.id}) added successfully."
     }
@@ -115,49 +128,35 @@ class StaffManagementService(
             throw PermissionDeniedException("Promoting staff to ${request.role} is restricted to DEV_ADMIN.")
         }
 
+        val newName = request.name?.trim()
+        if (request.name != null && newName.isNullOrEmpty()) {
+            throw ValidationException("Name cannot be empty")
+        }
+        val emailChange = request.email?.let { cleanEmail(it, targetUser.id) to true }
+        val appRoles = request.appRoles?.let { staffAppAccessService.validate(it) }
+
+        val previousRole = targetUser.role
+        newName?.let { targetUser.name = it }
         request.role?.let { targetUser.role = it }
         request.gender?.let { targetUser.gender = it }
         request.department?.let { targetUser.department = it }
         request.phoneNumber?.let { targetUser.phoneNumber = it }
-
-        val isOutpassChange = request.clearOutpassRole || request.outpassRole != null || request.outpassYear != null
-        if (isOutpassChange) {
-            if (adminRole != "STAFF_ADMIN" && adminRole != "DEV_ADMIN") {
-                throw PermissionDeniedException("Only STAFF_ADMIN or DEV_ADMIN can change outpass role or year")
-            }
-            val newOutpassRole = when {
-                request.clearOutpassRole || request.outpassRole == "" -> null
-                request.outpassRole != null -> parseOutpassRole(request.outpassRole)
-                else -> targetUser.outpassRole
-            }
-            val rawOutpassYear = when {
-                request.clearOutpassRole || request.outpassRole == "" -> null
-                request.outpassYear != null -> request.outpassYear
-                else -> targetUser.outpassYear
-            }
-            val normalizedYear = validateAndNormalizeOutpassScope(
-                outpassRole = newOutpassRole,
-                outpassYear = rawOutpassYear,
-                department = targetUser.department
-            )
-            if (newOutpassRole != targetUser.outpassRole || normalizedYear != targetUser.outpassYear) {
-                val prevVal = "${targetUser.outpassRole?.name ?: "null"}:${targetUser.outpassYear ?: "null"}"
-                val newVal = "${newOutpassRole?.name ?: "null"}:${normalizedYear ?: "null"}"
-                targetUser.outpassRole = newOutpassRole
-                targetUser.outpassYear = normalizedYear
-                auditLogRepository.save(
-                    AdminAuditLog(
-                        actorId = adminId,
-                        targetId = targetUser.id,
-                        actionType = "OUTPASS_ROLE_CHANGE",
-                        previousValue = prevVal,
-                        newValue = newVal
-                    )
-                )
-            }
-        }
+        if (emailChange != null) targetUser.email = emailChange.first
 
         userRepository.save(targetUser)
+        if (targetUser.role != previousRole) {
+            auditLogRepository.save(
+                AdminAuditLog(
+                    actorId = adminId, targetId = targetUser.id, actionType = "ROLE_CHANGE",
+                    previousValue = previousRole, newValue = targetUser.role, ipAddress = null
+                )
+            )
+            // The new role applies from the next request, not when the cached role expires.
+            jwtAuthenticationFilter.invalidateUserRoleCache(targetUser.id)
+        }
+        if (appRoles != null) {
+            staffAppAccessService.replaceRoles(adminId, targetUser.id, appRoles)
+        }
         return "Staff details for ${targetUser.name} updated successfully."
     }
 
@@ -205,38 +204,13 @@ class StaffManagementService(
         targetUser.password = passwordEncoder.encode(targetUser.id)
         targetUser.isProfileComplete = false
         userRepository.save(targetUser)
-        return "Password for ${targetUser.name} (${targetUser.id}) has been reset to default."
-    }
 
-    private fun parseOutpassRole(raw: String?): OutpassRole? {
-        if (raw.isNullOrBlank()) return null
-        val normalized = raw.trim().uppercase()
-        return OutpassRole.entries.find { it.name == normalized }
-            ?: throw ValidationException("Invalid outpass role: $raw")
-    }
-
-    private fun validateAndNormalizeOutpassScope(
-        outpassRole: OutpassRole?,
-        outpassYear: Int?,
-        department: String?
-    ): Int? {
-        return when (outpassRole) {
-            OutpassRole.FACULTY_ADVISOR -> {
-                if (department.isNullOrBlank()) {
-                    throw ValidationException("FACULTY_ADVISOR requires a valid department")
-                }
-                if (outpassYear == null || outpassYear !in 1..4) {
-                    throw ValidationException("FACULTY_ADVISOR requires outpassYear between 1 and 4")
-                }
-                outpassYear
-            }
-            OutpassRole.WARDEN -> {
-                if (outpassYear == null || outpassYear !in 0..4) {
-                    throw ValidationException("WARDEN requires outpassYear between 0 and 4")
-                }
-                outpassYear
-            }
-            OutpassRole.CONTROLLER, OutpassRole.ADMIN, null -> null
+        // A reset (often for a lost or compromised account) ends every existing sign-in, as a self-service reset does.
+        sessionRepository.findByUserIdAndIsActive(targetUser.id, true).forEach { s ->
+            s.sessionId?.let { jwtAuthenticationFilter.invalidateSessionCache(it) }
         }
+        refreshTokenRepository.deleteByUserId(targetUser.id)
+        sessionRepository.invalidateAllUserSessions(targetUser.id)
+        return "Password for ${targetUser.name} (${targetUser.id}) has been reset to default."
     }
 }

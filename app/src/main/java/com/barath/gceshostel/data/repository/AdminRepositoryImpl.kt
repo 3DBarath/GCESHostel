@@ -1,5 +1,7 @@
 package com.barath.gceshostel.data.repository
 
+import com.barath.gceshostel.domain.model.AdmissionInput
+import com.barath.gceshostel.domain.model.ExitInput
 import com.barath.common.data.AdminLevel
 import com.barath.common.dto.CascadePromoteRequest
 import com.barath.common.dto.DeleteFinalYearRequest
@@ -88,9 +90,14 @@ class AdminRepositoryImpl @Inject constructor(
 
     }
 
-    override suspend fun addSkeletonUser(regno: String): Result<String> {
+    override suspend fun addSkeletonUser(regno: String, admission: AdmissionInput): Result<String> {
         val result = com.barath.gceshostel.data.cloud.safeApiMessage(sessionManager, authRepository.get()) {
-            val request = com.barath.common.dto.AddSkeletonUserRequest(regno)
+            val request = com.barath.common.dto.AddSkeletonUserRequest(
+                regno = regno,
+                admissionCategory = admission.category,
+                joinedOn = admission.joinedOn,
+                admissionNote = admission.note
+            )
             apiService.addSkeletonUser(request)
         }
 
@@ -105,10 +112,16 @@ class AdminRepositoryImpl @Inject constructor(
         regno: String,
         dept: String,
         year: Int,
-        gender: String
+        gender: String,
+        admission: AdmissionInput
     ): Result<String> {
         val result = com.barath.gceshostel.data.cloud.safeApiMessage(sessionManager, authRepository.get()) {
-            val request = com.barath.common.dto.AddSingleStudentRequest(regno = regno, dept = dept, year = year, gender = gender)
+            val request = com.barath.common.dto.AddSingleStudentRequest(
+                regno = regno, dept = dept, year = year, gender = gender,
+                admissionCategory = admission.category,
+                joinedOn = admission.joinedOn,
+                admissionNote = admission.note
+            )
             apiService.addSingleStudent(request)
         }
         if (result.isSuccess) {
@@ -123,10 +136,16 @@ class AdminRepositoryImpl @Inject constructor(
         endRegNo: String,
         dept: String,
         year: Int,
-        gender: String
+        gender: String,
+        admission: AdmissionInput
     ): Result<String> {
         val result = com.barath.gceshostel.data.cloud.safeApiMessage(sessionManager, authRepository.get()) {
-            val request = com.barath.common.dto.BundleAddRequest("IGNORED", startRegNo, endRegNo, dept, year, gender)
+            val request = com.barath.common.dto.BundleAddRequest(
+                headId = "IGNORED", startRegNo = startRegNo, endRegNo = endRegNo, dept = dept, year = year, gender = gender,
+                admissionCategory = admission.category,
+                joinedOn = admission.joinedOn,
+                admissionNote = admission.note
+            )
             apiService.addBundleUser(request)
         }
         if (result.isSuccess) {
@@ -157,9 +176,12 @@ class AdminRepositoryImpl @Inject constructor(
         return result
     }
 
-    override suspend fun bulkDeleteStudents(year: Int?, dept: String?, regnos: List<String>?): Result<String> {
+    override suspend fun bulkDeleteStudents(year: Int?, dept: String?, regnos: List<String>?, exit: ExitInput): Result<String> {
         val result = com.barath.gceshostel.data.cloud.safeApiMessage {
-            val request = com.barath.common.dto.BulkDeleteRequest("IGNORED", year, dept, regnos)
+            val request = com.barath.common.dto.BulkDeleteRequest(
+                headId = "IGNORED", year = year, dept = dept, regnos = regnos,
+                exitReason = exit.reason, lastDay = exit.lastDay, exitNote = exit.note
+            )
             apiService.bulkDeleteStudents(request)
         }
         if (result.isSuccess) {
@@ -206,16 +228,19 @@ class AdminRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun deleteFinalYearStudents(dept: String?, confirmation: String): Result<String> {
+    override suspend fun deleteFinalYearStudents(dept: String?, confirmation: String, lastDay: String?): Result<String> {
         return com.barath.gceshostel.data.cloud.safeApiMessage {
-            val request = DeleteFinalYearRequest("IGNORED", dept, confirmation)
+            val request = DeleteFinalYearRequest(headId = "IGNORED", dept = dept, confirmation = confirmation, lastDay = lastDay)
             apiService.deleteFinalYearStudents(request)
         }
     }
 
-    override suspend fun promoteCascade(dept: String?, confirmation: String): Result<String> {
+    override suspend fun promoteCascade(dept: String?, confirmation: String, academicYear: String?, lastDay: String?): Result<String> {
         return com.barath.gceshostel.data.cloud.safeApiMessage {
-            val request = CascadePromoteRequest("IGNORED", dept, confirmation)
+            val request = CascadePromoteRequest(
+                headId = "IGNORED", dept = dept, confirmation = confirmation,
+                academicYear = academicYear?.trim()?.takeIf { it.isNotEmpty() }, lastDay = lastDay
+            )
             apiService.promoteCascade(request)
         }
     }

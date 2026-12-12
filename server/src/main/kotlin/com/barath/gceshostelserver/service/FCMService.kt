@@ -187,6 +187,61 @@ class FCMService(
         }
     }
 
+    /** Whether push messages can be sent at all (the server has a Firebase service account). */
+    fun isPushConfigured(): Boolean = firebaseApp != null
+
+    /**
+     * Sends one message per device and reports what the push provider said about each.
+     * SUBMITTED means the provider accepted the message; it does not mean the device showed it.
+     */
+    fun sendEachWithOutcome(messages: List<PushMessage>): List<PushOutcome> {
+        if (messages.isEmpty()) return emptyList()
+        if (firebaseApp == null) return messages.map { PushOutcome(PushResult.PROVIDER_UNAVAILABLE, "Push service is not configured on the server") }
+        val outcomes = mutableListOf<PushOutcome>()
+        messages.chunked(500).forEach { batch ->
+            val built = batch.map { m ->
+                // Data only: the app shows it after checking that the message is for the account
+                // signed in on the phone. A notification block would be shown by the system
+                // without that check when the app is in the background.
+                Message.builder()
+                    .setToken(m.token)
+                    .setAndroidConfig(AndroidConfig.builder().setPriority(AndroidConfig.Priority.HIGH).build())
+                    .putAllData(m.data + mapOf("title" to m.title, "body" to m.body))
+                    .build()
+            }
+            try {
+                val response = FirebaseMessaging.getInstance().sendEach(built)
+                val invalid = mutableListOf<String>()
+                response.responses.forEachIndexed { i, r ->
+                    outcomes += if (r.isSuccessful) PushOutcome(PushResult.SUBMITTED, r.messageId) else {
+                        val ex = r.exception
+                        val code = ex?.messagingErrorCode
+                        if (code == MessagingErrorCode.UNREGISTERED || code == MessagingErrorCode.INVALID_ARGUMENT) {
+                            invalid += batch[i].token
+                            PushOutcome(PushResult.TOKEN_INVALID, "Device registration is no longer valid (${code.name})")
+                        } else PushOutcome(PushResult.FAILED, (code?.name ?: "ERROR") + ": " + (ex?.message ?: "").take(150))
+                    }
+                }
+                if (invalid.isNotEmpty()) invalidateTokensBatch(invalid)
+            } catch (e: Exception) {
+                logger.error("Push batch failed", e)
+                batch.forEach { _ -> outcomes += PushOutcome(PushResult.FAILED, (e.message ?: e.javaClass.simpleName).take(150)) }
+            }
+        }
+        return outcomes
+    }
+
+    /**
+     * A device token belongs to the account signed in on that device. When another account
+     * registers the same token (a shared phone), it is removed from every other account, so
+     * their notifications cannot reach the person now using the phone.
+     */
+    fun releaseTokenFromOtherUsers(userId: String, token: String) {
+        if (token.isBlank()) return
+        val n = jdbcTemplate.update("UPDATE users SET fcm_token = NULL WHERE fcm_token = ? AND id <> ?", token, userId)
+        if (n > 0) logger.info("Released a shared device token from {} other account(s)", n)
+    }
+
     private fun isFirebaseEnabled(): Boolean {
         if (firebaseApp == null) {
             logger.warn("FirebaseApp is not initialized. Notification skipped.")
@@ -283,3 +338,7 @@ class FCMService(
         logger.info("Invalidated {} FCM tokens in single batch", tokens.size)
     }
 }
+
+enum class PushResult { SUBMITTED, PROVIDER_UNAVAILABLE, TOKEN_INVALID, FAILED }
+data class PushOutcome(val result: PushResult, val detail: String?)
+data class PushMessage(val token: String, val title: String, val body: String, val data: Map<String, String>)

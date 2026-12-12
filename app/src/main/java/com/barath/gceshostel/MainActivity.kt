@@ -83,6 +83,7 @@ class MainActivity : ComponentActivity() {
             val disableReason by viewModel.disableReason.collectAsStateWithLifecycle()
             val isMaintenanceTime by viewModel.isMaintenanceTime.collectAsStateWithLifecycle()
             val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
+            val roomUpdateRequired by viewModel.roomUpdateRequired.collectAsStateWithLifecycle()
 
             val windowSizeClass = calculateWindowSizeClass(this)
 
@@ -127,6 +128,7 @@ class MainActivity : ComponentActivity() {
                                         disableReason = disableReason,
                                         disabledUntil = disabledUntil,
                                         isRefreshing = isRefreshing,
+                                        roomUpdateRequired = roomUpdateRequired,
                                         windowSizeClass = windowSizeClass,
                                         onLogout = { viewModel.logout() },
                                         onRefresh = { viewModel.refreshUserStatus() }
@@ -229,6 +231,7 @@ private fun AppContent(
     disableReason: String?,
     disabledUntil: String?,
     isRefreshing: Boolean,
+    roomUpdateRequired: Boolean,
     windowSizeClass: androidx.compose.material3.windowsizeclass.WindowSizeClass,
     onLogout: () -> Unit,
     onRefresh: () -> Unit
@@ -258,6 +261,12 @@ private fun AppContent(
                 onRefresh = onRefresh,
                 isRefreshing = isRefreshing
             )
+        }
+
+        // The server requires the room number for the new academic period. Not a navigation
+        // route, so the back button cannot leave it; the server refuses other requests meanwhile.
+        roomUpdateRequired -> {
+            com.barath.gceshostel.ui.screen.room.RoomGateHost(onLogout = onLogout)
         }
 
         else -> {

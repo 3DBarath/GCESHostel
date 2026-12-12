@@ -1,5 +1,7 @@
 package com.barath.gceshostel.ui.screen
 
+import com.barath.gceshostel.domain.model.AdmissionInput
+import com.barath.gceshostel.ui.components.AdmissionDetailsFields
 import android.util.Log
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -61,6 +63,7 @@ fun AddStudentScreen(
     var regnoInput by rememberSaveable { mutableStateOf("") }
     var regTouched by rememberSaveable { mutableStateOf(false) }
     var regHadFocus by remember { mutableStateOf(false) }
+    var admission by remember { mutableStateOf(AdmissionInput()) }
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     val isMale = uiState.userGender == "MALE"
     val focusManager = LocalFocusManager.current
@@ -69,6 +72,7 @@ fun AddStudentScreen(
         uiState.successMessage?.let {
             regnoInput = ""
             regTouched = false
+            admission = AdmissionInput()
             onShowToast(it)
             viewModel.clearMessages()
         }
@@ -324,6 +328,8 @@ fun AddStudentScreen(
                                     }
                                 }
 
+                                AdmissionDetailsFields(value = admission, onChange = { admission = it })
+
                                 val isSubmitEnabled = InputValidator.validateRegNo(regnoInput) is InputValidator.ValidationResult.Valid &&
                                     (!isHead || (
                                         InputValidator.validateDept(deptInput) is InputValidator.ValidationResult.Valid &&
@@ -342,10 +348,11 @@ fun AddStudentScreen(
                                                     regnoInput.trim(),
                                                     deptInput.trim(),
                                                     y,
-                                                    genderInput
+                                                    genderInput,
+                                                    admission
                                                 )
                                             } else {
-                                                viewModel.addSkeletonUser(regnoInput.trim())
+                                                viewModel.addSkeletonUser(regnoInput.trim(), admission)
                                             }
                                         }
                                     },
@@ -384,8 +391,8 @@ fun AddStudentScreen(
                             uiState = uiState,
                             isLoading = uiState.isLoading,
                             tokens = tokens,
-                            onBulkAdd = { start: String, end: String, dept: String, year: Int, gender: String ->
-                                viewModel.addBundleStudent(start, end, dept, year, gender)
+                            onBulkAdd = { start: String, end: String, dept: String, year: Int, gender: String, bulkAdmission: AdmissionInput ->
+                                viewModel.addBundleStudent(start, end, dept, year, gender, bulkAdmission)
                             }
                         )
                     }
@@ -399,8 +406,9 @@ private fun AddStudentBulkSection(
     uiState: StudentAdjustmentUiState,
     isLoading: Boolean,
     tokens: HostelPaletteTokens,
-    onBulkAdd: (start: String, end: String, dept: String, year: Int, gender: String) -> Unit
+    onBulkAdd: (start: String, end: String, dept: String, year: Int, gender: String, admission: AdmissionInput) -> Unit
 ) {
+    var bulkAdmission by remember { mutableStateOf(AdmissionInput()) }
     var startReg by rememberSaveable { mutableStateOf("") }
     var startTouched by rememberSaveable { mutableStateOf(false) }
     var startHadFocus by remember { mutableStateOf(false) }
@@ -591,10 +599,12 @@ private fun AddStudentBulkSection(
             val isYearValid = InputValidator.validateYear(year) is InputValidator.ValidationResult.Valid
             val isBulkEnabled = isStartValid && isEndValid && isDeptValid && isYearValid
 
+            AdmissionDetailsFields(value = bulkAdmission, onChange = { bulkAdmission = it })
+
             LoadingButton(
                 onClick = {
                     val safeYear = year.toIntOrNull() ?: 1
-                    onBulkAdd(startReg.trim(), endReg.trim(), dept.trim(), safeYear, "MALE")
+                    onBulkAdd(startReg.trim(), endReg.trim(), dept.trim(), safeYear, "MALE", bulkAdmission)
                 },
                 modifier = Modifier
                     .fillMaxWidth()

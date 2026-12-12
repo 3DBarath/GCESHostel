@@ -1,6 +1,5 @@
 package com.barath.gceshostelserver.service
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
@@ -13,11 +12,7 @@ class MessReductionSSOServiceTest {
 
     private val testSecret = "test-messreduction-sso-secret-0123456789"
     private val service = MessReductionSSOService(
-        objectMapper = ObjectMapper(),
         messReductionUrl = "https://messreduction.gces.net.in/",
-        defaultUsername = "office",
-        defaultPassword = "REDACTED_STAFF_PASSWORD",
-        defaultRole = "Office",
         ssoSecret = testSecret
     )
 
@@ -86,11 +81,7 @@ class MessReductionSSOServiceTest {
     @DisplayName("Missing SSO secret marks student SSO as unconfigured")
     fun missingSecretIsNotConfigured() {
         val unconfigured = MessReductionSSOService(
-            objectMapper = ObjectMapper(),
             messReductionUrl = "https://messreduction.gces.net.in",
-            defaultUsername = "office",
-            defaultPassword = "REDACTED_STAFF_PASSWORD",
-            defaultRole = "Office",
             ssoSecret = ""
         )
 

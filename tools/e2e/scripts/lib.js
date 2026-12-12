@@ -1,0 +1,86 @@
+// Small helpers for the end-to-end run against the local hosteldb stack.
+const fs = require('fs');
+const path = require('path');
+
+// Overridable so the same scripts run against an isolated stack (see run-isolated.sh).
+const GH = process.env.E2E_GH || 'http://localhost:10000';
+const MR = process.env.E2E_MR || 'http://localhost:8080';
+const OP = process.env.E2E_OP || 'http://localhost:5000';
+const DB = process.env.E2E_DB || 'hosteldb';
+const STATE = process.env.E2E_STATE || path.join(__dirname, '..', '.run', 'state.json');
+// Evidence (JSON views, exports) goes here; the runner points it at the run folder.
+const EVIDENCE = process.env.E2E_EVIDENCE || path.join(__dirname, '..', '.run', 'evidence');
+
+/** A pg client for reading the database under test (scripts only read; workflows go through the APIs). */
+function db() {
+  const { Client } = require('pg');
+  return new Client({ host: process.env.E2E_PG_HOST || '127.0.0.1', port: Number(process.env.E2E_PG_PORT || 55432),
+    user: process.env.E2E_PG_USER || 'postgres', password: process.env.E2E_PG_PASSWORD || 'postgres', database: DB });
+}
+
+const results = [];
+
+async function call(base, method, p, { token, body, form, headers = {} } = {}) {
+  const h = { ...headers };
+  let payload;
+  if (token) h.Authorization = `Bearer ${token}`;
+  if (form) {
+    h['Content-Type'] = 'application/x-www-form-urlencoded';
+    payload = new URLSearchParams(form).toString();
+  } else if (body !== undefined) {
+    h['Content-Type'] = 'application/json';
+    payload = JSON.stringify(body);
+  }
+  const res = await fetch(base + p, { method, headers: h, body: payload, redirect: 'manual' });
+  const text = await res.text();
+  let json = null;
+  try { json = JSON.parse(text); } catch { /* not JSON */ }
+  return { status: res.status, json, text, location: res.headers.get('location') };
+}
+
+function check(name, ok, detail = '') {
+  results.push({ name, ok: !!ok, detail });
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  -- ' + detail : ''}`);
+  return !!ok;
+}
+
+function loadState() {
+  return fs.existsSync(STATE) ? JSON.parse(fs.readFileSync(STATE, 'utf8')) : {};
+}
+function saveState(s) {
+  fs.mkdirSync(path.dirname(STATE), { recursive: true });
+  fs.writeFileSync(STATE, JSON.stringify(s, null, 2));
+}
+
+function summary() {
+  const failed = results.filter((r) => !r.ok);
+  console.log(`\n${results.length - failed.length}/${results.length} checks passed`);
+  if (failed.length) process.exitCode = 1;
+}
+
+/** Parses the auto-submit SSO form GCESHostel returns: { action, fields }. */
+function parseSsoForm(html) {
+  const action = (html.match(/<form[^>]*action="([^"]+)"/i) || [])[1];
+  const fields = {};
+  for (const m of html.matchAll(/<input[^>]*name="([^"]+)"[^>]*value="([^"]*)"/gi)) fields[m[1]] = m[2];
+  return { action: action && action.replace(/&amp;/g, '&'), fields };
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** GCESHostel login; waits out the login rate limit (429 + Retry-After) like a patient user. */
+// Each simulated person logs in from their own device/IP (loopback is a trusted proxy).
+function clientIp(id) { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return `10.${(h >> 16) & 255}.${(h >> 8) & 255}.${(h & 255) || 1}`; }
+async function ghLogin(identifier, password) {
+  for (let i = 0; i < 5; i++) {
+    const r = await call(GH, 'POST', '/api/login', { body: { identifier, password, deviceId: 'e2e-' + identifier }, headers: { 'X-Forwarded-For': clientIp(identifier) } });
+    if (r.status !== 429) return r;
+    const m = /retry after (\d+)s/i.exec(r.text);
+    const wait = (m ? Number(m[1]) : 60) + 2;
+    console.log(`      (GCESHostel login rate limit: waiting ${wait}s)`);
+    await sleep(wait * 1000);
+  }
+  throw new Error('GCESHostel login still rate limited');
+}
+
+module.exports = { clientIp, GH, MR, OP, DB, EVIDENCE, db, call, check, loadState, saveState, summary, parseSsoForm, sleep, ghLogin };

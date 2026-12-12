@@ -97,8 +97,7 @@ interface UserRepository : JpaRepository<UserEntity, String> {
     @Query(
         """
     SELECT new com.barath.common.dto.ManagedStaffDTO(
-        s.id, s.name, s.role, s.gender, s.department, s.phoneNumber, s.isEnabled,
-        CAST(s.outpassRole AS string), s.outpassYear
+        s.id, s.name, s.role, s.gender, s.department, s.phoneNumber, s.isEnabled, s.email, s.isProfileComplete
     )
     FROM StaffEntity s
     ORDER BY s.id ASC

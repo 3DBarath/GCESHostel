@@ -13,6 +13,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer
 @Configuration
 class WebConfig(
     private val rateLimitInterceptor: RateLimitInterceptor,
+    private val roomGateInterceptor: com.barath.gceshostelserver.security.RoomGateInterceptor,
     private val currentUserIdArgumentResolver: CurrentUserIdArgumentResolver
 ) : WebMvcConfigurer {
 
@@ -40,6 +41,9 @@ class WebConfig(
                 "/actuator/**",
                 "/api/sse/**"
             )
+        // After rate limiting, so a blocked request still counts towards the limit.
+        registry.addInterceptor(roomGateInterceptor)
+            .addPathPatterns("/api/**")
     }
 
     override fun addArgumentResolvers(resolvers: MutableList<HandlerMethodArgumentResolver>) {

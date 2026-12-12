@@ -84,11 +84,15 @@ android {
         debug {
             signingConfig = signingConfigs.getByName("debugConfig")
             applicationIdSuffix = ".debug"
-            buildConfigField("String", "API_BASE_URL", "\"https://hostel-api.gces.net.in/\"")
+            // A debug build can point at a local test server without editing this file:
+            //   ./gradlew :app:assembleDebug -Pgces.debugApiBaseUrl=http://10.0.2.2:10000/
+            // Without the property, debug builds use the usual servers.
+            val localApi = (project.findProperty("gces.debugApiBaseUrl") as String?)?.trim()?.takeIf { it.isNotEmpty() }
+            buildConfigField("String", "API_BASE_URL", "\"${localApi ?: "https://hostel-api.gces.net.in/"}\"")
             buildConfigField(
                 "String",
                 "API_BASE_URLS",
-                "\"https://hostel-api.gces.net.in/,https://3dbarath-gcesjar.hf.space/,https://gcesjar-fast.onrender.com/,https://3dbarath-gcesjar2.hf.space/\""
+                "\"${localApi ?: "https://hostel-api.gces.net.in/,https://3dbarath-gcesjar.hf.space/,https://gcesjar-fast.onrender.com/,https://3dbarath-gcesjar2.hf.space/"}\""
             )
             // buildConfigField("String", "API_BASE_URL", "\"http://127.0.0.1:7860/\"")
             // buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:7860/\"")

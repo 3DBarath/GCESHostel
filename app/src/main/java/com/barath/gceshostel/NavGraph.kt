@@ -102,6 +102,8 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
     data object Complaint : Screen("complaint", "Complaints", icon = Icons.Default.ReportProblem)
     data object Token : Screen("token", "Token", icon = Icons.Default.DeveloperBoard)
     data object Announcement : Screen("announcement", "Announcement")
+    data object Room : Screen("room", "Room number")
+    data object Notifications : Screen("notifications", "Notifications")
     data object MultiView : Screen(
 
         route = "multiView?ids={ids}&title={title}&isColumn={isColumn}",
@@ -137,6 +139,8 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
                 StudentList,
                 Token,
                 Announcement,
+                Room,
+                Notifications,
                 /*
                 TimeTable
 */
@@ -307,6 +311,8 @@ fun NavGraph(
                 onNavigateToMessReduction = { url ->
                     navController.navigate(Screen.MessReduction.createRoute(url))
                 },
+                onNavigateToRoom = { navController.navigate(Screen.Room.route) { launchSingleTop = true } },
+                onNavigateToNotifications = { navController.navigate(Screen.Notifications.route) { launchSingleTop = true } },
                 onNavigateToDeveloperConsole = {
                     navController.navigate(Screen.DeveloperConsole.route)
                 },
@@ -560,6 +566,30 @@ fun NavGraph(
         }
          */
          
+        composable(Screen.Room.route) {
+            com.barath.gceshostel.ui.screen.room.RoomUpdateScreen(
+                gate = false,
+                onOpenInbox = { navController.navigate(Screen.Notifications.route) { launchSingleTop = true } },
+                onBack = { navController.popBackStack() },
+                onShowToast = onShowToast
+            )
+        }
+
+        composable(Screen.Notifications.route) {
+            com.barath.gceshostel.ui.screen.room.InboxScreen(
+                onBack = { navController.popBackStack() },
+                onOpenLink = { link ->
+                    val target = when (link) {
+                        "room" -> Screen.Room.route
+                        "menu" -> Screen.Menu.route
+                        "token" -> Screen.Token.route
+                        else -> null
+                    }
+                    target?.let { navController.navigate(it) { launchSingleTop = true } }
+                }
+            )
+        }
+
         composable(Screen.Complaint.route) {
             ComplaintScreen(onNavigateBack = { navController.popBackStack() })
         }

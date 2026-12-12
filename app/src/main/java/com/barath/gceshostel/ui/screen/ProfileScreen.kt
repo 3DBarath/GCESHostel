@@ -67,6 +67,8 @@ fun ProfileRoute(
     viewModel: ProfileViewmodel,
     onNavigateToClearancePortal: () -> Unit = {},
     onNavigateToMessReduction: (String) -> Unit = {},
+    onNavigateToRoom: () -> Unit = {},
+    onNavigateToNotifications: () -> Unit = {},
     onNavigateToDeveloperConsole: () -> Unit = {},
     onNavigateToManageUsers: (List<String>) -> Unit = {},
     onNavigateToPortfolio: () -> Unit = {},
@@ -114,6 +116,8 @@ fun ProfileRoute(
             onLogout = viewModel::onLogout,
             onShowToast = onShowToast,
             onNavigateToClearancePortal = onNavigateToClearancePortal,
+            onNavigateToRoom = onNavigateToRoom,
+            onNavigateToNotifications = onNavigateToNotifications,
             onNavigateToMessReduction = {
                 coroutineScope.launch {
                     onNavigateToMessReduction(viewModel.resolveMessReductionPortalUrl(userUiState.user))
@@ -207,6 +211,8 @@ fun ProfileScreen(
     onShowToast: (String) -> Unit,
     onNavigateToClearancePortal: () -> Unit = {},
     onNavigateToMessReduction: () -> Unit = {},
+    onNavigateToRoom: () -> Unit = {},
+    onNavigateToNotifications: () -> Unit = {},
     onNavigateToDeveloperConsole: () -> Unit = {},
     onNavigateToManageUsers: (List<String>) -> Unit = {},
     onNavigateToPortfolio: () -> Unit = {},
@@ -406,6 +412,8 @@ fun ProfileScreen(
                         auditLogs = auditLogs,
                         onNavigateToClearancePortal = onNavigateToClearancePortal,
                         onNavigateToMessReduction = onNavigateToMessReduction,
+                        onNavigateToRoom = onNavigateToRoom,
+                        onNavigateToNotifications = onNavigateToNotifications,
                         onShowAuditLogs = { showAuditLogsSheet = true }
                     )
 
@@ -441,6 +449,8 @@ fun ProfileScreen(
                     auditLogs = auditLogs,
                     onNavigateToClearancePortal = onNavigateToClearancePortal,
                     onNavigateToMessReduction = onNavigateToMessReduction,
+                    onNavigateToRoom = onNavigateToRoom,
+                    onNavigateToNotifications = onNavigateToNotifications,
                     onShowAuditLogs = { showAuditLogsSheet = true }
                 )
 
@@ -710,6 +720,8 @@ fun ProfileDetailsSection(
     auditLogs: List<AdminLogEntryDTO>,
     onNavigateToClearancePortal: () -> Unit,
     onNavigateToMessReduction: () -> Unit = {},
+    onNavigateToRoom: () -> Unit = {},
+    onNavigateToNotifications: () -> Unit = {},
     onShowAuditLogs: () -> Unit
 ) {
     val tokens = LocalHostelTokens.current
@@ -748,6 +760,30 @@ fun ProfileDetailsSection(
                     iconTint = tokens.onBrandContainerActive,
                     onClick = onNavigateToMessReduction,
                     modifier = Modifier.testTag("profile_mess_reduction_row")
+                )
+
+                if (user is Student) {
+                    HorizontalDivider(color = tokens.dividerHairline, thickness = 1.dp, modifier = Modifier.padding(horizontal = 16.dp))
+                    HostelActionRow(
+                        icon = Icons.Default.MeetingRoom,
+                        title = "Room number",
+                        tokens = tokens,
+                        iconContainerColor = tokens.brandContainerActive,
+                        iconTint = tokens.onBrandContainerActive,
+                        onClick = onNavigateToRoom,
+                        modifier = Modifier.testTag("profile_room_row")
+                    )
+                }
+
+                HorizontalDivider(color = tokens.dividerHairline, thickness = 1.dp, modifier = Modifier.padding(horizontal = 16.dp))
+                HostelActionRow(
+                    icon = Icons.Default.Notifications,
+                    title = "Notifications",
+                    tokens = tokens,
+                    iconContainerColor = tokens.brandContainerActive,
+                    iconTint = tokens.onBrandContainerActive,
+                    onClick = onNavigateToNotifications,
+                    modifier = Modifier.testTag("profile_notifications_row")
                 )
 
                 if (showAuditLogs) {

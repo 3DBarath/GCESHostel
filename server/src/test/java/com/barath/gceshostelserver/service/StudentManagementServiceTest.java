@@ -28,6 +28,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 /**
@@ -53,6 +54,7 @@ class StudentManagementServiceTest {
     @MockitoBean private StudentRepository studentRepository;
     @MockitoBean private AdminAuditLogRepository auditLogRepository;
     @MockitoBean private DepartmentRepository departmentRepository;
+    @MockitoBean private com.barath.gceshostelserver.service.lifecycle.StudentLifecycleService lifecycle;
 
     private static final String REGNO = "123123104001";
     private static final long REGNO_LONG = 123123104001L;
@@ -136,5 +138,27 @@ class StudentManagementServiceTest {
                 () -> studentManagementService.getStudentsForHead("n-1", "global", null, null, null, 0, 10));
 
         verify(userRepository, never()).findManagedStudentDTOs(any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("Bulk delete by the app's account ids (lower-case UUIDs) finds and removes the student")
+    void bulkDelete_byAccountId_removesStudent() {
+        StaffEntity dev = new StaffEntity("dev-1", "Dev", "hash", "DEV_ADMIN", null, null, null);
+        when(userRepository.findById("dev-1")).thenReturn(Optional.of(dev));
+        String uuid = "2abcbff0-fe07-42a4-82da-348b9bd65a2f";
+        StudentEntity target = new StudentEntity(uuid, "Student", "hash",
+                "CSE", 1, "MALE", false, "NONE", true,
+                "STANDARD", new java.util.HashSet<>(), new java.util.HashSet<>());
+        when(userRepository.findByIdentifierById(uuid)).thenReturn(target);
+        when(userRepository.findByIdentifier(uuid)).thenCallRealMethod();
+        when(userRepository.findByIdentifier(uuid.toUpperCase())).thenCallRealMethod();
+        when(studentRepository.findAllById(any())).thenReturn(java.util.List.of(target));
+        when(userRepository.bulkDeleteUserRecords(any())).thenReturn(1);
+
+        String message = studentManagementService.bulkDeleteStudents("dev-1", null, null, java.util.List.of(uuid), null);
+
+        assertFalse(message.contains("No students found"), message);
+        verify(lifecycle).recordExits(eq("dev-1"), eq(java.util.List.of(uuid)), any(), any());
+        verify(userRepository).bulkDeleteUserRecords(java.util.List.of(uuid));
     }
 }

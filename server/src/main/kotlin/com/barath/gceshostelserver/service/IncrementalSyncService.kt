@@ -50,7 +50,7 @@ class IncrementalSyncService(
 
     private val tables = listOf(
         "departments", "system_settings", "inventory_categories", "inventory_items",
-        "users", "students", "staffs",
+        "users", "students", "staffs", "staff_app_roles",
         "menu_tokens", "weekly_menus", "weekly_diet_plans", "student_daily_status",
         "complaints", "menu_reviews", "announcements",
         "inventory_stocks", "student_token_history", "daily_mess_stats", "daily_system_stats",

@@ -51,6 +51,7 @@ object NetworkModule {
         circuitBreakerInterceptor: CircuitBreakerInterceptor,
         dynamicBaseUrlInterceptor: DynamicBaseUrlInterceptor,
         networkAnalyticsInterceptor: NetworkAnalyticsInterceptor,
+        roomGateInterceptor: com.barath.gceshostel.data.cloud.RoomGateInterceptor,
         @BaseUrl baseUrl: String,
         @ApplicationContext context: Context
     ): Retrofit {
@@ -83,6 +84,7 @@ object NetworkModule {
             .addInterceptor(dynamicBaseUrlInterceptor)
             .addInterceptor(circuitBreakerInterceptor)
             .addInterceptor(authInterceptor)
+            .addInterceptor(roomGateInterceptor)
             .addInterceptor(rateLimitInterceptor)
             .addInterceptor(networkAnalyticsInterceptor)
             .addInterceptor(loggingInterceptor)

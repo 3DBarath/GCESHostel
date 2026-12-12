@@ -1,0 +1,313 @@
+package com.barath.gceshostelserver.service.billing
+
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import java.math.BigDecimal
+import java.time.LocalDate
+import java.time.YearMonth
+
+class MessBillCalculatorTest {
+
+    private val oct = YearMonth.of(2026, 10)
+    private fun d(day: Int) = LocalDate.of(2026, 10, day)
+    private fun bd(v: String) = BigDecimal(v)
+
+    private fun config(
+        daily: String? = "60", egg: String? = "7", chicken: String? = "45", salary: String? = "312",
+        common: Set<LocalDate> = setOf(d(2), d(20), d(21))
+    ) = BillConfig(
+        month = oct,
+        grocery = bd("1007337.11"), rice = bd("323442.72"), vegetables = bd("275248.00"), milk = bd("204380.00"),
+        gas = bd("201400.00"), miscellaneous = bd("5600.00"), breadJam = bd("14392.00"), guestIncome = bd("95346.00"),
+        workersSalary = bd("363595.00"),
+        approvedDailyRate = daily?.let(::bd), approvedSalaryRate = salary?.let(::bd),
+        commonReductionDates = common,
+        tokenCharges = listOf(
+            TokenCharge("Egg", bd("8460.00"), egg?.let(::bd)),
+            TokenCharge("Chicken", bd("57800.00"), chicken?.let(::bd))
+        )
+    )
+
+    private fun stay(from: LocalDate? = null, to: LocalDate? = null, id: Long = 1, joinMissing: Boolean = false, lastDayMissing: Boolean = false) =
+        StayPeriod(id, from, to, "NEW", "New admission", if (to != null || lastDayMissing) "VACATED" else null,
+            if (to != null || lastDayMissing) "Vacated the hostel" else null, joinMissing, lastDayMissing)
+
+    private fun student(id: String, gender: String = "MALE", stays: List<StayPeriod> = listOf(stay())) =
+        BillStudent(id, "8301$id", "Student $id", "CSE", 1, gender, "4007", stays)
+
+    /** Token counts as dated tokens from the 3rd of the month onwards. */
+    private fun dated(counts: Map<String, Map<String, Int>>, from: Int = 3) =
+        counts.mapValues { (_, byName) -> byName.mapValues { (_, n) -> (0 until n).map { d(from + it % 25) } } }
+
+    private fun input(
+        cfg: BillConfig = config(),
+        students: List<BillStudent> = listOf(student("1")),
+        tokens: Map<String, Map<String, Int>> = mapOf("1" to mapOf("Egg" to 2, "Chicken" to 2)),
+        reductions: List<ApprovedReduction> = emptyList(),
+        adjustments: Map<String, BillAdjustment> = emptyMap(),
+        menuOrder: List<String> = listOf("Egg", "Chicken"),
+        tokenDates: Map<String, Map<String, List<LocalDate>>>? = null
+    ) = BillInput(cfg, students, tokenDates ?: dated(tokens), reductions, adjustments, emptyList(), 0, menuOrder)
+
+    private fun BillResult.token(name: String) = tokens.single { it.name == name }
+
+    @Test
+    fun `reference row - 28 mess days, 2 eggs, 2 chicken and salary make 2096`() {
+        val result = MessBillCalculator.calculate(input())
+        val line = result.lines.single()
+        assertEquals(31, line.monthDays)
+        assertEquals(3, line.commonDays)
+        assertEquals(0, line.reductionDays)
+        assertEquals(28, line.messDays)
+        assertEquals(bd("1680.00"), line.messAmount)
+        assertEquals(listOf(LineToken("Egg", 2, bd("14.00")), LineToken("Chicken", 2, bd("90.00"))), line.tokens)
+        assertEquals(bd("312.00"), line.salaryAmount)
+        assertEquals(bd("2096.00"), line.currentAmount)
+        assertEquals(bd("0.00"), line.previousDues)
+        assertEquals(bd("2096.00"), line.totalAmount)
+        assertFalse(result.blocking, result.issues.toString())
+    }
+
+    @Test
+    fun `previous dues are added to the current bill`() {
+        val result = MessBillCalculator.calculate(input(adjustments = mapOf("1" to BillAdjustment(previousDues = bd("2363")))))
+        assertEquals(bd("4459.00"), result.lines.single().totalAmount)
+    }
+
+    @Test
+    fun `calculated rates follow the reference sheet and suggestions round to the rupee`() {
+        // 1236 students x 28 mess days, egg/chicken token totals as in the reference.
+        val students = (1..1230).map { student("$it") } + (1231..1279).map { student("$it") }
+        val tokens = students.associate { s ->
+            val n = s.studentId.toInt()
+            s.studentId to buildMap {
+                if (n <= 1230) put("Egg", 1)
+                put("Chicken", 1)
+            }
+        }
+        val result = MessBillCalculator.calculate(input(students = students, tokens = tokens))
+        assertEquals(1230L, result.token("Egg").rate.divisor)
+        assertEquals(bd("6.8780"), result.token("Egg").rate.calculated)
+        assertEquals(bd("7"), result.token("Egg").rate.suggested)
+        assertEquals(1279L, result.token("Chicken").rate.divisor)
+        assertEquals(bd("45.1916"), result.token("Chicken").rate.calculated)
+        assertEquals(bd("45"), result.token("Chicken").rate.suggested)
+        assertEquals(bd("1936453.83"), result.netExpense)
+        assertEquals(1279L * 28, result.daily.divisor)
+        // Egg and chicken are approved at the rounded calculation: nothing to review.
+        // The daily rate (60, calculated 54.0728) and the salary rate (312, calculated 284.2807)
+        // differ: both are reported for review, neither blocks.
+        val differs = result.issues.filter { it.code == "RATE_DIFFERS_FROM_CALCULATED" }
+        assertEquals(listOf("daily mess", "mess workers salary"), differs.map { it.message.substringAfter("approved ").substringBefore(" rate") })
+        assertTrue(differs.all { it.severity == Severity.WARNING })
+        assertTrue(differs[0].message.contains("54.0728"), differs[0].message)
+        assertTrue(differs[1].message.contains("284.2807"), differs[1].message)
+        assertFalse(result.blocking, result.issues.toString())
+    }
+
+    @Test
+    fun `an approved leave crossing the month end only reduces this month's days, overlaps count once`() {
+        // Leave 25 Oct to 5 Nov (12 days), 9 approved: reduced dates are 28 Oct to 5 Nov -> 4 in October.
+        val spanning = ApprovedReduction(10, "1", d(25), LocalDate.of(2026, 11, 5), 9)
+        // A second approved leave 27 to 31 Oct (5 days), 2 approved: 30 and 31 Oct, already reduced.
+        val overlapping = ApprovedReduction(11, "1", d(27), d(31), 2)
+        val result = MessBillCalculator.calculate(input(reductions = listOf(spanning, overlapping)))
+        val line = result.lines.single()
+        assertEquals(4, line.reductionDays)
+        assertEquals(31 - 3 - 4, line.messDays)
+        assertTrue(result.issues.any { it.code == "REDUCTION_SPANS_MONTHS" })
+        assertTrue(result.issues.any { it.code == "REDUCTION_OVERLAP" })
+    }
+
+    @Test
+    fun `a common reduction date inside an approved leave is counted once, as common`() {
+        val leave = ApprovedReduction(12, "1", d(15), d(24), 7) // reduced 18..24, includes 20 and 21
+        val line = MessBillCalculator.calculate(input(reductions = listOf(leave))).lines.single()
+        assertEquals(3, line.commonDays)
+        assertEquals(5, line.reductionDays)
+        assertEquals(23, line.messDays)
+    }
+
+    @Test
+    fun `a student whose stay ended before the month is not billed for it`() {
+        val gone = student("2", stays = listOf(stay(to = LocalDate.of(2026, 9, 30))))
+        val result = MessBillCalculator.calculate(input(students = listOf(student("1"), gone)))
+        assertEquals(listOf("1"), result.lines.map { it.student.studentId })
+        assertEquals(listOf("2"), result.excluded.map { it.first.studentId })
+    }
+
+    @Test
+    fun `joining mid-month is an admission reduction and the joining day is charged`() {
+        val line = MessBillCalculator.calculate(input(students = listOf(student("1", stays = listOf(stay(from = d(11))))))).lines.single()
+        assertEquals(9, line.admissionDays) // 1..10 except the common date 2 Oct
+        assertEquals(31 - 9 - 3, line.messDays)
+        assertEquals(d(11), line.joinedOn)
+        assertNull(line.vacatedOn)
+    }
+
+    @Test
+    fun `leaving mid-month reduces the days after the last day, which is charged`() {
+        val line = MessBillCalculator.calculate(
+            input(students = listOf(student("1", stays = listOf(stay(to = d(15))))), tokens = emptyMap())
+        ).lines.single()
+        // 16..31 are after the last day: 16 days, of which 20 and 21 are common dates.
+        assertEquals(14, line.reductionDays)
+        assertEquals(3, line.commonDays) // 2 Oct inside the stay; 20 and 21 Oct are common dates, which come first
+        assertEquals(15 - 1, line.messDays)
+        assertEquals(d(15), line.vacatedOn)
+        assertTrue(line.salaryApplies)
+    }
+
+    @Test
+    fun `a departure planned inside the month ends the preview on that day and blocks finalizing`() {
+        val planned = StayPeriod(1, null, d(15), "NEW", "New admission", "COURSE_COMPLETED", "Course completed", plannedExit = true)
+        val result = MessBillCalculator.calculate(input(students = listOf(student("1", stays = listOf(planned))), tokens = emptyMap()))
+        val line = result.lines.single()
+        assertEquals(14, line.reductionDays)
+        assertEquals(14, line.messDays)
+        assertTrue(result.blocking)
+        assertTrue(result.issues.any { it.code == "DEPARTURE_NOT_CONFIRMED" && it.severity == Severity.BLOCKING })
+    }
+
+    @Test
+    fun `a departure planned after the month does not change or block the month`() {
+        val planned = StayPeriod(1, null, LocalDate.of(2026, 11, 5), "NEW", "New admission", "COURSE_COMPLETED", "Course completed", plannedExit = true)
+        val result = MessBillCalculator.calculate(input(students = listOf(student("1", stays = listOf(planned)))))
+        assertEquals(28, result.lines.single().messDays)
+        assertFalse(result.issues.any { it.code == "DEPARTURE_NOT_CONFIRMED" })
+        assertFalse(result.blocking, result.issues.toString())
+    }
+
+    @Test
+    fun `leaving and rejoining in one month bills both stays and reduces only the days between them`() {
+        val st = student("1", stays = listOf(stay(to = d(8), id = 1), stay(from = d(14), id = 2)))
+        val line = MessBillCalculator.calculate(input(students = listOf(st), tokens = emptyMap())).lines.single()
+        assertEquals(0, line.admissionDays)
+        assertEquals(5, line.reductionDays) // 9..13
+        assertEquals(31 - 3 - 5, line.messDays)
+        assertNull(line.joinedOn)
+        assertNull(line.vacatedOn)
+    }
+
+    @Test
+    fun `a transfer on the same day is one day, not two`() {
+        // Stays that touch on the 10th would overlap: refused, so a day is never billed twice.
+        val st = student("1", stays = listOf(stay(to = d(10), id = 1), stay(from = d(10), id = 2)))
+        val result = MessBillCalculator.calculate(input(students = listOf(st), tokens = emptyMap()))
+        assertEquals(28, result.lines.single().messDays)
+        assertTrue(result.issues.any { it.code == "STAYS_OVERLAP" && it.severity == Severity.BLOCKING })
+    }
+
+    @Test
+    fun `tokens after the last day are not billed and do not count in the divisor`() {
+        val left = student("1", stays = listOf(stay(to = d(10))))
+        val stayed = student("2")
+        val tokenDates = mapOf(
+            "1" to mapOf("Egg" to listOf(d(5), d(12), d(19))),
+            "2" to mapOf("Egg" to listOf(d(5), d(12)))
+        )
+        val result = MessBillCalculator.calculate(input(students = listOf(left, stayed), tokenDates = tokenDates))
+        val l1 = result.lines.single { it.student.studentId == "1" }
+        assertEquals(1, l1.tokens.single { it.name == "Egg" }.count)
+        assertEquals(2, l1.unbilledTokens)
+        assertEquals(3L, result.token("Egg").consumed)
+        assertTrue(result.issues.any { it.code == "TOKENS_OUTSIDE_STAY" && it.studentId == "1" })
+    }
+
+    @Test
+    fun `approved leave after the last day is not reduced twice`() {
+        val left = student("1", stays = listOf(stay(to = d(15))))
+        val leave = ApprovedReduction(20, "1", d(10), d(25), 16) // reduced 10..25
+        val line = MessBillCalculator.calculate(input(students = listOf(left), tokens = emptyMap(), reductions = listOf(leave))).lines.single()
+        // 10..15 by the leave; 16..31 after leaving (20, 21 common). Every day is counted once.
+        assertEquals(31, line.admissionDays + line.commonDays + line.reductionDays + line.messDays)
+        assertEquals(9 - 1, line.messDays) // 1..9 except 2 Oct
+        assertEquals(6, line.reductionsUsed.single().daysInMonth)
+    }
+
+    @Test
+    fun `missing joining or last days block finalization instead of being guessed`() {
+        val noJoin = student("1", stays = listOf(stay(joinMissing = true)))
+        val noLast = student("2", stays = listOf(stay(lastDayMissing = true)))
+        val result = MessBillCalculator.calculate(input(students = listOf(noJoin, noLast), tokens = emptyMap()))
+        assertTrue(result.issues.any { it.code == "JOINING_DATE_MISSING" && it.studentId == "1" && it.severity == Severity.BLOCKING })
+        assertTrue(result.issues.any { it.code == "LAST_DAY_MISSING" && it.studentId == "2" && it.severity == Severity.BLOCKING })
+        // Provisionally the whole month, so nobody disappears from the bill.
+        assertEquals(listOf(28, 28), result.lines.map { it.messDays })
+    }
+
+    @Test
+    fun `the daily divisor counts only days inside stays`() {
+        val students = listOf(student("1"), student("2", stays = listOf(stay(from = d(11)))), student("3", stays = listOf(stay(to = d(10)))))
+        val result = MessBillCalculator.calculate(input(students = students, tokens = emptyMap()))
+        assertEquals(28L + 19 + 9, result.daily.divisor)
+        assertEquals(result.lines.sumOf { it.messDays.toLong() }, result.daily.divisor)
+        assertEquals(3L, result.salary.divisor)
+    }
+
+    @Test
+    fun `missing rates block finalization, zero divisors are reported`() {
+        val result = MessBillCalculator.calculate(input(cfg = config(daily = null), tokens = emptyMap()))
+        assertTrue(result.blocking)
+        assertTrue(result.issues.any { it.code == "RATE_NOT_APPROVED" && it.message.contains("daily mess") })
+        // Egg and Chicken have purchase amounts but nobody consumed a token.
+        assertEquals(2, result.issues.count { it.code == "ZERO_DIVISOR" })
+        assertNull(result.token("Egg").rate.calculated)
+    }
+
+    @Test
+    fun `a token type the mess head adds appears by itself and needs its purchase and rate`() {
+        // The office has entered Egg and Chicken; students also consumed a token type added to the menu later.
+        val added = "Mutton"
+        val result = MessBillCalculator.calculate(
+            input(tokens = mapOf("1" to mapOf("Egg" to 2, "Chicken" to 2, added to 3)), menuOrder = listOf("Egg", added, "Chicken"))
+        )
+        assertEquals(listOf("Egg", added, "Chicken"), result.tokens.map { it.name })
+        assertEquals(3L, result.token(added).consumed)
+        assertTrue(result.issues.any { it.code == "AMOUNT_MISSING" && it.message == "$added purchase amount is not entered." })
+        assertTrue(result.issues.any { it.code == "RATE_NOT_APPROVED" && it.message.contains(added) })
+        assertTrue(result.blocking)
+        // Until its rate is approved the new type adds nothing to the bill; every line still lists it.
+        val line = result.lines.single()
+        assertEquals(listOf("Egg", added, "Chicken"), line.tokens.map { it.name })
+        assertEquals(bd("0.00"), line.tokens[1].amount)
+
+        val entered = config().let { it.copy(tokenCharges = it.tokenCharges + TokenCharge(added, bd("300.00"), bd("100"))) }
+        val billed = MessBillCalculator.calculate(
+            input(cfg = entered, tokens = mapOf("1" to mapOf("Egg" to 2, "Chicken" to 2, added to 3)), menuOrder = listOf("Egg", added, "Chicken"))
+        )
+        assertFalse(billed.blocking, billed.issues.toString())
+        assertEquals(bd("300.00"), billed.lines.single().tokens[1].amount)
+        assertEquals(bd("2396.00"), billed.lines.single().currentAmount)
+    }
+
+    @Test
+    fun `token types follow the weekly menu and list only what was consumed or entered`() {
+        // On the menu but neither consumed nor entered this month: not listed.
+        // Consumed but no longer on the menu: listed after the menu's tokens.
+        val result = MessBillCalculator.calculate(
+            input(
+                cfg = config().copy(tokenCharges = emptyList()),
+                tokens = mapOf("1" to mapOf("Chicken" to 1, "Old Special" to 1)),
+                menuOrder = listOf("Egg", "Chicken")
+            )
+        )
+        assertEquals(listOf("Chicken", "Old Special"), result.tokens.map { it.name })
+        // A type entered by the office but not consumed is still listed, so its figures are not lost.
+        val entered = MessBillCalculator.calculate(input(tokens = mapOf("1" to mapOf("Chicken" to 1))))
+        assertEquals(listOf("Egg", "Chicken"), entered.tokens.map { it.name })
+        assertEquals(0L, entered.token("Egg").consumed)
+    }
+
+    @Test
+    fun `students joining after the month are left out, students without a hostel block`() {
+        val late = student("2", stays = listOf(stay(from = LocalDate.of(2026, 11, 3))))
+        val noHostel = student("3", gender = "")
+        val result = MessBillCalculator.calculate(input(students = listOf(student("1"), late, noHostel)))
+        assertEquals(listOf("2"), result.excluded.map { it.first.studentId })
+        assertTrue(result.issues.any { it.code == "NO_HOSTEL" && it.studentId == "3" })
+    }
+}

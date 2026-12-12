@@ -83,11 +83,11 @@ class PromotionViewModel @Inject constructor(
         }
     }
 
-    fun promoteCascade(dept: String? = null, confirmation: String) {
+    fun promoteCascade(dept: String? = null, confirmation: String, academicYear: String? = null, lastDay: String? = null) {
         if (_uiState.value.isLoading) return
         _uiState.update { it.copy(isLoading = true) }
         viewModelScope.launch {
-            promoteStudentsUseCase.promoteCascade(dept, confirmation).fold(
+            promoteStudentsUseCase.promoteCascade(dept, confirmation, academicYear, lastDay).fold(
                 onSuccess = { message ->
                     _uiState.update { 
                         it.copy(
@@ -111,11 +111,11 @@ class PromotionViewModel @Inject constructor(
         }
     }
 
-    fun deleteFinalYear(dept: String? = null, confirmation: String) {
+    fun deleteFinalYear(dept: String? = null, confirmation: String, lastDay: String? = null) {
         if (_uiState.value.isLoading) return
         _uiState.update { it.copy(isLoading = true) }
         viewModelScope.launch {
-            promoteStudentsUseCase.deleteFinalYearStudents(dept, confirmation).fold(
+            promoteStudentsUseCase.deleteFinalYearStudents(dept, confirmation, lastDay).fold(
                 onSuccess = { message ->
                     _uiState.update { 
                         it.copy(

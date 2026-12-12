@@ -22,7 +22,10 @@ class PromotionService(
     private val fcmService: FCMService,
     private val auditLogRepository: AdminAuditLogRepository,
     private val entityManager: EntityManager,
-    private val afterCommitExecutor: com.barath.gceshostelserver.util.AfterCommitExecutor
+    private val afterCommitExecutor: com.barath.gceshostelserver.util.AfterCommitExecutor,
+    private val roomRecordService: com.barath.gceshostelserver.service.rooms.RoomRecordService,
+    private val notificationCentre: com.barath.gceshostelserver.service.notifications.NotificationCentreService,
+    private val lifecycle: com.barath.gceshostelserver.service.lifecycle.StudentLifecycleService
 ) {
     private val log = LoggerFactory.getLogger(PromotionService::class.java)
 
@@ -107,6 +110,10 @@ class PromotionService(
         )
         auditLogRepository.save(auditLog)
 
+        // The promoted students give their room for the new year again.
+        val hostels = hostelsOf(studentsToPromoteIds)
+        queueRoomNotices(headId, roomRecordService.onPromotion(headId, hostels, studentsToPromoteIds, hostelWide = false, label = null))
+
         val tokens = studentRepository.findTokensByUserIds(studentsToPromoteIds)
         if (tokens.isNotEmpty()) {
             afterCommitExecutor.execute {
@@ -127,7 +134,7 @@ class PromotionService(
     }
 
     @Transactional
-    fun deleteFinalYearStudents(headId: String, dept: String? = null, confirmation: String): String {
+    fun deleteFinalYearStudents(headId: String, dept: String? = null, confirmation: String, lastDay: String? = null): String {
         val head = userRepository.getOrThrow(headId, "User")
 
         val role = head.role ?: "NONE"
@@ -174,6 +181,14 @@ class PromotionService(
             }
         }
 
+        // Graduates leave the hostel: their stays are closed (reason "completed the course") with the
+        // last day given, or a departure the office planned for them. Without either, the last day is
+        // left for the office to record before billing; it is never guessed.
+        lifecycle.recordExits(
+            headId, studentIds,
+            com.barath.gceshostelserver.service.lifecycle.ExitDetails(exitReason = "GRADUATED", lastDay = lastDay?.takeIf { it.isNotBlank() }),
+            com.barath.gceshostelserver.service.lifecycle.ExitVia.FINAL_YEAR_DELETE
+        )
         userRepository.bulkDeleteActiveTokens(studentIds)
         userRepository.bulkDeletePermanentSubscriptions(studentIds)
         userRepository.bulkDeleteDietPlans(studentIds)
@@ -182,11 +197,21 @@ class PromotionService(
         val deletedUsers = userRepository.bulkDeleteUserRecords(studentIds)
 
         val deptDesc = dept ?: "All Departments"
+        auditLogRepository.save(
+            AdminAuditLog(
+                actorId = headId,
+                targetId = null,
+                actionType = "FINAL_YEAR_DELETE",
+                previousValue = "Graduated (Year 4 removed): ${studentIds.joinToString(",")}",
+                newValue = "Count: $deletedUsers ($deptDesc" + (targetGender?.let { ", $it" } ?: "") + (lastDay?.takeIf { it.isNotBlank() }?.let { ", last day $it" } ?: "") + ")",
+                ipAddress = null
+            )
+        )
         return "Deleted $deletedUsers final year students ($deptDesc)"
     }
 
     @Transactional
-    fun cascadePromotion(headId: String, dept: String? = null, confirmation: String): String {
+    fun cascadePromotion(headId: String, dept: String? = null, confirmation: String, academicYear: String? = null, lastDay: String? = null): String {
         val head = userRepository.getOrThrow(headId, "User")
         val role = head.role ?: "NONE"
 
@@ -199,6 +224,15 @@ class PromotionService(
         }
 
         val targetGender = if (head is StudentEntity && role != "DEV_ADMIN") head.gender else null
+
+        // A whole-hostel promotion starts a new academic period; refuse to repeat one.
+        if (dept == null) {
+            roomRecordService.assertPromotionAllowed(
+                if (targetGender != null) setOfNotNull(com.barath.gceshostelserver.service.billing.Hostel.ofGender(targetGender))
+                else com.barath.gceshostelserver.service.billing.Hostel.entries.toSet(),
+                academicYear
+            )
+        }
 
         val year4Ids = studentRepository.findStudentIdsForBulkDelete(
             gender = targetGender,
@@ -230,6 +264,11 @@ class PromotionService(
                 }
             }
 
+            lifecycle.recordExits(
+                headId, year4Ids,
+                com.barath.gceshostelserver.service.lifecycle.ExitDetails(exitReason = "GRADUATED", lastDay = lastDay?.takeIf { it.isNotBlank() }),
+                com.barath.gceshostelserver.service.lifecycle.ExitVia.CASCADE_PROMOTION
+            )
             userRepository.bulkDeleteActiveTokens(year4Ids)
             userRepository.bulkDeletePermanentSubscriptions(year4Ids)
             userRepository.bulkDeleteDietPlans(year4Ids)
@@ -238,6 +277,18 @@ class PromotionService(
             userRepository.bulkDeleteUserRecords(year4Ids)
         }
         val deletedCount = year4Ids.size
+
+        // Who is promoted, read before the years change. Graduates are not included: their
+        // room records and bills stay as history (student_room_records has no foreign key).
+        val promotedIds = (1..3).flatMap { y ->
+            if (targetGender != null) {
+                if (dept != null) studentRepository.findStudentIdsForPromotionByDept(y, targetGender, dept)
+                else studentRepository.findStudentIdsForPromotionGlobal(y, targetGender)
+            } else {
+                if (dept != null) studentRepository.findStudentIdsForPromotionByDept(y, dept)
+                else studentRepository.findStudentIdsForPromotionGlobal(y)
+            }
+        }
 
         var p3 = 0
         var p2 = 0
@@ -265,7 +316,45 @@ class PromotionService(
             }
         }
 
+        auditLogRepository.save(
+            AdminAuditLog(
+                actorId = headId,
+                targetId = null,
+                actionType = "CASCADE_PROMOTE",
+                previousValue = "Graduated (Year 4 removed): ${year4Ids.joinToString(",")}",
+                newValue = "Promoted ${promotedIds.size}: Y3->Y4 $p3, Y2->Y3 $p2, Y1->Y2 $p1 (" + (dept ?: "all departments") + (targetGender?.let { ", $it" } ?: "") + ")",
+                ipAddress = null
+            )
+        )
+
+        // A promotion of a whole hostel starts its new academic period; a department-only
+        // promotion asks just the promoted students for their room again.
+        val hostels: Set<com.barath.gceshostelserver.service.billing.Hostel> =
+            if (targetGender != null) setOfNotNull(com.barath.gceshostelserver.service.billing.Hostel.ofGender(targetGender))
+            else com.barath.gceshostelserver.service.billing.Hostel.entries.toSet()
+        queueRoomNotices(
+            headId,
+            roomRecordService.onPromotion(headId, hostels, promotedIds, hostelWide = dept == null, label = academicYear)
+        )
+
         val deptDesc = dept ?: "All Departments"
         return "Cascade Complete ($deptDesc): Deleted $deletedCount Year 4s. Promoted: Y3->Y4 ($p3), Y2->Y3 ($p2), Y1->Y2 ($p1)"
+    }
+
+    private fun hostelsOf(ids: List<String>): Set<com.barath.gceshostelserver.service.billing.Hostel> =
+        studentRepository.findAllById(ids).mapNotNull { com.barath.gceshostelserver.service.billing.Hostel.ofGender(it.gender) }.toSet()
+
+    /** Room notices go out only after the promotion has committed. */
+    private fun queueRoomNotices(actorId: String, notices: List<com.barath.gceshostelserver.service.rooms.RoomNotice>) {
+        if (notices.isEmpty()) return
+        afterCommitExecutor.execute {
+            notices.forEach { notice ->
+                try {
+                    notificationCentre.sendRoomNotice(actorId, notice)
+                } catch (e: Exception) {
+                    log.warn("Room update notice {} failed: {}", notice.dedupeKey, e.message)
+                }
+            }
+        }
     }
 }

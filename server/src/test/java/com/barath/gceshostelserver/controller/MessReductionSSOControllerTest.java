@@ -5,7 +5,8 @@ import com.barath.gceshostelserver.data.entity.StudentEntity;
 import com.barath.gceshostelserver.repository.SessionRepository;
 import com.barath.gceshostelserver.repository.UserRepository;
 import com.barath.gceshostelserver.security.JwtUtils;
-import com.barath.gceshostelserver.service.MessReductionAuthResult;
+import com.barath.gceshostelserver.security.SsoRequestAuthenticator;
+import com.barath.gceshostelserver.service.AppSsoParams;
 import com.barath.gceshostelserver.service.MessReductionSSOService;
 import com.barath.gceshostelserver.service.MessReductionStudentSsoParams;
 import com.barath.gceshostelserver.service.SsoTicketService;
@@ -26,10 +27,9 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-@ContextConfiguration(classes = {MessReductionSSOController.class})
+@ContextConfiguration(classes = {MessReductionSSOController.class, SsoRequestAuthenticator.class})
 @TestPropertySource(properties = {
-        "app.messreduction.url=https://messreduction.gces.net.in",
-        "app.messreduction.cookie-domain=.gces.net.in"
+        "app.messreduction.url=https://messreduction.gces.net.in"
 })
 @ExtendWith(SpringExtension.class)
 class MessReductionSSOControllerTest {
@@ -96,7 +96,7 @@ class MessReductionSSOControllerTest {
         assertTrue(body.contains("name=\"regno\" value=\"22CS001\""));
         assertTrue(body.contains("name=\"sig\" value=\"sig_abc\""));
         assertTrue(body.contains("document.getElementById(\"sso\").submit()"));
-        verify(ssoService, never()).authenticateStaff();
+        verify(ssoService, never()).buildStaffSsoParams(anyString());
     }
 
     @Test
@@ -116,7 +116,7 @@ class MessReductionSSOControllerTest {
 
         assertEquals("https://messreduction.gces.net.in/student-login?error=sso_not_configured", response.getRedirectedUrl());
         verify(ssoService, never()).buildStudentSsoParams(anyString());
-        verify(ssoService, never()).authenticateStaff();
+        verify(ssoService, never()).buildStaffSsoParams(anyString());
     }
 
     @Test
@@ -138,37 +138,46 @@ class MessReductionSSOControllerTest {
     }
 
     @Test
-    @DisplayName("Valid staff token sets parent domain cookies and redirects to /office")
-    void validStaffToken_setsCookiesAndRedirectsOffice() throws Exception {
+    @DisplayName("Staff user gets a signed per-person handoff form, never a shared account")
+    void validStaffToken_returnsSignedStaffHandoff() throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest();
         MockHttpServletResponse response = new MockHttpServletResponse();
 
         when(jwtUtils.validateToken("staff_token")).thenReturn(true);
         when(jwtUtils.getUserIdFromToken("staff_token")).thenReturn("staff_1");
-        StaffEntity staff = new StaffEntity("staff_1", "Staff", "hash", "STAFF_ADMIN", null, null, null);
+        StaffEntity staff = new StaffEntity("staff_1", "Staff", "hash", "STAFF_WARDEN", null, null, null);
         when(userRepository.findById("staff_1")).thenReturn(Optional.of(staff));
-
-        when(ssoService.authenticateStaff()).thenReturn(new MessReductionAuthResult(
-                true,
-                "mr_jwt_xyz",
-                "office",
-                "Office",
-                null
-        ));
+        when(ssoService.isStudentSsoConfigured()).thenReturn(true);
+        when(ssoService.buildStaffSsoParams("staff_1")).thenReturn(
+                new AppSsoParams("1700000000", "nonce_9", "staff_1", "sig_staff"));
 
         controller.messReductionSSO(null, "staff_token", request, response);
 
-        assertEquals("https://messreduction.gces.net.in/office", response.getRedirectedUrl());
+        assertEquals(200, response.getStatus());
+        String body = response.getContentAsString();
+        assertTrue(body.contains("action=\"https://messreduction.gces.net.in/api/auth/hostel-staff-sso\""));
+        assertTrue(body.contains("name=\"uid\" value=\"staff_1\""));
+        assertTrue(body.contains("name=\"sig\" value=\"sig_staff\""));
+        assertTrue(response.getHeaders("Set-Cookie").isEmpty(), "no shared-account cookies may be set");
+        verify(ssoService, never()).buildStudentSsoParams(anyString());
+    }
 
-        List<String> cookies = response.getHeaders("Set-Cookie");
-        assertNotNull(cookies);
-        assertFalse(cookies.isEmpty());
+    @Test
+    @DisplayName("One-time ticket resolves the user without a JWT in the URL")
+    void ticket_isConsumed() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        MockHttpServletResponse response = new MockHttpServletResponse();
 
-        // Verify staffToken cookie
-        assertTrue(cookies.stream().anyMatch(c -> c.contains("staffToken=mr_jwt_xyz") && c.contains("Domain=.gces.net.in")));
-        // Verify staffRole cookie
-        assertTrue(cookies.stream().anyMatch(c -> c.contains("staffRole=Office") && c.contains("Domain=.gces.net.in")));
-        // Verify staffUsername cookie
-        assertTrue(cookies.stream().anyMatch(c -> c.contains("staffUsername=office") && c.contains("Domain=.gces.net.in")));
+        when(ssoTicketService.consumeTicket("t1")).thenReturn("staff_2");
+        StaffEntity staff = new StaffEntity("staff_2", "Staff", "hash", "STAFF_ADMIN", null, null, null);
+        when(userRepository.findById("staff_2")).thenReturn(Optional.of(staff));
+        when(ssoService.isStudentSsoConfigured()).thenReturn(true);
+        when(ssoService.buildStaffSsoParams("staff_2")).thenReturn(
+                new AppSsoParams("1", "n", "staff_2", "s"));
+
+        controller.messReductionSSO("t1", null, request, response);
+
+        assertEquals(200, response.getStatus());
+        verify(jwtUtils, never()).validateToken(anyString());
     }
 }

@@ -1,5 +1,8 @@
 package com.barath.gceshostel.ui.screen
 
+import com.barath.gceshostel.domain.model.ExitInput
+import com.barath.gceshostel.ui.components.EXIT_REASONS
+import com.barath.gceshostel.ui.components.ExitDetailsFields
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -89,6 +92,7 @@ fun PromotionScreen(
     val snackbarHostState = remember { SnackbarHostState() }
 
     var targetDept by rememberSaveable { mutableStateOf("") }
+    var academicYear by rememberSaveable { mutableStateOf("") }
 
     LaunchedEffect(targetDept) {
         viewModel.loadStudentCounts(targetDept.ifBlank { null })
@@ -199,6 +203,28 @@ fun PromotionScreen(
                                             }
                                         }
                                     }
+                                )
+                                OutlinedTextField(
+                                    value = academicYear,
+                                    onValueChange = { academicYear = it.take(40) },
+                                    label = { Text("New academic year (optional)") },
+                                    placeholder = { Text("For example 2027-28") },
+                                    supportingText = { Text("Names the new room period. Used only when promoting all departments.") },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("promotion_academic_year_input"),
+                                    shape = ShapeInnerSlot,
+                                    singleLine = true,
+                                    enabled = targetDept.isBlank(),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedBorderColor = tokens.brandPrimary,
+                                        unfocusedBorderColor = tokens.cardBorder,
+                                        focusedLabelColor = tokens.brandPrimary,
+                                        unfocusedLabelColor = tokens.subtitleInk,
+                                        focusedTextColor = tokens.headingInk,
+                                        unfocusedTextColor = tokens.headingInk,
+                                        cursorColor = tokens.brandPrimary
+                                    )
                                 )
                                 Text(
                                     text = "Operations below will apply to: ${targetDept.ifBlank { "ALL Departments" }}",
@@ -348,11 +374,12 @@ fun PromotionScreen(
                 description = "This action will permanently delete all 4th year students in the current scope (${if (targetDept.isBlank()) "ALL" else targetDept}).\n\nThis cannot be undone.",
                 confirmString = "DELETE YEAR 4",
                 confirmButtonLabel = "Delete Year 4",
-                onConfirm = { confirmation ->
-                    viewModel.deleteFinalYear(targetDept.ifBlank { null }, confirmation)
+                onConfirm = { confirmation, lastDay ->
+                    viewModel.deleteFinalYear(targetDept.ifBlank { null }, confirmation, lastDay)
                 },
                 onDismiss = { viewModel.toggleDeleteFinalYearDialog(false) },
-                isLoading = uiState.isLoading
+                isLoading = uiState.isLoading,
+                askGraduatesLastDay = true
             )
         }
 
@@ -365,12 +392,16 @@ fun PromotionScreen(
                     "3. Promote 2nd -> 3rd Year\n" +
                     "4. Promote 1st -> 2nd Year\n\n" +
                     "Scope: ${targetDept.ifBlank { "ALL" }}\n\n" +
+                    (if (targetDept.isBlank()) "New academic year: ${academicYear.trim().ifBlank { "named by today's date" }}\n" +
+                        "Every student of your hostel confirms their room number for the new year.\n\n"
+                    else "The promoted students confirm their room number again.\n\n") +
                     "Type 'DELETE YEAR 4' to confirm (as Year 4 will be deleted).",
                 confirmString = "DELETE YEAR 4",
                 confirmButtonLabel = "Promote all batches",
-                onConfirm = { confirmation ->
-                    viewModel.promoteCascade(targetDept.ifBlank { null }, confirmation)
+                onConfirm = { confirmation, lastDay ->
+                    viewModel.promoteCascade(targetDept.ifBlank { null }, confirmation, academicYear.trim().ifBlank { null }, lastDay)
                 },
+                askGraduatesLastDay = true,
                 onDismiss = { viewModel.toggleCascadePromoteDialog(false) },
                 isLoading = uiState.isLoading
             )
@@ -590,12 +621,15 @@ fun DeleteConfirmationDialog(
     description: String,
     confirmString: String,
     confirmButtonLabel: String = "Delete",
-    onConfirm: (String) -> Unit,
+    onConfirm: (confirmation: String, lastDay: String?) -> Unit,
     onDismiss: () -> Unit,
-    isLoading: Boolean
+    isLoading: Boolean,
+    /** Asks for the graduates' last day in the hostel (recorded on their stays; billing uses it). */
+    askGraduatesLastDay: Boolean = false
 ) {
     val tokens = LocalHostelTokens.current
     var text by rememberSaveable { mutableStateOf("") }
+    var graduates by remember { mutableStateOf(ExitInput(reason = "GRADUATED")) }
 
     AlertDialog(
         containerColor = tokens.cardSurface,
@@ -630,6 +664,15 @@ fun DeleteConfirmationDialog(
                     style = MaterialTheme.typography.bodyMedium,
                     color = tokens.bodyInk
                 )
+                if (askGraduatesLastDay) {
+                    // Graduates leave for one reason; only the last day and a note are asked.
+                    ExitDetailsFields(
+                        value = graduates,
+                        onChange = { graduates = it.copy(reason = "GRADUATED") },
+                        reasons = EXIT_REASONS.filter { it.first == "GRADUATED" },
+                        showNote = false
+                    )
+                }
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = it },
@@ -653,7 +696,7 @@ fun DeleteConfirmationDialog(
         },
         confirmButton = {
             LoadingButton(
-                onClick = { onConfirm(text) },
+                onClick = { onConfirm(text, if (askGraduatesLastDay) graduates.lastDay else null) },
                 enabled = text == confirmString,
                 loading = isLoading,
                 modifier = Modifier

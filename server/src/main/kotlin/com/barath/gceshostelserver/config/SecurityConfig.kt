@@ -58,6 +58,11 @@ class SecurityConfig(
             setRoleHierarchy(roleHierarchy)
         }
 
+        val headOrOfficeAuthManager =
+            AuthorityAuthorizationManager.hasAnyAuthority<RequestAuthorizationContext>("HEAD", "STAFF_ADMIN").apply {
+                setRoleHierarchy(roleHierarchy)
+            }
+
         val headDeptAuthManager =
             AuthorityAuthorizationManager.hasAuthority<RequestAuthorizationContext>("HEAD_DEPT").apply {
                 setRoleHierarchy(roleHierarchy)
@@ -104,6 +109,8 @@ class SecurityConfig(
                     "/api/auth/verify-details",
                     "/api/auth/student-details",
                     "/api/auth/messreduction-sso",
+                    "/api/auth/outpass-sso",
+                    "/api/auth/outpass-available",
                     "/api/auth/nodue-portal-sso",
                     "/api/auth/nodue-portal-available",
                     "/nodue-portal",
@@ -116,15 +123,44 @@ class SecurityConfig(
 
                 auth.requestMatchers("/api/inventory/**").access(messStaffAuthManager)
 
+                // Monthly mess billing: the hostel office only. No role hierarchy here,
+                // because HEAD (a student role) ranks above STAFF_ADMIN in it.
+                auth.requestMatchers("/api/office/mess-billing/**").access(
+                    AuthorityAuthorizationManager.hasAnyAuthority<RequestAuthorizationContext>("STAFF_ADMIN", "DEV_ADMIN")
+                )
+
+                // Room records, the notification centre, hostel stays and the application
+                // settings of Mess Reduction and Outpass: the hostel office only, for the same reason.
+                auth.requestMatchers(
+                    "/api/office/rooms/**", "/api/office/notifications/**",
+                    "/api/office/stays/**", "/api/office/app-settings/**"
+                ).access(
+                    AuthorityAuthorizationManager.hasAnyAuthority<RequestAuthorizationContext>("STAFF_ADMIN", "DEV_ADMIN")
+                )
+
+                // Mess Reduction administration: any signed-in staff account reaches it; the
+                // service allows only the holder of the Mess Reduction administrator assignment.
+                auth.requestMatchers("/api/office/mess-reduction/**").access(
+                    AuthorityAuthorizationManager.hasAnyAuthority<RequestAuthorizationContext>(
+                        "STAFF_ADMIN", "DEV_ADMIN", "STAFF_NORMAL", "STAFF_WARDEN", "STAFF_MAINTENANCE", "STAFF_MESS", "STAFF_ELECTRICIAN"
+                    )
+                )
+
+                // Admitting students: the HEAD (their own hostel block) and the hostel office.
+                // The service checks the same roles and the HEAD's block. HEAD ranks above
+                // STAFF_ADMIN in the role hierarchy, so the office has to be named here.
                 auth.requestMatchers(
                     "/api/admin/add",
                     "/api/admin/add-single",
                     "/api/admin/add-bundle",
-                    "/api/admin/students/promote-cascade",
-                    "/api/admin/transfer-access",
                     "/api/admin/manage/add",
                     "/api/admin/manage/add-single",
-                    "/api/admin/manage/add-bundle",
+                    "/api/admin/manage/add-bundle"
+                ).access(headOrOfficeAuthManager)
+
+                auth.requestMatchers(
+                    "/api/admin/students/promote-cascade",
+                    "/api/admin/transfer-access",
                     "/api/admin/manage/students/promote-cascade",
                     "/api/admin/manage/transfer-access",
                     "/api/admin/tokens/*/toggle-halt",

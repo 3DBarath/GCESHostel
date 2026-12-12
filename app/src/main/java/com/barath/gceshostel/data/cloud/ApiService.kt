@@ -5,6 +5,26 @@ import com.barath.common.dto.*
 import retrofit2.http.*
 
 interface ApiService {
+    // Room number for the open academic period (see RoomRepository)
+    @GET("/api/student/room")
+    suspend fun getMyRoom(): ApiResponse<com.barath.gceshostel.data.model.room.RoomStatusDto>
+
+    @PUT("/api/student/room")
+    suspend fun submitRoom(@Body request: com.barath.gceshostel.data.model.room.RoomSubmitDto): ApiResponse<com.barath.gceshostel.data.model.room.RoomStatusDto>
+
+    // The signed-in account's notification inbox
+    @GET("/api/me/notifications")
+    suspend fun getInbox(@Query("page") page: Int, @Query("size") size: Int): ApiResponse<com.barath.gceshostel.data.model.room.InboxPageDto>
+
+    @GET("/api/me/notifications/unread-count")
+    suspend fun getUnreadCount(): ApiResponse<com.barath.gceshostel.data.model.room.UnreadCountDto>
+
+    @POST("/api/me/notifications/{id}/read")
+    suspend fun markNotificationRead(@Path("id") id: Long): ApiResponse<com.barath.gceshostel.data.model.room.UnreadCountDto>
+
+    @POST("/api/me/notifications/read-all")
+    suspend fun markAllNotificationsRead(): ApiResponse<com.barath.gceshostel.data.model.room.UnreadCountDto>
+
     @POST("/api/login")
     suspend fun login(
         @Body request: LoginRequest

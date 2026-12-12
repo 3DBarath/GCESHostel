@@ -311,6 +311,24 @@ class TokenController(
             return ResponseEntity.badRequest().body(MessageResponse("This token is currently halted by administration"))
         }
 
+        // A student whose departure is planned cannot book meals after their last day
+        // (they would not be billed for them). Cancelling is always allowed.
+        if (request.isToken || request.isAlwaysToken) {
+            val mealDay = token.day?.let { d -> java.time.DayOfWeek.entries.firstOrNull { it.name.equals(d.trim(), true) } }
+            val leaving = jdbcTemplate.queryForList(
+                "SELECT planned_last_day FROM student_hostel_stays WHERE student_id = ? AND exit_processed_at IS NULL AND planned_last_day IS NOT NULL",
+                java.time.LocalDate::class.java, request.id
+            ).firstOrNull()
+            if (leaving != null && mealDay != null) {
+                val mealDate = TokenLockUtil.getNextDateForDay(mealDay)
+                if (request.isAlwaysToken || mealDate.isAfter(leaving)) {
+                    return ResponseEntity.badRequest().body(
+                        MessageResponse("You are leaving the hostel on $leaving. Tokens for meals after that day cannot be booked.")
+                    )
+                }
+            }
+        }
+
         // Check token lock: prevent updates once the closing deadline has passed
         if (TokenLockUtil.isTokenLocked(token)) {
             val closing = TokenLockUtil.describeClosing(token)
