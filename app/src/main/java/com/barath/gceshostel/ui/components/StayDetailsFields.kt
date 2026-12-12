@@ -63,6 +63,9 @@ val EXIT_REASONS = listOf(
 
 private val DISPLAY = DateTimeFormatter.ofPattern("d MMM yyyy")
 
+/** Same limit as the server: a joining date or last day up to four years back (one full course). */
+private const val STAY_MAX_YEARS_BACK = 4L
+
 /** Joining category, first day in the hostel and an optional note. */
 @Composable
 fun AdmissionDetailsFields(value: AdmissionInput, onChange: (AdmissionInput) -> Unit, modifier: Modifier = Modifier) {
@@ -80,7 +83,7 @@ fun AdmissionDetailsFields(value: AdmissionInput, onChange: (AdmissionInput) -> 
             label = "First day in the hostel",
             placeholder = "Choose joining date (optional)",
             selected = value.joinedOn,
-            min = today.minusYears(1),
+            min = today.minusYears(STAY_MAX_YEARS_BACK),
             max = today.plusDays(31),
             onSelect = { onChange(value.copy(joinedOn = it)) },
             tag = "admission_joined_on"
@@ -120,7 +123,7 @@ fun ExitDetailsFields(
             label = "Last day in the hostel",
             placeholder = "Choose last day (optional)",
             selected = value.lastDay,
-            min = today.minusYears(1),
+            min = today.minusYears(STAY_MAX_YEARS_BACK),
             max = today,
             onSelect = { onChange(value.copy(lastDay = it)) },
             tag = "exit_last_day"

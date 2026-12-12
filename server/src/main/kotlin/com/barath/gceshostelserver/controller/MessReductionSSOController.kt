@@ -32,7 +32,9 @@ class MessReductionSSOController(
     private val messReductionSSOService: MessReductionSSOService,
     private val userRepository: UserRepository,
     @Value("\${app.messreduction.url:https://messreduction.gces.net.in}")
-    private val messReductionUrl: String
+    private val messReductionUrl: String,
+    @Value("\${app.messreduction.allow-query-token:true}")
+    private val allowQueryToken: Boolean
 ) {
     private val log = LoggerFactory.getLogger(MessReductionSSOController::class.java)
 
@@ -43,8 +45,14 @@ class MessReductionSSOController(
         request: HttpServletRequest,
         response: HttpServletResponse
     ) {
-        // ?token= is still accepted for already-installed Android builds; new clients use one-time tickets.
-        val userId = ssoRequestAuthenticator.resolveUserId(ticket, queryToken, request, allowQueryToken = true)
+        // ?token= puts a session token in the link (it can reach proxy logs). Only Android builds from
+        // before one-time tickets still send it. Each use is logged so the old link can be switched off
+        // (MESSREDUCTION_ALLOW_QUERY_TOKEN=false) once the logs show nobody uses it any more.
+        if (ticket.isNullOrBlank() && !queryToken.isNullOrBlank()) {
+            log.warn("Mess Reduction sign-on through the old ?token= link ({}). Update the GCES Hostel app on that phone.",
+                if (allowQueryToken) "accepted" else "refused: MESSREDUCTION_ALLOW_QUERY_TOKEN=false")
+        }
+        val userId = ssoRequestAuthenticator.resolveUserId(ticket, queryToken, request, allowQueryToken)
         if (userId == null) {
             log.warn("Unauthorized Mess Reduction SSO attempt (missing, invalid, or revoked credentials)")
             response.sendRedirect("$messReductionUrl/staff-login?error=unauthorized")

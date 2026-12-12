@@ -77,8 +77,10 @@ data class PlannedDepartureRequest(
 /** An office correction of a stay. Null fields stay as they are; the reason is required. */
 data class StayCorrectionRequest(
     val admissionCategory: String? = null,
+    /** Null: unchanged. Blank: clear the recorded date. Otherwise YYYY-MM-DD. */
     val joinedOn: String? = null,
     val exitReason: String? = null,
+    /** Null: unchanged. Blank: clear the recorded date. Otherwise YYYY-MM-DD. */
     val lastDay: String? = null,
     val reason: String? = null,
     val version: Long? = null
@@ -204,7 +206,7 @@ class StudentLifecycleService(
         val note = cleanNote(details?.note)
         joined?.let {
             if (it.isAfter(today.plusDays(MAX_DAYS_AHEAD))) throw ValidationException("The joining date $it is more than $MAX_DAYS_AHEAD days ahead.")
-            if (it.isBefore(today.minusYears(1))) throw ValidationException("The joining date $it is more than a year ago.")
+            if (it.isBefore(today.minusYears(MAX_YEARS_BACK))) throw ValidationException("The joining date $it is more than $MAX_YEARS_BACK years ago.")
         }
         for (s in students) {
             val reg = s.rollNumber?.toString()
@@ -259,7 +261,7 @@ class StudentLifecycleService(
         val today = today()
         lastDay?.let {
             if (it.isAfter(today)) throw ValidationException("The last day in the hostel cannot be in the future. Remove the student on or after $it.")
-            if (it.isBefore(today.minusYears(1))) throw ValidationException("The last day in the hostel $it is more than a year ago.")
+            if (it.isBefore(today.minusYears(MAX_YEARS_BACK))) throw ValidationException("The last day in the hostel $it is more than $MAX_YEARS_BACK years ago.")
         }
         val accounts = loadAccounts(studentIds)
         for (id in studentIds.distinct()) {
@@ -427,17 +429,29 @@ class StudentLifecycleService(
         }
         val today = today()
         val category = AdmissionCategory.parse(req.admissionCategory) ?: stay.category
-        val joined = if (req.joinedOn != null) parseDate(req.joinedOn, "Joining date") else stay.joinedOn
+        // Null: unchanged. Blank: clear a wrongly recorded date (billing then reports it as missing).
+        val joined = when {
+            req.joinedOn == null -> stay.joinedOn
+            req.joinedOn.isBlank() -> null
+            else -> parseDate(req.joinedOn, "Joining date")
+        }
         if (req.joinedOn != null && joined != null) {
             if (joined.isAfter(today.plusDays(MAX_DAYS_AHEAD))) throw ValidationException("The joining date $joined is more than $MAX_DAYS_AHEAD days ahead.")
-            if (joined.isBefore(today.minusYears(3))) throw ValidationException("The joining date $joined is too far in the past.")
+            if (joined.isBefore(today.minusYears(MAX_YEARS_BACK))) throw ValidationException("The joining date $joined is more than $MAX_YEARS_BACK years ago.")
         }
         val exitReason = if (req.exitReason != null) ExitReason.parse(req.exitReason) else stay.exitReason
-        val lastDay = if (req.lastDay != null) parseDate(req.lastDay, "Last day in the hostel") else stay.lastDay
-        if (stay.open && (req.lastDay != null || req.exitReason != null)) {
+        val lastDay = when {
+            req.lastDay == null -> stay.lastDay
+            req.lastDay.isBlank() -> null
+            else -> parseDate(req.lastDay, "Last day in the hostel")
+        }
+        if (stay.open && (!req.lastDay.isNullOrBlank() || req.exitReason != null)) {
             throw ValidationException("This student is still in the hostel. Record a departure by removing the student on the Students page.")
         }
         if (lastDay != null && lastDay.isAfter(today)) throw ValidationException("The last day in the hostel cannot be in the future.")
+        if (req.lastDay != null && lastDay != null && lastDay.isBefore(today.minusYears(MAX_YEARS_BACK))) {
+            throw ValidationException("The last day in the hostel $lastDay is more than $MAX_YEARS_BACK years ago.")
+        }
         if (joined != null && lastDay != null && joined.isAfter(lastDay)) throw ValidationException("The joining date is after the last day in the hostel.")
         if (joined != null && stay.plannedLastDay != null && joined.isAfter(stay.plannedLastDay)) {
             throw ValidationException("The joining date is after the planned last day ${stay.plannedLastDay}. Change or cancel the planned departure first.")
@@ -629,6 +643,9 @@ class StudentLifecycleService(
         private val ZONE: ZoneId = ZoneId.of("Asia/Kolkata")
         private val OFFICE_ROLES = setOf("STAFF_ADMIN", "DEV_ADMIN")
         private const val MAX_DAYS_AHEAD = 31L
+        // How far back a joining date or last day can be entered: one stay lasts at most the
+        // four study years, so a final-year student's joining date is still accepted.
+        private const val MAX_YEARS_BACK = 4L
         private const val MAX_LIST = 2000
         private val MAP_TYPE = object : com.fasterxml.jackson.core.type.TypeReference<Map<String, Any?>>() {}
     }

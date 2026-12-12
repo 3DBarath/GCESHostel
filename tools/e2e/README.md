@@ -51,7 +51,8 @@ Each `fixture` run:
 3. Runs the scenarios that need billing history (a finalized month, token history,
    approved Mess Reduction requests): admission and exit with billing, central settings,
    the round-3 lifecycle, planned departure, extra-request, Outpass rule and audit
-   checks, and department promotion and graduation (which removes students, so it runs
+   checks, the fixes from the server-side review (role-change audit, clearing a stay
+   date, the 4-year date limit, auto-accept attribution), and department promotion and graduation (which removes students, so it runs
    only on the copy).
 
 Every run starts from the same fixture, so results repeat. These scenarios are

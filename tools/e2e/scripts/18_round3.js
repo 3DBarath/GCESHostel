@@ -195,6 +195,9 @@ const dstr = (v) => (v instanceof Date ? new Date(v.getTime() + 330 * 60000).toI
   // A year-1 student can now create an outing on Saturday (today if Saturday, else next Saturday).
   let sat = today; while (new Date(sat + 'T00:00:00Z').getUTCDay() !== 6) sat = addDays(sat, 1);
   const now = new Date(Date.now() + 330 * 60000);
+  // Late on a Saturday a 4-hour outing no longer ends by 18:00: use next Saturday instead,
+  // so the check runs whatever the time of day.
+  if (sat === today && Math.max(now.getUTCHours() + 1, 6) + 4 > 18) sat = addDays(sat, 7);
   const outTime = sat === today ? `${String(Math.max(now.getUTCHours() + 1, 6)).padStart(2, '0')}:00` : '10:00';
   const outing = { room: '101', dest: 'Town', fromDate: `${sat}T${outTime}`, toDate: `${sat}T${String(Number(outTime.slice(0, 2)) + 4).padStart(2, '0')}:00`, travel: 'Bus', parentPhone: '9876501234', reason: 'E2E outing (year rule)', requestType: 'outing' };
   const outingPossible = Number(outTime.slice(0, 2)) + 4 <= 18;

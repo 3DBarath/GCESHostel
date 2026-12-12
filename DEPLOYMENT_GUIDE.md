@@ -34,6 +34,23 @@ before the first deployment.
 - **Monthly mess billing, room records and the notification centre** are in GCES Office.
 - **Audit trail.** Every administrative action records the staff member who did it.
 
+### Changes from the server review (12 December 2026)
+
+- Mess Reduction refuses a sign-in or session it cannot check against the central
+  accounts (account disabled, password changed). It no longer lets it through. If
+  `hosteldb` is unreachable, users see "try again in a few minutes".
+- A staff role change in GCES Hostel is written to the admin audit log (`ROLE_CHANGE`) and
+  takes effect at once.
+- Changing the Mess Reduction auto-accept setting records who changed it. On first start
+  Mess Reduction adds the column `updated_by` to its auto-accept settings table. Existing
+  rows are kept.
+- The Mess Reduction daily submission limit is created as a setting (value 3) if it is
+  missing. Change it in GCES Office, Application settings.
+- GCES Office: stay dates can be cleared, and the access editor cannot save while loading.
+- New optional variable `MESSREDUCTION_ALLOW_QUERY_TOKEN` (see 2.2).
+- The room gate still lets a request through when its own check fails, but now logs it as
+  an ERROR (`Room gate check failed`). Report such lines.
+
 ## 2. Before the deployment day
 
 ### 2.1 Generate the shared secrets
@@ -67,6 +84,7 @@ those files readable only by the service account (`chmod 600`).
 | `OUTPASS_URL` | new | Address of the Outpass web app, for example `https://outpass.gces.net.in` |
 | `OUTPASS_SSO_SECRET` | new | See 2.1 |
 | `MESSREDUCTION_SSO_SECRET` | keep / set | See 2.1 |
+| `MESSREDUCTION_ALLOW_QUERY_TOKEN` | new, optional | Default `true`. Older Android builds open Mess Reduction with the session token in the link. Each use logs the warning `old ?token= link`. Once the log no longer shows it, set `false` |
 | `MESSREDUCTION_STAFF_USERNAME`, `MESSREDUCTION_STAFF_PASSWORD`, `MESSREDUCTION_STAFF_ROLE`, `MESSREDUCTION_COOKIE_DOMAIN` | **removed** | Delete them. The shared staff login no longer exists |
 
 `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `PORT` and the other existing variables are unchanged.
@@ -77,7 +95,7 @@ those files readable only by the service account (`chmod 600`).
 |---|---|---|
 | `MESSREDUCTION_SSO_SECRET` | required | Same value as on the GCESHostel server |
 | `APP_FRONTEND_URL` | required | Address of the Mess Reduction web client |
-| `HOSTEL_DATABASE_URL`, `..._USERNAME`, `..._PASSWORD` | optional | Leave empty: Mess Reduction runs on `hosteldb` itself |
+| `HOSTEL_DATABASE_URL`, `..._USERNAME`, `..._PASSWORD` | optional | Leave empty: Mess Reduction runs on `hosteldb` itself. Mess Reduction must be able to read the central account tables: students and staff cannot sign in to it when it can't |
 | `MR_SEED_TEST_DATA` | new | `false` (anything else creates fake students; development only) |
 
 **Outpass backend** (see `GCES_Kaveri_Hostel/backend/.env.example`)
@@ -114,7 +132,7 @@ servers are stopped.
    `git fetch && git checkout feature/unified-identity && git pull`
    (or the branch it was merged into).
 2. **Build.** Java 21 is required for both Spring Boot servers.
-   - GCESHostel server: `./gradlew :server:bootJar`. This gives `server/build/libs/server-1.14.4.jar`.
+   - GCESHostel server: `./gradlew :server:bootJar`. This gives `server/build/libs/server-<appVersion>.jar`.
      The existing `deploy.sh` (Render/Hugging Face) path is unchanged.
    - Mess Reduction: `cd server && ./mvnw package` (or `mvn package`). This gives
      `target/MessReduction-0.0.1-SNAPSHOT.jar`.
@@ -151,8 +169,11 @@ servers are stopped.
    ```
 8. **Publish GCES Office** through its usual Firebase Hosting workflow, and deploy the two
    rebuilt web clients where they are served today.
-9. **Release the Android app** (version 1.14.4) only after the server is running. The new
-   admission, exit and planned-departure screens need the new server.
+9. **Release the Android app** only after the server is running. The new admission, exit
+   and planned-departure screens need the new server. Older builds on phones also say
+   1.14.4, so raise `appVersion` and `appVersionCode` in `gradle.properties` before
+   building the release. Everyone can then tell the new app from the old one. The server
+   jar's file name changes with it.
 
 ## 4. Checks after deployment
 
@@ -164,6 +185,8 @@ servers are stopped.
   number and password.
 - A warden signs in to Outpass and sees the pending requests.
 - Watch each server's log for errors for the first hour.
+- On the GCESHostel server, search the log for `old ?token= link` over the first weeks
+  (see `MESSREDUCTION_ALLOW_QUERY_TOKEN`) and for `Room gate check failed`.
 
 ## 5. First tasks for the hostel office
 
@@ -180,6 +203,16 @@ These are data entries, not technical steps, but the applications depend on them
    began, so they are billed for full months as before. For a student who joined or left
    partway through a month, enter the actual date on the student's page. From now on,
    enter the joining date when adding a student and the last day when removing one.
+   - The dates may be left empty when the student is added or removed, for example when
+     the HEAD adds a student before the office knows the joining day. The month's bill
+     then lists the student as missing a date and cannot be finalized until the office
+     enters it. No date is assumed.
+   - A date recorded by mistake can be cleared from the stay on the Mess billing page.
+     Dates can be entered up to 4 years back, which covers a whole course.
+4. **Planned departures.** A departure planned in advance ends the student's bill on the
+   planned day in the preview. The month cannot be finalized while the plan is
+   unconfirmed: after the student has left, remove them with that last day, or cancel
+   the plan. This prevents a bill from being finalized on a plan that changed.
 
 ## 6. If something goes wrong
 

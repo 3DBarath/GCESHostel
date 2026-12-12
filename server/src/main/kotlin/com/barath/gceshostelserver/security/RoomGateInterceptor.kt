@@ -32,8 +32,9 @@ class RoomGateInterceptor(private val rooms: RoomRecordService) : HandlerInterce
         val required = try {
             rooms.isRoomUpdateRequired(userId)
         } catch (e: Exception) {
-            // Never lock students out because of a fault in this check.
-            log.warn("Room gate check failed for a request to {}: {}", path, e.message)
+            // Never lock students out because of a fault in this check: let the request through,
+            // but as an error, so a broken gate is noticed instead of silently doing nothing.
+            log.error("Room gate check failed for a request to {}; the request was let through", path, e)
             false
         }
         if (!required) return true

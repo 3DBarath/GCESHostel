@@ -5,8 +5,10 @@ import com.barath.common.dto.ManagedStaffsResponse
 import com.barath.common.dto.UpdateStaffRequest
 import com.barath.common.exception.PermissionDeniedException
 import com.barath.common.exception.ValidationException
+import com.barath.gceshostelserver.data.entity.AdminAuditLog
 import com.barath.gceshostelserver.data.entity.StaffEntity
 import com.barath.gceshostelserver.security.JwtAuthenticationFilter
+import com.barath.gceshostelserver.repository.AdminAuditLogRepository
 import com.barath.gceshostelserver.repository.RefreshTokenRepository
 import com.barath.gceshostelserver.repository.SessionRepository
 import com.barath.gceshostelserver.repository.UserRepository
@@ -22,7 +24,8 @@ class StaffManagementService(
     private val staffAppAccessService: StaffAppAccessService,
     private val sessionRepository: SessionRepository,
     private val refreshTokenRepository: RefreshTokenRepository,
-    private val jwtAuthenticationFilter: JwtAuthenticationFilter
+    private val jwtAuthenticationFilter: JwtAuthenticationFilter,
+    private val auditLogRepository: AdminAuditLogRepository
 ) {
 
     private val emailPattern = Regex("^[^\\s@]+@[^\\s@]+\\.[A-Za-z0-9-]{2,}$")
@@ -132,6 +135,7 @@ class StaffManagementService(
         val emailChange = request.email?.let { cleanEmail(it, targetUser.id) to true }
         val appRoles = request.appRoles?.let { staffAppAccessService.validate(it) }
 
+        val previousRole = targetUser.role
         newName?.let { targetUser.name = it }
         request.role?.let { targetUser.role = it }
         request.gender?.let { targetUser.gender = it }
@@ -140,6 +144,16 @@ class StaffManagementService(
         if (emailChange != null) targetUser.email = emailChange.first
 
         userRepository.save(targetUser)
+        if (targetUser.role != previousRole) {
+            auditLogRepository.save(
+                AdminAuditLog(
+                    actorId = adminId, targetId = targetUser.id, actionType = "ROLE_CHANGE",
+                    previousValue = previousRole, newValue = targetUser.role, ipAddress = null
+                )
+            )
+            // The new role applies from the next request, not when the cached role expires.
+            jwtAuthenticationFilter.invalidateUserRoleCache(targetUser.id)
+        }
         if (appRoles != null) {
             staffAppAccessService.replaceRoles(adminId, targetUser.id, appRoles)
         }
