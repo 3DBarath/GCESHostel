@@ -2,7 +2,9 @@ package com.barath.gceshostelserver.service
 
 import com.barath.common.exception.PermissionDeniedException
 import com.barath.common.exception.ValidationException
+import com.barath.gceshostelserver.data.entity.AdminAuditLog
 import com.barath.gceshostelserver.data.entity.StudentEntity
+import com.barath.gceshostelserver.repository.AdminAuditLogRepository
 import com.barath.gceshostelserver.service.FCMService
 import com.barath.gceshostelserver.repository.SessionRepository
 import com.barath.gceshostelserver.repository.StudentRepository
@@ -22,7 +24,8 @@ class RoleManagementService(
     private val studentRepository: StudentRepository,
     private val jwtAuthenticationFilter: JwtAuthenticationFilter,
     private val sessionRepository: SessionRepository,
-    private val afterCommitExecutor: AfterCommitExecutor
+    private val afterCommitExecutor: AfterCommitExecutor,
+    private val auditLogRepository: AdminAuditLogRepository
 ) {
     private val log = LoggerFactory.getLogger(RoleManagementService::class.java)
 
@@ -75,8 +78,16 @@ class RoleManagementService(
             }
         }
 
+        val previousRole = targetUser.admin_level
         targetUser.admin_level = newRole
         userRepository.save(targetUser)
+        // Role grants decide who can administer the hostel; each one names who made it.
+        auditLogRepository.save(
+            AdminAuditLog(
+                actorId = headId, targetId = targetUser.id, actionType = "ROLE_CHANGE",
+                previousValue = previousRole, newValue = newRole, ipAddress = null
+            )
+        )
         jwtAuthenticationFilter.invalidateUserRoleCache(targetUser.id)
         if (newRole == "NONE") {
             sessionRepository.findByUserIdAndIsActive(targetUser.id, true).forEach { s ->
@@ -139,6 +150,12 @@ class RoleManagementService(
 
         studentRepository.save(currentHead)
         studentRepository.save(targetUser)
+        auditLogRepository.save(
+            AdminAuditLog(
+                actorId = currentHeadId, targetId = targetUser.id, actionType = "ADMIN_ACCESS_TRANSFER",
+                previousValue = "HEAD: $currentHeadId", newValue = "HEAD: ${targetUser.id}", ipAddress = null
+            )
+        )
 
         listOf(currentHead.id, targetUser.id).forEach { uid ->
             jwtAuthenticationFilter.invalidateUserRoleCache(uid)

@@ -115,7 +115,9 @@ data class StudentCountResponse(
 data class DeleteFinalYearRequest(
     val headId: String,
     val dept: String? = null,
-    val confirmation: String
+    val confirmation: String,
+    /** The graduates' last day in the hostel, YYYY-MM-DD (optional; billing asks for it when missing). */
+    val lastDay: String? = null
 )
 
 
@@ -125,7 +127,9 @@ data class CascadePromoteRequest(
     val dept: String? = null,
     val confirmation: String,
     /** Name of the new academic period, for example "2027-28". Optional; the office can rename it. */
-    val academicYear: String? = null
+    val academicYear: String? = null,
+    /** The graduates' last day in the hostel, YYYY-MM-DD (optional; billing asks for it when missing). */
+    val lastDay: String? = null
 )
 
 

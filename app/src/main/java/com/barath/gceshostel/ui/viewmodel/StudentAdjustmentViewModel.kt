@@ -1,5 +1,6 @@
 package com.barath.gceshostel.ui.viewmodel
 
+import com.barath.gceshostel.domain.model.AdmissionInput
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.barath.gceshostel.domain.usecase.admin.ManageStudentUseCase
@@ -52,7 +53,7 @@ class StudentAdjustmentViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(StudentAdjustmentUiState())
     val uiState: StateFlow<StudentAdjustmentUiState> = _uiState.asStateFlow()
 
-    fun addSkeletonUser(regno: String) {
+    fun addSkeletonUser(regno: String, admission: AdmissionInput = AdmissionInput()) {
         if (_uiState.value.isLoading) return
         _uiState.update { it.copy(regNoError = null, error = null) }
         val validation = InputValidator.validateRegNo(regno)
@@ -63,7 +64,7 @@ class StudentAdjustmentViewModel @Inject constructor(
 
         _uiState.update { it.copy(isLoading = true) }
         viewModelScope.launch {
-            manageStudentUseCase.addSkeletonUser(regno).fold(
+            manageStudentUseCase.addSkeletonUser(regno, admission).fold(
                 onSuccess = { message ->
                     _uiState.update { it.copy(isLoading = false, successMessage = message) }
                 },
@@ -74,7 +75,7 @@ class StudentAdjustmentViewModel @Inject constructor(
         }
     }
 
-    fun addBundleStudent(startReg: String, endReg: String, dept: String, year: Int, gender: String) {
+    fun addBundleStudent(startReg: String, endReg: String, dept: String, year: Int, gender: String, admission: AdmissionInput = AdmissionInput()) {
         if (_uiState.value.isLoading) return
         _uiState.update {
             it.copy(
@@ -109,7 +110,7 @@ class StudentAdjustmentViewModel @Inject constructor(
 
         _uiState.update { it.copy(isLoading = true) }
         viewModelScope.launch {
-            manageStudentUseCase.addBundleUser(startReg, endReg, dept, year, gender).fold(
+            manageStudentUseCase.addBundleUser(startReg, endReg, dept, year, gender, admission).fold(
                 onSuccess = { message ->
                     _uiState.update { it.copy(isLoading = false, successMessage = message) }
                 },
@@ -120,7 +121,7 @@ class StudentAdjustmentViewModel @Inject constructor(
         }
     }
 
-    fun addSingleStudentWithDetails(regno: String, dept: String, year: Int, gender: String) {
+    fun addSingleStudentWithDetails(regno: String, dept: String, year: Int, gender: String, admission: AdmissionInput = AdmissionInput()) {
         if (_uiState.value.isLoading) return
         _uiState.update {
             it.copy(
@@ -151,7 +152,7 @@ class StudentAdjustmentViewModel @Inject constructor(
 
         _uiState.update { it.copy(isLoading = true) }
         viewModelScope.launch {
-            manageStudentUseCase.addSingleStudent(regno, dept, year, gender).fold(
+            manageStudentUseCase.addSingleStudent(regno, dept, year, gender, admission).fold(
                 onSuccess = { message ->
                     _uiState.update { it.copy(isLoading = false, successMessage = message) }
                 },

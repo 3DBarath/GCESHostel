@@ -134,7 +134,7 @@ class PromotionService(
     }
 
     @Transactional
-    fun deleteFinalYearStudents(headId: String, dept: String? = null, confirmation: String): String {
+    fun deleteFinalYearStudents(headId: String, dept: String? = null, confirmation: String, lastDay: String? = null): String {
         val head = userRepository.getOrThrow(headId, "User")
 
         val role = head.role ?: "NONE"
@@ -181,11 +181,12 @@ class PromotionService(
             }
         }
 
-        // Graduates leave the hostel: their stays are closed (reason "completed the course"). The last day
-        // in the hostel is not known here, so it is left for the office to record before billing.
+        // Graduates leave the hostel: their stays are closed (reason "completed the course") with the
+        // last day given, or a departure the office planned for them. Without either, the last day is
+        // left for the office to record before billing; it is never guessed.
         lifecycle.recordExits(
             headId, studentIds,
-            com.barath.gceshostelserver.service.lifecycle.ExitDetails(exitReason = "GRADUATED"),
+            com.barath.gceshostelserver.service.lifecycle.ExitDetails(exitReason = "GRADUATED", lastDay = lastDay?.takeIf { it.isNotBlank() }),
             com.barath.gceshostelserver.service.lifecycle.ExitVia.FINAL_YEAR_DELETE
         )
         userRepository.bulkDeleteActiveTokens(studentIds)
@@ -196,11 +197,21 @@ class PromotionService(
         val deletedUsers = userRepository.bulkDeleteUserRecords(studentIds)
 
         val deptDesc = dept ?: "All Departments"
+        auditLogRepository.save(
+            AdminAuditLog(
+                actorId = headId,
+                targetId = null,
+                actionType = "FINAL_YEAR_DELETE",
+                previousValue = "Graduated (Year 4 removed): ${studentIds.joinToString(",")}",
+                newValue = "Count: $deletedUsers ($deptDesc" + (targetGender?.let { ", $it" } ?: "") + (lastDay?.takeIf { it.isNotBlank() }?.let { ", last day $it" } ?: "") + ")",
+                ipAddress = null
+            )
+        )
         return "Deleted $deletedUsers final year students ($deptDesc)"
     }
 
     @Transactional
-    fun cascadePromotion(headId: String, dept: String? = null, confirmation: String, academicYear: String? = null): String {
+    fun cascadePromotion(headId: String, dept: String? = null, confirmation: String, academicYear: String? = null, lastDay: String? = null): String {
         val head = userRepository.getOrThrow(headId, "User")
         val role = head.role ?: "NONE"
 
@@ -255,7 +266,7 @@ class PromotionService(
 
             lifecycle.recordExits(
                 headId, year4Ids,
-                com.barath.gceshostelserver.service.lifecycle.ExitDetails(exitReason = "GRADUATED"),
+                com.barath.gceshostelserver.service.lifecycle.ExitDetails(exitReason = "GRADUATED", lastDay = lastDay?.takeIf { it.isNotBlank() }),
                 com.barath.gceshostelserver.service.lifecycle.ExitVia.CASCADE_PROMOTION
             )
             userRepository.bulkDeleteActiveTokens(year4Ids)

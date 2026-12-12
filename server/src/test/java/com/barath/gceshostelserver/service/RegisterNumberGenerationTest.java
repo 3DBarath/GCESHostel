@@ -225,5 +225,16 @@ class RegisterNumberGenerationTest {
             long regNo = StudentManagementService.parseOrGenerateRegisterNumber("305", "ECE", 23);
             assertEquals(830123106305L, regNo);
         }
+
+        @Test
+        @DisplayName("A mistyped register number is refused, not replaced by a generated one")
+        void malformedRegisterNumberRefused() {
+            for (String typo : new String[] {"8301231040150", "83012310401", "83012310401X", "CSE-15"}) {
+                org.junit.jupiter.api.Assertions.assertThrows(
+                    com.barath.common.exception.ValidationException.class,
+                    () -> StudentManagementService.parseOrGenerateRegisterNumber(typo, "CSE", 23),
+                    typo);
+            }
+        }
     }
 }

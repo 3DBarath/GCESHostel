@@ -1,0 +1,209 @@
+# Deployment guide: unified identity release
+
+For the team that runs the hostel applications on the college's Fedora server.
+
+This release spans four repositories, all on the branch `feature/unified-identity`:
+
+| Repository | What runs from it |
+|---|---|
+| GCESHostel | GCESHostel server (Spring Boot, port 10000) and the Android app |
+| messreduction | Mess Reduction server (Spring Boot, port 8080) and its web client |
+| GCES_Kaveri_Hostel | Outpass backend (Node.js, port 5000) and its web frontend |
+| GCESOffice | GCES Office web pages (static; published by its Firebase Hosting workflow) |
+
+All three servers use the same PostgreSQL database, `hosteldb` (the `postgres:16`
+container from `GCESHostel/docker-compose.yml`). Backups, the order migrations run in,
+and recovery are covered in [DATABASE_OPERATIONS.md](DATABASE_OPERATIONS.md). Read it
+before the first deployment.
+
+## 1. What changes for users
+
+- **One login for everything.** Staff and students sign in to Mess Reduction and Outpass
+  with their GCES Hostel ID and password. Mess Reduction and Outpass no longer keep their
+  own passwords. The shared Mess Reduction staff login is gone: each staff member signs
+  in as themselves.
+- **Staff responsibilities are set in GCES Office** (Staff, application access). This
+  covers Mess Reduction positions and Outpass roles, such as faculty advisor, warden
+  and controller.
+- **Mess Reduction and Outpass rules are set in GCES Office** (Application settings).
+  These include daily limits, the outing window and the extra-request approvals.
+  Every change records who made it and why.
+- **Admission and exit dates.** The office records a student's actual joining date and
+  last day, including a departure planned in advance. Monthly mess bills charge by
+  those dates.
+- **Monthly mess billing, room records and the notification centre** are in GCES Office.
+- **Audit trail.** Every administrative action records the staff member who did it.
+
+## 2. Before the deployment day
+
+### 2.1 Generate the shared secrets
+
+The servers trust each other through signed sign-on links, so the matching values
+below must be identical on both sides. Generate each one with `openssl rand -hex 32`.
+Never reuse one value for two purposes.
+
+| Secret | Set on | Must equal |
+|---|---|---|
+| `MESSREDUCTION_SSO_SECRET` | GCESHostel server | the same name on the Mess Reduction server |
+| `OUTPASS_SSO_SECRET` | GCESHostel server | the same name on the Outpass backend |
+| `JWT_SECRET` (Outpass) | Outpass backend | (its own; at least 32 characters) |
+| `QR_SECRET` | Outpass backend | (its own; at least 32 characters) |
+
+Both Outpass secrets must be at least 32 characters. Without `JWT_SECRET` nobody can sign
+in. `QR_SECRET` is enforced only when `NODE_ENV=production`. Without that setting the
+backend quietly uses a random key, and every issued gate-pass QR code stops working when
+it restarts. Set both, and set `NODE_ENV=production`.
+
+### 2.2 Environment variables
+
+Set these wherever each service gets its environment on the Fedora server: a systemd
+unit's `Environment=`/`EnvironmentFile=`, or the `.env` file the service reads. Keep
+those files readable only by the service account (`chmod 600`).
+
+**GCESHostel server**
+
+| Variable | Change | Value |
+|---|---|---|
+| `OUTPASS_URL` | new | Address of the Outpass web app, for example `https://outpass.gces.net.in` |
+| `OUTPASS_SSO_SECRET` | new | See 2.1 |
+| `MESSREDUCTION_SSO_SECRET` | keep / set | See 2.1 |
+| `MESSREDUCTION_STAFF_USERNAME`, `MESSREDUCTION_STAFF_PASSWORD`, `MESSREDUCTION_STAFF_ROLE`, `MESSREDUCTION_COOKIE_DOMAIN` | **removed** | Delete them. The shared staff login no longer exists |
+
+`DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `PORT` and the other existing variables are unchanged.
+
+**Mess Reduction server** (see `messreduction/server/.env.example`)
+
+| Variable | Change | Value |
+|---|---|---|
+| `MESSREDUCTION_SSO_SECRET` | required | Same value as on the GCESHostel server |
+| `APP_FRONTEND_URL` | required | Address of the Mess Reduction web client |
+| `HOSTEL_DATABASE_URL`, `..._USERNAME`, `..._PASSWORD` | optional | Leave empty: Mess Reduction runs on `hosteldb` itself |
+| `MR_SEED_TEST_DATA` | new | `false` (anything else creates fake students; development only) |
+
+**Outpass backend** (see `GCES_Kaveri_Hostel/backend/.env.example`)
+
+| Variable | Change | Value |
+|---|---|---|
+| `DATABASE_URL` | **changed** | `postgresql://<user>:<password>@localhost:5432/hosteldb`. Outpass now lives in the shared database |
+| `RUN_DB_MIGRATIONS` | new | `true` (creates and updates the `op_*` tables at start) |
+| `JWT_SECRET`, `QR_SECRET` | required | See 2.1 |
+| `NODE_ENV` | required | `production` (makes a missing or short `QR_SECRET` stop the server) |
+| `OUTPASS_SSO_SECRET` | new | Same value as on the GCESHostel server |
+| `OUTPASS_ALLOWED_GENDERS` | optional | For example `FEMALE` to admit only Kaveri hostel students; empty admits all |
+| `OUTPASS_STAFF_SYNC_INTERVAL_MINUTES` | optional | Default `5` |
+
+**Web clients** (Mess Reduction `client`, Outpass `frontend`): no new variables. Build them
+as before (`npm ci && npm run build`).
+
+### 2.3 Decisions to make before switching Outpass over
+
+- **Old Outpass data.** Until now the Outpass backend used its own separate database.
+  This release moves it into `hosteldb` and starts with empty `op_*` tables. It does
+  **not** copy old outpass requests across. If the old Outpass system holds records
+  you must keep, plan how to keep or export them before switching.
+- **Old shared credentials.** An earlier version of `backend/.env.example` (still in the
+  repository history) contained a real Neon database connection string with its
+  password. If that Neon database still exists, change its password or delete it.
+
+## 3. Deployment steps
+
+Do this in a quiet period. Students cannot book tokens or submit requests while the
+servers are stopped.
+
+1. **Get the code.** In each of the four repositories:
+   `git fetch && git checkout feature/unified-identity && git pull`
+   (or the branch it was merged into).
+2. **Build.** Java 21 is required for both Spring Boot servers.
+   - GCESHostel server: `./gradlew :server:bootJar`. This gives `server/build/libs/server-1.14.4.jar`.
+     The existing `deploy.sh` (Render/Hugging Face) path is unchanged.
+   - Mess Reduction: `cd server && ./mvnw package` (or `mvn package`). This gives
+     `target/MessReduction-0.0.1-SNAPSHOT.jar`.
+   - Outpass backend: `cd backend && npm ci`. The release adds the `pg` package.
+   - Web clients: `npm ci && npm run build` in `messreduction/client` and
+     `GCES_Kaveri_Hostel/frontend`.
+3. **Stop all three servers**: GCESHostel, Mess Reduction and Outpass.
+4. **Back up and prove the backup**, from the GCESHostel folder:
+   ```bash
+   PGUSER=hostel PGPASSWORD=... scripts/db_backup.sh --docker gces_postgres_local --label before-unified-identity
+   PGUSER=hostel PGPASSWORD=... scripts/db_restore_check.sh ~/gces-backups/hosteldb_<time>_before-unified-identity.dump --docker gces_postgres_local
+   ```
+   Continue only if the second command ends with `PASS`. On Fedora with Podman, the
+   `docker` command from the `podman-docker` package works the same way.
+5. **Start the GCESHostel server first.** It applies database migrations V60 to V65:
+   - staff application roles (V60)
+   - mess billing (V61)
+   - room records and notifications (V62)
+   - hostel stays (V63)
+   - the settings audit (V64)
+   - planned departures (V65)
+
+   Wait for `Started` in its log, then check:
+   ```sql
+   select version, success from flyway_schema_history order by installed_rank desc limit 6;
+   ```
+   All six rows must show `success = t`. If one does not, stop here and go to section 6.
+6. **Start Mess Reduction.** Hibernate adds its new columns by itself. Mess Reduction's
+   own `db/migration` files are not used (see DATABASE_OPERATIONS.md). Do not try to
+   enable them.
+7. **Start the Outpass backend.** It applies `0001` to `0003` and logs each one. Check:
+   ```sql
+   select name from op_schema_migrations order by name;
+   ```
+8. **Publish GCES Office** through its usual Firebase Hosting workflow, and deploy the two
+   rebuilt web clients where they are served today.
+9. **Release the Android app** (version 1.14.4) only after the server is running. The new
+   admission, exit and planned-departure screens need the new server.
+
+## 4. Checks after deployment
+
+- Sign in to GCES Office as an office administrator. Open Students, Mess billing (current
+  month) and Application settings. Each page must load without errors.
+- From GCES Office, open Mess Reduction and Outpass through their links. You should arrive
+  signed in, without a second password prompt.
+- A student signs in to Mess Reduction and to Outpass with their GCES Hostel register
+  number and password.
+- A warden signs in to Outpass and sees the pending requests.
+- Watch each server's log for errors for the first hour.
+
+## 5. First tasks for the hostel office
+
+These are data entries, not technical steps, but the applications depend on them:
+
+1. **Assign Mess Reduction positions** to each staff member in GCES Office (Staff,
+   application access). Until this is done, no staff member can sign in to Mess
+   Reduction. Outpass roles already recorded by an earlier deployment are carried over
+   automatically. Check them on the same page.
+2. **Check the Mess Reduction and Outpass settings** in Application settings. The starting
+   values are the rules the applications enforced before, so nothing changes until
+   someone edits them.
+3. **Joining dates.** Existing students are recorded as residents from before tracking
+   began, so they are billed for full months as before. For a student who joined or left
+   partway through a month, enter the actual date on the student's page. From now on,
+   enter the joining date when adding a student and the last day when removing one.
+
+## 6. If something goes wrong
+
+- A server does not start, or a check in section 4 fails: stop all three servers and
+  read the error in the log. If a migration failed or data looks wrong, recover from the
+  step 4 backup as described in DATABASE_OPERATIONS.md ("Recovering from a backup").
+  Then start the previous versions of the applications.
+- Migrations only move forward. Do not edit a migration file or delete rows from
+  `flyway_schema_history` or `op_schema_migrations` to "retry" one.
+
+## 7. Ongoing operations
+
+- **Nightly backup.** Schedule `scripts/db_backup.sh` (for example 02:30 from cron or a
+  systemd timer) and copy each file to a second machine. Run `db_restore_check.sh` on one
+  backup a month. Details are in DATABASE_OPERATIONS.md. The cloud sync scripts are not
+  backups.
+
+## 8. Recommended, not part of this release
+
+`docker-compose.yml` sets the database password in the file (`gceshostel123`) and
+publishes port 5432 on every network interface. The release leaves it unchanged,
+because changing it means changing the password everywhere it is used. When convenient:
+
+- move the password to an environment file and change it;
+- publish the port as `127.0.0.1:5432:5432` if nothing on another machine connects to the
+  database;
+- otherwise limit it with firewalld to the machines that need it.

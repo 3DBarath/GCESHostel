@@ -53,7 +53,9 @@ google-services.json
 /server/.env
 .env
 /server/src/main/resources/service-account.json
-/server/src/main/resources/db/
+/server/src/main/resources/db/*
+# Flyway migrations are source code: a new V*.sql must never be left out of a commit.
+!/server/src/main/resources/db/migration/
 /server/src/main/resources/static/
 /server/src/main/resources/templates/
 /server/src/main/resources/application.properties.bk
@@ -70,6 +72,7 @@ fastlane/
 gradle.properties.bak
 .kotlin/sessions/
 *.sql
+!/server/src/main/resources/db/migration/*.sql
 app.env
 *.env
 docs/

@@ -1,5 +1,6 @@
 package com.barath.gceshostel.ui.viewmodel
 
+import com.barath.gceshostel.domain.model.ExitInput
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.barath.common.data.AdminLevel
@@ -415,7 +416,7 @@ class StudentDirectoryViewModel @Inject constructor(
         }
     }
 
-    fun deleteSelected() {
+    fun deleteSelected(exit: ExitInput = ExitInput()) {
         val selected = _uiState.value.selectedStudents.toList()
         if (selected.isEmpty()) return
         if (_uiState.value.isLoading) return
@@ -438,7 +439,7 @@ class StudentDirectoryViewModel @Inject constructor(
                 return@launch
             }
 
-            bulkActionUseCase.bulkDeleteStudents(regnos = safeSelected).fold(
+            bulkActionUseCase.bulkDeleteStudents(regnos = safeSelected, exit = exit).fold(
                 onSuccess = {
                     _uiState.update { state ->
                         state.copy(
@@ -650,11 +651,11 @@ class StudentDirectoryViewModel @Inject constructor(
         }
     }
 
-    fun bulkDeleteByFilter(year: Int? = null, dept: String? = null) {
+    fun bulkDeleteByFilter(year: Int? = null, dept: String? = null, exit: ExitInput = ExitInput()) {
         if (_uiState.value.isLoading) return
         _uiState.update { it.copy(isLoading = true) }
         viewModelScope.launch {
-            bulkActionUseCase.bulkDeleteStudents(year, dept, null).fold(
+            bulkActionUseCase.bulkDeleteStudents(year, dept, null, exit).fold(
                 onSuccess = {
                     _uiState.update { state ->
                         state.copy(isLoading = false, successMessage = it, showBulkDeleteDialog = false)

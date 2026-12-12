@@ -49,7 +49,9 @@ data class StayPeriod(
     val exitLabel: String? = null,
     val joinMissing: Boolean = false,
     val lastDayMissing: Boolean = false,
-    val accountCreatedOn: LocalDate? = null
+    val accountCreatedOn: LocalDate? = null,
+    /** [to] is a departure planned in advance; the student has not been removed yet. */
+    val plannedExit: Boolean = false
 ) {
     fun covers(day: LocalDate) = (from == null || !day.isBefore(from)) && (to == null || !day.isAfter(to))
 }
@@ -282,6 +284,15 @@ object MessBillCalculator {
                 issues += BillIssue(
                     Severity.BLOCKING, "JOINING_DATE_MISSING",
                     "${label(student)} has no joining date${it.accountCreatedOn?.let { c -> " (added on $c)" } ?: ""}. Record the day they joined the hostel; until then the whole month is counted.",
+                    student.studentId
+                )
+            }
+            // A departure planned inside the month is not yet a fact: the bill cannot be
+            // finalized on it until the office records the exit or cancels the plan.
+            stays.filter { it.plannedExit && it.to != null && !it.to.isAfter(last) }.forEach {
+                issues += BillIssue(
+                    Severity.BLOCKING, "DEPARTURE_NOT_CONFIRMED",
+                    "${label(student)} is planned to leave the hostel on ${it.to}${it.exitLabel?.let { r -> " (${r.lowercase()})" } ?: ""}. The preview ends the bill on that day. Before finalizing, record the exit once they have left, or cancel the plan.",
                     student.studentId
                 )
             }

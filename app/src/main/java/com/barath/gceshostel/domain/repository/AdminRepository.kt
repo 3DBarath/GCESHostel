@@ -1,5 +1,7 @@
 package com.barath.gceshostel.domain.repository
 
+import com.barath.gceshostel.domain.model.AdmissionInput
+import com.barath.gceshostel.domain.model.ExitInput
 import com.barath.common.data.AdminLevel
 import com.barath.common.dto.ManagedStudentsResponse
 import com.barath.common.dto.StudentCountResponse
@@ -15,20 +17,22 @@ interface AdminRepository {
         forceRefresh: Boolean = false
     ): Result<ManagedStudentsResponse>
 
-    suspend fun addSkeletonUser(regno: String): Result<String>
+    suspend fun addSkeletonUser(regno: String, admission: AdmissionInput = AdmissionInput()): Result<String>
     suspend fun addBundleUser(
         startRegNo: String,
         endRegNo: String,
         dept: String,
         year: Int,
-        gender: String
+        gender: String,
+        admission: AdmissionInput = AdmissionInput()
     ): Result<String>
 
     suspend fun addSingleStudent(
         regno: String,
         dept: String,
         year: Int,
-        gender: String
+        gender: String,
+        admission: AdmissionInput = AdmissionInput()
     ): Result<String>
 
     suspend fun removeStudent(regno: String): Result<String>
@@ -37,7 +41,8 @@ interface AdminRepository {
     suspend fun bulkDeleteStudents(
         year: Int? = null,
         dept: String? = null,
-        regnos: List<String>? = null
+        regnos: List<String>? = null,
+        exit: ExitInput = ExitInput()
     ): Result<String>
 
     suspend fun searchStudents(query: String): Result<ManagedStudentsResponse>
@@ -49,8 +54,8 @@ interface AdminRepository {
     ): Result<String>
 
     suspend fun getStudentCounts(dept: String? = null): Result<StudentCountResponse>
-    suspend fun deleteFinalYearStudents(dept: String? = null, confirmation: String): Result<String>
-    suspend fun promoteCascade(dept: String? = null, confirmation: String, academicYear: String? = null): Result<String>
+    suspend fun deleteFinalYearStudents(dept: String? = null, confirmation: String, lastDay: String? = null): Result<String>
+    suspend fun promoteCascade(dept: String? = null, confirmation: String, academicYear: String? = null, lastDay: String? = null): Result<String>
 
     suspend fun completeProfile(userId: String, name: String): Result<String>
     suspend fun getProfileStatus(userId: String): Result<Boolean>

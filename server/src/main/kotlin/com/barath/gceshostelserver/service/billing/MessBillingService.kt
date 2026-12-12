@@ -463,11 +463,13 @@ class MessBillingService(
                 roomNumber = room?.roomNumber,
                 stays = counted.map { st ->
                     StayPeriod(
-                        stayId = st.id, from = st.joinedOn, to = st.lastDay,
+                        stayId = st.id, from = st.joinedOn, to = st.endsOn,
                         admissionCategory = st.category.name, admissionLabel = st.category.label,
-                        exitReason = st.exitReason?.name, exitLabel = st.exitReason?.label,
+                        exitReason = (st.exitReason ?: st.plannedExitReason.takeIf { st.open })?.name,
+                        exitLabel = (st.exitReason ?: st.plannedExitReason.takeIf { st.open })?.label,
                         joinMissing = joinUnknown(st), lastDayMissing = st.lastDayMissing,
-                        accountCreatedOn = st.accountCreatedOn
+                        accountCreatedOn = st.accountCreatedOn,
+                        plannedExit = st.open && st.plannedLastDay != null
                     )
                 },
                 roomMovedFrom = room?.movedFrom,

@@ -162,6 +162,26 @@ class MessBillCalculatorTest {
     }
 
     @Test
+    fun `a departure planned inside the month ends the preview on that day and blocks finalizing`() {
+        val planned = StayPeriod(1, null, d(15), "NEW", "New admission", "COURSE_COMPLETED", "Course completed", plannedExit = true)
+        val result = MessBillCalculator.calculate(input(students = listOf(student("1", stays = listOf(planned))), tokens = emptyMap()))
+        val line = result.lines.single()
+        assertEquals(14, line.reductionDays)
+        assertEquals(14, line.messDays)
+        assertTrue(result.blocking)
+        assertTrue(result.issues.any { it.code == "DEPARTURE_NOT_CONFIRMED" && it.severity == Severity.BLOCKING })
+    }
+
+    @Test
+    fun `a departure planned after the month does not change or block the month`() {
+        val planned = StayPeriod(1, null, LocalDate.of(2026, 11, 5), "NEW", "New admission", "COURSE_COMPLETED", "Course completed", plannedExit = true)
+        val result = MessBillCalculator.calculate(input(students = listOf(student("1", stays = listOf(planned)))))
+        assertEquals(28, result.lines.single().messDays)
+        assertFalse(result.issues.any { it.code == "DEPARTURE_NOT_CONFIRMED" })
+        assertFalse(result.blocking, result.issues.toString())
+    }
+
+    @Test
     fun `leaving and rejoining in one month bills both stays and reduces only the days between them`() {
         val st = student("1", stays = listOf(stay(to = d(8), id = 1), stay(from = d(14), id = 2)))
         val line = MessBillCalculator.calculate(input(students = listOf(st), tokens = emptyMap())).lines.single()

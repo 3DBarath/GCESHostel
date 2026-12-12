@@ -67,6 +67,13 @@ data class ExitDetails(
     val note: String? = null
 )
 
+/** A departure known in advance: the student stays until [lastDay] (inclusive). */
+data class PlannedDepartureRequest(
+    val exitReason: String? = null,
+    val lastDay: String? = null,
+    val note: String? = null
+)
+
 /** An office correction of a stay. Null fields stay as they are; the reason is required. */
 data class StayCorrectionRequest(
     val admissionCategory: String? = null,
@@ -99,9 +106,17 @@ data class Stay(
     val exitVia: String?,
     val notes: String?,
     val version: Long,
-    val createdAt: OffsetDateTime?
+    val createdAt: OffsetDateTime?,
+    /** Planned last day (inclusive) of an open stay, recorded in advance. */
+    val plannedLastDay: LocalDate? = null,
+    val plannedExitReason: ExitReason? = null,
+    val plannedNote: String? = null,
+    val plannedBy: String? = null,
+    val plannedAt: OffsetDateTime? = null
 ) {
     val open: Boolean get() = exitProcessedAt == null
+    /** The last charged day: the recorded last day, or the planned one while the student is still here. */
+    val endsOn: LocalDate? get() = lastDay ?: if (open) plannedLastDay else null
     /** No joining date, and the student was not a resident before tracking began. */
     val joinMissing: Boolean get() = joinedOn == null && !residentBeforeTracking
     /** Removed from the hostel without a recorded last day. */
@@ -130,7 +145,13 @@ data class StayView(
     val exitVia: String?,
     val notes: String?,
     val needs: List<String>,
-    val version: Long
+    val version: Long,
+    val plannedLastDay: LocalDate? = null,
+    val plannedExitReason: String? = null,
+    val plannedExitReasonLabel: String? = null,
+    val plannedNote: String? = null,
+    val plannedBy: String? = null,
+    val plannedAt: OffsetDateTime? = null
 )
 
 data class StayAuditView(
@@ -258,21 +279,86 @@ class StudentLifecycleService(
                 audit(newId, actorId, "RECORDED", "Account had no hostel stay when it was removed", null, null)
                 loadStay(newId)!!
             }
-            if (lastDay != null && stay.joinedOn != null && lastDay.isBefore(stay.joinedOn)) {
+            // A departure planned in advance supplies the last day and reason once that day has come.
+            val planDue = stay.plannedLastDay != null && !stay.plannedLastDay.isAfter(today)
+            val exitDay = lastDay ?: if (planDue) stay.plannedLastDay else null
+            val exitReason = reason ?: if (planDue) stay.plannedExitReason else null
+            val exitNote = note ?: if (planDue) stay.plannedNote else null
+            if (exitDay != null && stay.joinedOn != null && exitDay.isBefore(stay.joinedOn)) {
                 throw ValidationException("${acct.registerNo ?: acct.name} joined on ${stay.joinedOn}; the last day cannot be before that.")
             }
             jdbc.update(
                 """UPDATE student_hostel_stays SET register_no = :reg, student_name = :name, dept = :dept, study_year = :yr, gender = :gender,
                      exit_reason = :reason, last_day = :last, exit_processed_at = now(), exit_processed_by = :a, exit_via = :via,
-                     notes = COALESCE(:note, notes), updated_by = :a, updated_at = now(), version = version + 1
+                     notes = CASE WHEN CAST(:note AS text) IS NULL THEN notes WHEN notes IS NULL OR notes = '' THEN 'Exit: ' || CAST(:note AS text)
+                                  ELSE notes || E'\n' || 'Exit: ' || CAST(:note AS text) END,
+                     planned_last_day = NULL, planned_exit_reason = NULL, planned_note = NULL,
+                     planned_by = NULL, planned_at = NULL, updated_by = :a, updated_at = now(), version = version + 1
                    WHERE id = :id""",
                 MapSqlParameterSource().addValue("reg", acct.registerNo).addValue("name", acct.name).addValue("dept", acct.dept)
-                    .addValue("yr", acct.year).addValue("gender", acct.gender).addValue("reason", reason?.name)
-                    .addValue("last", lastDay).addValue("a", actorId).addValue("via", via.name).addValue("note", note)
+                    .addValue("yr", acct.year).addValue("gender", acct.gender).addValue("reason", exitReason?.name)
+                    .addValue("last", exitDay).addValue("a", actorId).addValue("via", via.name).addValue("note", exitNote)
                     .addValue("id", stay.id)
             )
-            audit(stay.id, actorId, "EXITED", note, snapshot(stay), snapshot(loadStay(stay.id)!!))
+            audit(stay.id, actorId, "EXITED", exitNote, snapshot(stay), snapshot(loadStay(stay.id)!!))
         }
+    }
+
+    // ── Planned departure ────────────────────────────────────────────────
+
+    /**
+     * Records a departure known in advance on the student's open stay. The account
+     * stays until the office removes it; billing ends the stay on [PlannedDepartureRequest.lastDay].
+     * Allowed to the same roles that remove students.
+     */
+    @Transactional
+    fun planDeparture(actorId: String, regno: String, req: PlannedDepartureRequest): StayView {
+        requireOffice(actorId, "Only the hostel office can record a planned departure.")
+        val stay = openStayOfRegister(regno)
+        val reason = ExitReason.parse(req.exitReason) ?: throw ValidationException("Choose why the student is leaving.")
+        val day = req.lastDay?.takeIf { it.isNotBlank() }?.let { parseDate(it, "Last day in the hostel") }
+            ?: throw ValidationException("Enter the last day the student will stay in the hostel.")
+        val note = cleanNote(req.note)
+        val today = today()
+        if (day.isBefore(today)) throw ValidationException("The last day $day has already passed. Remove the student with that last day instead.")
+        if (day.isAfter(today.plusYears(1))) throw ValidationException("The last day $day is more than a year ahead.")
+        if (stay.joinedOn != null && day.isBefore(stay.joinedOn)) throw ValidationException("The student joined on ${stay.joinedOn}; the last day cannot be before that.")
+        jdbc.update(
+            """UPDATE student_hostel_stays SET planned_last_day = :d, planned_exit_reason = :r, planned_note = :n,
+                 planned_by = :a, planned_at = now(), updated_by = :a, updated_at = now(), version = version + 1 WHERE id = :id""",
+            MapSqlParameterSource().addValue("d", day).addValue("r", reason.name).addValue("n", note)
+                .addValue("a", actorId).addValue("id", stay.id)
+        )
+        val after = loadStay(stay.id)!!
+        audit(stay.id, actorId, if (stay.plannedLastDay == null) "DEPARTURE_PLANNED" else "DEPARTURE_REPLANNED", note, snapshot(stay), snapshot(after))
+        return view(after, activeAccountIds())
+    }
+
+    /** Cancels a planned departure (the student is staying). A reason is required. */
+    @Transactional
+    fun cancelPlannedDeparture(actorId: String, regno: String, reason: String?): StayView {
+        requireOffice(actorId, "Only the hostel office can cancel a planned departure.")
+        val text = reason?.trim().orEmpty()
+        if (text.length < 10) throw ValidationException("Give a reason of at least 10 characters for cancelling the planned departure.")
+        val stay = openStayOfRegister(regno)
+        if (stay.plannedLastDay == null) throw ValidationException("No departure is planned for $regno.")
+        jdbc.update(
+            """UPDATE student_hostel_stays SET planned_last_day = NULL, planned_exit_reason = NULL, planned_note = NULL,
+                 planned_by = NULL, planned_at = NULL, updated_by = :a, updated_at = now(), version = version + 1 WHERE id = :id""",
+            MapSqlParameterSource().addValue("a", actorId).addValue("id", stay.id)
+        )
+        val after = loadStay(stay.id)!!
+        audit(stay.id, actorId, "DEPARTURE_CANCELLED", text, snapshot(stay), snapshot(after))
+        return view(after, activeAccountIds())
+    }
+
+    private fun openStayOfRegister(regno: String): Stay {
+        val reg = regno.trim()
+        val account = jdbc.queryForList(
+            "SELECT u.id FROM users u JOIN students s ON s.user_id = u.id WHERE CAST(u.register_number AS text) = :r OR u.id = :r",
+            MapSqlParameterSource("r", reg), String::class.java
+        ).firstOrNull() ?: throw ResourceNotFoundException("Student", reg)
+        return openStayOf(account) ?: throw ValidationException("$reg has no open hostel stay. Record their joining date first.")
     }
 
     // ── Office ───────────────────────────────────────────────────────────
@@ -290,6 +376,7 @@ class StudentLifecycleService(
             when (filter?.uppercase()) {
                 "ATTENTION" -> needs(s, active).isNotEmpty()
                 "OPEN" -> s.open
+                "PLANNED" -> s.open && s.plannedLastDay != null
                 "LEFT" -> !s.open
                 else -> true
             }
@@ -352,6 +439,9 @@ class StudentLifecycleService(
         }
         if (lastDay != null && lastDay.isAfter(today)) throw ValidationException("The last day in the hostel cannot be in the future.")
         if (joined != null && lastDay != null && joined.isAfter(lastDay)) throw ValidationException("The joining date is after the last day in the hostel.")
+        if (joined != null && stay.plannedLastDay != null && joined.isAfter(stay.plannedLastDay)) {
+            throw ValidationException("The joining date is after the planned last day ${stay.plannedLastDay}. Change or cancel the planned departure first.")
+        }
         if (!stay.open && stay.exitProcessedAt != null && lastDay != null &&
             lastDay.isAfter(stay.exitProcessedAt.atZoneSameInstant(ZONE).toLocalDate())
         ) {
@@ -397,7 +487,8 @@ class StudentLifecycleService(
         val stays = jdbc.query(
             """SELECT * FROM student_hostel_stays
                WHERE (joined_on IS NULL OR joined_on <= :l)
-                 AND (exit_processed_at IS NULL OR (last_day IS NOT NULL AND last_day >= :f)
+                 AND ((exit_processed_at IS NULL AND (planned_last_day IS NULL OR planned_last_day >= :f))
+                      OR (last_day IS NOT NULL AND last_day >= :f)
                       OR (last_day IS NULL AND (exit_processed_at AT TIME ZONE 'Asia/Kolkata')::date >= :f))""",
             MapSqlParameterSource().addValue("f", first).addValue("l", last), ::mapStay
         )
@@ -425,7 +516,7 @@ class StudentLifecycleService(
         val first = ym.atDay(1)
         val last = ym.atEndOfMonth()
         if (s.joinedOn != null && s.joinedOn.isAfter(last)) return false
-        if (s.open) return true
+        if (s.open) return s.plannedLastDay == null || !s.plannedLastDay.isBefore(first)
         if (s.lastDay != null) return !s.lastDay.isBefore(first)
         return s.exitProcessedAt?.atZoneSameInstant(ZONE)?.toLocalDate()?.let { !it.isBefore(first) } ?: true
     }
@@ -434,7 +525,8 @@ class StudentLifecycleService(
         if (s.joinMissing) "JOINING_DATE" else null,
         if (s.lastDayMissing) "LAST_DAY" else null,
         if (!s.open && s.exitReason == null) "EXIT_REASON" else null,
-        if (s.open && s.studentId !in active) "ACCOUNT_MISSING" else null
+        if (s.open && s.studentId !in active) "ACCOUNT_MISSING" else null,
+        if (s.open && s.plannedLastDay != null && s.plannedLastDay.isBefore(today())) "DEPARTURE_DUE" else null
     )
 
     private fun view(s: Stay, active: Set<String>) = StayView(
@@ -444,7 +536,10 @@ class StudentLifecycleService(
         status = if (s.open) "IN_HOSTEL" else "LEFT",
         exitReason = s.exitReason?.name, exitReasonLabel = s.exitReason?.label, lastDay = s.lastDay,
         exitProcessedAt = s.exitProcessedAt, exitProcessedBy = s.exitProcessedBy, exitVia = s.exitVia, notes = s.notes,
-        needs = needs(s, active), version = s.version
+        needs = needs(s, active), version = s.version,
+        plannedLastDay = s.plannedLastDay, plannedExitReason = s.plannedExitReason?.name,
+        plannedExitReasonLabel = s.plannedExitReason?.label, plannedNote = s.plannedNote,
+        plannedBy = s.plannedBy, plannedAt = s.plannedAt
     )
 
     private fun activeAccountIds(): Set<String> =
@@ -491,13 +586,18 @@ class StudentLifecycleService(
         exitProcessedAt = rs.getObject("exit_processed_at", OffsetDateTime::class.java),
         exitProcessedBy = rs.getString("exit_processed_by"), exitVia = rs.getString("exit_via"),
         notes = rs.getString("notes"), version = rs.getLong("version"),
-        createdAt = rs.getObject("created_at", OffsetDateTime::class.java)
+        createdAt = rs.getObject("created_at", OffsetDateTime::class.java),
+        plannedLastDay = rs.getObject("planned_last_day", LocalDate::class.java),
+        plannedExitReason = rs.getString("planned_exit_reason")?.let { ExitReason.valueOf(it) },
+        plannedNote = rs.getString("planned_note"), plannedBy = rs.getString("planned_by"),
+        plannedAt = rs.getObject("planned_at", OffsetDateTime::class.java)
     )
 
     private fun snapshot(s: Stay): Map<String, Any?> = mapOf(
         "admissionCategory" to s.category.name, "joinedOn" to s.joinedOn?.toString(),
         "exitReason" to s.exitReason?.name, "lastDay" to s.lastDay?.toString(),
-        "status" to if (s.open) "IN_HOSTEL" else "LEFT"
+        "status" to if (s.open) "IN_HOSTEL" else "LEFT",
+        "plannedLastDay" to s.plannedLastDay?.toString(), "plannedExitReason" to s.plannedExitReason?.name
     )
 
     private fun audit(stayId: Long, actorId: String, action: String, reason: String?, before: Map<String, Any?>?, after: Map<String, Any?>?) {
@@ -509,9 +609,9 @@ class StudentLifecycleService(
         )
     }
 
-    private fun requireOffice(actorId: String) {
+    private fun requireOffice(actorId: String, message: String = "Only the hostel office can manage hostel stays.") {
         val user = userRepository.findById(actorId).orElseThrow { PermissionDeniedException("Unknown user") }
-        if (user.role !in OFFICE_ROLES || !user.isEnabled) throw PermissionDeniedException("Only the hostel office can manage hostel stays.")
+        if (user.role !in OFFICE_ROLES || !user.isEnabled) throw PermissionDeniedException(message)
     }
 
     private fun cleanNote(note: String?): String? {

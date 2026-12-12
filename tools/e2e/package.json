@@ -1,0 +1,13 @@
+{
+  "name": "gces-e2e",
+  "private": true,
+  "description": "Isolated end-to-end runs of GCESHostel, Mess Reduction and Outpass against a throwaway PostgreSQL database",
+  "scripts": {
+    "fresh": "node run-isolated.js fresh",
+    "fixture": "node run-isolated.js fixture"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "pg": "^8.23.1"
+  }
+}

@@ -131,7 +131,43 @@ class ApplicationSettingsService(
             "Unanswered automated calls to a parent before the request is passed to the controller.",
             "Applies to calls made after the change, including requests already waiting for a parent.",
             Kind.NUMBER, "calls", 1, 10, "3"
+        ),
+        Definition(
+            App.OUTPASS, "OUT_EARLIEST_TIME", "Earliest out time",
+            "A student cannot ask to leave earlier than this, for any outpass type.",
+            "Applies to outpasses requested after the change. Outpasses already requested or approved keep their times.",
+            Kind.TIME, null, null, null, "06:00"
+        ),
+        Definition(
+            App.OUTPASS, "OUT_LATEST_TIME", "Latest out time",
+            "A student cannot ask to leave later than this, for any outpass type.",
+            "Applies to outpasses requested after the change. Outpasses already requested or approved keep their times.",
+            Kind.TIME, null, null, null, "18:00"
+        ),
+        Definition(
+            App.OUTPASS, "OUTING_DURATION_HOURS", "Length of an outing",
+            "An outing (Saturday or Sunday) returns this many hours after the out time, on the same day.",
+            "Applies to outings requested after the change.",
+            Kind.NUMBER, "hours", 1, 12, "5"
+        ),
+        Definition(
+            App.OUTPASS, "OUTING_RETURN_LATEST_TIME", "Latest outing return time",
+            "An outing must be back by this time, so the latest out time for an outing is this time minus its length.",
+            "Applies to outings requested after the change.",
+            Kind.TIME, null, null, null, "18:00"
+        ),
+        Definition(
+            App.OUTPASS, "OUTING_MIN_YEAR", "First year allowed an outing",
+            "Students in this study year and later years can ask for an outing. 4 means final-year students only.",
+            "Applies to outings requested after the change.",
+            Kind.NUMBER, null, 1, 4, "4"
         )
+    )
+
+    /** Time settings that bound one window: the first must be before the second. */
+    private val timeWindows = listOf(
+        "RETURN_EARLIEST_TIME" to "RETURN_LATEST_TIME",
+        "OUT_EARLIEST_TIME" to "OUT_LATEST_TIME"
     )
 
     @Transactional(readOnly = true)
@@ -257,12 +293,32 @@ class ApplicationSettingsService(
     }
 
     private fun crossCheck(d: Definition, value: String) {
-        if (d.app != App.OUTPASS || d.kind != Kind.TIME) return
-        val other = definitions.first { it.app == App.OUTPASS && it.kind == Kind.TIME && it.key != d.key }
-        val otherValue = read(other).value ?: other.default
-        val (earliest, latest) = if (d.key == "RETURN_EARLIEST_TIME") value to otherValue else otherValue to value
-        if (earliest >= latest) throw ValidationException("The earliest return time must be before the latest return time ($earliest is not before $latest).")
+        if (d.app != App.OUTPASS) return
+        val window = timeWindows.firstOrNull { d.key == it.first || d.key == it.second }
+        if (window != null) {
+            val otherKey = if (d.key == window.first) window.second else window.first
+            val other = definitions.first { it.app == App.OUTPASS && it.key == otherKey }
+            val otherValue = read(other).value ?: other.default
+            val (earliest, latest) = if (d.key == window.first) value to otherValue else otherValue to value
+            if (earliest >= latest) {
+                val first = definitions.first { it.key == window.first }.label.lowercase()
+                val second = definitions.first { it.key == window.second }.label.lowercase()
+                throw ValidationException("The $first must be before the $second ($earliest is not before $latest).")
+            }
+        }
+        // An outing must fit between the earliest out time and its latest return time.
+        if (d.key in setOf("OUTING_DURATION_HOURS", "OUTING_RETURN_LATEST_TIME", "OUT_EARLIEST_TIME")) {
+            fun current(key: String) = if (key == d.key) value else definitions.first { it.key == key }.let { read(it).value ?: it.default }
+            val hours = current("OUTING_DURATION_HOURS").toInt()
+            val earliestOut = minutes(current("OUT_EARLIEST_TIME"))
+            val latestBack = minutes(current("OUTING_RETURN_LATEST_TIME"))
+            if (earliestOut + hours * 60 > latestBack) {
+                throw ValidationException("An outing of $hours hours starting at the earliest out time ${current("OUT_EARLIEST_TIME")} would end after the latest outing return time ${current("OUTING_RETURN_LATEST_TIME")}. No outing could be requested.")
+            }
+        }
     }
+
+    private fun minutes(hhmm: String): Int = hhmm.split(":").let { it[0].toInt() * 60 + it[1].toInt() }
 
     private fun latestChanges(): Map<Pair<String, String>, LastChange> = jdbc.query(
         """SELECT DISTINCT ON (app, setting_key) app, setting_key, actor_id, created_at, reason

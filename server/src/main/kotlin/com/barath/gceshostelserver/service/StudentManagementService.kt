@@ -354,31 +354,54 @@ class StudentManagementService(
             throw PermissionDeniedException("Cannot remove users with HEAD or DEV_ADMIN privileges")
         }
 
-        try {
-            if (student.fcmToken != null) {
-                fcmService.sendNotification(
-                    targetUserId = student.id,
-                    title = "Account Removed",
-                    body = "Your account has been removed by your class representative."
-                )
-                fcmService.sendDataNotification(
-                    targetUserId = student.id,
-                    data = mapOf(
-                        "action" to "FORCE_LOGOUT",
-                        "reason" to "Account deleted by admin"
-                    )
-                )
-            }
-        } catch (e: Exception) {
-            log.warn("Failed to send logout notification to {}: {}", regno, e.message)
-        }
-
         val displayIdentifier = student.rollNumber?.toString() ?: student.name
         // The hostel stay is closed first and keeps who the student was, so their
         // final mess bill, token history and room records stay linked to them.
         lifecycle.recordExits(headId, listOf(student.id), exit, via)
         userRepository.deleteStudentCascade(student.id)
+
+        // Tell the student only once the removal has been committed: a refused or
+        // rolled-back removal must not log them out or say their account is gone.
+        val studentId = student.id
+        val hasDevice = student.fcmToken != null
+        if (hasDevice) {
+            afterCommit {
+                try {
+                    fcmService.sendNotification(
+                        targetUserId = studentId,
+                        title = "Account Removed",
+                        body = "Your hostel account has been removed by the hostel office."
+                    )
+                    fcmService.sendDataNotification(
+                        targetUserId = studentId,
+                        data = mapOf("action" to "FORCE_LOGOUT", "reason" to "Account deleted by admin")
+                    )
+                } catch (e: Exception) {
+                    log.warn("Failed to send logout notification to {}: {}", regno, e.message)
+                }
+            }
+        }
         return "Student $displayIdentifier removed successfully"
+    }
+
+    @Transactional
+    fun planDeparture(headId: String, regno: String, request: com.barath.gceshostelserver.service.lifecycle.PlannedDepartureRequest) =
+        lifecycle.planDeparture(headId, regno, request)
+
+    @Transactional
+    fun cancelPlannedDeparture(headId: String, regno: String, reason: String?) =
+        lifecycle.cancelPlannedDeparture(headId, regno, reason)
+
+    private fun afterCommit(action: () -> Unit) {
+        if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
+            org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                object : org.springframework.transaction.support.TransactionSynchronization {
+                    override fun afterCommit() = action()
+                }
+            )
+        } else {
+            action()
+        }
     }
 
     @Transactional(readOnly = true)
@@ -450,36 +473,23 @@ class StudentManagementService(
         }
 
         val studentEntity = studentRepository.findById(headId).orElse(null)
-        val staffEntity = if (studentEntity == null) userRepository.findById(headId).orElse(null) as? StaffEntity else null
 
-        val targetDept: String?
-        val targetGender: String
-
-        if (role == "DEV_ADMIN") {
-            targetGender = "MALE"
-            targetDept = dept
-        } else if (studentEntity != null) {
-            targetGender = studentEntity.gender
-            if (role == "HEAD") {
-                targetDept = dept
-            } else {
-                if (dept != null && dept != studentEntity.dept) {
-                    throw PermissionDeniedException("Cannot view counts for another department")
-                }
-                targetDept = studentEntity.dept
+        // The counts cover exactly the students that promotion and final-year removal act on
+        // (PromotionService): a student HEAD or class rep works on their own hostel (gender);
+        // DEV_ADMIN and the office work on both hostels.
+        val targetGender: String? = if (studentEntity != null && role != "DEV_ADMIN") studentEntity.gender else null
+        val targetDept: String? = if (studentEntity != null && role == "HEAD_DEPT") {
+            if (dept != null && dept != studentEntity.dept) {
+                throw PermissionDeniedException("Cannot view counts for another department")
             }
-        } else if (staffEntity != null) {
-            targetGender = if (role == "STAFF_WARDEN") staffEntity.gender ?: "MALE" else "MALE"
-            targetDept = dept
-        } else {
-            targetGender = "MALE"
-            targetDept = dept
-        }
+            studentEntity.dept
+        } else dept
 
-        val results = if (targetDept != null) {
-            studentRepository.countByYearDeptGender(targetDept, targetGender)
-        } else {
-            studentRepository.countByYearGender(targetGender)
+        val results = when {
+            targetDept != null && targetGender != null -> studentRepository.countByYearDeptGender(targetDept, targetGender)
+            targetDept != null -> studentRepository.countByYearDept(targetDept)
+            targetGender != null -> studentRepository.countByYearGender(targetGender)
+            else -> studentRepository.countByYear()
         }
 
         val counts = results.map { row ->
@@ -490,7 +500,8 @@ class StudentManagementService(
         }
 
         val totalCount = counts.sumOf { it.count }
-        val scope = if (targetDept != null) "$targetDept - $targetGender" else "All Departments - $targetGender"
+        val genderDesc = targetGender ?: "both hostels"
+        val scope = if (targetDept != null) "$targetDept - $genderDesc" else "All Departments - $genderDesc"
 
         return StudentCountResponse(
             counts = counts,
@@ -553,7 +564,9 @@ class StudentManagementService(
                     val seqStr = seq.toString().padStart(3, '0')
                     "$COLLEGE_CODE$batchCode$deptCode$seqStr".toLong()
                 }
-                else -> generateRegisterNumber(dept, year, "STANDARD", departmentRepository)
+                // Anything else is a typo (for example 11 or 13 digits). Generating a different
+                // number here would create the student under a register number nobody entered.
+                else -> throw ValidationException("\"$clean\" is not a register number. Enter the 12-digit register number or the 1-3 digit sequence number.")
             }
         }
 
@@ -602,9 +615,11 @@ class StudentManagementService(
         val studentHead = studentRepository.findById(headId).orElse(null)
         val targetGender = if (studentHead != null && role != "DEV_ADMIN") studentHead.gender else null
 
-        val studentIds: List<String> = if (!regnos.isNullOrEmpty()) {
+        val candidateIds: List<String> = if (!regnos.isNullOrEmpty()) {
             regnos.toSet().mapNotNull { regno ->
-                val user = userRepository.findByIdentifier(regno.trim().uppercase())
+                // The app sends account ids (lower-case UUIDs); the office sends register numbers.
+                val key = regno.trim()
+                val user = userRepository.findByIdentifier(key) ?: userRepository.findByIdentifier(key.uppercase())
                 if (user is StudentEntity) user.id else null
             }
         } else {
@@ -615,6 +630,16 @@ class StudentManagementService(
             )
         }
 
+        // HEAD and DEV_ADMIN students are never removed in bulk, as with single removal.
+        val protectedIds = if (candidateIds.isEmpty()) emptySet() else
+            studentRepository.findAllById(candidateIds)
+                .filter { it.admin_level == "HEAD" || it.admin_level == "DEV_ADMIN" || it.role == "HEAD" || it.role == "DEV_ADMIN" }
+                .map { it.id }.toSet()
+        if (!regnos.isNullOrEmpty() && protectedIds.isNotEmpty()) {
+            throw PermissionDeniedException("Cannot remove users with HEAD or DEV_ADMIN privileges")
+        }
+        val studentIds = candidateIds.filterNot { it in protectedIds }
+
         if (studentIds.isEmpty()) {
             return "No students found matching deletion criteria"
         }
@@ -622,18 +647,21 @@ class StudentManagementService(
         val tokenRows = userRepository.findFcmTokensByIds(studentIds)
         val tokens = tokenRows.mapNotNull { it[1] as? String }.filter { it.isNotBlank() }
         if (tokens.isNotEmpty()) {
-            try {
-                fcmService.sendMulticastNotification(
-                    tokens = tokens,
-                    title = "Account Removed",
-                    body = "Your account has been removed by your class representative.",
-                    data = mapOf(
-                        "action" to "FORCE_LOGOUT",
-                        "reason" to "Account deleted by admin"
+            // Only once the removal is committed (see removeStudent).
+            afterCommit {
+                try {
+                    fcmService.sendMulticastNotification(
+                        tokens = tokens,
+                        title = "Account Removed",
+                        body = "Your hostel account has been removed by the hostel office.",
+                        data = mapOf(
+                            "action" to "FORCE_LOGOUT",
+                            "reason" to "Account deleted by admin"
+                        )
                     )
-                )
-            } catch (e: Exception) {
-                log.warn("Failed to send bulk logout notifications: {}", e.message)
+                } catch (e: Exception) {
+                    log.warn("Failed to send bulk logout notifications: {}", e.message)
+                }
             }
         }
 

@@ -1,0 +1,37 @@
+const { MR, call, check, loadState, saveState, summary } = require('./lib');
+const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+(async () => {
+  const s = loadState(); const sid = s.mr.studentId; const t = s.mr;
+  let r = await call(MR, 'POST', '/api/student/complete-profile', { token: t.stu, body: { phoneNo: '9876543210', rollNo: '25CS001' } });
+  check('Student completes MR profile (phone)', r.status === 200, `${r.status} ${r.text.slice(0, 150)}`);
+  r = await call(MR, 'GET', `/api/student-form/Student/${sid}`, { token: t.stu });
+  check('Student details come from central record', r.status === 200 && /Student One/.test(r.text), `${r.status} ${r.text.slice(0, 250)}`);
+  r = await call(MR, 'GET', `/api/student-form/Student/${sid + 1}`, { token: t.stu });
+  check('Student cannot read another student id', r.status >= 400, `${r.status} ${r.text.slice(0, 100)}`);
+  const form = { year: 1, roomNo: 101, leaveDate: day(1), leaveTime: '08:00', arrivalDate: day(8), arrivalTime: '18:00', toDate: day(7), reason: 'E2E: going home for festival' };
+  r = await call(MR, 'POST', `/api/student-form/StudentForm/${sid}`, { token: t.stu, body: form });
+  check('Student submits mess reduction request', r.status === 200 || r.status === 201, `${r.status} ${r.text.slice(0, 300)}`);
+  const formId = r.json && (r.json.formId || r.json.id);
+  s.mr.formId = formId; saveState(s);
+  console.log('      formId', formId);
+
+  r = await call(MR, 'GET', '/api/hostelStaff/staff/deputyWarden', { token: t.dw });
+  check('DW01 sees the request in deputy queue', r.status === 200 && r.text.includes('830101104001'), `${r.status} ${r.text.slice(0, 200)}`);
+  r = await call(MR, 'PATCH', `/api/hostelStaff/staff/office/${formId}?action=Approve`, { token: t.of });
+  check('Office cannot skip ahead of deputy/warden', r.status >= 400, `${r.status} ${r.text.slice(0, 150)}`);
+  r = await call(MR, 'PATCH', `/api/hostelStaff/staff/deputyWarden/${formId}?action=Approve`, { token: t.dw });
+  check('DW01 approves', r.status === 200, `${r.status} ${r.text.slice(0, 150)}`);
+  r = await call(MR, 'GET', '/api/hostelStaff/staff/warden', { token: t.wd });
+  check('WD01 sees it in warden queue', r.status === 200 && r.text.includes('830101104001'), `${r.status} ${r.text.slice(0, 200)}`);
+  r = await call(MR, 'PATCH', `/api/hostelStaff/staff/warden/${formId}?action=Approve`, { token: t.wd });
+  check('WD01 approves', r.status === 200, `${r.status} ${r.text.slice(0, 150)}`);
+  r = await call(MR, 'GET', '/api/hostelStaff/staff/office', { token: t.of });
+  check('OF02 sees it in office queue', r.status === 200 && r.text.includes('830101104001'), `${r.status} ${r.text.slice(0, 200)}`);
+  r = await call(MR, 'PATCH', `/api/hostelStaff/staff/office/${formId}?action=Approve`, { token: t.of });
+  check('OF02 approves (final)', r.status === 200, `${r.status} ${r.text.slice(0, 150)}`);
+  r = await call(MR, 'GET', `/api/student-form/StudentForm/${sid}/${formId}/history`, { token: t.stu });
+  check('History records real people (Name, ID)', r.status === 200 && /DW01/.test(r.text) && /WD01/.test(r.text) && /OF02/.test(r.text), `${r.status} ${r.text.slice(0, 600)}`);
+  r = await call(MR, 'GET', `/api/student-form/StudentForm/${sid}`, { token: t.stu });
+  check('Student sees request approved', r.status === 200 && /APPROVED|Approved/i.test(r.text), `${r.status} ${r.text.slice(0, 300)}`);
+  summary();
+})().catch((e) => { console.error(e); process.exitCode = 1; });

@@ -88,6 +88,27 @@ class AdminController(
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
     }
 
+    /** Records a departure known in advance; the student stays until the last day. */
+    @PutMapping("/manage/students/{regno}/planned-departure")
+    fun planDeparture(
+        @com.barath.gceshostelserver.security.CurrentUserId requesterId: String,
+        @PathVariable regno: String,
+        @RequestBody request: com.barath.gceshostelserver.service.lifecycle.PlannedDepartureRequest
+    ): ResponseEntity<ApiResponse<com.barath.gceshostelserver.service.lifecycle.StayView>> {
+        val view = studentManagementService.planDeparture(requesterId, regno, request)
+        return ResponseEntity.ok(ApiResponse(success = true, message = "Departure on ${view.plannedLastDay} recorded", data = view))
+    }
+
+    @DeleteMapping("/manage/students/{regno}/planned-departure")
+    fun cancelPlannedDeparture(
+        @com.barath.gceshostelserver.security.CurrentUserId requesterId: String,
+        @PathVariable regno: String,
+        @RequestParam(required = false) reason: String?
+    ): ResponseEntity<ApiResponse<com.barath.gceshostelserver.service.lifecycle.StayView>> {
+        val view = studentManagementService.cancelPlannedDeparture(requesterId, regno, reason)
+        return ResponseEntity.ok(ApiResponse(success = true, message = "Planned departure cancelled", data = view))
+    }
+
     @PostMapping("/manage/complete-profile")
     fun completeProfile(
         @com.barath.gceshostelserver.security.CurrentUserId requesterId: String,
@@ -188,7 +209,7 @@ class AdminController(
         @com.barath.gceshostelserver.security.CurrentUserId requesterId: String,
         @Valid @RequestBody request: DeleteFinalYearRequest
     ): ResponseEntity<ApiResponse<String>> {
-        val message = promotionService.deleteFinalYearStudents(requesterId, request.dept, request.confirmation)
+        val message = promotionService.deleteFinalYearStudents(requesterId, request.dept, request.confirmation, request.lastDay)
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
     }
 
@@ -197,7 +218,7 @@ class AdminController(
         @com.barath.gceshostelserver.security.CurrentUserId requesterId: String,
         @Valid @RequestBody request: CascadePromoteRequest
     ): ResponseEntity<ApiResponse<String>> {
-        val message = promotionService.cascadePromotion(requesterId, request.dept, request.confirmation, request.academicYear)
+        val message = promotionService.cascadePromotion(requesterId, request.dept, request.confirmation, request.academicYear, request.lastDay)
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
     }
 

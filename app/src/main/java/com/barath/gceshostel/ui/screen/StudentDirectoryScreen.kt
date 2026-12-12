@@ -1,5 +1,7 @@
 package com.barath.gceshostel.ui.screen
 
+import com.barath.gceshostel.domain.model.ExitInput
+import com.barath.gceshostel.ui.components.ExitDetailsFields
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
@@ -14,6 +16,8 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -382,11 +386,11 @@ fun StudentDirectoryScreen(
             isFilterMode = !selectionMode,
             isLoading = uiState.isLoading,
             onDismiss = { viewModel.showBulkDeleteDialog(false) },
-            onConfirm = {
+            onConfirm = { exit ->
                 if (selectionMode) {
-                    viewModel.deleteSelected()
+                    viewModel.deleteSelected(exit)
                 } else {
-                    viewModel.bulkDeleteByFilter(uiState.filterYear, uiState.filterDept)
+                    viewModel.bulkDeleteByFilter(uiState.filterYear, uiState.filterDept, exit)
                 }
             }
         )
@@ -1854,9 +1858,10 @@ private fun BulkDeleteDialog(
     isFilterMode: Boolean = false,
     isLoading: Boolean = false,
     onDismiss: () -> Unit,
-    onConfirm: () -> Unit
+    onConfirm: (ExitInput) -> Unit
 ) {
     val tokens = LocalHostelTokens.current
+    var exit by remember { mutableStateOf(ExitInput()) }
     AlertDialog(
         containerColor = tokens.cardSurface,
         shape = ShapeBentoTile,
@@ -1870,19 +1875,25 @@ private fun BulkDeleteDialog(
             )
         },
         text = {
-            Text(
-                if (isFilterMode) {
-                    "Delete all filtered students ($count)? This cannot be undone."
-                } else {
-                    "Delete $count selected students? This cannot be undone."
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = tokens.bodyInk
-            )
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    if (isFilterMode) {
+                        "Delete all filtered students ($count)? This cannot be undone."
+                    } else {
+                        "Delete $count selected students? This cannot be undone."
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = tokens.bodyInk
+                )
+                ExitDetailsFields(value = exit, onChange = { exit = it })
+            }
         },
         confirmButton = {
             LoadingButton(
-                onClick = { onConfirm(); onDismiss() },
+                onClick = { onConfirm(exit); onDismiss() },
                 loading = isLoading,
                 shape = ShapePill,
                 colors = ButtonDefaults.buttonColors(

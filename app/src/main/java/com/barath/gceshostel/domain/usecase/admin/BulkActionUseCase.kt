@@ -2,6 +2,7 @@ package com.barath.gceshostel.domain.usecase.admin
 
 import com.barath.common.dto.BulkDisableResponse
 import com.barath.common.dto.DisableOption
+import com.barath.gceshostel.domain.model.ExitInput
 import com.barath.gceshostel.domain.repository.AdminRepository
 import javax.inject.Inject
 
@@ -11,9 +12,10 @@ class BulkActionUseCase @Inject constructor(
     suspend fun bulkDeleteStudents(
         year: Int? = null,
         dept: String? = null,
-        regnos: List<String>? = null
+        regnos: List<String>? = null,
+        exit: ExitInput = ExitInput()
     ): Result<String> {
-        return adminRepository.bulkDeleteStudents(year, dept, regnos)
+        return adminRepository.bulkDeleteStudents(year, dept, regnos, exit)
     }
 
     suspend fun disableClass(
