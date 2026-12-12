@@ -58,7 +58,7 @@ before the first deployment.
   years together. Halt days are charged to nobody in the group, with no holiday deduction.
   A day that is both a halt and an approved leave day counts once (as a halt day). The
   bills, rates, PDF and Excel reports show the halts. A halt that crosses months is
-  entered in each month. Finalized months are not changed. Migration `V66` adds the column
+  entered in each month. Finalized months are not changed. Migration `V67` adds the column
   `mess_bill_periods.mess_halts` (empty list for existing months).
 - **In-person verification before the office's final approval (Mess Reduction).** When a
   request reaches the hostel office, the student is told in the GCES Hostel app to come to
@@ -74,7 +74,7 @@ before the first deployment.
   only to the GCESHostel server, which calls Mess Reduction for the signed-in student. All
   Mess Reduction rules stay in Mess Reduction. Staff keep using the Mess Reduction website.
   Student notices from Mess Reduction now also arrive in the app's notification inbox;
-  migration `V67` adds the inbox category `MESS_REDUCTION`. Older app versions keep
+  migration `V68` adds the inbox category `MESS_REDUCTION`. Older app versions keep
   working (they open the website).
 - Needs the two new variables in 2.2 (`MESSREDUCTION_API_URL`, `HOSTEL_API_URL`). Without
   them the app screen says Mess Reduction is not set up and notices stay in Mess Reduction.
