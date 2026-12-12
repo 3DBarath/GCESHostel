@@ -76,7 +76,7 @@ class GcesMessagingService : FirebaseMessagingService() {
                     Log.d("FCM", "Inbox message not shown: it is not for the account signed in on this device")
                     return@launch
                 }
-                val screen = message.data["screen"]?.takeIf { it in setOf("room", "notifications", "menu", "token") } ?: "notifications"
+                val screen = message.data["screen"]?.takeIf { it in setOf("room", "notifications", "menu", "token", "mess_reduction") } ?: "notifications"
                 com.barath.gceshostel.utils.NotificationHelper.showNotification(
                     applicationContext,
                     message.data["title"] ?: "Hostel office",

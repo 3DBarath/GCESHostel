@@ -12,6 +12,28 @@ interface ApiService {
     @PUT("/api/student/room")
     suspend fun submitRoom(@Body request: com.barath.gceshostel.data.model.room.RoomSubmitDto): ApiResponse<com.barath.gceshostel.data.model.room.RoomStatusDto>
 
+    // Mess Reduction for students (see MessReductionRepository). The server answers for the signed-in student.
+    @GET("/api/mess-reduction/overview")
+    suspend fun getMessReductionOverview(): ApiResponse<com.barath.gceshostel.data.model.messreduction.MrOverviewDto>
+
+    @POST("/api/mess-reduction/profile")
+    suspend fun completeMessReductionProfile(@Body body: com.barath.gceshostel.data.model.messreduction.MrProfileDto): ApiResponse<kotlinx.serialization.json.JsonElement>
+
+    @POST("/api/mess-reduction/requests")
+    suspend fun submitMessReduction(@Body body: com.barath.gceshostel.data.model.messreduction.MrRequestDto): ApiResponse<com.barath.gceshostel.data.model.messreduction.MrFormDto>
+
+    @GET("/api/mess-reduction/requests/{formId}")
+    suspend fun getMessReductionDetail(@Path("formId") formId: Long): ApiResponse<com.barath.gceshostel.data.model.messreduction.MrDetailDto>
+
+    @POST("/api/mess-reduction/requests/{formId}/resubmit")
+    suspend fun resubmitMessReduction(@Path("formId") formId: Long, @Body body: com.barath.gceshostel.data.model.messreduction.MrRequestDto): ApiResponse<com.barath.gceshostel.data.model.messreduction.MrFormDto>
+
+    @DELETE("/api/mess-reduction/requests/{formId}")
+    suspend fun deleteMessReduction(@Path("formId") formId: Long): ApiResponse<kotlinx.serialization.json.JsonElement>
+
+    @POST("/api/mess-reduction/extra-submission")
+    suspend fun requestMessReductionExtra(@Body body: com.barath.gceshostel.data.model.messreduction.MrExtraDto): ApiResponse<kotlinx.serialization.json.JsonElement>
+
     // The signed-in account's notification inbox
     @GET("/api/me/notifications")
     suspend fun getInbox(@Query("page") page: Int, @Query("size") size: Int): ApiResponse<com.barath.gceshostel.data.model.room.InboxPageDto>

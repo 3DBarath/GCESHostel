@@ -25,7 +25,7 @@ private const val MAX_RECIPIENTS = 2000
 val NOTIFICATION_CATEGORIES = setOf("ANNOUNCEMENT", "ROOM_UPDATE", "MESS_BILL", "MESS_UPDATE", "ADMINISTRATIVE")
 
 /** In-app screens a notification may open. Never a URL. */
-val NOTIFICATION_DEEP_LINKS = setOf("room", "notifications", "menu", "token")
+val NOTIFICATION_DEEP_LINKS = setOf("room", "notifications", "menu", "token", "mess_reduction")
 
 /** Audience groups. Hostel, year and department filters narrow any group. */
 val NOTIFICATION_GROUPS = setOf("ALL", "ROOM_PENDING", "RECENTLY_PROMOTED")
@@ -193,6 +193,23 @@ class NotificationCentreService(
             "ROOM_UPDATE", notice.title, notice.body, "room", "SYSTEM", notice.summary.take(300), actorId, notice.dedupeKey.take(160), recipients
         )
         if (!duplicate) push(id, setOf("PENDING"))
+    }
+
+    /**
+     * A Mess Reduction notice for one student (sent by the Mess Reduction server). Only a
+     * student account receives it; anyone else is ignored. Safe to repeat: the dedupe key
+     * makes a second identical notice a no-op. Returns false when nobody matched.
+     */
+    fun sendMessReductionNotice(registerNo: String, title: String, body: String, dedupeKey: String): Boolean {
+        val reg = registerNo.trim()
+        val recipients = candidates().filter { it.registerNo?.trim() == reg }
+        if (recipients.isEmpty()) return false
+        val (id, duplicate) = create(
+            "MESS_REDUCTION", title.take(120), body.take(1000), "mess_reduction", "SYSTEM",
+            "Mess Reduction: $reg".take(300), null, dedupeKey.take(160), recipients
+        )
+        if (!duplicate) push(id, setOf("PENDING"))
+        return true
     }
 
     /** Tries again for recipients whose push did not reach the provider: no device then, a failure, or an expired registration. */

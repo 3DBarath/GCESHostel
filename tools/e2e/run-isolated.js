@@ -102,7 +102,7 @@ const jdbc = `jdbc:postgresql://${PG.host}:${PG.port}/${DB}`;
 const GH_ENV = {
   DB_URL: jdbc, DB_USERNAME: PG.user, DB_PASSWORD: PG.password, JWT_SECRET: SECRET.ghJwt,
   TELEGRAM_BOT_TOKEN: '', TELEGRAM_CHAT_ID: '', MAIL_USERNAME: '', MAIL_PASSWORD: '', SYNC_ENABLED: 'false', CLOUD_DB_URL: '',
-  MESSREDUCTION_URL: `http://localhost:${PORTS.mr}`, MESSREDUCTION_SSO_SECRET: SECRET.mrSso,
+  MESSREDUCTION_URL: `http://localhost:${PORTS.mr}`, MESSREDUCTION_SSO_SECRET: SECRET.mrSso, MESSREDUCTION_API_URL: `http://localhost:${PORTS.mr}`,
   OUTPASS_URL: `http://localhost:${PORTS.op}`, OUTPASS_SSO_SECRET: SECRET.opSso, NODUE_PORTAL_URL: 'http://localhost:9', HOSTEL_SSO_SECRET: ''
 };
 const startGh = (extra = []) => start(extra.length ? 'gh-schema' : 'gh', JAVA, ['-jar', GH_JAR, `--server.port=${PORTS.gh}`, ...extra],
@@ -112,7 +112,7 @@ const startMr = () => start('mr', JAVA, ['-jar', MR_JAR], {
   env: {
     PORT: String(PORTS.mr), SPRING_DATABASE_URL: jdbc, SPRING_DATABASE_USERNAME: PG.user, SPRING_DATABASE_PASSWORD: PG.password,
     HOSTEL_DATABASE_URL: '', HOSTEL_DATABASE_USERNAME: '', HOSTEL_DATABASE_PASSWORD: '',
-    JWT_SECRET: SECRET.mrJwt, JWT_EXPIRATION: '86400000', MESSREDUCTION_SSO_SECRET: SECRET.mrSso,
+    JWT_SECRET: SECRET.mrJwt, JWT_EXPIRATION: '86400000', MESSREDUCTION_SSO_SECRET: SECRET.mrSso, HOSTEL_API_URL: `http://localhost:${PORTS.gh}`,
     APP_FRONTEND_URL: 'http://localhost:5173', ALLOWED_ORIGINS: 'http://localhost:5173',
     STUDENT_VERIFY_ENABLED: 'false', STUDENT_VERIFY_API_URL: '', STUDENT_VERIFY_API_KEY: '',
     TELEGRAM_BOT_TOKEN: '', TELEGRAM_CHAT_ID: '', VAPID_PUBLIC_KEY: '', VAPID_PRIVATE_KEY: '', VAPID_SUBJECT: '',
@@ -159,7 +159,7 @@ function runScripts(list) {
   const env = {
     ...process.env, E2E_GH: `http://localhost:${PORTS.gh}`, E2E_MR: `http://localhost:${PORTS.mr}`, E2E_OP: `http://localhost:${PORTS.op}`,
     E2E_DB: DB, E2E_PG_HOST: PG.host, E2E_PG_PORT: String(PG.port), E2E_PG_USER: PG.user, E2E_PG_PASSWORD: PG.password,
-    E2E_STATE: path.join(RUN, 'state.json'), E2E_EVIDENCE: mkdir(path.join(RUN, 'evidence'))
+    E2E_STATE: path.join(RUN, 'state.json'), E2E_MR_SSO_SECRET: SECRET.mrSso, E2E_EVIDENCE: mkdir(path.join(RUN, 'evidence'))
   };
   const rows = [];
   for (const s of list) {
@@ -207,7 +207,7 @@ async function main() {
     if (!has) throw new Error(`${FIXTURE} does not exist; create it with: node run-isolated.js freeze --from <database>`);
     await recreate(DB, FIXTURE);
     await startGh();
-    scripts = ['16_lifecycle_billing.js', '17_central_settings.js', '18_round3.js', '18b_review_fixes.js', '19_promotion.js'];
+    scripts = ['16_lifecycle_billing.js', '17_central_settings.js', '18_round3.js', '18b_review_fixes.js', '19_promotion.js', '20_mr_app_halts.js'];
   } else {
     throw new Error('usage: run-isolated.js fresh | fixture | freeze --from <database>');
   }
@@ -216,6 +216,11 @@ async function main() {
   const only = rest.find((a) => a.startsWith('--only='));
   if (only) scripts = scripts.filter((s) => only.slice(7).split(',').some((x) => s.startsWith(x)));
   const rows = runScripts(scripts);
+  // --hold keeps the stack up after the scripts (for a device walk-through) until RUN/release exists.
+  if (rest.includes('--hold')) {
+    console.log(`holding: GH ${PORTS.gh}, MR ${PORTS.mr}, OP ${PORTS.op}; create ${path.join(RUN, 'release')} to stop`);
+    while (!fs.existsSync(path.join(RUN, 'release'))) await new Promise((r) => setTimeout(r, 2000));
+  }
   console.log('\n=== summary ===');
   for (const r of rows) console.log(`${r.exit === 0 ? 'PASS' : 'FAIL'}  ${r.script.padEnd(26)} ${r.passed}/${r.total}`);
   const migrations = await (async () => {

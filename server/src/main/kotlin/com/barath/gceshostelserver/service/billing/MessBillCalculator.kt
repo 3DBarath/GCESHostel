@@ -56,6 +56,35 @@ data class StayPeriod(
     fun covers(day: LocalDate) = (from == null || !day.isBefore(from)) && (to == null || !day.isAfter(to))
 }
 
+/**
+ * Who a mess halt applies to. A null field matches everyone, so an empty target
+ * is every student; {dept = "ECE", year = 3} is third-year ECE only.
+ */
+data class HaltTarget(val hostel: String? = null, val dept: String? = null, val year: Int? = null) {
+    fun matches(student: BillStudent): Boolean =
+        (hostel == null || Hostel.ofGender(student.gender)?.name == hostel) &&
+            (dept == null || dept.equals(student.dept?.trim(), ignoreCase = true)) &&
+            (year == null || year == student.year)
+
+    fun describe(): String = listOfNotNull(
+        year?.let { "year $it" },
+        dept,
+        hostel?.let { h -> Hostel.entries.firstOrNull { it.name == h }?.reportName ?: h }
+    ).joinToString(" ").ifEmpty { "all students" }
+}
+
+/**
+ * A direct mess reduction: the mess was closed for a group of students from
+ * [from] to [to] (both included). Those days are not charged to a matching
+ * student, in full: no holiday deduction applies, unlike an individual
+ * request. A student matches when any target matches.
+ */
+data class MessHalt(val from: LocalDate, val to: LocalDate, val reason: String, val targets: List<HaltTarget>) {
+    fun appliesTo(student: BillStudent) = targets.any { it.matches(student) }
+    fun dates(): List<LocalDate> = generateSequence(from) { it.plusDays(1) }.takeWhile { !it.isAfter(to) }.toList()
+    fun describe(): String = targets.joinToString(", ") { it.describe() }
+}
+
 /** An approved MessReduction request, already matched to a central student. */
 data class ApprovedReduction(
     val formId: Long,
@@ -98,7 +127,9 @@ data class BillConfig(
     val approvedDailyRate: BigDecimal?,
     val approvedSalaryRate: BigDecimal?,
     val commonReductionDates: Set<LocalDate>,
-    val tokenCharges: List<TokenCharge> = emptyList()
+    val tokenCharges: List<TokenCharge> = emptyList(),
+    /** Mess halts for chosen groups of students (direct reductions). */
+    val messHalts: List<MessHalt> = emptyList()
 ) {
     fun charge(name: String): TokenCharge? = tokenCharges.firstOrNull { it.name == name }
 }
@@ -160,7 +191,9 @@ data class BillLine(
     /** Last day in the hostel, when the student was not in the hostel at the end of the month. */
     val vacatedOn: LocalDate?,
     /** Tokens dated outside the student's stays: not billed. */
-    val unbilledTokens: Int
+    val unbilledTokens: Int,
+    /** The month's mess halts that apply to this student, as positions in [BillConfig.messHalts]. */
+    val haltsApplied: List<Int> = emptyList()
 )
 
 data class RateFigure(
@@ -193,6 +226,12 @@ data class BillResult(
  * The monthly mess bill, as in the official report:
  *
  *   mess days      = month days - admission reduction - common reduction - individual reduction
+ *
+ * Common reduction is the direct reduction: the dates the mess was closed for
+ * everyone, plus the mess halts the office set for a group of students (a
+ * hostel, departments, years, or department and year). Each is reduced in full.
+ * Individual reduction is the indirect one: approved MessReduction requests,
+ * already net of the holiday deduction.
  *   mess bill      = mess days x approved daily rate
  *   token cost     = consumed tokens of a type x that type's approved rate,
  *                    for every token type of the month (for example Egg and Chicken)
@@ -201,7 +240,8 @@ data class BillResult(
  *   total          = current bill + previous dues
  *
  * Every day of the month falls in exactly one class, in this order, so no day is
- * reduced twice: common reduction date; outside the student's hostel stays,
+ * reduced twice: common reduction date (for everyone, or a mess halt that
+ * applies to the student); outside the student's hostel stays,
  * before the first one (admission reduction) or after leaving or between two
  * stays (individual reduction); approved MessReduction leave (individual
  * reduction); otherwise a mess day. Joining and last days are inside the stay,
@@ -240,6 +280,12 @@ object MessBillCalculator {
             issues += BillIssue(Severity.BLOCKING, "COMMON_DATE_OUTSIDE_MONTH", "A common reduction date is outside $month.")
         }
 
+        input.config.messHalts.forEachIndexed { i, h ->
+            if (h.from.isBefore(first) || h.to.isAfter(last) || h.to.isBefore(h.from)) {
+                issues += BillIssue(Severity.BLOCKING, "HALT_OUTSIDE_MONTH", "Mess halt ${i + 1} (${h.from} to ${h.to}) is not inside $month.")
+            }
+        }
+
         val days = generateSequence(first) { it.plusDays(1) }.takeWhile { !it.isAfter(last) }.toList()
         val memberDaysBy = input.students.associate { st -> st.studentId to days.filter { d -> st.stays.any { it.covers(d) } }.toSet() }
         // Token types come from billable tokens only, so a type consumed only outside the stays asks for nothing.
@@ -254,6 +300,11 @@ object MessBillCalculator {
 
         for (student in input.students) {
             val adj = input.adjustments[student.studentId] ?: BillAdjustment()
+            // Direct reductions for this student: the dates closed for everyone and every halt that applies to them.
+            val haltsApplied = cfg.messHalts.withIndex().filter { it.value.appliesTo(student) }.map { it.index }
+            val commonForStudent = commonDates + haltsApplied.flatMap { i ->
+                cfg.messHalts[i].dates().filter { !it.isBefore(first) && !it.isAfter(last) }
+            }
             val stays = student.stays.sortedWith(compareBy(nullsFirst()) { it.from })
             val memberDays = memberDaysBy.getValue(student.studentId)
             if (memberDays.isEmpty()) {
@@ -371,7 +422,7 @@ object MessBillCalculator {
             var mess = 0
             for (day in days) {
                 when {
-                    day in commonDates -> common++
+                    day in commonForStudent -> common++
                     day !in memberDays && day.isBefore(firstMemberDay) -> admission++
                     day !in memberDays || day in reduced -> individual++
                     else -> mess++
@@ -390,8 +441,18 @@ object MessBillCalculator {
                     student.studentId
                 )
             }
+            // Tokens on a direct-reduction day inside a stay: billed as consumed, flagged for review.
+            val onHalt = dated.values.flatten().count { it in memberDays && it in commonForStudent }
+            if (onHalt > 0) {
+                issues += BillIssue(
+                    Severity.WARNING, "TOKENS_ON_COMMON_DAYS",
+                    "${label(student)} has " + (if (onHalt == 1) "1 token on a day the mess was halted for them; it is billed because it was booked and not cancelled."
+                        else "$onHalt tokens on days the mess was halted for them; they are billed because they were booked and not cancelled."),
+                    student.studentId
+                )
+            }
             // Tokens on approved leave inside a stay: billed as consumed, flagged for review.
-            val onLeave = dated.values.flatten().count { it in memberDays && it in reduced }
+            val onLeave = dated.values.flatten().count { it in memberDays && it in reduced && it !in commonForStudent }
             if (onLeave > 0) {
                 issues += BillIssue(
                     Severity.WARNING, "TOKENS_ON_REDUCED_DAYS",
@@ -401,7 +462,7 @@ object MessBillCalculator {
                 )
             }
 
-            lineDrafts += LineDraft(student, hostel, adj, admission, common, individual, mess, tokenCounts, uses, joinedOn, vacatedOn, outside)
+            lineDrafts += LineDraft(student, hostel, adj, admission, common, individual, mess, tokenCounts, uses, joinedOn, vacatedOn, outside, haltsApplied)
         }
 
         // Divisors come from the same lines that are billed.
@@ -462,7 +523,8 @@ object MessBillCalculator {
                 messAmount = messAmount, tokens = lineTokens,
                 salaryAmount = salaryAmount, currentAmount = current, previousDues = previous,
                 totalAmount = current + previous, adjustment = d.adj, reductionsUsed = d.uses,
-                salaryApplies = salaryApplies, joinedOn = d.joinedOn, vacatedOn = d.vacatedOn, unbilledTokens = d.unbilledTokens
+                salaryApplies = salaryApplies, joinedOn = d.joinedOn, vacatedOn = d.vacatedOn, unbilledTokens = d.unbilledTokens,
+                haltsApplied = d.haltsApplied
             )
         }.sortedWith(reportOrder)
 
@@ -547,6 +609,7 @@ object MessBillCalculator {
         val student: BillStudent, val hostel: Hostel?, val adj: BillAdjustment,
         val admission: Int, val common: Int, val individual: Int, val mess: Int,
         val tokenCounts: List<Int>, val uses: List<ReductionUse>,
-        val joinedOn: LocalDate?, val vacatedOn: LocalDate?, val unbilledTokens: Int
+        val joinedOn: LocalDate?, val vacatedOn: LocalDate?, val unbilledTokens: Int,
+        val haltsApplied: List<Int>
     )
 }

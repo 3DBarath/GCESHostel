@@ -83,4 +83,10 @@ async function ghLogin(identifier, password) {
   throw new Error('GCESHostel login still rate limited');
 }
 
-module.exports = { clientIp, GH, MR, OP, DB, EVIDENCE, db, call, check, loadState, saveState, summary, parseSsoForm, sleep, ghLogin };
+/** The office records the in-person check (visit, dues, receipt) that final approval now requires. */
+function mrOfficeVerify(token, formId, receiptNumber = 'E2E-R-' + formId) {
+  return call(MR, 'PUT', `/api/hostelStaff/staff/office/${formId}/verification`, { token,
+    body: { visitedInPerson: true, duesCleared: true, receiptVerified: true, receiptNumber, note: 'Checked at the counter (E2E)' } });
+}
+
+module.exports = { mrOfficeVerify, clientIp, GH, MR, OP, DB, EVIDENCE, db, call, check, loadState, saveState, summary, parseSsoForm, sleep, ghLogin };

@@ -29,7 +29,19 @@ data class BillConfigRequest(
     val approvedDailyRate: BigDecimal? = null,
     val approvedSalaryRate: BigDecimal? = null,
     val commonReductionDates: List<String>? = null,
-    val tokenCharges: List<TokenChargeRequest>? = null
+    val tokenCharges: List<TokenChargeRequest>? = null,
+    /** Mess halts for chosen groups of students. Null keeps nothing: the whole list is replaced on every save. */
+    val messHalts: List<MessHaltRequest>? = null
+)
+
+data class HaltTargetRequest(val hostel: String? = null, val dept: String? = null, val year: Int? = null)
+
+data class MessHaltRequest(
+    val from: String? = null,
+    val to: String? = null,
+    val reason: String? = null,
+    /** Empty or absent: every student. */
+    val targets: List<HaltTargetRequest>? = null
 )
 
 data class BillAdjustmentRequest(
@@ -74,7 +86,19 @@ data class ConfigView(
     val approvedDailyRate: BigDecimal?,
     val approvedSalaryRate: BigDecimal?,
     val commonReductionDates: List<LocalDate>,
-    val tokenCharges: List<TokenChargeView>
+    val tokenCharges: List<TokenChargeView>,
+    val messHalts: List<MessHaltView> = emptyList()
+)
+
+data class MessHaltView(
+    val from: LocalDate,
+    val to: LocalDate,
+    val reason: String,
+    val targets: List<HaltTarget>,
+    /** Who it applies to, in words, for example "year 3 ECE, year 2". */
+    val appliesTo: String,
+    /** Students billed this month that it applies to. */
+    val students: Int = 0
 )
 
 data class RateView(
@@ -138,7 +162,9 @@ data class LineView(
     /** False when the student's account has been removed. */
     val accountActive: Boolean = true,
     /** Tokens dated outside the stays, not billed. */
-    val unbilledTokens: Int = 0
+    val unbilledTokens: Int = 0,
+    /** The month's mess halts that apply to this student, as positions in [ConfigView.messHalts]. */
+    val haltsApplied: List<Int> = emptyList()
 )
 
 /** A student whose bill would differ if a finalized month were calculated again today. */

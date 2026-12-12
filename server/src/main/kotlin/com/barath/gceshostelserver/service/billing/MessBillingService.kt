@@ -141,6 +141,7 @@ class MessBillingService(
                  guest_income_amount = :guest, workers_salary_amount = :salary,
                  approved_daily_rate = :rDaily, approved_salary_rate = :rSalary,
                  common_reduction_dates = CAST(:common AS jsonb), token_charges = CAST(:tokens AS jsonb),
+                 mess_halts = CAST(:halts AS jsonb),
                  updated_by = :actor, updated_at = now(), version = version + 1
                WHERE id = :id""",
             MapSqlParameterSource()
@@ -150,6 +151,7 @@ class MessBillingService(
                 .addValue("rDaily", next.approvedDailyRate).addValue("rSalary", next.approvedSalaryRate)
                 .addValue("common", json(next.commonReductionDates.sorted().map { it.toString() }))
                 .addValue("tokens", json(next.tokenCharges))
+                .addValue("halts", json(next.messHalts))
                 .addValue("actor", actorId).addValue("id", periodId)
         )
         val changes = configChanges(before, next)
@@ -234,7 +236,8 @@ class MessBillingService(
                 .addValue("j", l.joinedOn).addValue("v", l.vacatedOn)
                 .addValue("detail", json(mapOf(
                     "remarks" to l.remarks, "reductions" to l.reductions, "salaryApplies" to l.salaryApplies,
-                    "stays" to l.stays, "accountActive" to l.accountActive, "unbilledTokens" to l.unbilledTokens
+                    "stays" to l.stays, "accountActive" to l.accountActive, "unbilledTokens" to l.unbilledTokens,
+                    "haltsApplied" to l.haltsApplied
                 )))
         }
         jdbc.batchUpdate(
@@ -506,7 +509,7 @@ class MessBillingService(
     )
 
     private fun findPeriod(ym: YearMonth, forUpdate: Boolean = false): Period? = jdbc.query(
-        "SELECT *, finalized_summary::text AS summary_text, token_charges::text AS token_charges_text " +
+        "SELECT *, finalized_summary::text AS summary_text, token_charges::text AS token_charges_text, mess_halts::text AS mess_halts_text " +
             "FROM mess_bill_periods WHERE bill_year = :y AND bill_month = :m" + if (forUpdate) " FOR UPDATE" else "",
         MapSqlParameterSource().addValue("y", ym.year).addValue("m", ym.monthValue)
     ) { rs, _ ->
@@ -523,7 +526,8 @@ class MessBillingService(
                 approvedDailyRate = rs.getBigDecimal("approved_daily_rate"),
                 approvedSalaryRate = rs.getBigDecimal("approved_salary_rate"),
                 commonReductionDates = stringList(rs.getString("common_reduction_dates")).map(LocalDate::parse).toSet(),
-                tokenCharges = tokenCharges(rs.getString("token_charges_text"))
+                tokenCharges = tokenCharges(rs.getString("token_charges_text")),
+                messHalts = messHalts(rs.getString("mess_halts_text"))
             ),
             summary = rs.getString("summary_text"),
             updatedBy = rs.getString("updated_by"), updatedAt = rs.getObject("updated_at", OffsetDateTime::class.java),
@@ -568,7 +572,7 @@ class MessBillingService(
                 currentAmount = l.currentAmount, previousDues = l.previousDues, totalAmount = l.totalAmount,
                 joinedOn = l.joinedOn, vacatedOn = l.vacatedOn, remarks = l.adjustment.remarks,
                 reductions = l.reductionsUsed, stays = l.student.stays, accountActive = l.student.accountActive,
-                unbilledTokens = l.unbilledTokens
+                unbilledTokens = l.unbilledTokens, haltsApplied = l.haltsApplied
             )
         }
         val menuByName = menu.associateBy { it.name }
@@ -576,7 +580,7 @@ class MessBillingService(
             year = ym.year, month = ym.monthValue, monthDays = ym.lengthOfMonth(),
             status = "DRAFT", saved = period != null,
             revision = period?.revision ?: 0, version = period?.version,
-            config = configView(config),
+            config = configView(config, result.lines),
             totalExpense = result.totalExpense, netExpense = result.netExpense,
             rates = mapOf("daily" to rateView(result.daily), "salary" to rateView(result.salary)),
             tokens = result.tokens.map { t ->
@@ -616,7 +620,8 @@ class MessBillingService(
                 reductions = objectMapper.convertValue(detail.path("reductions"), object : TypeReference<List<ReductionUse>>() {}),
                 stays = if (detail.has("stays")) objectMapper.convertValue(detail.path("stays"), object : TypeReference<List<StayPeriod>>() {}) else emptyList(),
                 accountActive = detail.path("accountActive").asBoolean(true),
-                unbilledTokens = detail.path("unbilledTokens").asInt(0)
+                unbilledTokens = detail.path("unbilledTokens").asInt(0),
+                haltsApplied = if (detail.has("haltsApplied")) objectMapper.convertValue(detail.path("haltsApplied"), object : TypeReference<List<Int>>() {}) else emptyList()
             )
         }
         return summary.copy(
@@ -654,12 +659,15 @@ class MessBillingService(
         "key" to key, "name" to name, "spent" to spent, "recovered" to recovered, "difference" to spent?.let { recovered - it }
     )
 
-    private fun configView(c: BillConfig) = ConfigView(
+    private fun configView(c: BillConfig, lines: List<BillLine> = emptyList()) = ConfigView(
         grocery = c.grocery, rice = c.rice, vegetables = c.vegetables, milk = c.milk, gas = c.gas,
         miscellaneous = c.miscellaneous, breadJam = c.breadJam, guestIncome = c.guestIncome,
         workersSalary = c.workersSalary, approvedDailyRate = c.approvedDailyRate, approvedSalaryRate = c.approvedSalaryRate,
         commonReductionDates = c.commonReductionDates.sorted(),
-        tokenCharges = c.tokenCharges.map { TokenChargeView(it.name, it.purchase, it.approvedRate) }
+        tokenCharges = c.tokenCharges.map { TokenChargeView(it.name, it.purchase, it.approvedRate) },
+        messHalts = c.messHalts.mapIndexed { i, h ->
+            MessHaltView(h.from, h.to, h.reason, h.targets, h.describe(), lines.count { i in it.haltsApplied })
+        }
     )
 
     private fun rateView(r: RateFigure) = RateView(r.amount, r.divisor, r.calculated, r.suggested, r.approved)
@@ -682,6 +690,7 @@ class MessBillingService(
         val dates = req.commonReductionDates.orEmpty().map { parseDate(it, "Common reduction date") }
         dates.forEach { if (YearMonth.from(it) != ym) throw ValidationException("Common reduction date $it is not in $ym.") }
         if (dates.size != dates.toSet().size) throw ValidationException("A common reduction date is listed twice.")
+        val halts = validateHalts(ym, req.messHalts.orEmpty())
 
         val charges = req.tokenCharges.orEmpty()
         if (charges.size > 100) throw ValidationException("Too many token types.")
@@ -702,6 +711,7 @@ class MessBillingService(
             guestIncome = amount(req.guestIncome, "Guest income"), workersSalary = amount(req.workersSalary, "Mess workers salary"),
             approvedDailyRate = rate(req.approvedDailyRate, "Daily rate"), approvedSalaryRate = rate(req.approvedSalaryRate, "Salary rate"),
             commonReductionDates = dates.toSet(),
+            messHalts = halts,
             // Only token types with a figure are kept; an empty entry is the same as not entered.
             tokenCharges = tokens.filter { it.purchase != null || it.approvedRate != null }.sortedBy { it.name }
         )
@@ -713,7 +723,8 @@ class MessBillingService(
             "gas" to { it.gas }, "miscellaneous" to { it.miscellaneous }, "breadJam" to { it.breadJam },
             "guestIncome" to { it.guestIncome }, "workersSalary" to { it.workersSalary },
             "approvedDailyRate" to { it.approvedDailyRate }, "approvedSalaryRate" to { it.approvedSalaryRate },
-            "commonReductionDates" to { c -> c.commonReductionDates.sorted().map { it.toString() } }
+            "commonReductionDates" to { c -> c.commonReductionDates.sorted().map { it.toString() } },
+            "messHalts" to { c -> c.messHalts.map { h -> "${h.from} to ${h.to}, ${h.describe()}: ${h.reason}" } }
         )
         fun same(b: Any?, a: Any?) = if (b is BigDecimal && a is BigDecimal) b.compareTo(a) == 0 else b == a
         val plain = fields.mapNotNull { (name, get) ->
@@ -754,6 +765,7 @@ class MessBillingService(
                 n == null -> listOf("no longer billed for this month")
                 else -> listOfNotNull(
                     if (b.messDays != n.messDays) "mess days ${b.messDays} to ${n.messDays}" else null,
+                    if (b.commonDays != n.commonDays) "common reduction ${b.commonDays} to ${n.commonDays}" else null,
                     if (b.admissionDays != n.admissionDays) "admission reduction ${b.admissionDays} to ${n.admissionDays}" else null,
                     if (b.reductionDays != n.reductionDays) "individual reduction ${b.reductionDays} to ${n.reductionDays}" else null,
                     if (tokens(b) != tokens(n)) "tokens ${tokens(b)} to ${tokens(n)}" else null,
@@ -795,6 +807,45 @@ class MessBillingService(
 
     private fun stringList(jsonText: String?): List<String> =
         if (jsonText.isNullOrBlank()) emptyList() else objectMapper.readValue(jsonText, object : TypeReference<List<String>>() {})
+
+    private fun messHalts(jsonText: String?): List<MessHalt> =
+        if (jsonText.isNullOrBlank()) emptyList() else objectMapper.readValue(jsonText, object : TypeReference<List<MessHalt>>() {})
+
+    /**
+     * Mess halts: inside the month, with a reason, and aimed at groups that exist.
+     * Departments are checked against the departments table, years against 1 to 5,
+     * hostels against the two hostels.
+     */
+    private fun validateHalts(ym: YearMonth, reqs: List<MessHaltRequest>): List<MessHalt> {
+        if (reqs.size > 50) throw ValidationException("Too many mess halts in one month.")
+        val departments = jdbc.query("SELECT UPPER(code) FROM departments", MapSqlParameterSource()) { rs, _ -> rs.getString(1) }.toSet()
+        val halts = reqs.mapIndexed { i, r ->
+            val n = i + 1
+            val from = parseDate(r.from ?: "", "Mess halt $n start")
+            val to = parseDate(r.to ?: "", "Mess halt $n end")
+            if (to.isBefore(from)) throw ValidationException("Mess halt $n ends before it starts.")
+            if (YearMonth.from(from) != ym || YearMonth.from(to) != ym) {
+                throw ValidationException("Mess halt $n ($from to $to) must be inside $ym. Enter a halt that crosses months in each month.")
+            }
+            val reason = r.reason?.trim().orEmpty()
+            if (reason.length < 3) throw ValidationException("Give a reason for mess halt $n, for example the holiday or event.")
+            if (reason.length > 200) throw ValidationException("The reason for mess halt $n is too long (200 characters at most).")
+            val raw = r.targets.orEmpty()
+            if (raw.size > 100) throw ValidationException("Mess halt $n has too many groups.")
+            val targets = raw.map { t ->
+                val hostel = t.hostel?.trim()?.uppercase()?.ifEmpty { null }
+                if (hostel != null && Hostel.entries.none { it.name == hostel }) throw ValidationException("Mess halt $n: unknown hostel \"${t.hostel}\".")
+                val dept = t.dept?.trim()?.uppercase()?.ifEmpty { null }
+                if (dept != null && dept !in departments) throw ValidationException("Mess halt $n: unknown department \"${t.dept}\".")
+                if (t.year != null && t.year !in 1..5) throw ValidationException("Mess halt $n: year must be 1 to 5.")
+                HaltTarget(hostel, dept, t.year)
+            }.distinct()
+            // No group, or a group with nothing chosen, is every student.
+            MessHalt(from, to, reason, if (targets.isEmpty() || targets.any { it == HaltTarget() }) listOf(HaltTarget()) else targets)
+        }
+        if (halts.size != halts.distinct().size) throw ValidationException("A mess halt is listed twice.")
+        return halts
+    }
 
     private fun tokenCharges(jsonText: String?): List<TokenCharge> =
         if (jsonText.isNullOrBlank()) emptyList() else objectMapper.readValue(jsonText, object : TypeReference<List<TokenCharge>>() {})

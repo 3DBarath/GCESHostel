@@ -181,6 +181,7 @@ object MessBillExcelRenderer {
         if (c.commonReductionDates.isNotEmpty()) {
             label("Common reduction dates: " + c.commonReductionDates.joinToString(", ") { "%02d.%02d.%d".format(it.dayOfMonth, it.monthValue, it.year) }, styles.note)
         }
+        MessBillReportColumns.haltNote(report)?.let { label(it, styles.note) }
         sheet.setColumnWidth(0, 40 * 256)
         sheet.setColumnWidth(1, 34 * 256)
         sheet.setColumnWidth(2, 24 * 256)

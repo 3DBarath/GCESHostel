@@ -88,9 +88,12 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
 
 
     data object ClearancePortal : Screen("clearance_portal", "No Due Clearance")
-    data object MessReduction : Screen("mess_reduction?url={url}", "Mess Reduction") {
-        fun createRoute(url: String): String = "mess_reduction?url=${android.net.Uri.encode(url)}"
+    /** Staff: the Mess Reduction web workspace, opened with a sign-on link. */
+    data object MessReduction : Screen("mess_reduction_web?url={url}", "Mess Reduction") {
+        fun createRoute(url: String): String = "mess_reduction_web?url=${android.net.Uri.encode(url)}"
     }
+    /** Students: Mess Reduction in the app. The route is also the notification deep link "mess_reduction". */
+    data object MessReductionStudent : Screen("mess_reduction", "Mess Reduction")
     data object PersonalSite : Screen("personal_site", "Developer's Page")
     data object DeveloperConsole : Screen("developer_console", "Developer Console", icon = Icons.Default.DeveloperMode)
 
@@ -154,6 +157,7 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
                 ResetPassword,
                 ClearancePortal,
                 MessReduction,
+                MessReductionStudent,
                 PersonalSite,
                 DeveloperConsole,
                 VersionControl,
@@ -311,6 +315,9 @@ fun NavGraph(
                 onNavigateToMessReduction = { url ->
                     navController.navigate(Screen.MessReduction.createRoute(url))
                 },
+                onNavigateToMessReductionStudent = {
+                    navController.navigate(Screen.MessReductionStudent.route) { launchSingleTop = true }
+                },
                 onNavigateToRoom = { navController.navigate(Screen.Room.route) { launchSingleTop = true } },
                 onNavigateToNotifications = { navController.navigate(Screen.Notifications.route) { launchSingleTop = true } },
                 onNavigateToDeveloperConsole = {
@@ -359,6 +366,13 @@ fun NavGraph(
                 allowedHost = "gces.net.in",
                 onNavigateBack = { navController.popBackStack() },
                 showTopBar = false
+            )
+        }
+
+        composable(Screen.MessReductionStudent.route) {
+            com.barath.gceshostel.ui.screen.messreduction.MessReductionScreen(
+                onNavigateBack = { navController.popBackStack() },
+                onShowToast = onShowToast
             )
         }
 
@@ -583,6 +597,7 @@ fun NavGraph(
                         "room" -> Screen.Room.route
                         "menu" -> Screen.Menu.route
                         "token" -> Screen.Token.route
+                        "mess_reduction" -> Screen.MessReductionStudent.route
                         else -> null
                     }
                     target?.let { navController.navigate(it) { launchSingleTop = true } }

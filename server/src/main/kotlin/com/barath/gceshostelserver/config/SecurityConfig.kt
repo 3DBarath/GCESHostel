@@ -109,6 +109,8 @@ class SecurityConfig(
                     "/api/auth/verify-details",
                     "/api/auth/student-details",
                     "/api/auth/messreduction-sso",
+                    // Signed by the Mess Reduction server (HMAC with the shared secret); checked in the controller.
+                    "/api/internal/mess-reduction/student-notice",
                     "/api/auth/outpass-sso",
                     "/api/auth/outpass-available",
                     "/api/auth/nodue-portal-sso",
@@ -145,6 +147,12 @@ class SecurityConfig(
                         "STAFF_ADMIN", "DEV_ADMIN", "STAFF_NORMAL", "STAFF_WARDEN", "STAFF_MAINTENANCE", "STAFF_MESS", "STAFF_ELECTRICIAN"
                     )
                 )
+
+                // Mess Reduction in the GCES Hostel app. Students sign in with role NONE (or HEAD /
+                // HEAD_DEPT as student heads), and staff roles rank above those, so a role cannot
+                // say who is a student: MessReductionStudentController admits only accounts with a
+                // student record, and Mess Reduction checks the same again.
+                auth.requestMatchers("/api/mess-reduction/**").authenticated()
 
                 // Admitting students: the HEAD (their own hostel block) and the hostel office.
                 // The service checks the same roles and the HEAD's block. HEAD ranks above

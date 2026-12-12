@@ -197,7 +197,9 @@ const addDays = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDa
   formId = r.json && (r.json.formId || r.json.id);
   const staff = async (who, role) => (await call(MR, 'POST', '/api/staff/login', { body: { userName: who, password: PW, ...(role ? { role } : {}) } })).json.token;
   for (const [who, role, stage] of [['DW01', null, 'deputyWarden'], ['WD01', 'Warden', 'warden'], ['OF02', 'Office', 'office']]) {
-    r = await call(MR, 'PATCH', `/api/hostelStaff/staff/${stage}/${formId}?action=Approve`, { token: await staff(who, role) });
+    const tk = await staff(who, role);
+    if (stage === 'office') await lib.mrOfficeVerify(tk, formId);
+    r = await call(MR, 'PATCH', `/api/hostelStaff/staff/${stage}/${formId}?action=Approve`, { token: tk });
     check(`${who} approves at the ${stage} stage`, r.status === 200, `${r.status} ${r.text.slice(0, 160)}`);
   }
   }

@@ -1,4 +1,4 @@
-const { MR, call, check, loadState, saveState, summary } = require('./lib');
+const { MR, call, check, mrOfficeVerify, loadState, saveState, summary } = require('./lib');
 const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
 (async () => {
   const s = loadState(); const sid = s.mr.studentId; const t = s.mr;
@@ -27,6 +27,10 @@ const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.
   check('WD01 approves', r.status === 200, `${r.status} ${r.text.slice(0, 150)}`);
   r = await call(MR, 'GET', '/api/hostelStaff/staff/office', { token: t.of });
   check('OF02 sees it in office queue', r.status === 200 && r.text.includes('830101104001'), `${r.status} ${r.text.slice(0, 200)}`);
+  r = await call(MR, 'PATCH', `/api/hostelStaff/staff/office/${formId}?action=Approve`, { token: t.of });
+  check('OF02 cannot approve before the in-person verification is recorded', r.status === 400 && /verif/i.test(r.text), `${r.status} ${r.text.slice(0, 150)}`);
+  r = await mrOfficeVerify(t.of, formId);
+  check('OF02 records the in-person verification', r.status === 200 && r.json && r.json.officeVerified === true, `${r.status} ${r.text.slice(0, 200)}`);
   r = await call(MR, 'PATCH', `/api/hostelStaff/staff/office/${formId}?action=Approve`, { token: t.of });
   check('OF02 approves (final)', r.status === 200, `${r.status} ${r.text.slice(0, 150)}`);
   r = await call(MR, 'GET', `/api/student-form/StudentForm/${sid}/${formId}/history`, { token: t.stu });

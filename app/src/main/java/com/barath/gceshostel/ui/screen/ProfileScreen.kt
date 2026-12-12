@@ -25,6 +25,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -67,6 +69,7 @@ fun ProfileRoute(
     viewModel: ProfileViewmodel,
     onNavigateToClearancePortal: () -> Unit = {},
     onNavigateToMessReduction: (String) -> Unit = {},
+    onNavigateToMessReductionStudent: () -> Unit = {},
     onNavigateToRoom: () -> Unit = {},
     onNavigateToNotifications: () -> Unit = {},
     onNavigateToDeveloperConsole: () -> Unit = {},
@@ -119,8 +122,13 @@ fun ProfileRoute(
             onNavigateToRoom = onNavigateToRoom,
             onNavigateToNotifications = onNavigateToNotifications,
             onNavigateToMessReduction = {
-                coroutineScope.launch {
-                    onNavigateToMessReduction(viewModel.resolveMessReductionPortalUrl(userUiState.user))
+                // Students use Mess Reduction in the app; staff keep the web workspace.
+                if (userUiState.user is Student) {
+                    onNavigateToMessReductionStudent()
+                } else {
+                    coroutineScope.launch {
+                        onNavigateToMessReduction(viewModel.resolveMessReductionPortalUrl(userUiState.user))
+                    }
                 }
             },
             onNavigateToDeveloperConsole = onNavigateToDeveloperConsole,
@@ -729,8 +737,14 @@ fun ProfileDetailsSection(
     val sectionBg = tokens.cardSurface.copy(alpha = if (tokens.isDark) 0.52f else 0.70f)
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionTitle("Services & Tools")
+        SectionTitle("Services")
 
+        Text(
+            "University Services",
+            style = MaterialTheme.typography.labelLarge,
+            color = tokens.subtitleInk,
+            modifier = Modifier.padding(start = 4.dp, top = 2.dp).semantics { heading() }.testTag("profile_university_services")
+        )
         Surface(
             shape = ShapeBentoTile,
             color = sectionBg,
@@ -758,12 +772,26 @@ fun ProfileDetailsSection(
                     tokens = tokens,
                     iconContainerColor = tokens.brandContainerActive,
                     iconTint = tokens.onBrandContainerActive,
+                    subtitle = if (user is Student) "Apply and follow your requests" else null,
                     onClick = onNavigateToMessReduction,
                     modifier = Modifier.testTag("profile_mess_reduction_row")
                 )
+            }
+        }
 
+        Text(
+            "Hostel",
+            style = MaterialTheme.typography.labelLarge,
+            color = tokens.subtitleInk,
+            modifier = Modifier.padding(start = 4.dp, top = 6.dp).semantics { heading() }
+        )
+        Surface(
+            shape = ShapeBentoTile,
+            color = sectionBg,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
                 if (user is Student) {
-                    HorizontalDivider(color = tokens.dividerHairline, thickness = 1.dp, modifier = Modifier.padding(horizontal = 16.dp))
                     HostelActionRow(
                         icon = Icons.Default.MeetingRoom,
                         title = "Room number",
@@ -773,9 +801,9 @@ fun ProfileDetailsSection(
                         onClick = onNavigateToRoom,
                         modifier = Modifier.testTag("profile_room_row")
                     )
+                    HorizontalDivider(color = tokens.dividerHairline, thickness = 1.dp, modifier = Modifier.padding(horizontal = 16.dp))
                 }
 
-                HorizontalDivider(color = tokens.dividerHairline, thickness = 1.dp, modifier = Modifier.padding(horizontal = 16.dp))
                 HostelActionRow(
                     icon = Icons.Default.Notifications,
                     title = "Notifications",

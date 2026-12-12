@@ -416,6 +416,7 @@ private fun categoryLabel(c: String) = when (c) {
     "MESS_BILL" -> "Mess bill"
     "MESS_UPDATE" -> "Mess update"
     "ADMINISTRATIVE" -> "Hostel office"
+    "MESS_REDUCTION" -> "Mess reduction"
     else -> "Announcement"
 }
 

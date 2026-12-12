@@ -131,6 +131,58 @@ class MessBillCalculatorTest {
         assertEquals(23, line.messDays)
     }
 
+    private fun person(id: String, dept: String, year: Int, gender: String = "MALE") =
+        BillStudent(id, "8301$id", "Student $id", dept, year, gender, "4007", listOf(stay()))
+
+    @Test
+    fun `a mess halt reduces only the students it targets, in full`() {
+        val halt = MessHalt(d(5), d(9), "Symposium", listOf(HaltTarget(dept = "ECE", year = 3)))
+        val students = listOf(person("1", "ECE", 3), person("2", "ECE", 2), person("3", "CSE", 3), person("4", "ece", 3, "FEMALE"))
+        val result = MessBillCalculator.calculate(input(cfg = config().copy(messHalts = listOf(halt)), students = students, tokens = emptyMap()))
+        val by = result.lines.associateBy { it.student.studentId }
+        assertEquals(3 + 5, by.getValue("1").commonDays) // 5 halt days, no holiday deduction
+        assertEquals(31 - 8, by.getValue("1").messDays)
+        assertEquals(3, by.getValue("2").commonDays)
+        assertEquals(3, by.getValue("3").commonDays)
+        assertEquals(8, by.getValue("4").commonDays) // department matched regardless of case, either hostel
+        assertEquals(listOf(0), by.getValue("1").haltsApplied)
+        assertTrue(by.getValue("2").haltsApplied.isEmpty())
+        // The daily divisor is the sum of the billed mess days.
+        assertEquals(result.lines.sumOf { it.messDays.toLong() }, result.daily.divisor)
+    }
+
+    @Test
+    fun `halt targets - hostel, department, year and any of several groups`() {
+        val students = listOf(person("1", "CSE", 1), person("2", "ECE", 2, "FEMALE"), person("3", "MECH", 2))
+        fun common(vararg t: HaltTarget) = MessBillCalculator.calculate(
+            input(cfg = config(common = emptySet()).copy(messHalts = listOf(MessHalt(d(10), d(11), "Halt", t.toList()))), students = students, tokens = emptyMap())
+        ).lines.associate { it.student.studentId to it.commonDays }
+        assertEquals(mapOf("1" to 2, "2" to 2, "3" to 2), common(HaltTarget()))
+        assertEquals(mapOf("1" to 0, "2" to 2, "3" to 0), common(HaltTarget(hostel = "KAVERI")))
+        assertEquals(mapOf("1" to 0, "2" to 2, "3" to 2), common(HaltTarget(year = 2)))
+        assertEquals(mapOf("1" to 2, "2" to 0, "3" to 2), common(HaltTarget(dept = "CSE"), HaltTarget(dept = "MECH")))
+    }
+
+    @Test
+    fun `a halt overlapping an approved request and a common date reduces each day once`() {
+        // Leave 15..24 approves 7 days (18..24); the halt 17..19 and common dates 20, 21 overlap it.
+        val leave = ApprovedReduction(12, "1", d(15), d(24), 7)
+        val halt = MessHalt(d(17), d(19), "Exams", listOf(HaltTarget(year = 1)))
+        val line = MessBillCalculator.calculate(
+            input(cfg = config().copy(messHalts = listOf(halt)), reductions = listOf(leave), tokens = emptyMap())
+        ).lines.single()
+        assertEquals(3 + 3, line.commonDays) // 2, 20, 21 and 17, 18, 19
+        assertEquals(3, line.reductionDays) // 22, 23, 24: 18 to 21 are already halt or common days
+        assertEquals(31, line.commonDays + line.reductionDays + line.messDays + line.admissionDays)
+    }
+
+    @Test
+    fun `a halt outside the month blocks finalization`() {
+        val halt = MessHalt(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 2), "Wrong month", listOf(HaltTarget()))
+        val result = MessBillCalculator.calculate(input(cfg = config().copy(messHalts = listOf(halt))))
+        assertTrue(result.issues.any { it.code == "HALT_OUTSIDE_MONTH" && it.severity == Severity.BLOCKING })
+    }
+
     @Test
     fun `a student whose stay ended before the month is not billed for it`() {
         val gone = student("2", stays = listOf(stay(to = LocalDate.of(2026, 9, 30))))
