@@ -12,6 +12,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
@@ -35,9 +36,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -47,7 +50,9 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.dto.ReviewSummary
+import com.barath.gceshostel.R
 import com.barath.gceshostel.ui.components.HostelAmbientBackdrop
+import com.barath.gceshostel.ui.components.HostelIllustration
 import com.barath.gceshostel.ui.screen.LocalOnBack
 import com.barath.gceshostel.ui.screen.NavBackTopBar
 import com.barath.gceshostel.ui.theme.GCESHostelTheme
@@ -81,6 +86,7 @@ fun ReviewRoute(
         uiState = uiState,
         onRatingChanged = viewModel::updateRating,
         onCommentChanged = viewModel::updateComment,
+        onTag = viewModel::toggleTag,
         onSubmit = {
             if (uiState.rating > 0) {
                 viewModel.submitReview(mealTime) { onShowToast(it) }
@@ -107,6 +113,7 @@ fun ReviewScreen(
     uiState: ReviewUiState,
     onRatingChanged: (Int) -> Unit,
     onCommentChanged: (String) -> Unit,
+    onTag: (String) -> Unit = {},
     onSubmit: () -> Unit,
     windowSizeClass: WindowSizeClass
 ) {
@@ -135,7 +142,7 @@ fun ReviewScreen(
                     .imePadding(),
                 contentAlignment = Alignment.TopCenter
             ) {
-                if (isExpanded) {
+                if (isExpanded && uiState.hasReviewed) {
                     Row(
                         modifier = Modifier
                             .widthIn(max = 980.dp)
@@ -149,7 +156,7 @@ fun ReviewScreen(
                                 .verticalScroll(rememberScrollState()),
                             verticalArrangement = Arrangement.spacedBy(20.dp)
                         ) {
-                            CommunityRatingCard(uiState = uiState, tokens = tokens)
+                            if (uiState.hasReviewed) CommunityRatingCard(uiState = uiState, tokens = tokens)
                         }
 
                         Column(
@@ -165,7 +172,7 @@ fun ReviewScreen(
                                 else -> ReviewInputCard(
                                     uiState = uiState,
                                     onRatingChanged = onRatingChanged,
-                                    onCommentChanged = onCommentChanged,
+                                    onCommentChanged = onCommentChanged, onTag = onTag,
                                     onSubmit = onSubmit,
                                     tokens = tokens
                                 )
@@ -182,7 +189,7 @@ fun ReviewScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(20.dp)
                     ) {
-                        CommunityRatingCard(uiState = uiState, tokens = tokens)
+                        if (uiState.hasReviewed) CommunityRatingCard(uiState = uiState, tokens = tokens)
 
                         when {
                             uiState.isCheckingEligibility -> ReviewEligibilityLoadingCard(tokens = tokens)
@@ -191,7 +198,7 @@ fun ReviewScreen(
                             else -> ReviewInputCard(
                                 uiState = uiState,
                                 onRatingChanged = onRatingChanged,
-                                onCommentChanged = onCommentChanged,
+                                onCommentChanged = onCommentChanged, onTag = onTag,
                                 onSubmit = onSubmit,
                                 tokens = tokens
                             )
@@ -427,6 +434,7 @@ fun ReviewInputCard(
     uiState: ReviewUiState,
     onRatingChanged: (Int) -> Unit,
     onCommentChanged: (String) -> Unit,
+    onTag: (String) -> Unit = {},
     onSubmit: () -> Unit,
     tokens: HostelPaletteTokens = LocalHostelTokens.current
 ) {
@@ -442,15 +450,31 @@ fun ReviewInputCard(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
+            if (uiState.submitSuccess) HostelIllustration(R.drawable.success_review, 96.dp)
             Text(
-                text = if (uiState.hasReviewed) "Your Rating" else "Rate This Meal",
+                text = if (uiState.hasReviewed) "Review submitted ✓" else "How was your meal?",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = tokens.subtitleInk
             )
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
+            if (!uiState.hasReviewed) RatingExpression(uiState.rating)
+            val ratingView = androidx.compose.ui.platform.LocalView.current
+            val rate = androidx.compose.runtime.rememberUpdatedState(onRatingChanged)
+            if (!uiState.hasReviewed || uiState.rating > 0) Row(
+                modifier = Modifier.widthIn(max = 280.dp).fillMaxWidth()
+                    .pointerInput(uiState.hasReviewed, uiState.isLoading) {
+                        if (uiState.hasReviewed || uiState.isLoading) return@pointerInput
+                        var last = 0
+                        detectHorizontalDragGestures(onDragStart = { last = 0 }) { change, _ ->
+                            val star = (change.position.x * 5 / size.width).toInt().coerceIn(0, 4) + 1
+                            if (last != star) {
+                                last = star
+                                com.barath.gceshostel.ui.theme.Haptics.clockTick(ratingView)
+                                rate.value(star)
+                            }
+                        }
+                    },
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -474,7 +498,7 @@ fun ReviewInputCard(
 
                     Box(
                         modifier = Modifier
-                            .padding(horizontal = 2.dp)
+                            .weight(1f)
                             .minimumInteractiveComponentSize()
                             .size(48.dp)
                             .graphicsLayer {
@@ -484,7 +508,8 @@ fun ReviewInputCard(
                             }
                             .clip(CircleShape)
                             .testTag("review_star_$i")
-                            .clickable(enabled = !uiState.hasReviewed) {
+                            .clickable(enabled = !uiState.hasReviewed && !uiState.isLoading) {
+                                com.barath.gceshostel.ui.theme.Haptics.clockTick(ratingView)
                                 onRatingChanged(i)
                             },
                         contentAlignment = Alignment.Center
@@ -537,7 +562,11 @@ fun ReviewInputCard(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        text = "Quick Feedback",
+                        text = when (uiState.rating) {
+                            1, 2 -> "What could improve?"
+                            3 -> "How could it be better?"
+                            else -> "What did you like?"
+                        },
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold,
                         color = tokens.subtitleInk
@@ -550,7 +579,7 @@ fun ReviewInputCard(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         chips.forEach { chipText ->
-                            val isSelected = uiState.comment.contains(chipText)
+                            val isSelected = chipText in uiState.tags
 
                             val pillBgColor by animateColorAsState(
                                 targetValue = if (isSelected) tokens.brandContainerActive else tokens.tonalWellFill,
@@ -567,23 +596,8 @@ fun ReviewInputCard(
                             val view = androidx.compose.ui.platform.LocalView.current
                             Surface(
                                 onClick = {
-                                    val chipWithComma = "$chipText, "
-                                    val newComment = if (isSelected) {
-                                        var temp = uiState.comment.replace(chipWithComma, "")
-                                        if (temp == uiState.comment) {
-                                            temp = uiState.comment.replace(chipText, "")
-                                        }
-                                        temp.replace("  ", " ").trim()
-                                    } else {
-                                        if (uiState.comment.isBlank()) {
-                                            chipWithComma
-                                        } else {
-                                            val prefix = if (uiState.comment.endsWith(" ")) "" else " "
-                                            "${uiState.comment}$prefix$chipWithComma"
-                                        }
-                                    }
                                     com.barath.gceshostel.ui.theme.Haptics.clockTick(view)
-                                    onCommentChanged(newComment)
+                                    onTag(chipText)
                                 },
                                 shape = PillChipShape,
                                 color = pillBgColor,
@@ -652,11 +666,11 @@ fun ReviewInputCard(
                     }
 
                     Text(
-                        text = "${uiState.comment.length} / 150",
+                        text = "${uiState.feedback().length} / 150",
                         modifier = Modifier.fillMaxWidth(),
                         textAlign = TextAlign.End,
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (uiState.comment.length >= 150) tokens.warningInk else tokens.subtitleInk
+                        color = if (uiState.feedback().length >= 150) tokens.warningInk else tokens.subtitleInk
                     )
                 }
             } else if (uiState.comment.isNotBlank()) {
@@ -773,5 +787,30 @@ private fun ReviewScreenLockedPreview() {
             onSubmit = {},
             windowSizeClass = WindowSizeClass.calculateFromSize(androidx.compose.ui.unit.DpSize(390.dp, 844.dp))
         )
+    }
+}
+
+@Composable
+private fun RatingExpression(rating: Int) {
+    val colors = LocalHostelTokens.current
+    val smile by animateFloatAsState(
+        targetValue = if (rating == 0) 0f else (rating - 3) / 2f,
+        animationSpec = if (com.barath.gceshostel.ui.theme.rememberReducedMotion())
+            androidx.compose.animation.core.snap() else spring(stiffness = Spring.StiffnessMedium),
+        label = "Review expression"
+    )
+    androidx.compose.foundation.Canvas(Modifier.size(68.dp)) {
+        val r = size.minDimension / 2f
+        val ink = colors.onBrandContainerActive
+        drawCircle(colors.brandContainerActive)
+        for (side in listOf(-1, 1)) {
+            drawCircle(ink, r * .085f, center + Offset(side * r * .33f, -r * .2f))
+        }
+        val mouth = androidx.compose.ui.graphics.Path().apply {
+            moveTo(r * .61f, r * 1.32f - smile * r * .14f)
+            quadraticBezierTo(r, r * 1.32f + smile * r * .42f, r * 1.39f, r * 1.32f - smile * r * .14f)
+        }
+        drawPath(mouth, ink, style = androidx.compose.ui.graphics.drawscope.Stroke(
+            width = 3.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
     }
 }

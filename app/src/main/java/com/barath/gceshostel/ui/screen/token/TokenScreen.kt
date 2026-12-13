@@ -13,9 +13,9 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AllInclusive
 import androidx.compose.material.icons.filled.Fastfood
@@ -36,6 +36,8 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.data.Student
+import com.barath.gceshostel.R
+import com.barath.gceshostel.ui.components.HostelIllustration
 import com.barath.gceshostel.ui.components.HostelSegmentedTabBar
 import com.barath.gceshostel.ui.components.HostelSegmentedTabItem
 import com.barath.gceshostel.ui.components.HostelSubScreenScaffold
@@ -293,6 +295,9 @@ fun TokenScreen(
                                     FoodTile(
                                         label = token.label,
                                         day = token.day,
+                                        deadline = token.closingTime?.let { time ->
+                                            "Closes " + listOfNotNull(token.closingDay, time.take(5)).joinToString(" ")
+                                        },
                                         isTaken = isTaken,
                                         isAlways = isAlways,
                                         isLoading = isMainLoading,
@@ -329,12 +334,7 @@ private fun EmptyTokensState(onRefresh: () -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Default.Fastfood,
-                    contentDescription = null,
-                    tint = tokens.subtitleInk,
-                    modifier = Modifier.size(32.dp)
-                )
+                HostelIllustration(R.drawable.empty_tokens)
                 Text(
                     text = "No tokens available",
                     style = MaterialTheme.typography.titleMedium,
@@ -673,6 +673,7 @@ fun TokenClosingDialog(
 
 @Composable
 fun FoodTile(
+    deadline: String? = null,
     label: String,
     day: String,
     isTaken: Boolean,
@@ -702,191 +703,62 @@ fun FoodTile(
     )
 
     val isDisabled = isHalted || isLocked
-    val tileShape = RoundedCornerShape(24.dp)
-
+    val enabled = !isDisabled && !isLoading && !isBadgeLoading
+    var confirmAuto by remember(label, day) { mutableStateOf(false) }
+    if (confirmAuto) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmAuto = false },
+            title = { Text("Auto-book $label?") },
+            text = { Text("Future bookings for this item will repeat automatically until you switch auto-book off.") },
+            confirmButton = {
+                androidx.compose.material3.TextButton(enabled = enabled, onClick = {
+                    confirmAuto = false
+                    onToggleAlways(true)
+                }) { Text("Enable auto-book") }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { confirmAuto = false }) { Text("Cancel") }
+            }
+        )
+    }
     Surface(
-        modifier = Modifier
-            .aspectRatio(0.86f)
-            .clip(tileShape)
-            .testTag("token_tile_${label.lowercase().replace(" ", "_")}")
-            .clickable(enabled = !isLoading && !isDisabled) { onToggleTaken(!isTaken) },
-        shape = tileShape,
+        modifier = Modifier.fillMaxWidth().testTag("token_tile_${label.lowercase().replace(" ", "_")}"),
+        shape = RoundedCornerShape(22.dp),
         color = containerColor
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(12.dp)
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
+            Icon(icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(30.dp))
+            Text(label, style = MaterialTheme.typography.titleMedium, color = contentColor)
+            Text(day, style = MaterialTheme.typography.bodySmall, color = contentColor)
+            if (deadline != null && !isDisabled) Text(deadline, style = MaterialTheme.typography.labelSmall, color = contentColor)
+            androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(12.dp)) {
+                drawLine(contentColor.copy(alpha = .35f), center.copy(x = 0f), center.copy(x = size.width),
+                    strokeWidth = 1.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(
+                        floatArrayOf(5.dp.toPx(), 4.dp.toPx())))
+            }
+            Text(when {
+                isHalted -> "Booking paused"
+                isTaken -> "Booked ✓"
+                else -> "Not booked"
+            }, color = contentColor, style = MaterialTheme.typography.labelLarge)
+            if (isLocked && !isHalted) Text("Booking closed", color = contentColor)
+            if (!isDisabled) {
+                androidx.compose.material3.Button(
+                    enabled = enabled, onClick = { onToggleTaken(!isTaken) },
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(4.dp)
+                ) { Text(if (isLoading) "Saving…" else if (isTaken) "Cancel token" else "Book token") }
+            }
             if (!isDisabled || isAlways) {
-                SubscriptionBadge(
-                    isAlways = isAlways,
-                    activeColor = primaryColor,
-                    modifier = Modifier.align(Alignment.TopEnd),
-                    onToggleAlways = onToggleAlways,
-                    isLoading = isBadgeLoading,
-                    enabled = !isDisabled
-                )
-            }
-            Column(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .padding(top = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(58.dp)
-                        .clip(CircleShape)
-                        .background(
-                            when {
-                                isHalted -> tokens.scoreCoralBg
-                                isTaken -> tokens.cardSurface.copy(alpha = 0.65f)
-                                else -> tokens.tonalWellFill
-                            }
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (isLoading) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(26.dp),
-                            strokeWidth = 2.5.dp,
-                            color = contentColor
-                        )
-                    } else {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = null,
-                            modifier = Modifier.size(30.dp),
-                            tint = when {
-                                isHalted -> tokens.scoreCoralInk
-                                isTaken -> tokens.brandPrimary
-                                isLocked -> tokens.subtitleInk.copy(alpha = 0.5f)
-                                else -> contentColor
-                            }
-                        )
-                    }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Auto-book", Modifier.weight(1f), color = contentColor, style = MaterialTheme.typography.labelMedium)
+                    androidx.compose.material3.Switch(checked = isAlways, enabled = enabled, onCheckedChange = { if (it) confirmAuto = true else onToggleAlways(false) })
                 }
-
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    color = when {
-                        isHalted -> tokens.scoreCoralInk
-                        isTaken -> tokens.onBrandContainerActive
-                        isLocked -> tokens.subtitleInk
-                        else -> contentColor
-                    }
-                )
-
-                Text(
-                    text = day,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = when {
-                        isHalted -> tokens.scoreCoralInk.copy(alpha = 0.7f)
-                        isTaken -> tokens.onBrandContainerActive.copy(alpha = 0.8f)
-                        else -> tokens.subtitleInk
-                    }
-                )
-                Spacer(Modifier.height(8.dp))
-
-                Surface(
-                    shape = ShapePill,
-                    color = when {
-                        isHalted -> tokens.scoreCoralBg
-                        isTaken -> tokens.brandPrimary
-                        else -> tokens.tonalWellFill
-                    }
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        if (isLocked && !isHalted) {
-                            Icon(
-                                imageVector = Icons.Default.Lock,
-                                contentDescription = "Locked",
-                                modifier = Modifier.size(11.dp),
-                                tint = if (isTaken) tokens.onBrandPrimary else tokens.subtitleInk
-                            )
-                            Spacer(Modifier.width(4.dp))
-                        }
-                        Text(
-                            text = when {
-                                isHalted -> "HALTED"
-                                isTaken -> "TAKEN"
-                                else -> "NO TOKEN"
-                            },
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 10.sp,
-                                letterSpacing = 0.8.sp
-                            ),
-                            fontWeight = FontWeight.Bold,
-                            color = when {
-                                isHalted -> tokens.scoreCoralInk
-                                isTaken -> tokens.onBrandPrimary
-                                else -> tokens.subtitleInk
-                            }
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun SubscriptionBadge(
-    isAlways: Boolean,
-    activeColor: Color,
-    modifier: Modifier,
-    onToggleAlways: (Boolean) -> Unit,
-    isLoading: Boolean,
-    enabled: Boolean = true
-) {
-    val tokens = LocalHostelTokens.current
-    val bgColor by animateColorAsState(
-        if (isAlways) activeColor else tokens.tonalWellFill,
-        label = "SubBadgeBg"
-    )
-    val iconColor by animateColorAsState(
-        if (isAlways) tokens.onBrandPrimary else tokens.subtitleInk,
-        label = "SubBadgeIcon"
-    )
-
-    Box(
-        modifier = modifier
-            .minimumInteractiveComponentSize()
-            .size(48.dp)
-            .clip(CircleShape)
-            .clickable(enabled = enabled && !isLoading) { onToggleAlways(!isAlways) },
-        contentAlignment = Alignment.Center
-    ) {
-        Surface(
-            modifier = Modifier.size(34.dp),
-            color = bgColor,
-            shape = CircleShape
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                if (isLoading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
-                        strokeWidth = 2.dp,
-                        color = iconColor
-                    )
-                } else {
-                    Icon(
-                        imageVector = Icons.Default.AllInclusive,
-                        contentDescription = if (isAlways) "Auto-book active" else "Enable auto-book",
-                        modifier = Modifier.size(18.dp),
-                        tint = iconColor
-                    )
-                }
+                if (isBadgeLoading) Text("Saving…", color = contentColor)
             }
         }
     }

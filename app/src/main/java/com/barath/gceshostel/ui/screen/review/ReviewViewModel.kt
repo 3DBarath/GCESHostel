@@ -26,6 +26,7 @@ data class ReviewUiState(
     val submitSuccess: Boolean = false,
     val error: String? = null,
     val comment: String = "",
+    val tags: Set<String> = emptySet(),
     val rating: Int = 0,
     val hasReviewed: Boolean = false,
     val isTimeValid: Boolean = true,
@@ -138,15 +139,23 @@ class ReviewViewModel @Inject constructor(
         }
     }
 
+    fun toggleTag(tag: String) {
+        _uiState.update {
+            val tags = if (tag in it.tags) it.tags - tag else it.tags + tag
+            if (it.hasReviewed || it.isLoading || it.copy(tags = tags).feedback().length > 150) it
+            else it.copy(tags = tags)
+        }
+    }
+
     fun updateRating(rating: Int) {
         if (!_uiState.value.hasReviewed) {
-            _uiState.update { it.copy(rating = rating) }
+            _uiState.update { it.copy(rating = rating, tags = if (rating == it.rating) it.tags else emptySet()) }
         }
     }
 
     fun updateComment(comment: String) {
         if (!_uiState.value.hasReviewed) {
-            _uiState.update { it.copy(comment = comment) }
+            _uiState.update { it.copy(comment = comment).takeIf { next -> next.feedback().length <= 150 } ?: it }
         }
     }
 
@@ -169,7 +178,7 @@ class ReviewViewModel @Inject constructor(
                 mealTime = mealTime,
                 reviewDate = date,
                 rating = _uiState.value.rating,
-                comment = _uiState.value.comment.takeIf { it.isNotBlank() }
+                comment = _uiState.value.feedback().takeIf { it.isNotBlank() }
             )
 
             reviewRepository.submitReview(request)
@@ -194,3 +203,7 @@ class ReviewViewModel @Inject constructor(
         }
     }
 }
+
+
+internal fun ReviewUiState.feedback() =
+    (tags.toList() + listOf(comment.trim()).filter { it.isNotBlank() }).joinToString(", ")

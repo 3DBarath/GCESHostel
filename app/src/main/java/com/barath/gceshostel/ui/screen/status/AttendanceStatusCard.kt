@@ -111,10 +111,27 @@ fun AttendanceStatusCard(
                 )
             }
 
+            var confirmAway by remember(isPresent) { mutableStateOf(false) }
+            if (confirmAway) {
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { confirmAway = false },
+                    title = { Text("Mark yourself away?") },
+                    text = { Text("Your hostel status will change to away and your meals will be paused.") },
+                    dismissButton = {
+                        androidx.compose.material3.TextButton(onClick = { confirmAway = false }) { Text("Keep present") }
+                    },
+                    confirmButton = {
+                        androidx.compose.material3.TextButton(enabled = !isLoading, onClick = {
+                            confirmAway = false
+                            onToggleAttendance(false)
+                        }) { Text("Mark away") }
+                    }
+                )
+            }
             SwipeToToggle(
                 isPresent = isPresent,
                 isLoading = isLoading,
-                onToggle = onToggleAttendance
+                onToggle = { if (it) onToggleAttendance(true) else confirmAway = true }
             )
         }
     }
@@ -236,6 +253,7 @@ fun SwipeToToggle(isPresent: Boolean, isLoading: Boolean, onToggle: (Boolean) ->
                                     }
                                     if (targetState != isPresent) {
                                         Haptics.toggle(view, targetState)
+                                        if (!targetState) animatableX.snapTo(endX)
                                         onToggle(targetState)
                                     }
                                 }

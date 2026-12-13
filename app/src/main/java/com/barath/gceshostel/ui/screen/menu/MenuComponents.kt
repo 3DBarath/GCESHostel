@@ -313,7 +313,7 @@ fun GenericMenuCard(
                 )
             } else if (content.isBlank() || content == "Not Set") {
                 Text(
-                    text = "Not set yet",
+                    text = "Menu not published yet",
                     style = MaterialTheme.typography.bodyMedium,
                     color = tokens.subtitleInk.copy(alpha = 0.7f),
                     modifier = Modifier.padding(start = 4.dp)
@@ -363,7 +363,7 @@ fun DishChipGrid(
     val tokens = LocalHostelTokens.current
     if (dishes.isEmpty()) {
         Text(
-            text = "Not set yet",
+            text = "Menu not published yet",
             style = MaterialTheme.typography.bodyMedium,
             color = tokens.subtitleInk.copy(alpha = 0.7f)
         )
@@ -405,6 +405,7 @@ fun DishChipGrid(
                     Text(
                         text = dish.text,
                         style = MaterialTheme.typography.bodyMedium.copy(
+                            lineHeight = 23.sp,
                             fontWeight = if (dish.isSpecial) FontWeight.Bold else FontWeight.Medium
                         ),
                         color = inkColor

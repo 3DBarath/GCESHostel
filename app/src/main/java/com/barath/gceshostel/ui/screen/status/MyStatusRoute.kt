@@ -346,7 +346,7 @@ private fun TomorrowDiningBentoCard(
                     color = tokens.tonalWellFill
                 ) {
                     Text(
-                        text = "$activeCount of 3 Active",
+                        text = "$activeCount of 3 meals selected",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.ExtraBold,
                         color = tokens.brandPrimary,
@@ -507,7 +507,7 @@ private fun TomorrowDiningBentoCard(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Daily updates used: ${uiState.confirmationCount}/5",
+                                text = "${(5 - uiState.confirmationCount).coerceAtLeast(0)} of 5 daily updates left",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = if (!canEdit) tokens.warningInk else tokens.subtitleInk
                             )
@@ -732,7 +732,7 @@ private fun WeeklyRoutineTriggerCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Weekly updates used: $weeklyUpdateCount/5",
+                    text = "${(5 - weeklyUpdateCount).coerceAtLeast(0)} of 5 weekly updates left",
                     style = MaterialTheme.typography.labelSmall,
                     color = if (isLimitReached) tokens.warningInk else tokens.subtitleInk
                 )

@@ -11,8 +11,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Star
@@ -32,11 +34,13 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.dto.WeeklyMenuDto
-import com.barath.gceshostel.ui.components.HostelEmblemMedallion
+import com.barath.gceshostel.R
+import com.barath.gceshostel.ui.components.HostelIllustration
 import com.barath.gceshostel.ui.components.HostelSegmentedTabBar
 import com.barath.gceshostel.ui.components.HostelSegmentedTabItem
 import com.barath.gceshostel.ui.components.HostelSubScreenScaffold
 import com.barath.gceshostel.ui.components.LoadingButton
+import com.barath.gceshostel.ui.components.MealIllustration
 import com.barath.gceshostel.ui.components.StaggeredItem
 import com.barath.gceshostel.ui.screen.LocalOnBack
 import com.barath.gceshostel.ui.theme.GCESHostelTheme
@@ -55,6 +59,7 @@ fun MenuRoute(onShowToast: (String) -> Unit) {
 
     MenuScreen(
         uiState = uiState,
+        onRetry = viewModel::fetchWeeklyMenu,
         onUpdateWeekly = { dtos -> viewModel.updateWeeklyMenu(dtos) { onShowToast(it) } }
     )
 }
@@ -63,11 +68,13 @@ fun MenuRoute(onShowToast: (String) -> Unit) {
 @Composable
 fun MenuScreen(
     uiState: MenuUiState,
+    onRetry: () -> Unit = {},
     onUpdateWeekly: (List<WeeklyMenuDto>) -> Unit
 ) {
     val tokens = LocalHostelTokens.current
     var isEditing by remember { mutableStateOf(false) }
-    var selectedModeIndex by remember { mutableIntStateOf(0) } // 0 = Day View, 1 = Week
+    val menuState = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+    var selectedModeIndex by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) } // 0 = Day View, 1 = Week
 
     val editState = remember(uiState.weeklyMenu, isEditing) {
         val mapped = uiState.weeklyMenu.associate { dto ->
@@ -108,7 +115,7 @@ fun MenuScreen(
             }
         } else null,
         floatingActionButton = {
-            if (uiState.canEdit && !isEditing) {
+            if (uiState.canEdit && !isEditing && !uiState.loadingWeek && uiState.weekFailure == null) {
                 FloatingActionButton(
                     onClick = { isEditing = true },
                     containerColor = tokens.brandPrimary,
@@ -192,7 +199,7 @@ fun MenuScreen(
                     .widthIn(max = 760.dp)
                     .fillMaxSize()
             ) {
-                if (uiState.isLoading) {
+                if (uiState.isLoading || uiState.loadingWeek) {
                     LinearProgressIndicator(
                         modifier = Modifier.fillMaxWidth(),
                         color = tokens.brandPrimary,
@@ -202,8 +209,34 @@ fun MenuScreen(
 
                 when {
                     isEditing -> MenuEditContent(editState = editState)
-                    selectedModeIndex == 0 -> MenuTimelineDayPager(weeklyMenu = uiState.weeklyMenu)
-                    else -> MenuWeekOverview(weeklyMenu = uiState.weeklyMenu)
+                    uiState.weeklyMenu.isEmpty() -> {
+                        if (!uiState.loadingWeek) {
+                            val failed = uiState.weekFailure != null
+                            val offline = uiState.weekFailure == WeekFailure.CONNECTION
+                            Column(
+                                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                HostelIllustration(if (offline) R.drawable.error_offline else R.drawable.empty_menu, 136.dp)
+                                Text(
+                                    when {
+                                        offline -> "Check your internet connection"
+                                        failed -> "Couldn’t load this week’s menu"
+                                        else -> "This week’s menu hasn’t been published yet"
+                                    },
+                                    color = tokens.headingInk, style = MaterialTheme.typography.titleMedium
+                                )
+                                TextButton(onClick = onRetry) { Text(if (failed) "Retry" else "Refresh") }
+                            }
+                        }
+                    }
+                    selectedModeIndex == 0 -> menuState.SaveableStateProvider("day") {
+                        MenuTimelineDayPager(weeklyMenu = uiState.weeklyMenu)
+                    }
+                    else -> menuState.SaveableStateProvider("week") {
+                        MenuWeekOverview(weeklyMenu = uiState.weeklyMenu)
+                    }
                 }
             }
         }
@@ -247,12 +280,23 @@ private fun MenuTimelineDayPager(weeklyMenu: List<WeeklyMenuDto>) {
         val isTodayPage = currentDayIndex == todayIndex
         val navBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
-        Text(
-            text = if (isTodayPage) "$dayName · Today" else dayName,
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-            color = tokens.brandPrimary,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
-        )
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(48.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (isTodayPage) "$dayName · Today" else dayName,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleMedium,
+                color = tokens.headingInk
+            )
+            if (!isTodayPage) {
+                androidx.compose.material3.TextButton(onClick = {
+                    scope.launch {
+                        val delta = Math.floorMod(todayIndex - currentDayIndex + 3, 7) - 3
+                        pagerState.animateScrollToPage(pagerState.currentPage + delta)
+                    }
+                }) { Text("Back to today") }
+            }
+        }
 
         HorizontalPager(
             state = pagerState,
@@ -318,7 +362,6 @@ private fun TimelineSpotlightMealRow(
     showConnectorBelow: Boolean
 ) {
     val tokens = LocalHostelTokens.current
-    val (icon, iconTint, iconBg) = mealVisualMeta(mealKey, tokens)
     val specialCount = remember(dishes) { dishes.count { it.isSpecial } }
     val railColor = if (isSpotlight) tokens.brandPrimary.copy(alpha = 0.55f) else tokens.cardBorder
 
@@ -327,18 +370,11 @@ private fun TimelineSpotlightMealRow(
             .fillMaxWidth()
             .height(IntrinsicSize.Min)
     ) {
-        // Left Timeline Rail with Material Scalloped Medallion
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.width(54.dp)
+            modifier = Modifier.width(68.dp)
         ) {
-            HostelEmblemMedallion(
-                backgroundColor = iconBg,
-                iconTint = iconTint,
-                icon = icon,
-                size = 50.dp,
-                iconSize = 22.dp
-            )
+            MealIllustration(mealKey, 68.dp)
             if (showConnectorBelow) {
                 Canvas(
                     modifier = Modifier

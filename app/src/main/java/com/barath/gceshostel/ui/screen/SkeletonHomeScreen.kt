@@ -75,105 +75,18 @@ fun SkeletonHomeScreen() {
                     }
                 }
 
-                // Single Aurora Accordion Hero Card Skeleton (no nested inner surface)
                 item(span = { GridItemSpan(2) }) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(ShapeHeroCard)
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(
-                                        tokens.cardSurface,
-                                        tokens.brandContainerActive.copy(alpha = if (tokens.isDark) 0.24f else 0.36f)
-                                    )
-                                )
-                            )
-                            .border(1.2.dp, auroraBorder, ShapeHeroCard)
-                            .padding(16.dp)
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 4.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                ShimmerBox(modifier = Modifier.width(136.dp), height = 22.dp, cornerRadius = 8.dp)
-                                ShimmerBox(modifier = Modifier.width(84.dp), height = 20.dp, cornerRadius = 10.dp)
-                            }
-
-                            // Expanded meal slot skeleton
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(ShapeInnerSlot)
-                                    .background(tokens.tonalWellFill.copy(alpha = if (tokens.isDark) 0.72f else 0.65f))
-                                    .padding(horizontal = 12.dp, vertical = 12.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(32.dp)
-                                                .clip(CircleShape)
-                                                .shimmerBackground()
-                                        )
-                                        ShimmerBox(modifier = Modifier.width(86.dp), height = 16.dp)
-                                    }
-                                    ShimmerBox(modifier = Modifier.width(56.dp), height = 22.dp, cornerRadius = 11.dp)
-                                }
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    ShimmerBox(modifier = Modifier.fillMaxWidth(0.65f), height = 14.dp)
-                                    ShimmerBox(modifier = Modifier.width(68.dp), height = 34.dp, cornerRadius = 17.dp)
-                                }
-                            }
-
-                            // Two collapsed meal row skeletons
-                            repeat(2) { idx ->
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(32.dp)
-                                                .clip(CircleShape)
-                                                .shimmerBackground()
-                                        )
-                                        ShimmerBox(modifier = Modifier.width(78.dp), height = 16.dp)
-                                    }
-                                    ShimmerBox(modifier = Modifier.width(88.dp), height = 14.dp)
-                                }
-                                if (idx == 0) {
-                                    HorizontalDivider(
-                                        color = tokens.dividerHairline.copy(alpha = 0.45f),
-                                        thickness = 0.5.dp,
-                                        modifier = Modifier.padding(horizontal = 12.dp)
-                                    )
-                                }
-                            }
+                    Column(Modifier.fillMaxWidth().padding(vertical = 18.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        ShimmerBox(Modifier.width(88.dp), height = 16.dp)
+                        ShimmerBox(Modifier.width(176.dp), height = 42.dp)
+                        ShimmerBox(Modifier.fillMaxWidth(.7f), height = 18.dp)
+                        ShimmerBox(Modifier.fillMaxWidth(.54f), height = 18.dp)
+                        ShimmerBox(Modifier.width(112.dp), height = 38.dp)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                            repeat(3) { ShimmerBox(Modifier.width(72.dp), height = 20.dp) }
                         }
+                        ShimmerBox(Modifier.width(102.dp), height = 22.dp)
                     }
                 }
 

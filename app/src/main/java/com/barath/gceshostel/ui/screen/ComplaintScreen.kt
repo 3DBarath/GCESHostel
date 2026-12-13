@@ -20,7 +20,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.Assignment
@@ -35,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
@@ -53,7 +53,9 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.data.ComplaintType
 import com.barath.common.dto.ComplaintDTO
+import com.barath.gceshostel.R
 import com.barath.gceshostel.ui.components.HostelAmbientBackdrop
+import com.barath.gceshostel.ui.components.HostelIllustration
 import com.barath.gceshostel.ui.components.LoadingButton
 import com.barath.gceshostel.ui.components.StudentDetailsDialog
 import com.barath.gceshostel.ui.theme.GCESHostelTheme
@@ -66,10 +68,10 @@ import com.barath.gceshostel.ui.viewmodel.ComplaintTab
 import com.barath.gceshostel.ui.viewmodel.ComplaintUiState
 import com.barath.gceshostel.ui.viewmodel.ComplaintViewModel
 import com.barath.gceshostel.ui.viewmodel.UserRoleData
-import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 private val COMPLAINT_FILTERS = listOf("ALL", "PENDING", "IN_PROGRESS", "RESOLVED", "REJECTED")
 private val COMPLAINT_FORMAT_IN = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss", Locale.getDefault())
@@ -502,23 +504,12 @@ fun ComplaintScreenContent(
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         verticalArrangement = Arrangement.Center
                                     ) {
-                                        Surface(
-                                            shape = CircleShape,
-                                            color = tokens.tonalWellFill,
-                                            modifier = Modifier.size(72.dp)
-                                        ) {
-                                            Box(contentAlignment = Alignment.Center) {
-                                                Icon(
-                                                    imageVector = Icons.AutoMirrored.Outlined.Assignment,
-                                                    contentDescription = "No complaints",
-                                                    modifier = Modifier.size(34.dp),
-                                                    tint = tokens.subtitleInk
-                                                )
-                                            }
-                                        }
-                                        Spacer(modifier = Modifier.height(16.dp))
+                                        HostelIllustration(R.drawable.empty_complaints)
+                                        Spacer(modifier = Modifier.height(12.dp))
                                         Text(
-                                            text = if (selectedFilter == "ALL") {
+                                            text = if (searchQuery.isNotBlank()) {
+                                                "No matching complaints"
+                                            } else if (selectedFilter == "ALL") {
                                                 "No complaints reported"
                                             } else {
                                                 "No ${selectedFilter.replace("_", " ").lowercase()} complaints"
@@ -595,6 +586,8 @@ fun ComplaintScreenContent(
             }
         }
 
+        val drafts = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+        val draftKey = "complaint-${roleData?.userId}"
         if (showCreateSheet) {
                 val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
                 val sheetSnackbarHostState = remember { SnackbarHostState() }
@@ -605,11 +598,13 @@ fun ComplaintScreenContent(
                     containerColor = tokens.cardSurface
                 ) {
                     Box(modifier = Modifier.fillMaxWidth()) {
+                        drafts.SaveableStateProvider(draftKey) {
                         CreateComplaintForm(
                             isLoading = isSubmitting,
                             onSubmit = { type, location, desc ->
                                 onSubmitComplaint(type, location, desc) { success, msg ->
                                     if (success) {
+                                        drafts.removeState(draftKey)
                                         showCreateSheet = false
                                         scope.launch { snackbarHostState.showSnackbar(msg) }
                                     } else {
@@ -619,6 +614,7 @@ fun ComplaintScreenContent(
                             },
                             onCancel = { showCreateSheet = false }
                         )
+                        }
                         SnackbarHost(
                             hostState = sheetSnackbarHostState,
                             modifier = Modifier.align(Alignment.BottomCenter)
@@ -885,17 +881,31 @@ private fun ComplaintDetailView(
                     .padding(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = tokens.cardSurface,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    StatusBadge(status = complaint.status)
-                    Text(
-                        text = formatDate(complaint.createdAt),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = tokens.subtitleInk
-                    )
+                    Column(Modifier.padding(18.dp)) {
+                        Text("Complaint progress", style = MaterialTheme.typography.titleMedium, color = tokens.headingInk)
+                        Spacer(Modifier.height(14.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(10.dp).background(tokens.brandPrimary, RoundedCornerShape(50)))
+                            Spacer(Modifier.width(12.dp))
+                            Text("Submitted · ${formatDate(complaint.createdAt)}",
+                                style = MaterialTheme.typography.bodyMedium, color = tokens.headingInk)
+                        }
+                        Box(Modifier.padding(start = 4.dp).width(2.dp).height(22.dp).background(tokens.cardBorder))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(10.dp).background(tokens.brandPrimary, RoundedCornerShape(50)))
+                            Spacer(Modifier.width(12.dp))
+                            StatusBadge(status = complaint.status)
+                            complaint.resolvedAt?.takeIf { it.isNotBlank() }?.let {
+                                Text(formatDate(it), modifier = Modifier.padding(start = 8.dp),
+                                    style = MaterialTheme.typography.labelSmall, color = tokens.subtitleInk)
+                            }
+                        }
+                    }
                 }
 
                 if (!complaint.location.isNullOrBlank()) {
@@ -914,28 +924,6 @@ private fun ComplaintDetailView(
                             style = MaterialTheme.typography.labelMedium,
                             color = tokens.brandPrimary,
                             fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-
-                if (!complaint.resolvedAt.isNullOrBlank()) {
-                    val formattedResolvedAt = remember(complaint.resolvedAt) { formatDate(complaint.resolvedAt!!) }
-                    val resolvedLabel = if (complaint.status == "REJECTED") "Rejected" else "Resolved"
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.CheckCircle,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                            tint = if (complaint.status == "REJECTED") tokens.errorSoftInk else tokens.successInk
-                        )
-                        Text(
-                            text = "$resolvedLabel · $formattedResolvedAt",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (complaint.status == "REJECTED") tokens.errorSoftInk else tokens.successInk,
-                            fontWeight = FontWeight.Medium
                         )
                     }
                 }
@@ -1135,7 +1123,7 @@ fun StatusBadge(status: String) {
         contentColor = textColor
     ) {
         Text(
-            text = status.replace("_", " "),
+            text = status.lowercase().replace("_", " ").replaceFirstChar { it.titlecase() },
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold
@@ -1301,7 +1289,7 @@ fun CreateComplaintForm(
             }
             LoadingButton(
                 onClick = { onSubmit(selectedType, location.takeIf { it.isNotBlank() }, description) },
-                enabled = description.isNotBlank(),
+                enabled = !isLoading && description.isNotBlank(),
                 loading = isLoading,
                 shape = ShapeInnerSlot,
                 modifier = Modifier.weight(1.4f)
