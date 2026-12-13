@@ -695,6 +695,159 @@ fun DepartmentRow(department: String, count: Int, capacity: Int) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun StatusDatePickerDialog(
+    selectedDate: String?,
+    fallbackMillis: Long,
+    onDismiss: () -> Unit,
+    onDateSelected: (String) -> Unit
+) {
+    val datePickerState = rememberDatePickerState(
+        initialSelectedDateMillis = selectedDate?.let {
+            try {
+                LocalDate.parse(it, DateTimeFormatter.ISO_LOCAL_DATE)
+                    .atStartOfDay(ZoneOffset.UTC)
+                    .toInstant()
+                    .toEpochMilli()
+            } catch (e: Exception) {
+                null
+            }
+        } ?: fallbackMillis
+    )
+
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = {
+                datePickerState.selectedDateMillis?.let { millis ->
+                    val formattedDate = Instant.ofEpochMilli(millis)
+                        .atZone(ZoneOffset.UTC)
+                        .toLocalDate()
+                        .format(DateTimeFormatter.ISO_LOCAL_DATE)
+                    onDateSelected(formattedDate)
+                }
+                onDismiss()
+            }) {
+                Text("Apply date")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    ) {
+        DatePicker(state = datePickerState)
+    }
+}
+
+@Composable
+private fun StatusClearDateButton(
+    onClick: () -> Unit,
+    testTag: String
+) {
+    val tokens = LocalHostelTokens.current
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier
+            .minimumInteractiveComponentSize()
+            .testTag(testTag)
+    ) {
+        Icon(
+            imageVector = Icons.Filled.Close,
+            contentDescription = "Clear Custom Date",
+            tint = tokens.scoreCoralInk,
+            modifier = Modifier.size(20.dp)
+        )
+    }
+}
+
+@Composable
+private fun StatusPickDateButton(
+    onClick: () -> Unit,
+    testTag: String
+) {
+    val tokens = LocalHostelTokens.current
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier
+            .minimumInteractiveComponentSize()
+            .testTag(testTag)
+    ) {
+        Icon(
+            imageVector = Icons.Filled.DateRange,
+            contentDescription = "Select Date",
+            tint = tokens.brandPrimary,
+            modifier = Modifier.size(20.dp)
+        )
+    }
+}
+
+@Composable
+private fun StatusDateHeader(
+    title: String,
+    subtitle: String?,
+    modifier: Modifier = Modifier,
+    actions: @Composable RowScope.() -> Unit = {}
+) {
+    val tokens = LocalHostelTokens.current
+    Surface(
+        modifier = modifier,
+        shape = ShapeBentoTile,
+        color = tokens.cardSurface,
+        border = BorderStroke(1.dp, tokens.cardBorder)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 14.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(tokens.tonalWellFill),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Filled.Restaurant,
+                        contentDescription = null,
+                        tint = tokens.brandPrimary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Column {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = tokens.headingInk
+                    )
+                    if (subtitle != null) {
+                        Text(
+                            text = subtitle,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = tokens.subtitleInk
+                        )
+                    }
+                }
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                actions()
+            }
+        }
+    }
+}
+
 // ─────────────────────────────────────────────────────────────
 // FOOD COUNT TAB
 // ─────────────────────────────────────────────────────────────
@@ -720,43 +873,12 @@ fun FoodCountTabContent(
     var showWastageDialog by remember { mutableStateOf(false) }
 
     if (showDatePicker) {
-        val datePickerState = rememberDatePickerState(
-            initialSelectedDateMillis = selectedDate?.let {
-                try {
-                    LocalDate.parse(it, DateTimeFormatter.ISO_LOCAL_DATE)
-                        .atStartOfDay(ZoneOffset.UTC)
-                        .toInstant()
-                        .toEpochMilli()
-                } catch (e: Exception) {
-                    null
-                }
-            } ?: (System.currentTimeMillis() + 86400000L)
+        StatusDatePickerDialog(
+            selectedDate = selectedDate,
+            fallbackMillis = System.currentTimeMillis() + 86400000L,
+            onDismiss = { showDatePicker = false },
+            onDateSelected = onDateSelected
         )
-
-        DatePickerDialog(
-            onDismissRequest = { showDatePicker = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    datePickerState.selectedDateMillis?.let { millis ->
-                        val formattedDate = Instant.ofEpochMilli(millis)
-                            .atZone(ZoneOffset.UTC)
-                            .toLocalDate()
-                            .format(DateTimeFormatter.ISO_LOCAL_DATE)
-                        onDateSelected(formattedDate)
-                    }
-                    showDatePicker = false
-                }) {
-                    Text("Apply date")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) {
-                    Text("Cancel")
-                }
-            }
-        ) {
-            DatePicker(state = datePickerState)
-        }
     }
 
     val currentTargetDateStr = when {
@@ -770,113 +892,50 @@ fun FoodCountTabContent(
     val dayOfWeekTitle = remember(currentTargetDateStr) { getDayOfWeekName(currentTargetDateStr) }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        Surface(
+        StatusDateHeader(
+            title = dayOfWeekTitle,
+            subtitle = currentTargetDateStr,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            shape = ShapeBentoTile,
-            color = tokens.cardSurface,
-            border = BorderStroke(1.dp, tokens.cardBorder)
+                .padding(horizontal = 16.dp, vertical = 4.dp)
         ) {
-            Row(
+            IconButton(
+                onClick = { onDateSelected(offsetDateString(currentTargetDateStr, -1)) },
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 14.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                    .minimumInteractiveComponentSize()
+                    .testTag("food_prev_day_button")
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(tokens.tonalWellFill),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            Icons.Filled.Restaurant,
-                            contentDescription = null,
-                            tint = tokens.brandPrimary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                    Column {
-                        Text(
-                            text = dayOfWeekTitle,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = tokens.headingInk
-                        )
-                        Text(
-                            text = currentTargetDateStr,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = tokens.subtitleInk
-                        )
-                    }
-                }
+                Icon(
+                    imageVector = Icons.Filled.ChevronLeft,
+                    contentDescription = "Previous Day",
+                    tint = tokens.brandPrimary
+                )
+            }
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(
-                        onClick = { onDateSelected(offsetDateString(currentTargetDateStr, -1)) },
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("food_prev_day_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.ChevronLeft,
-                            contentDescription = "Previous Day",
-                            tint = tokens.brandPrimary
-                        )
-                    }
+            IconButton(
+                onClick = { onDateSelected(offsetDateString(currentTargetDateStr, 1)) },
+                enabled = isNextEnabled,
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .testTag("food_next_day_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.ChevronRight,
+                    contentDescription = "Next Day",
+                    tint = if (isNextEnabled) tokens.brandPrimary else tokens.subtitleInk.copy(alpha = 0.35f)
+                )
+            }
 
-                    IconButton(
-                        onClick = { onDateSelected(offsetDateString(currentTargetDateStr, 1)) },
-                        enabled = isNextEnabled,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("food_next_day_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.ChevronRight,
-                            contentDescription = "Next Day",
-                            tint = if (isNextEnabled) tokens.brandPrimary else tokens.subtitleInk.copy(alpha = 0.35f)
-                        )
-                    }
+            StatusPickDateButton(
+                onClick = { showDatePicker = true },
+                testTag = "food_pick_date_button"
+            )
 
-                    IconButton(
-                        onClick = { showDatePicker = true },
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("food_pick_date_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.DateRange,
-                            contentDescription = "Select Date",
-                            tint = tokens.brandPrimary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-
-                    if (selectedDate != null) {
-                        IconButton(
-                            onClick = { onDateSelected(null) },
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .testTag("food_clear_date_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Close,
-                                contentDescription = "Clear Custom Date",
-                                tint = tokens.scoreCoralInk,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-                }
+            if (selectedDate != null) {
+                StatusClearDateButton(
+                    onClick = { onDateSelected(null) },
+                    testTag = "food_clear_date_button"
+                )
             }
         }
 
@@ -1797,43 +1856,12 @@ fun TokenCountTabContent(
     var showDatePicker by remember { mutableStateOf(false) }
 
     if (showDatePicker) {
-        val datePickerState = rememberDatePickerState(
-            initialSelectedDateMillis = selectedDate?.let {
-                try {
-                    LocalDate.parse(it, DateTimeFormatter.ISO_LOCAL_DATE)
-                        .atStartOfDay(ZoneOffset.UTC)
-                        .toInstant()
-                        .toEpochMilli()
-                } catch (e: Exception) {
-                    null
-                }
-            } ?: System.currentTimeMillis()
+        StatusDatePickerDialog(
+            selectedDate = selectedDate,
+            fallbackMillis = System.currentTimeMillis(),
+            onDismiss = { showDatePicker = false },
+            onDateSelected = onDateSelected
         )
-
-        DatePickerDialog(
-            onDismissRequest = { showDatePicker = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    datePickerState.selectedDateMillis?.let { millis ->
-                        val formattedDate = Instant.ofEpochMilli(millis)
-                            .atZone(ZoneOffset.UTC)
-                            .toLocalDate()
-                            .format(DateTimeFormatter.ISO_LOCAL_DATE)
-                        onDateSelected(formattedDate)
-                    }
-                    showDatePicker = false
-                }) {
-                    Text("Apply date")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) {
-                    Text("Cancel")
-                }
-            }
-        ) {
-            DatePicker(state = datePickerState)
-        }
     }
 
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -1887,86 +1915,21 @@ fun TokenCountContent(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item(key = "token_date_header", contentType = "token_date_header") {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = ShapeBentoTile,
-                color = tokens.cardSurface,
-                border = BorderStroke(1.dp, tokens.cardBorder)
+            StatusDateHeader(
+                title = dayTitle.ifBlank { "Tokens" },
+                subtitle = stats.date.takeIf { it.isNotBlank() },
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 14.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(tokens.tonalWellFill),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                Icons.Filled.Restaurant,
-                                contentDescription = null,
-                                tint = tokens.brandPrimary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                        Column {
-                            Text(
-                                text = dayTitle.ifBlank { "Tokens" },
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = tokens.headingInk
-                            )
-                            if (stats.date.isNotBlank()) {
-                                Text(
-                                    text = stats.date,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = tokens.subtitleInk
-                                )
-                            }
-                        }
-                    }
-
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (selectedDate != null) {
-                            IconButton(
-                                onClick = onClearDate,
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .testTag("token_clear_date_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Close,
-                                    contentDescription = "Clear Custom Date",
-                                    tint = tokens.scoreCoralInk,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        }
-                        IconButton(
-                            onClick = onDateClick,
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .testTag("token_pick_date_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.DateRange,
-                                contentDescription = "Select Date",
-                                tint = tokens.brandPrimary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
+                if (selectedDate != null) {
+                    StatusClearDateButton(
+                        onClick = onClearDate,
+                        testTag = "token_clear_date_button"
+                    )
                 }
+                StatusPickDateButton(
+                    onClick = onDateClick,
+                    testTag = "token_pick_date_button"
+                )
             }
         }
 
