@@ -1246,56 +1246,22 @@ fun CreateComplaintForm(
             shape = ShapeInnerSlot
         )
 
-        OutlinedTextField(
+        ComplaintFormFooter(
             value = description,
             onValueChange = { description = it },
-            label = { Text("Description") },
-            placeholder = {
-                val placeholderText = when (selectedType) {
-                    ComplaintType.ELECTRIC -> "Describe the electrical issue (e.g. fan not working, switch damaged)..."
-                    ComplaintType.FLOOR -> "Describe the floor/washroom issue (e.g. water tap leak, cleaning needed)..."
-                    ComplaintType.MISSING_ITEM -> "Describe the lost item and where it was last seen..."
-                    else -> "Please describe the issue..."
-                }
-                Text(placeholderText)
+            label = "Description",
+            placeholder = when (selectedType) {
+                ComplaintType.ELECTRIC -> "Describe the electrical issue (e.g. fan not working, switch damaged)..."
+                ComplaintType.FLOOR -> "Describe the floor/washroom issue (e.g. water tap leak, cleaning needed)..."
+                ComplaintType.MISSING_ITEM -> "Describe the lost item and where it was last seen..."
+                else -> "Please describe the issue..."
             },
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = tokens.brandPrimary,
-                unfocusedBorderColor = tokens.cardBorder
-            ),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(120.dp),
-            maxLines = 5,
-            shape = ShapeInnerSlot
-        )
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically
+            submitLabel = "Send complaint",
+            isLoading = isLoading,
+            onCancel = onCancel,
+            enabled = !isLoading && description.isNotBlank()
         ) {
-            OutlinedButton(
-                onClick = onCancel,
-                shape = ShapeInnerSlot,
-                border = BorderStroke(1.dp, tokens.cardBorder),
-                modifier = Modifier
-                    .weight(1f)
-                    .defaultMinSize(minHeight = 48.dp)
-            ) {
-                Text("Cancel", color = tokens.headingInk)
-            }
-            LoadingButton(
-                onClick = { onSubmit(selectedType, location.takeIf { it.isNotBlank() }, description) },
-                enabled = !isLoading && description.isNotBlank(),
-                loading = isLoading,
-                shape = ShapeInnerSlot,
-                modifier = Modifier.weight(1.4f)
-            ) {
-                Text("Send complaint", fontWeight = FontWeight.SemiBold)
-            }
+            onSubmit(selectedType, location.takeIf { it.isNotBlank() }, description)
         }
     }
 }
@@ -1309,7 +1275,6 @@ fun UpdateComplaintForm(
     onCancel: () -> Unit
 ) {
     val tokens = LocalHostelTokens.current
-    val focusManager = LocalFocusManager.current
     var selectedStatus by rememberSaveable(complaint.id) { mutableStateOf(complaint.status) }
     var remarks by rememberSaveable(complaint.id) { mutableStateOf(complaint.adminRemarks ?: "") }
     var expanded by remember { mutableStateOf(false) }
@@ -1366,47 +1331,75 @@ fun UpdateComplaintForm(
             }
         }
 
-        OutlinedTextField(
+        ComplaintFormFooter(
             value = remarks,
             onValueChange = { remarks = it },
-            label = { Text("Remarks (optional)") },
-            placeholder = { Text("Add any notes or resolution details for the student...") },
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = tokens.brandPrimary,
-                unfocusedBorderColor = tokens.cardBorder
-            ),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(120.dp),
-            maxLines = 5,
-            shape = ShapeInnerSlot
-        )
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically
+            label = "Remarks (optional)",
+            placeholder = "Add any notes or resolution details for the student...",
+            submitLabel = "Save status",
+            isLoading = isLoading,
+            onCancel = onCancel
         ) {
-            OutlinedButton(
-                onClick = onCancel,
-                shape = ShapeInnerSlot,
-                border = BorderStroke(1.dp, tokens.cardBorder),
-                modifier = Modifier
-                    .weight(1f)
-                    .defaultMinSize(minHeight = 48.dp)
-            ) {
-                Text("Cancel", color = tokens.headingInk)
-            }
-            LoadingButton(
-                onClick = { onSubmit(selectedStatus, remarks.takeIf { it.isNotBlank() }) },
-                loading = isLoading,
-                shape = ShapeInnerSlot,
-                modifier = Modifier.weight(1.4f)
-            ) {
-                Text("Save status", fontWeight = FontWeight.SemiBold)
-            }
+            onSubmit(selectedStatus, remarks.takeIf { it.isNotBlank() })
+        }
+    }
+}
+
+@Composable
+private fun ComplaintFormFooter(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    placeholder: String,
+    submitLabel: String,
+    isLoading: Boolean,
+    onCancel: () -> Unit,
+    enabled: Boolean = true,
+    onSubmit: () -> Unit
+) {
+    val tokens = LocalHostelTokens.current
+    val focusManager = LocalFocusManager.current
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(label) },
+        placeholder = { Text(placeholder) },
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = tokens.brandPrimary,
+            unfocusedBorderColor = tokens.cardBorder
+        ),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(120.dp),
+        maxLines = 5,
+        shape = ShapeInnerSlot
+    )
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        OutlinedButton(
+            onClick = onCancel,
+            shape = ShapeInnerSlot,
+            border = BorderStroke(1.dp, tokens.cardBorder),
+            modifier = Modifier
+                .weight(1f)
+                .defaultMinSize(minHeight = 48.dp)
+        ) {
+            Text("Cancel", color = tokens.headingInk)
+        }
+        LoadingButton(
+            onClick = onSubmit,
+            enabled = enabled,
+            loading = isLoading,
+            shape = ShapeInnerSlot,
+            modifier = Modifier.weight(1.4f)
+        ) {
+            Text(submitLabel, fontWeight = FontWeight.SemiBold)
         }
     }
 }
