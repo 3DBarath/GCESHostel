@@ -1136,6 +1136,24 @@ fun FoodCountContent(
     }
 }
 
+private class WastageMeal(val title: String, val icon: ImageVector) {
+    var type by mutableStateOf("NONE")
+    var qty by mutableStateOf("")
+
+    private fun quantityText(entry: MealWastageEntry?) =
+        entry?.qty?.takeIf { it > 0 }?.toString().orEmpty()
+
+    fun load(entry: MealWastageEntry) {
+        type = entry.type
+        qty = quantityText(entry)
+    }
+
+    fun isDirty(entry: MealWastageEntry?) =
+        type != (entry?.type ?: "NONE") || qty != quantityText(entry)
+
+    fun toEntry() = MealWastageEntry(type, qty.toIntOrNull() ?: 0)
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WastageDialog(
@@ -1151,34 +1169,30 @@ fun WastageDialog(
     var dialogDate by remember { mutableStateOf(initialDate) }
     var showDatePicker by remember { mutableStateOf(false) }
     var showDiscardConfirm by remember { mutableStateOf(false) }
-    var bfType by remember { mutableStateOf("NONE") }
-    var bfQty by remember { mutableStateOf("") }
-    var lnType by remember { mutableStateOf("NONE") }
-    var lnQty by remember { mutableStateOf("") }
-    var dnType by remember { mutableStateOf("NONE") }
-    var dnQty by remember { mutableStateOf("") }
+    val meals = remember {
+        listOf(
+            WastageMeal("Breakfast", Icons.Filled.FreeBreakfast),
+            WastageMeal("Lunch", Icons.Filled.LunchDining),
+            WastageMeal("Dinner", Icons.Filled.DinnerDining)
+        )
+    }
+    val (breakfastState, lunchState, dinnerState) = meals
 
     LaunchedEffect(dialogDate) { onDateChanged(dialogDate) }
     val todayStr = remember { LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE) }
     val isFutureDate = dialogDate > todayStr
     LaunchedEffect(wastage) {
         if (wastage != null && wastage.date == dialogDate) {
-            bfType = wastage.breakfast.type
-            bfQty = wastage.breakfast.qty.takeIf { it > 0 }?.toString() ?: ""
-            lnType = wastage.lunch.type
-            lnQty = wastage.lunch.qty.takeIf { it > 0 }?.toString() ?: ""
-            dnType = wastage.dinner.type
-            dnQty = wastage.dinner.qty.takeIf { it > 0 }?.toString() ?: ""
+            breakfastState.load(wastage.breakfast)
+            lunchState.load(wastage.lunch)
+            dinnerState.load(wastage.dinner)
         }
     }
 
     val initialWastage = wastage?.takeIf { it.date == dialogDate }
-    val isDirty = bfType != (initialWastage?.breakfast?.type ?: "NONE") ||
-        bfQty != (initialWastage?.breakfast?.qty?.takeIf { it > 0 }?.toString() ?: "") ||
-        lnType != (initialWastage?.lunch?.type ?: "NONE") ||
-        lnQty != (initialWastage?.lunch?.qty?.takeIf { it > 0 }?.toString() ?: "") ||
-        dnType != (initialWastage?.dinner?.type ?: "NONE") ||
-        dnQty != (initialWastage?.dinner?.qty?.takeIf { it > 0 }?.toString() ?: "")
+    val isDirty = breakfastState.isDirty(initialWastage?.breakfast) ||
+        lunchState.isDirty(initialWastage?.lunch) ||
+        dinnerState.isDirty(initialWastage?.dinner)
 
     val requestClose = {
         if (!isSaving) {
@@ -1348,38 +1362,18 @@ fun WastageDialog(
                             contentPadding = PaddingValues(16.dp),
                             verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
-                            item {
-                                WastageMealSection(
-                                    title = "Breakfast",
-                                    icon = Icons.Filled.FreeBreakfast,
-                                    type = bfType,
-                                    onTypeChange = { bfType = it },
-                                    qty = bfQty,
-                                    onQtyChange = { bfQty = it.filter(Char::isDigit).take(5) },
-                                    enabled = !isSaving
-                                )
-                            }
-                            item {
-                                WastageMealSection(
-                                    title = "Lunch",
-                                    icon = Icons.Filled.LunchDining,
-                                    type = lnType,
-                                    onTypeChange = { lnType = it },
-                                    qty = lnQty,
-                                    onQtyChange = { lnQty = it.filter(Char::isDigit).take(5) },
-                                    enabled = !isSaving
-                                )
-                            }
-                            item {
-                                WastageMealSection(
-                                    title = "Dinner",
-                                    icon = Icons.Filled.DinnerDining,
-                                    type = dnType,
-                                    onTypeChange = { dnType = it },
-                                    qty = dnQty,
-                                    onQtyChange = { dnQty = it.filter(Char::isDigit).take(5) },
-                                    enabled = !isSaving
-                                )
+                            meals.forEach { meal ->
+                                item {
+                                    WastageMealSection(
+                                        title = meal.title,
+                                        icon = meal.icon,
+                                        type = meal.type,
+                                        onTypeChange = { meal.type = it },
+                                        qty = meal.qty,
+                                        onQtyChange = { meal.qty = it.filter(Char::isDigit).take(5) },
+                                        enabled = !isSaving
+                                    )
+                                }
                             }
                         }
 
@@ -1388,9 +1382,9 @@ fun WastageDialog(
                                 onSave(
                                     MessWastageRequest(
                                         date = dialogDate,
-                                        breakfast = MealWastageEntry(bfType, bfQty.toIntOrNull() ?: 0),
-                                        lunch = MealWastageEntry(lnType, lnQty.toIntOrNull() ?: 0),
-                                        dinner = MealWastageEntry(dnType, dnQty.toIntOrNull() ?: 0)
+                                        breakfast = breakfastState.toEntry(),
+                                        lunch = lunchState.toEntry(),
+                                        dinner = dinnerState.toEntry()
                                     ),
                                     onDismiss
                                 )
