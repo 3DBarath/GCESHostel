@@ -110,6 +110,13 @@ class HomeViewModel @Inject constructor(
         }.toMap()
     }
 
+    suspend fun reviewedToday(): Set<String> {
+        val date = sessionManager.getTodayDateIST()
+        return setOf("BREAKFAST", "LUNCH", "DINNER").filterTo(mutableSetOf()) {
+            sessionManager.hasReviewed(it, date)
+        }
+    }
+
     fun refresh() {
         fetchDailyStats()
         loadMealEligibility()

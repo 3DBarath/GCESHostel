@@ -435,7 +435,9 @@ fun NavGraph(
             )
         }
         composable(Screen.Analytics.route) {
-            ReviewAnalyticsRoute(windowSizeClass = windowSizeClass)
+            ReviewAnalyticsRoute(windowSizeClass = windowSizeClass, onReview = { meal ->
+                navController.navigate(Screen.AddReview.createRoute(meal)) { launchSingleTop = true }
+            })
         }
 
 

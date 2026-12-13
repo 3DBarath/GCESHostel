@@ -11,14 +11,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -27,7 +24,6 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ManageAccounts
-import androidx.compose.material.icons.filled.RestaurantMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -47,7 +43,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -79,8 +74,6 @@ import com.barath.gceshostel.ui.theme.MotionTokens
 import com.barath.gceshostel.ui.theme.rememberReducedMotion
 import com.barath.gceshostel.ui.viewmodel.HomeViewModel
 import kotlinx.coroutines.delay
-import java.util.Calendar
-import java.util.TimeZone
 
 @Immutable
 data class DashboardItem(
@@ -214,12 +207,7 @@ fun HomeScreen(
             ) {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(2),
-                    contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
-                        top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 14.dp,
-                        bottom = bottomPadding
-                    ),
+                    contentPadding = PaddingValues(bottom = bottomPadding),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier
@@ -230,34 +218,19 @@ fun HomeScreen(
                         span = { GridItemSpan(maxLineSpan) },
                         contentType = "home_header"
                     ) {
-                        HomeExpressiveHeader(
+                        ScenicMealHeader(
                             user = user,
+                            stats = stats,
+                            isLoading = isLoadingStats,
+                            statsError = statsError,
+                            onRetryStats = onRetryStats,
+                            onNav = onNav,
+                            onShowToast = onShowToast,
+                            mealEligibility = mealEligibility,
+                            todayDishes = todayDishes,
                             tokens = tokens,
-                            onProfileClick = {
-                                Haptics.clockTick(view)
-                                onNav(listOf(Screen.Profile.route))
-                            }
+                            showServices = menuItems.isNotEmpty()
                         )
-                    }
-
-                    item(
-                        span = { GridItemSpan(maxLineSpan) },
-                        contentType = "home_menu_hero"
-                    ) {
-                        StaggeredItem(index = 0) {
-                            AuroraAccordionMenuHeroCard(
-                                user = user,
-                                stats = stats,
-                                isLoading = isLoadingStats,
-                                statsError = statsError,
-                                onRetryStats = onRetryStats,
-                                onNav = onNav,
-                                onShowToast = onShowToast,
-                                mealEligibility = mealEligibility,
-                                todayDishes = todayDishes,
-                                tokens = tokens
-                            )
-                        }
                     }
 
                     if (menuItems.isNotEmpty()) {
@@ -272,10 +245,13 @@ fun HomeScreen(
                         ) { index, item ->
                             val isOddTrailing = menuItems.size % 2 == 1 && index == menuItems.lastIndex
                             StaggeredItem(index = index + 1) {
-                                ChromaticAuroraBentoTile(
+                                HomeServiceTile(
+                                    modifier = Modifier.padding(
+                                        start = if (index % 2 == 0) 16.dp else 0.dp,
+                                        end = if (index % 2 == 1 || isOddTrailing) 16.dp else 0.dp
+                                    ),
                                     item = item,
                                     tokens = tokens,
-                                    isFullWidth = isOddTrailing,
                                     onClick = {
                                         Haptics.clockTick(view)
                                         onNav(item.route)
@@ -292,19 +268,16 @@ fun HomeScreen(
 
 @Composable
 fun HomeExpressiveHeader(
+    hour: Int,
     user: User,
     tokens: HostelPaletteTokens,
     onProfileClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    val greeting = remember {
-        val hour = Calendar.getInstance(TimeZone.getTimeZone("Asia/Kolkata"))
-            .get(Calendar.HOUR_OF_DAY)
-        when {
-            hour < 12 -> "Good morning"
-            hour < 17 -> "Good afternoon"
-            else -> "Good evening"
-        }
+    val greeting = when {
+        hour < 12 -> "Good morning"
+        hour < 17 -> "Good afternoon"
+        else -> "Good evening"
     }
 
     val firstName = remember(user.name) {
@@ -415,7 +388,6 @@ private fun rememberDashboardItems(user: User): List<DashboardItem> {
     val isAttendanceActive = student?.attendance ?: true
     val attendanceSubtitle = if (isAttendanceActive) "Present in hostel" else "Away / on leave"
     val viewStatusSubtitle = "Daily hostel counts"
-    val menuSubtitle = "Today's mess menu"
     val tokenSubtitle = "Manage meal tokens"
     val complaintsSubtitle = "Report an issue"
     val studentListSubtitle = "Directory & roles"
@@ -426,27 +398,21 @@ private fun rememberDashboardItems(user: User): List<DashboardItem> {
         isAttendanceActive,
         attendanceSubtitle,
         viewStatusSubtitle,
-        menuSubtitle,
         tokenSubtitle,
         complaintsSubtitle,
         studentListSubtitle
     ) {
         buildList {
-            if (user.permission.attendanceCap.canPost) {
+            if (user.permission.tokenCap.canPost) {
                 add(
                     DashboardItem(
-                        label = "Attendance",
-                        subtitle = attendanceSubtitle,
-                        icon = Screen.MyStatus.icon,
-                        route = listOf(Screen.MyStatus.route),
-                        containerColor = {
-                            val t = LocalHostelTokens.current
-                            if (isAttendanceActive) t.successBg else t.warningBg
-                        },
-                        iconTint = {
-                            val t = LocalHostelTokens.current
-                            if (isAttendanceActive) t.successInk else t.warningInk
-                        }
+                        label = "Token",
+                        subtitle = tokenSubtitle,
+                        icon = Screen.Token.icon,
+                        route = listOf(Screen.Token.route),
+                        containerColor = { MaterialTheme.colorScheme.secondaryContainer },
+                        iconTint = { MaterialTheme.colorScheme.onSecondaryContainer },
+                        rimAccent = { LocalHostelTokens.current.brandPrimary }
                     )
                 )
             }
@@ -465,34 +431,6 @@ private fun rememberDashboardItems(user: User): List<DashboardItem> {
                 )
             }
 
-            if (user.permission.menuPermission.canView) {
-                add(
-                    DashboardItem(
-                        label = "Menu",
-                        subtitle = menuSubtitle,
-                        icon = Icons.Default.RestaurantMenu,
-                        route = listOf(Screen.Menu.route),
-                        containerColor = { LocalHostelTokens.current.committeeGoldBg },
-                        iconTint = { LocalHostelTokens.current.committeeGoldInk },
-                        rimAccent = { LocalHostelTokens.current.committeeGoldBorder }
-                    )
-                )
-            }
-
-            if (user.permission.tokenCap.canPost) {
-                add(
-                    DashboardItem(
-                        label = "Token",
-                        subtitle = tokenSubtitle,
-                        icon = Screen.Token.icon,
-                        route = listOf(Screen.Token.route),
-                        containerColor = { MaterialTheme.colorScheme.secondaryContainer },
-                        iconTint = { MaterialTheme.colorScheme.onSecondaryContainer },
-                        rimAccent = { LocalHostelTokens.current.brandPrimary }
-                    )
-                )
-            }
-
             if (user.permission.complaintCapabilities.receiveLevel.isNotEmpty() || user.permission.complaintCapabilities.sendLevel != ComplaintType.NONE) {
                 add(
                     DashboardItem(
@@ -502,6 +440,25 @@ private fun rememberDashboardItems(user: User): List<DashboardItem> {
                         route = listOf(Screen.Complaint.route),
                         containerColor = { LocalHostelTokens.current.errorSoftBg },
                         iconTint = { LocalHostelTokens.current.errorSoftInk }
+                    )
+                )
+            }
+
+            if (user.permission.attendanceCap.canPost) {
+                add(
+                    DashboardItem(
+                        label = "Attendance",
+                        subtitle = attendanceSubtitle,
+                        icon = Screen.MyStatus.icon,
+                        route = listOf(Screen.MyStatus.route),
+                        containerColor = {
+                            val t = LocalHostelTokens.current
+                            if (isAttendanceActive) t.successBg else t.warningBg
+                        },
+                        iconTint = {
+                            val t = LocalHostelTokens.current
+                            if (isAttendanceActive) t.successInk else t.warningInk
+                        }
                     )
                 )
             }

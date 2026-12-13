@@ -1,21 +1,28 @@
 package com.barath.gceshostel.ui.screen.review
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -23,6 +30,7 @@ import androidx.compose.material.icons.automirrored.filled.TrendingDown
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
@@ -32,47 +40,42 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.barath.common.dto.FoodAnalyticsDTO
-import com.barath.gceshostel.ui.components.ExpressiveCard
-import androidx.compose.material3.Scaffold
-import com.barath.gceshostel.ui.components.StaggeredItem
-import com.barath.gceshostel.ui.screen.LocalInnerPadding
-import com.barath.gceshostel.ui.screen.menu.parseMenuText
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asComposePath
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.graphics.shapes.CornerRounding
 import androidx.graphics.shapes.RoundedPolygon
 import androidx.graphics.shapes.star
 import androidx.graphics.shapes.toPath
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.barath.common.dto.FoodAnalyticsDTO
+import com.barath.gceshostel.R
+import com.barath.gceshostel.ui.components.ExpressiveCard
 import com.barath.gceshostel.ui.components.HostelAmbientBackdrop
 import com.barath.gceshostel.ui.components.HostelCircleIconButton
+import com.barath.gceshostel.ui.components.HostelIllustration
 import com.barath.gceshostel.ui.components.HostelSegmentedTabBar
 import com.barath.gceshostel.ui.components.HostelSegmentedTabItem
+import com.barath.gceshostel.ui.components.MealIllustration
+import com.barath.gceshostel.ui.components.StaggeredItem
+import com.barath.gceshostel.ui.screen.LocalInnerPadding
+import com.barath.gceshostel.ui.screen.menu.parseMenuText
 import com.barath.gceshostel.ui.theme.GCESHostelTheme
 import com.barath.gceshostel.ui.theme.HostelPaletteTokens
 import com.barath.gceshostel.ui.theme.LocalHostelTokens
@@ -92,7 +95,7 @@ private val MONTH_DAY_FORMATTER: java.time.format.DateTimeFormatter by lazy(Lazy
 }
 private val WEEKLY_DAYS = listOf("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY")
 private val ANALYTICS_TABS by lazy(LazyThreadSafetyMode.NONE) {
-    listOf("Weekly View", "Performance").mapIndexed { index, title ->
+    listOf("Today", "Week", "Insights").mapIndexed { index, title ->
         HostelSegmentedTabItem(
             label = title,
             testTag = "analytics_tab_$index"
@@ -130,6 +133,7 @@ fun getRatingContainerColor(rating: Double): Color {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReviewAnalyticsRoute(
+    onReview: (String) -> Unit,
     viewModel: ReviewAnalyticsViewModel = hiltViewModel(),
     windowSizeClass: WindowSizeClass
 ) {
@@ -184,6 +188,7 @@ fun ReviewAnalyticsRoute(
     }
 
     ReviewAnalyticsScreen(
+        onReview = onReview,
         uiState = uiState,
         onRefresh = { viewModel.refresh() },
         onDateClick = { viewModel.showDatePicker(it) },
@@ -208,10 +213,11 @@ fun ReviewAnalyticsScreen(
     onRangePreviousWeek: () -> Unit = {},
     onRangePreviousMonth: () -> Unit = {},
     windowSizeClass: WindowSizeClass,
+    onReview: (String) -> Unit = {},
     initialTab: Int = 0
 ) {
     val tokens = LocalHostelTokens.current
-    var selectedTab by remember(initialTab) { mutableIntStateOf(initialTab) }
+    var selectedTab by androidx.compose.runtime.saveable.rememberSaveable(initialTab) { mutableIntStateOf(initialTab) }
     val bottomClearance = LocalInnerPadding.current.calculateBottomPadding() + 24.dp
     val tabItems = ANALYTICS_TABS
 
@@ -244,12 +250,12 @@ fun ReviewAnalyticsScreen(
                         ) {
                             Column {
                                 Text(
-                                    "Mess Review",
+                                    "Reviews",
                                     style = MaterialTheme.typography.headlineMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = tokens.headingInk
                                 )
-                                if (selectedTab == 1) {
+                                if (selectedTab == 2) {
                                     val dateRangeText = remember(uiState.selectedStartDate, uiState.selectedEndDate) {
                                         "${uiState.selectedStartDate.format(MONTH_DAY_FORMATTER)} - ${
                                             uiState.selectedEndDate.format(MONTH_DAY_FORMATTER)
@@ -265,7 +271,7 @@ fun ReviewAnalyticsScreen(
                                 }
                             }
 
-                            if (selectedTab == 1) {
+                            if (selectedTab == 2) {
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     verticalAlignment = Alignment.CenterVertically
@@ -339,13 +345,14 @@ fun ReviewAnalyticsScreen(
                         .fillMaxSize()
                 ) {
                     when (selectedTab) {
-                        0 -> WeeklyPlanView(
+                        0 -> TodayReviews(bottomClearance, onReview)
+                        1 -> WeeklyPlanView(
                             uiState = uiState,
                             onRefresh = onRefresh,
-                            onSwitchToPerformance = { selectedTab = 1 },
+                            onSwitchToPerformance = { selectedTab = 2 },
                             bottomClearance = bottomClearance
                         )
-                        1 -> PerformanceDashboard(
+                        2 -> PerformanceDashboard(
                             uiState = uiState,
                             onDateClick = onDateClick,
                             onRange7Days = onRange7Days,
@@ -450,6 +457,7 @@ fun WeeklyPlanView(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
+                        HostelIllustration(R.drawable.empty_reviews)
                         Text(
                             emptyText,
                             style = MaterialTheme.typography.bodyMedium,
@@ -476,7 +484,7 @@ fun WeeklyPlanView(
                                 ),
                                 modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                             ) {
-                                Text("Switch to Performance", style = MaterialTheme.typography.labelLarge)
+                                Text("View insights", style = MaterialTheme.typography.labelLarge)
                             }
                         }
                     }
@@ -620,7 +628,7 @@ fun BilingualMealScorecard(
     modifier: Modifier = Modifier,
     showDivider: Boolean = true
 ) {
-    val isNeedsImprovement = item.averageRating < 3.0
+    val isNeedsImprovement = item.totalReviews > 0 && item.averageRating < 3.0
 
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
@@ -695,7 +703,7 @@ fun BilingualMealScorecard(
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Text(
-                    text = String.format("%.1f", item.averageRating),
+                    text = if (item.totalReviews > 0) String.format("%.1f", item.averageRating) else "—",
                     style = MaterialTheme.typography.headlineSmall.copy(
                         fontWeight = FontWeight.ExtraBold,
                         fontFeatureSettings = "tnum"
@@ -704,7 +712,7 @@ fun BilingualMealScorecard(
                 )
 
                 Text(
-                    text = "${item.totalReviews} votes",
+                    text = if (item.totalReviews > 0) "${item.totalReviews} votes" else "No ratings",
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontFeatureSettings = "tnum"
                     ),
@@ -929,7 +937,7 @@ fun PerformanceDashboard(
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .height(180.dp)
+                        .heightIn(min = 180.dp)
                         .padding(vertical = 16.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -937,12 +945,7 @@ fun PerformanceDashboard(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(
-                            Icons.Default.Analytics,
-                            contentDescription = null,
-                            tint = tokens.subtitleInk.copy(alpha = 0.5f),
-                            modifier = Modifier.size(36.dp)
-                        )
+                        HostelIllustration(R.drawable.empty_analytics, 96.dp)
                         if (uiState.error != null) {
                             Text(uiState.error, color = tokens.scoreCoralInk, fontWeight = FontWeight.SemiBold)
                         } else {
@@ -1158,7 +1161,7 @@ fun AnalyticsCard(item: FoodAnalyticsDTO) {
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                     ) {
                         Text(
-                            text = String.format("%.1f", item.averageRating),
+                            text = if (item.totalReviews > 0) String.format("%.1f", item.averageRating) else "—",
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold,
                             color = ratingColor
@@ -1169,7 +1172,7 @@ fun AnalyticsCard(item: FoodAnalyticsDTO) {
                 Spacer(modifier = Modifier.height(4.dp))
 
                 Text(
-                    text = "${item.totalReviews} votes",
+                    text = if (item.totalReviews > 0) "${item.totalReviews} votes" else "No ratings",
                     style = MaterialTheme.typography.labelSmall,
                     color = tokens.subtitleInk
                 )
@@ -1306,6 +1309,10 @@ fun ConfidenceCard(score: Double) {
 @Composable
 fun HeroMetricCard(stats: com.barath.common.dto.RangeSummaryDTO, confidence: Double) {
     val tokens = LocalHostelTokens.current
+    if (stats.totalVotes.toLong() == 0L) {
+        Text("No reviews for this period", color = tokens.subtitleInk, modifier = Modifier.padding(20.dp))
+        return
+    }
 
     Column(
         modifier = Modifier
@@ -1319,7 +1326,7 @@ fun HeroMetricCard(stats: com.barath.common.dto.RangeSummaryDTO, confidence: Dou
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Dining Health",
+                text = "Average meal rating",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = tokens.brandPrimary
@@ -1707,7 +1714,7 @@ fun TrendGraphSection(dailyTrend: List<com.barath.common.dto.DailyRating>) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "RATING TREND TRAJECTORY",
+                    text = "Rating trend",
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 1.sp,
@@ -2058,7 +2065,7 @@ fun ReviewAnalyticsScreenPreview() {
         ReviewAnalyticsScreen(
             uiState = sampleAnalyticsUiState(),
             windowSizeClass = WindowSizeClass.calculateFromSize(DpSize(390.dp, 844.dp)),
-            initialTab = 0
+            initialTab = 1
         )
     }
 }
@@ -2072,7 +2079,81 @@ fun ReviewAnalyticsPerformancePreview() {
         ReviewAnalyticsScreen(
             uiState = sampleAnalyticsUiState(),
             windowSizeClass = WindowSizeClass.calculateFromSize(DpSize(390.dp, 844.dp)),
-            initialTab = 1
+            initialTab = 2
         )
+    }
+}
+
+@Composable
+private fun TodayReviews(
+    clearance: androidx.compose.ui.unit.Dp,
+    onReview: (String) -> Unit,
+    model: com.barath.gceshostel.ui.viewmodel.HomeViewModel = hiltViewModel()
+) {
+    val colors = LocalHostelTokens.current
+    val user by model.user.collectAsStateWithLifecycle()
+    val dishes by model.todayDishes.collectAsStateWithLifecycle()
+    val eligibility by model.mealEligibility.collectAsStateWithLifecycle()
+    val now = com.barath.gceshostel.ui.screen.rememberCampusMinute()
+    val reviewed by androidx.compose.runtime.produceState<Set<String>?>(null, user?.id, now) {
+        value = model.reviewedToday()
+    }
+    val current = user
+    val away = current is com.barath.common.data.Student && !current.attendance
+    val meals = listOf("Breakfast" to 450, "Lunch" to 750, "Dinner" to 1170)
+    val eligible = meals.filter { eligibility[it.first.uppercase()] == true }
+    androidx.compose.foundation.lazy.LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+            start = 18.dp, end = 18.dp, top = 10.dp, bottom = clearance
+        ),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        if (current?.permission?.reviewCap?.canPost == true && !away && eligible.isNotEmpty() && reviewed != null) {
+            item {
+                val completed = eligible.count { it.first.uppercase() in reviewed.orEmpty() }
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("$completed of ${eligible.size} meals reviewed", color = colors.subtitleInk)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        repeat(eligible.size) { index ->
+                            Box(Modifier.weight(1f).height(5.dp).clip(CapsulePillShape)
+                                .background(if (index < completed) colors.brandPrimary else colors.cardBorder))
+                        }
+                    }
+                }
+            }
+        }
+        items(meals.size) { index ->
+            val (name, opens) = meals[index]
+            val key = name.uppercase()
+            val reason = when {
+                current == null || reviewed == null -> "Checking eligibility…"
+                key in reviewed.orEmpty() -> "Reviewed ✓"
+                !current.permission.reviewCap.canPost -> "Reviews unavailable for this account"
+                away -> "Away from hostel"
+                eligibility[key] == false -> "Not enrolled"
+                eligibility[key] == null -> "Checking eligibility…"
+                now < opens -> "Opens at " + listOf("7:30 AM", "12:30 PM", "7:30 PM")[index]
+                else -> null
+            }
+            Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp), color = colors.cardSurface) {
+                Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(name, style = MaterialTheme.typography.titleLarge, color = colors.headingInk)
+                            dishes[key]?.let { Text(it, color = colors.subtitleInk, style = MaterialTheme.typography.bodyLarge) }
+                        }
+                        MealIllustration(key, 76.dp)
+                    }
+                    if (reason != null) {
+                        Text(reason, color = if (key in reviewed.orEmpty()) colors.successInk else colors.subtitleInk)
+                    } else {
+                        androidx.compose.material3.Button(onClick = { onReview(key) }) {
+                            Text("Rate " + name.lowercase())
+                        }
+                    }
+                }
+            }
+        }
     }
 }

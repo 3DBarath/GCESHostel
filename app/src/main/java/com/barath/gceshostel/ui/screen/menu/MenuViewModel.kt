@@ -1,6 +1,5 @@
 package com.barath.gceshostel.ui.screen.menu
 
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.barath.common.dto.MenuResponse
@@ -17,7 +16,11 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+enum class WeekFailure { CONNECTION, OTHER }
+
 data class MenuUiState(
+    val loadingWeek: Boolean = false,
+    val weekFailure: WeekFailure? = null,
     val isLoading: Boolean = false,
     val menus: List<MenuResponse> = emptyList(),
     val weeklyMenu: List<WeeklyMenuDto> = emptyList(),
@@ -68,12 +71,17 @@ class MenuViewModel @Inject constructor(
 
     fun fetchWeeklyMenu() {
         viewModelScope.launch {
+            if (_uiState.value.loadingWeek) return@launch
+            _uiState.update { it.copy(loadingWeek = true, weekFailure = null) }
             val result = repository.getWeeklyMenu()
             result.onSuccess { weekly ->
-                Log.d("Weekly Menu", weekly.toString())
-                _uiState.update { it.copy(weeklyMenu = weekly) }
+                _uiState.update { it.copy(weeklyMenu = weekly, loadingWeek = false) }
             }.onFailure { exception ->
-                Log.d("Weekly Menu Error", exception.message.toString())
+                val failure = when (exception) {
+                    is java.io.IOException -> WeekFailure.CONNECTION
+                    else -> WeekFailure.OTHER
+                }
+                _uiState.update { it.copy(loadingWeek = false, weekFailure = failure) }
             }
         }
     }

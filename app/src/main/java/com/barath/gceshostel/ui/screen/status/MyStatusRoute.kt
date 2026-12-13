@@ -142,7 +142,11 @@ fun MyStatusScreen(
     val canPostAttendance = uiState.user?.permission?.attendanceCap?.canPost == true
     val canEnterMealCount = uiState.user?.permission?.countPermission?.canEnter == true
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(tokens.canvasBg)
+    ) {
         HostelAmbientBackdrop(tokens = tokens)
 
         Scaffold(
@@ -316,10 +320,7 @@ private fun TomorrowDiningBentoCard(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = BentoCardShape,
-        color = tokens.cardSurface,
-        tonalElevation = 1.dp,
-        shadowElevation = if (tokens.isDark) 0.dp else 3.dp,
-        border = BorderStroke(1.dp, tokens.cardBorder)
+        color = tokens.cardSurface.copy(alpha = if (tokens.isDark) 0.52f else 0.72f)
     ) {
         Column(
             modifier = Modifier
@@ -345,7 +346,7 @@ private fun TomorrowDiningBentoCard(
                     color = tokens.tonalWellFill
                 ) {
                     Text(
-                        text = "$activeCount of 3 Active",
+                        text = "$activeCount of 3 meals selected",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.ExtraBold,
                         color = tokens.brandPrimary,
@@ -506,7 +507,7 @@ private fun TomorrowDiningBentoCard(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Daily updates used: ${uiState.confirmationCount}/5",
+                                text = "${(5 - uiState.confirmationCount).coerceAtLeast(0)} of 5 daily updates left",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = if (!canEdit) tokens.warningInk else tokens.subtitleInk
                             )
@@ -652,10 +653,7 @@ private fun WeeklyRoutineTriggerCard(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = BentoCardShape,
-        color = tokens.cardSurface,
-        tonalElevation = 1.dp,
-        shadowElevation = if (tokens.isDark) 0.dp else 2.dp,
-        border = BorderStroke(1.dp, tokens.cardBorder)
+        color = tokens.cardSurface.copy(alpha = if (tokens.isDark) 0.52f else 0.72f)
     ) {
         Column(
             modifier = Modifier
@@ -734,7 +732,7 @@ private fun WeeklyRoutineTriggerCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Weekly updates used: $weeklyUpdateCount/5",
+                    text = "${(5 - weeklyUpdateCount).coerceAtLeast(0)} of 5 weekly updates left",
                     style = MaterialTheme.typography.labelSmall,
                     color = if (isLimitReached) tokens.warningInk else tokens.subtitleInk
                 )
@@ -763,8 +761,7 @@ private fun SoftPermissionAdvisoryCard(
             .fillMaxWidth()
             .padding(vertical = 12.dp),
         shape = BentoCardShape,
-        color = tokens.cardSurface,
-        border = BorderStroke(1.dp, tokens.cardBorder)
+        color = tokens.cardSurface.copy(alpha = if (tokens.isDark) 0.52f else 0.72f)
     ) {
         Column(
             modifier = Modifier
@@ -827,8 +824,7 @@ private fun DiningPausedAdvisoryCard(
 ) {
     Surface(
         shape = BentoCardShape,
-        color = tokens.tonalWellFill,
-        border = BorderStroke(1.dp, tokens.cardBorder),
+        color = tokens.warningBg.copy(alpha = if (tokens.isDark) 0.45f else 0.7f),
         modifier = modifier.fillMaxWidth()
     ) {
         Row(

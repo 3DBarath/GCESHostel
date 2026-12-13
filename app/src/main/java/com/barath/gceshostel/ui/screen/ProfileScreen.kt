@@ -10,6 +10,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
@@ -502,7 +503,7 @@ private fun ProfileLogoutButton(onClick: () -> Unit) {
     Button(
         onClick = onClick,
         colors = ButtonDefaults.buttonColors(
-            containerColor = tokens.errorSoftBg,
+            containerColor = Color.Transparent,
             contentColor = tokens.errorSoftInk
         ),
         elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
@@ -514,7 +515,7 @@ private fun ProfileLogoutButton(onClick: () -> Unit) {
     ) {
         Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
-        Text("Logout", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+        Text("Log out", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
     }
 }
 
@@ -530,6 +531,7 @@ fun ProfileHeader(
         formatDisplayId((user as? Student)?.registerNumber?.toString(), user.id).ifBlank { "N/A" }
     }
 
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     val idLabel = if (user is Student) "Register No." else "User ID"
     val deptLabel = if (user is Student) "Department" else "Role"
     val deptValue = if (user is Student) {
@@ -630,11 +632,14 @@ fun ProfileHeader(
             Column(
                 modifier = Modifier
                     .weight(1.25f)
+                    .clickable(enabled = displayId != "N/A", onClickLabel = "Copy ID") {
+                        clipboard.setText(androidx.compose.ui.text.AnnotatedString(displayId))
+                    }
                     .padding(horizontal = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 Text(
-                    text = idLabel,
+                    text = "$idLabel  ⧉",
                     style = MaterialTheme.typography.labelSmall,
                     color = tokens.subtitleInk,
                     maxLines = 1,

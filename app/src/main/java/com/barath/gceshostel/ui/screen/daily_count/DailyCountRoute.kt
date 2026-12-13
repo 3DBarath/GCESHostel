@@ -43,6 +43,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -497,6 +500,15 @@ private fun TactileMealPill(
             .clip(MealPillShape)
             .background(pillBgColor)
             .testTag(tag)
+            .semantics {
+                val mealName = when (label) {
+                    "BF" -> "Breakfast"
+                    "LN" -> "Lunch"
+                    else -> "Dinner"
+                }
+                contentDescription = tag.substringAfter("pill_").substringBefore("_") + " " + mealName
+                stateDescription = if (isActive) "Selected" else "Not selected"
+            }
             .clickable(role = Role.Checkbox, onClick = {
                 com.barath.gceshostel.ui.theme.Haptics.toggle(view, !isActive)
                 onClick()

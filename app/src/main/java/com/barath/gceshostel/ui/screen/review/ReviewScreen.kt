@@ -12,6 +12,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
@@ -35,9 +36,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -47,7 +50,9 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.dto.ReviewSummary
+import com.barath.gceshostel.R
 import com.barath.gceshostel.ui.components.HostelAmbientBackdrop
+import com.barath.gceshostel.ui.components.HostelIllustration
 import com.barath.gceshostel.ui.screen.LocalOnBack
 import com.barath.gceshostel.ui.screen.NavBackTopBar
 import com.barath.gceshostel.ui.theme.GCESHostelTheme
@@ -81,6 +86,7 @@ fun ReviewRoute(
         uiState = uiState,
         onRatingChanged = viewModel::updateRating,
         onCommentChanged = viewModel::updateComment,
+        onTag = viewModel::toggleTag,
         onSubmit = {
             if (uiState.rating > 0) {
                 viewModel.submitReview(mealTime) { onShowToast(it) }
@@ -107,6 +113,7 @@ fun ReviewScreen(
     uiState: ReviewUiState,
     onRatingChanged: (Int) -> Unit,
     onCommentChanged: (String) -> Unit,
+    onTag: (String) -> Unit = {},
     onSubmit: () -> Unit,
     windowSizeClass: WindowSizeClass
 ) {
@@ -117,7 +124,11 @@ fun ReviewScreen(
             .replaceFirstChar { it.titlecase(java.util.Locale.getDefault()) }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(tokens.canvasBg)
+    ) {
         HostelAmbientBackdrop(tokens = tokens)
 
         Scaffold(
@@ -131,7 +142,7 @@ fun ReviewScreen(
                     .imePadding(),
                 contentAlignment = Alignment.TopCenter
             ) {
-                if (isExpanded) {
+                if (isExpanded && uiState.hasReviewed) {
                     Row(
                         modifier = Modifier
                             .widthIn(max = 980.dp)
@@ -145,7 +156,7 @@ fun ReviewScreen(
                                 .verticalScroll(rememberScrollState()),
                             verticalArrangement = Arrangement.spacedBy(20.dp)
                         ) {
-                            CommunityRatingCard(uiState = uiState, tokens = tokens)
+                            if (uiState.hasReviewed) CommunityRatingCard(uiState = uiState, tokens = tokens)
                         }
 
                         Column(
@@ -161,7 +172,7 @@ fun ReviewScreen(
                                 else -> ReviewInputCard(
                                     uiState = uiState,
                                     onRatingChanged = onRatingChanged,
-                                    onCommentChanged = onCommentChanged,
+                                    onCommentChanged = onCommentChanged, onTag = onTag,
                                     onSubmit = onSubmit,
                                     tokens = tokens
                                 )
@@ -178,7 +189,7 @@ fun ReviewScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(20.dp)
                     ) {
-                        CommunityRatingCard(uiState = uiState, tokens = tokens)
+                        if (uiState.hasReviewed) CommunityRatingCard(uiState = uiState, tokens = tokens)
 
                         when {
                             uiState.isCheckingEligibility -> ReviewEligibilityLoadingCard(tokens = tokens)
@@ -187,7 +198,7 @@ fun ReviewScreen(
                             else -> ReviewInputCard(
                                 uiState = uiState,
                                 onRatingChanged = onRatingChanged,
-                                onCommentChanged = onCommentChanged,
+                                onCommentChanged = onCommentChanged, onTag = onTag,
                                 onSubmit = onSubmit,
                                 tokens = tokens
                             )
@@ -204,85 +215,78 @@ fun CommunityRatingCard(
     uiState: ReviewUiState,
     tokens: HostelPaletteTokens = LocalHostelTokens.current
 ) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = BentoCardShape,
-        color = tokens.cardSurface,
-        tonalElevation = 1.dp,
-        shadowElevation = if (tokens.isDark) 0.dp else 3.dp,
-        border = BorderStroke(1.dp, tokens.cardBorder)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            if (uiState.stats != null) {
+        if (uiState.stats != null) {
+            Text(
+                text = "Community Rating",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = tokens.subtitleInk
+            )
+
+            Spacer(modifier = Modifier.height(2.dp))
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 Text(
-                    text = "Community Rating",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = tokens.subtitleInk
+                    text = String.format("%.1f", uiState.stats.averageRating),
+                    style = MaterialTheme.typography.displayMedium.copy(
+                        fontSize = 44.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontFeatureSettings = "tnum"
+                    ),
+                    color = tokens.headingInk
                 )
 
-                Spacer(modifier = Modifier.height(4.dp))
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Text(
-                        text = String.format("%.1f", uiState.stats.averageRating),
-                        style = MaterialTheme.typography.displayMedium.copy(
-                            fontSize = 44.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontFeatureSettings = "tnum"
-                        ),
-                        color = tokens.headingInk
-                    )
-
-                    Surface(
-                        modifier = Modifier.size(46.dp),
-                        shape = CircleShape,
-                        color = tokens.committeeGoldBg,
-                        border = BorderStroke(1.dp, tokens.committeeGoldBorder)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Filled.Star,
-                                contentDescription = "Rating star",
-                                tint = RatingStarGold,
-                                modifier = Modifier.size(26.dp)
-                            )
-                        }
-                    }
-                }
-
-                Text(
-                    text = "${uiState.stats.totalReviews} student reviews logged",
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.Medium,
-                    color = tokens.subtitleInk
-                )
-            } else if (uiState.isLoading) {
-                CircularProgressIndicator(
+                Box(
                     modifier = Modifier
-                        .size(36.dp)
-                        .padding(4.dp),
-                    color = tokens.brandPrimary,
-                    strokeWidth = 3.dp
-                )
-            } else {
-                Text(
-                    text = "No ratings yet",
-                    style = MaterialTheme.typography.bodyMedium,
-                    textAlign = TextAlign.Center,
-                    color = tokens.subtitleInk
-                )
+                        .size(46.dp)
+                        .clip(CircleShape)
+                        .background(tokens.committeeGoldBg),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Star,
+                        contentDescription = "Rating star",
+                        tint = RatingStarGold,
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
             }
+
+            Text(
+                text = "${uiState.stats.totalReviews} student reviews logged",
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.Medium,
+                color = tokens.subtitleInk
+            )
+        } else if (uiState.isLoading) {
+            CircularProgressIndicator(
+                modifier = Modifier
+                    .size(36.dp)
+                    .padding(4.dp),
+                color = tokens.brandPrimary,
+                strokeWidth = 3.dp
+            )
+        } else {
+            Text(
+                text = "No ratings yet",
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+                color = tokens.subtitleInk
+            )
         }
+
+        Spacer(modifier = Modifier.height(8.dp))
+        HorizontalDivider(color = tokens.dividerHairline)
     }
 }
 
@@ -293,10 +297,7 @@ fun ReviewEligibilityLoadingCard(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = BentoCardShape,
-        color = tokens.cardSurface,
-        tonalElevation = 1.dp,
-        shadowElevation = if (tokens.isDark) 0.dp else 2.dp,
-        border = BorderStroke(1.dp, tokens.cardBorder)
+        color = tokens.cardSurface.copy(alpha = if (tokens.isDark) 0.52f else 0.72f)
     ) {
         Box(
             modifier = Modifier
@@ -320,8 +321,7 @@ fun ReviewLockedCard(uiState: ReviewUiState) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = BentoCardShape,
-        color = tokens.warningBg,
-        border = BorderStroke(1.dp, tokens.warningInk.copy(alpha = 0.25f))
+        color = tokens.warningBg.copy(alpha = if (tokens.isDark) 0.45f else 0.72f)
     ) {
         Column(
             modifier = Modifier
@@ -378,8 +378,7 @@ fun ReviewIneligibleCard(uiState: ReviewUiState) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = BentoCardShape,
-        color = tokens.warningBg,
-        border = BorderStroke(1.dp, tokens.warningInk.copy(alpha = 0.25f))
+        color = tokens.warningBg.copy(alpha = if (tokens.isDark) 0.45f else 0.72f)
     ) {
         Column(
             modifier = Modifier
@@ -435,16 +434,14 @@ fun ReviewInputCard(
     uiState: ReviewUiState,
     onRatingChanged: (Int) -> Unit,
     onCommentChanged: (String) -> Unit,
+    onTag: (String) -> Unit = {},
     onSubmit: () -> Unit,
     tokens: HostelPaletteTokens = LocalHostelTokens.current
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = BentoCardShape,
-        color = tokens.cardSurface,
-        tonalElevation = 1.dp,
-        shadowElevation = if (tokens.isDark) 0.dp else 3.dp,
-        border = BorderStroke(1.dp, tokens.cardBorder)
+        color = tokens.cardSurface.copy(alpha = if (tokens.isDark) 0.52f else 0.72f)
     ) {
         Column(
             modifier = Modifier
@@ -453,15 +450,31 @@ fun ReviewInputCard(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
+            if (uiState.submitSuccess) HostelIllustration(R.drawable.success_review, 96.dp)
             Text(
-                text = if (uiState.hasReviewed) "Your Rating" else "Rate This Meal",
+                text = if (uiState.hasReviewed) "Review submitted ✓" else "How was your meal?",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = tokens.subtitleInk
             )
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
+            if (!uiState.hasReviewed) RatingExpression(uiState.rating)
+            val ratingView = androidx.compose.ui.platform.LocalView.current
+            val rate = androidx.compose.runtime.rememberUpdatedState(onRatingChanged)
+            if (!uiState.hasReviewed || uiState.rating > 0) Row(
+                modifier = Modifier.widthIn(max = 280.dp).fillMaxWidth()
+                    .pointerInput(uiState.hasReviewed, uiState.isLoading) {
+                        if (uiState.hasReviewed || uiState.isLoading) return@pointerInput
+                        var last = 0
+                        detectHorizontalDragGestures(onDragStart = { last = 0 }) { change, _ ->
+                            val star = (change.position.x * 5 / size.width).toInt().coerceIn(0, 4) + 1
+                            if (last != star) {
+                                last = star
+                                com.barath.gceshostel.ui.theme.Haptics.clockTick(ratingView)
+                                rate.value(star)
+                            }
+                        }
+                    },
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -485,7 +498,7 @@ fun ReviewInputCard(
 
                     Box(
                         modifier = Modifier
-                            .padding(horizontal = 2.dp)
+                            .weight(1f)
                             .minimumInteractiveComponentSize()
                             .size(48.dp)
                             .graphicsLayer {
@@ -495,7 +508,8 @@ fun ReviewInputCard(
                             }
                             .clip(CircleShape)
                             .testTag("review_star_$i")
-                            .clickable(enabled = !uiState.hasReviewed) {
+                            .clickable(enabled = !uiState.hasReviewed && !uiState.isLoading) {
+                                com.barath.gceshostel.ui.theme.Haptics.clockTick(ratingView)
                                 onRatingChanged(i)
                             },
                         contentAlignment = Alignment.Center
@@ -526,8 +540,7 @@ fun ReviewInputCard(
 
                 Surface(
                     color = tokens.tonalWellFill,
-                    shape = PillChipShape,
-                    border = BorderStroke(1.dp, tokens.cardBorder)
+                    shape = PillChipShape
                 ) {
                     Text(
                         text = ratingLabel,
@@ -549,7 +562,11 @@ fun ReviewInputCard(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        text = "Quick Feedback",
+                        text = when (uiState.rating) {
+                            1, 2 -> "What could improve?"
+                            3 -> "How could it be better?"
+                            else -> "What did you like?"
+                        },
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold,
                         color = tokens.subtitleInk
@@ -562,7 +579,7 @@ fun ReviewInputCard(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         chips.forEach { chipText ->
-                            val isSelected = uiState.comment.contains(chipText)
+                            val isSelected = chipText in uiState.tags
 
                             val pillBgColor by animateColorAsState(
                                 targetValue = if (isSelected) tokens.brandContainerActive else tokens.tonalWellFill,
@@ -579,30 +596,11 @@ fun ReviewInputCard(
                             val view = androidx.compose.ui.platform.LocalView.current
                             Surface(
                                 onClick = {
-                                    val chipWithComma = "$chipText, "
-                                    val newComment = if (isSelected) {
-                                        var temp = uiState.comment.replace(chipWithComma, "")
-                                        if (temp == uiState.comment) {
-                                            temp = uiState.comment.replace(chipText, "")
-                                        }
-                                        temp.replace("  ", " ").trim()
-                                    } else {
-                                        if (uiState.comment.isBlank()) {
-                                            chipWithComma
-                                        } else {
-                                            val prefix = if (uiState.comment.endsWith(" ")) "" else " "
-                                            "${uiState.comment}$prefix$chipWithComma"
-                                        }
-                                    }
                                     com.barath.gceshostel.ui.theme.Haptics.clockTick(view)
-                                    onCommentChanged(newComment)
+                                    onTag(chipText)
                                 },
                                 shape = PillChipShape,
                                 color = pillBgColor,
-                                border = BorderStroke(
-                                    1.dp,
-                                    if (isSelected) tokens.brandPrimary else tokens.cardBorder
-                                ),
                                 modifier = Modifier
                                     .defaultMinSize(minHeight = 48.dp)
                                     .testTag("review_chip_${chipText.lowercase().replace(" ", "_")}")
@@ -631,8 +629,7 @@ fun ReviewInputCard(
                 ) {
                     Surface(
                         shape = TonalInputShape,
-                        color = tokens.tonalWellFill,
-                        border = BorderStroke(1.dp, tokens.cardBorder),
+                        color = tokens.tonalWellFill.copy(alpha = 0.65f),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Box(
@@ -669,18 +666,17 @@ fun ReviewInputCard(
                     }
 
                     Text(
-                        text = "${uiState.comment.length} / 150",
+                        text = "${uiState.feedback().length} / 150",
                         modifier = Modifier.fillMaxWidth(),
                         textAlign = TextAlign.End,
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (uiState.comment.length >= 150) tokens.warningInk else tokens.subtitleInk
+                        color = if (uiState.feedback().length >= 150) tokens.warningInk else tokens.subtitleInk
                     )
                 }
             } else if (uiState.comment.isNotBlank()) {
                 Surface(
                     shape = TonalInputShape,
-                    color = tokens.tonalWellFill,
-                    border = BorderStroke(1.dp, tokens.cardBorder),
+                    color = tokens.tonalWellFill.copy(alpha = 0.65f),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
@@ -791,5 +787,30 @@ private fun ReviewScreenLockedPreview() {
             onSubmit = {},
             windowSizeClass = WindowSizeClass.calculateFromSize(androidx.compose.ui.unit.DpSize(390.dp, 844.dp))
         )
+    }
+}
+
+@Composable
+private fun RatingExpression(rating: Int) {
+    val colors = LocalHostelTokens.current
+    val smile by animateFloatAsState(
+        targetValue = if (rating == 0) 0f else (rating - 3) / 2f,
+        animationSpec = if (com.barath.gceshostel.ui.theme.rememberReducedMotion())
+            androidx.compose.animation.core.snap() else spring(stiffness = Spring.StiffnessMedium),
+        label = "Review expression"
+    )
+    androidx.compose.foundation.Canvas(Modifier.size(68.dp)) {
+        val r = size.minDimension / 2f
+        val ink = colors.onBrandContainerActive
+        drawCircle(colors.brandContainerActive)
+        for (side in listOf(-1, 1)) {
+            drawCircle(ink, r * .085f, center + Offset(side * r * .33f, -r * .2f))
+        }
+        val mouth = androidx.compose.ui.graphics.Path().apply {
+            moveTo(r * .61f, r * 1.32f - smile * r * .14f)
+            quadraticBezierTo(r, r * 1.32f + smile * r * .42f, r * 1.39f, r * 1.32f - smile * r * .14f)
+        }
+        drawPath(mouth, ink, style = androidx.compose.ui.graphics.drawscope.Stroke(
+            width = 3.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
     }
 }
