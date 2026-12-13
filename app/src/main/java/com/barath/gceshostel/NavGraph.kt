@@ -367,7 +367,8 @@ fun NavGraph(
                 url = "https://3dbarath.github.io/",
                 title = "Developer's Page",
                 allowedHost = "github.io",
-                onNavigateBack = { navController.popBackStack() }
+                onNavigateBack = { navController.popBackStack() },
+                showTopBar = false
             )
         }
 
