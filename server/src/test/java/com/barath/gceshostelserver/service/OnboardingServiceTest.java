@@ -69,7 +69,7 @@ class OnboardingServiceTest {
         when(jwtUtils.generateToken(anyString(), anyString(), anyString())).thenReturn("access-token-123");
 
         OnboardingRequest request = new OnboardingRequest(
-                "Staff John", "MALE", "staff@gcek.ac.in", "newPassword123", "newPassword123"
+                "Staff John", "MALE", "staff@gcek.ac.in", "newPassword123", "newPassword123", "098765 00000"
         );
 
         OnboardingResponse response = onboardingService.completeOnboarding(tempToken, request);
@@ -77,6 +77,7 @@ class OnboardingServiceTest {
         assertTrue(response.getSuccess());
         assertEquals("new-pass-hash", staff.getPassword());
         assertTrue(staff.isProfileComplete());
+        assertEquals("9876500000", staff.getPhoneNumber());
         verify(userRepository).save(staff);
         verify(refreshTokenRepository).save(any(RefreshTokenEntity.class));
     }
@@ -96,9 +97,71 @@ class OnboardingServiceTest {
         when(userRepository.findById("staff-102")).thenReturn(Optional.of(staff));
 
         OnboardingRequest request = new OnboardingRequest(
-                "Staff Jane", "FEMALE", "jane@gcek.ac.in", "password123", "differentPassword"
+                "Staff Jane", "FEMALE", "jane@gcek.ac.in", "password123", "differentPassword", null
         );
 
         assertThrows(ValidationException.class, () -> onboardingService.completeOnboarding(tempToken, request));
+    }
+
+    private StudentEntity newStudent(String id) {
+        return new StudentEntity(id, "Student", "old-hash", "CSE", 2, "MALE",
+                false, "NONE", false, "STANDARD", new java.util.HashSet<>(), new java.util.HashSet<>());
+    }
+
+    private void tempTokenFor(String token, StudentEntity student) {
+        when(jwtUtils.validateToken(token)).thenReturn(true);
+        when(jwtUtils.isTempToken(token)).thenReturn(true);
+        when(jwtUtils.getUserIdFromToken(token)).thenReturn(student.getId());
+        when(userRepository.findById(student.getId())).thenReturn(Optional.of(student));
+    }
+
+    @Test
+    @DisplayName("A student must give a mobile number to complete the profile")
+    void completeOnboarding_student_withoutPhone_isRefused() {
+        StudentEntity student = newStudent("22CS101");
+        tempTokenFor("t1", student);
+        OnboardingRequest request = new OnboardingRequest(
+                "STUDENT A", "MALE", "a@gcek.ac.in", "password123", "password123", "  "
+        );
+
+        ValidationException e = assertThrows(ValidationException.class, () -> onboardingService.completeOnboarding("t1", request));
+        assertEquals("Enter your mobile number", e.getMessage());
+        assertFalse(student.isProfileComplete());
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("A student's mobile number must be a valid 10-digit Indian number")
+    void completeOnboarding_student_invalidPhone_isRefused() {
+        StudentEntity student = newStudent("22CS102");
+        tempTokenFor("t2", student);
+        OnboardingRequest request = new OnboardingRequest(
+                "STUDENT B", "MALE", "b@gcek.ac.in", "password123", "password123", "12345"
+        );
+
+        assertThrows(ValidationException.class, () -> onboardingService.completeOnboarding("t2", request));
+        assertNull(student.getPhoneNumber());
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("A student's mobile number is stored as 10 digits")
+    void completeOnboarding_student_storesNormalizedPhone() {
+        StudentEntity student = newStudent("22CS103");
+        tempTokenFor("t3", student);
+        when(userRepository.findByEmail("c@gcek.ac.in")).thenReturn(Optional.empty());
+        when(passwordEncoder.encode("password123")).thenReturn("new-hash");
+        SessionEntity session = new SessionEntity("sess-103", "22CS103", "onboarding_device", "", true, java.time.LocalDateTime.now(), java.time.LocalDateTime.now());
+        when(sessionRepository.save(any(SessionEntity.class))).thenReturn(session);
+        when(jwtUtils.generateToken(anyString(), anyString(), anyString())).thenReturn("access");
+
+        OnboardingRequest request = new OnboardingRequest(
+                "STUDENT C", "male", "c@gcek.ac.in", "password123", "password123", "+91 98765-43210"
+        );
+        OnboardingResponse response = onboardingService.completeOnboarding("t3", request);
+
+        assertTrue(response.getSuccess());
+        assertEquals("9876543210", student.getPhoneNumber());
+        assertTrue(student.isProfileComplete());
     }
 }

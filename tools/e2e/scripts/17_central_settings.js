@@ -3,7 +3,7 @@
 // applications follow them. Everything goes through the applications' APIs; the
 // database is only read.
 const lib = require('./lib');
-const { GH, MR, OP, check, summary, ghLogin, clientIp, sleep } = lib;
+const { GH, MR, OP, check, summary, ghLogin, clientIp, sleep, testPhone } = lib;
 const fs = require('fs');
 const PW = 'Own@Pass123';
 const EV = require('path').join(lib.EVIDENCE, 'central');
@@ -91,7 +91,7 @@ const addDays = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDa
   const reg = '830127104262';
   const g = await ghLogin(reg, reg);
   if (g.status === 200 && g.json.token) {
-    await call(GH, 'POST', '/api/auth/onboarding/complete', { token: g.json.token, body: { name: 'E2E Joiner Karthi', gender: 'MALE', email: 'joiner3@test.local', newPassword: PW, confirmPassword: PW } });
+    await call(GH, 'POST', '/api/auth/onboarding/complete', { token: g.json.token, body: { name: 'E2E Joiner Karthi', gender: 'MALE', email: 'joiner3@test.local', newPassword: PW, confirmPassword: PW, phoneNumber: testPhone('joiner3@test.local') } });
   }
   r = await call(MR, 'POST', '/api/auth/login', { body: { identifier: reg, password: PW } });
   check('The student signs in to Mess Reduction', r.status === 200 && r.json.token, `${r.status} ${r.text.slice(0, 120)}`);

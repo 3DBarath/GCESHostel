@@ -11,7 +11,7 @@
 // token history, approved Mess Reduction forms, the halts this script defines) and then
 // compared with the server's bills and dividing counts.
 const lib = require('./lib');
-const { GH, MR, check, summary, ghLogin, clientIp, sleep } = lib;
+const { GH, MR, check, summary, ghLogin, clientIp, sleep, testPhone } = lib;
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -65,7 +65,7 @@ const NEW = [
   for (const n of NEW) {
     const first = await ghLogin(n.reg, n.reg);
     if (first.json && first.json.token) {
-      r = await call(GH, 'POST', '/api/auth/onboarding/complete', as(n.reg, first.json.token, { body: { name: n.name, gender: n.gender, email: `${n.reg}@test.local`, newPassword: PW, confirmPassword: PW } }));
+      r = await call(GH, 'POST', '/api/auth/onboarding/complete', as(n.reg, first.json.token, { body: { name: n.name, gender: n.gender, email: `${n.reg}@test.local`, newPassword: PW, confirmPassword: PW, phoneNumber: testPhone(`${n.reg}@test.local`) } }));
       check(`${n.reg} completes first-time setup in the app`, r.status === 200, short(r));
     }
     const l = await ghLogin(n.reg, PW);

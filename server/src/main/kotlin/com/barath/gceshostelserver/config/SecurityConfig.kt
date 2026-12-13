@@ -141,7 +141,7 @@ class SecurityConfig(
                 // settings of Mess Reduction and Outpass: the hostel office only, for the same reason.
                 auth.requestMatchers(
                     "/api/office/rooms/**", "/api/office/notifications/**",
-                    "/api/office/stays/**", "/api/office/app-settings/**"
+                    "/api/office/stays/**", "/api/office/app-settings/**", "/api/office/students/**"
                 ).access(
                     AuthorityAuthorizationManager.hasAnyAuthority<RequestAuthorizationContext>("STAFF_ADMIN", "DEV_ADMIN")
                 )

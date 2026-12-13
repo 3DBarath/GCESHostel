@@ -48,8 +48,14 @@ const val RECENT_PROMOTION_DAYS = 30L
 class RoomRecordService(
     private val jdbc: NamedParameterJdbcTemplate,
     private val userRepository: UserRepository,
-    private val auditLogRepository: AdminAuditLogRepository
+    private val auditLogRepository: AdminAuditLogRepository,
+    transactionManager: org.springframework.transaction.PlatformTransactionManager
 ) {
+
+    /** Its own read-write transaction, so the first period can be opened from a read-only path. */
+    private val newTransaction = org.springframework.transaction.support.TransactionTemplate(transactionManager).apply {
+        propagationBehavior = org.springframework.transaction.TransactionDefinition.PROPAGATION_REQUIRES_NEW
+    }
 
     /** Whether a user must update their room before using the app. Read on every gated request, so cached briefly. */
     private val gateCache = Caffeine.newBuilder()
@@ -73,7 +79,7 @@ class RoomRecordService(
         val st = loadStudent(studentId) ?: return null
         val hostel = Hostel.ofGender(st.gender)
             ?: return RoomStatusView(false, RoomState.NO_HOSTEL, null, null, null, null, null, null, 0)
-        val period = openPeriod(hostel)
+        val period = openPeriod(hostel) ?: autoOpenPeriod(hostel)
             ?: return RoomStatusView(false, RoomState.NO_PERIOD, hostel.name, null, null, previousRoom(studentId, null), null, null, 0)
         val current = currentRecord(studentId, period.id)
         val state = stateOf(current, period, hadEarlierRecord(studentId, period.id))
@@ -469,6 +475,28 @@ class RoomRecordService(
         correctionRequestedAt = rs.getObject("correction_requested_at", OffsetDateTime::class.java),
         correctionReason = rs.getString("correction_reason")
     )
+
+    /**
+     * A hostel with no academic period yet (a new installation) gets one the first time a
+     * student of that hostel is checked, so every student gives a room at first sign-in
+     * without the office opening the period by hand. Promotion opens the following ones.
+     * Never replaces an open period. Two requests at once: the unique index on the open
+     * period keeps one, and the other reads it.
+     */
+    private fun autoOpenPeriod(hostel: Hostel): PeriodView? = try {
+        newTransaction.execute {
+            openPeriodForUpdate(hostel) ?: run {
+                val label = "From " + LocalDate.now(ZONE).format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH))
+                openPeriod(hostel, label, DEFAULT_GRACE_DAYS, "AUTOMATIC", "SYSTEM").also {
+                    audit("SYSTEM", null, "ROOM_PERIOD_OPENED", null, "${hostel.name}: $label (automatic)")
+                }
+            }
+        }
+        // No cache eviction here: this runs inside the gate cache's loader. Other students'
+        // cached answers expire within 30 seconds.
+    } catch (e: org.springframework.dao.DataIntegrityViolationException) {
+        openPeriod(hostel)
+    }
 
     private fun openPeriod(hostel: Hostel): PeriodView? = jdbc.query(
         "$PERIOD_SELECT WHERE p.hostel = :h AND p.closed_at IS NULL", MapSqlParameterSource("h", hostel.name)

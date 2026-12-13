@@ -17,7 +17,9 @@ data class OnboardingRequest(
     @field:NotBlank @field:Size(min = 6, message = "Password must be at least 6 characters")
     val newPassword: String,
     @field:NotBlank(message = "Confirm password is required")
-    val confirmPassword: String
+    val confirmPassword: String,
+    /** Required for students: a 10-digit mobile number. Ignored for staff. */
+    val phoneNumber: String? = null
 )
 
 @Serializable

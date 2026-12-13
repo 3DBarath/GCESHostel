@@ -11,7 +11,7 @@
 // history, approved Mess Reduction forms, office inputs) and from the
 // membership this script itself defines, then compared with the server's bills.
 const lib = require('./lib');
-const { GH, MR, check, summary, ghLogin, clientIp, sleep } = lib;
+const { GH, MR, check, summary, ghLogin, clientIp, sleep, testPhone } = lib;
 const fs = require('fs');
 const PW = 'Own@Pass123';
 const EV = require('path').join(lib.EVIDENCE, 'lifecycle');
@@ -189,7 +189,7 @@ const addDays = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDa
   let formId = prior[0] && prior[0].form_id;
   if (!formId) {
   const first = await ghLogin(n1, n1);
-  r = await call(GH, 'POST', '/api/auth/onboarding/complete', { token: first.json.token, body: { name: 'E2E Joiner Naveen', gender: 'MALE', email: 'joiner2@test.local', newPassword: PW, confirmPassword: PW } });
+  r = await call(GH, 'POST', '/api/auth/onboarding/complete', { token: first.json.token, body: { name: 'E2E Joiner Naveen', gender: 'MALE', email: 'joiner2@test.local', newPassword: PW, confirmPassword: PW, phoneNumber: testPhone('joiner2@test.local') } });
   check('The new joiner completes first-time setup in GCESHostel', r.status === 200, `${r.status} ${r.text.slice(0, 120)}`);
   r = await call(MR, 'POST', '/api/auth/login', { body: { identifier: n1, password: PW } });
   check('The new joiner signs in to Mess Reduction with the central password', r.status === 200 && r.json.token, `${r.status} ${r.text.slice(0, 160)}`);

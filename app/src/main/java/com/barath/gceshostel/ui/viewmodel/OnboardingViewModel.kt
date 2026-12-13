@@ -25,6 +25,7 @@ data class OnboardingFormState(
     val initial: String = "",
     val gender: String? = null,
     val email: String = "",
+    val phone: String = "",
     val password: String = "",
     val confirmPassword: String = "",
     val isLoading: Boolean = false,
@@ -58,6 +59,11 @@ class OnboardingViewModel @Inject constructor(
             _formState.update { it.copy(errorMessage = "Please enter a valid email address") }
             return
         }
+        val phone = normalizePhone(state.phone)
+        if (phone == null) {
+            _formState.update { it.copy(errorMessage = "Please enter a valid 10-digit mobile number") }
+            return
+        }
         if (state.password.length < 6) {
             _formState.update { it.copy(errorMessage = "Password must be at least 6 characters") }
             return
@@ -88,6 +94,7 @@ class OnboardingViewModel @Inject constructor(
                     name = finalName,
                     gender = state.gender,
                     email = state.email,
+                    phoneNumber = phone,
                     newPassword = state.password,
                     confirmPassword = state.password
                 )
@@ -110,6 +117,18 @@ class OnboardingViewModel @Inject constructor(
             } finally {
                 _formState.update { it.copy(isLoading = false) }
             }
+        }
+    }
+
+    companion object {
+        private val MOBILE = Regex("^[6-9][0-9]{9}$")
+
+        /** Same rule as the server: 10 digits starting 6-9, an optional +91 or 0 in front. */
+        fun normalizePhone(raw: String): String? {
+            var digits = raw.replace(Regex("[\\s().-]"), "").removePrefix("+")
+            if (digits.length == 12 && digits.startsWith("91")) digits = digits.substring(2)
+            if (digits.length == 11 && digits.startsWith("0")) digits = digits.substring(1)
+            return digits.takeIf { MOBILE.matches(it) }
         }
     }
 }

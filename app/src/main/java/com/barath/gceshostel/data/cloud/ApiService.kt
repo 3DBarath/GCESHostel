@@ -12,6 +12,13 @@ interface ApiService {
     @PUT("/api/student/room")
     suspend fun submitRoom(@Body request: com.barath.gceshostel.data.model.room.RoomSubmitDto): ApiResponse<com.barath.gceshostel.data.model.room.RoomStatusDto>
 
+    // The student's mobile number (see StudentContactRepository)
+    @GET("/api/student/contact")
+    suspend fun getMyContact(): ApiResponse<com.barath.gceshostel.data.model.contact.StudentContactDto>
+
+    @PUT("/api/student/contact")
+    suspend fun updateMyContact(@Body request: com.barath.gceshostel.data.model.contact.PhoneRequestDto): ApiResponse<com.barath.gceshostel.data.model.contact.StudentContactDto>
+
     // Mess Reduction for students (see MessReductionRepository). The server answers for the signed-in student.
     @GET("/api/mess-reduction/overview")
     suspend fun getMessReductionOverview(): ApiResponse<com.barath.gceshostel.data.model.messreduction.MrOverviewDto>

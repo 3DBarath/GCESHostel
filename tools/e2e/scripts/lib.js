@@ -110,4 +110,7 @@ async function recordStudentRoom(reg, password, roomNumber) {
   return call(GH, 'PUT', '/api/student/room', { token, headers, body: { roomNumber } });
 }
 
-module.exports = { recordStudentRoom, mrOfficeVerify, clientIp, GH, MR, OP, DB, EVIDENCE, db, call, check, loadState, saveState, summary, parseSsoForm, sleep, ghLogin };
+// A valid, made-up 10-digit mobile number for a test account (the same id always gets the same number).
+function testPhone(id) { let h = 7; for (const ch of String(id)) h = (h * 131 + ch.charCodeAt(0)) % 1000000000; return '9' + String(h).padStart(9, '0'); }
+
+module.exports = { testPhone, recordStudentRoom, mrOfficeVerify, clientIp, GH, MR, OP, DB, EVIDENCE, db, call, check, loadState, saveState, summary, parseSsoForm, sleep, ghLogin };

@@ -75,9 +75,16 @@ class OnboardingService(
                 throw ValidationException("Email already in use")
             }
 
+            // The hostel office and staff reach students on this number, so it is required.
+            if (request.phoneNumber.isNullOrBlank()) {
+                throw ValidationException("Enter your mobile number")
+            }
+            val phone = StudentContactService.normalize(request.phoneNumber)
+
             user.name = request.name
             user.gender = normalizedGender
             user.email = request.email
+            user.phoneNumber = phone
         } else if (user is StaffEntity) {
             if (request.name.isNotBlank()) {
                 user.name = request.name
@@ -98,6 +105,9 @@ class OnboardingService(
                     throw ValidationException("Email already in use")
                 }
                 user.email = request.email
+            }
+            if (!request.phoneNumber.isNullOrBlank()) {
+                user.phoneNumber = StudentContactService.normalize(request.phoneNumber)
             }
         }
 
