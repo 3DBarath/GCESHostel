@@ -101,7 +101,7 @@ const addDays = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDa
   const staff = async (who, role) => (await call(MR, 'POST', '/api/staff/login', { body: { userName: who, password: PW, ...(role ? { role } : {}) } })).json.token;
   const dw = await staff('DW01');
 
-  const formsOf = () => q(`select f.form_id, f.current_status s, f.total_holidays::int n from mr_reduction_form f join mr_student_details d on d.student_id=f.student_id where trim(d.register_no)=$1 order by f.form_id`, [reg]);
+  const formsOf = () => q(`select f.form_id, f.current_status s, f.total_holidays::int n, f.holiday_deduction_days k, f.leave_date::text l, f.to_date::text t, f.arrival_date::text a from mr_reduction_form f join mr_student_details d on d.student_id=f.student_id where trim(d.register_no)=$1 order by f.form_id`, [reg]);
   let forms = await formsOf();
   let fid2 = (forms.find((f) => f.s === 'Approved') || {}).form_id;
   if (!forms.length) {
@@ -112,7 +112,9 @@ const addDays = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDa
     forms = await formsOf();
   }
   const first = forms[0];
-  check('Its reduced days use the Office deduction: 5 days away minus 2 = 3 (it would be 2 with the old setting)', first && first.n === 3, JSON.stringify(first));
+  // Leave 22, arrive 27: 23 to 26 Dec in between (4), minus 2 = 2 (1 with the old setting of 3).
+  // (In the fixture it was stored the old way, 5 - 2 = 3, so its deduction of 2 is worked out from that.)
+  check('Its reduced days use the Office deduction: 4 days between leaving and arrival minus 2 = 2', first && lib.mrDeduction(first) === 2 && lib.mrReducedDates(first).length === 2, JSON.stringify(first));
   if (!fid2) {
     const pending = forms.find((f) => /^Pending/.test(f.s));
     if (pending) {
@@ -135,8 +137,9 @@ const addDays = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDa
       check(`${who} approves at the ${stage} stage`, r.status === 200, `${r.status} ${r.text.slice(0, 120)}`);
     }
   }
-  const st2 = (await q(`select total_holidays::int n, current_status s from mr_reduction_form where form_id=$1`, [fid2]))[0];
-  check('The approved request stores 6 days away minus 2 = 4 reduced days', st2.s === 'Approved' && st2.n === 4, JSON.stringify(st2));
+  const st2 = (await q(`select total_holidays::int n, holiday_deduction_days k, leave_date::text l, to_date::text t, arrival_date::text a, current_status s from mr_reduction_form where form_id=$1`, [fid2]))[0];
+  // Leave 21, arrive 27: 22 to 26 Dec in between (5), minus 2 = 3.
+  check('The approved request reduces 5 days between leaving and arrival minus 2 = 3', st2.s === 'Approved' && lib.mrDeduction(st2) === 2 && lib.mrReducedDates(st2).length === 3, JSON.stringify(st2));
 
   // ── 5. Earlier requests and finalized bills are not touched ───────────
   const approvedAfter = await q(`select form_id, total_holidays::int n from mr_reduction_form where current_status='Approved' and form_id = any($1) order by form_id`, [approvedBefore.map((a) => a.form_id)]);
@@ -147,7 +150,9 @@ const addDays = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDa
     const a0 = byId(officeReport0.json); const a1 = byId(officeReport1.json);
     const same = Object.keys(a0).every((k) => a0[k] === a1[k]);
     check('The Mess Reduction office report shows the same days for earlier requests after the change', same, JSON.stringify(Object.keys(a0).filter((k) => a0[k] !== a1[k]).map((k) => `${k}:${a0[k]}->${a1[k]}`)));
-    check('The office report matches the days stored on each approved request', Object.entries(a1).every(([k, v]) => { const st = approvedAfter.find((x) => String(x.form_id) === k); return !st || st.n === v; }));
+    const approvedRows = await q(`select form_id, total_holidays n, holiday_deduction_days k, leave_date::text l, to_date::text t, arrival_date::text a from mr_reduction_form where current_status='Approved'`);
+    const reportBad = Object.entries(a1).filter(([k, v]) => { const st = approvedRows.find((x) => String(x.form_id) === k); return st && lib.mrReducedDates(st).length !== v; });
+    check('The office report shows the days the bill reduces for each approved request (leaving and arrival days billed)', !reportBad.length, JSON.stringify(reportBad));
   } else {
     check('Mess Reduction office report is reachable for the office', false, `${officeReport0.status} ${officeReport1.status}`);
   }

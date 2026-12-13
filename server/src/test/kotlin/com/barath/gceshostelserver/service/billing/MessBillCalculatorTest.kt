@@ -110,21 +110,62 @@ class MessBillCalculatorTest {
 
     @Test
     fun `an approved leave crossing the month end only reduces this month's days, overlaps count once`() {
-        // Leave 25 Oct to 5 Nov (12 days), 9 approved: reduced dates are 28 Oct to 5 Nov -> 4 in October.
-        val spanning = ApprovedReduction(10, "1", d(25), LocalDate.of(2026, 11, 5), 9)
-        // A second approved leave 27 to 31 Oct (5 days), 2 approved: 30 and 31 Oct, already reduced.
-        val overlapping = ApprovedReduction(11, "1", d(27), d(31), 2)
+        // Leave 25 Oct, arrive 6 Nov, deduction 3: 26 Oct to 5 Nov is 11 days in between, 8 reduced:
+        // 26 to 31 Oct (6, this bill) and 1, 2 Nov (the November bill).
+        val spanning = ApprovedReduction(10, "1", d(25), LocalDate.of(2026, 11, 6), 3)
+        // A second leave 27 Oct, arrive 31 Oct, deduction 1: 28 to 30 in between, 28 and 29 reduced, already reduced.
+        val overlapping = ApprovedReduction(11, "1", d(27), d(31), 1)
         val result = MessBillCalculator.calculate(input(reductions = listOf(spanning, overlapping)))
         val line = result.lines.single()
-        assertEquals(4, line.reductionDays)
-        assertEquals(31 - 3 - 4, line.messDays)
+        assertEquals(6, line.reductionDays)
+        assertEquals(31 - 3 - 6, line.messDays)
         assertTrue(result.issues.any { it.code == "REDUCTION_SPANS_MONTHS" })
         assertTrue(result.issues.any { it.code == "REDUCTION_OVERLAP" })
     }
 
     @Test
+    fun `leaving and arrival days are billed and the reduced days follow the leaving day, split by month`() {
+        val apr = { day: Int -> LocalDate.of(2027, 4, day) }
+        val may = { day: Int -> LocalDate.of(2027, 5, day) }
+        fun dates(leave: LocalDate, arrival: LocalDate, deduction: Int) =
+            MessBillCalculator.reducedDates(ApprovedReduction(1, "1", leave, arrival, deduction))
+        // Leave 28 Apr, arrive 6 May, deduction 3: 29 Apr to 5 May is 7 days, 4 reduced:
+        // 29, 30 Apr in the April bill, 1, 2 May in the May bill; 3 to 5 May and both ends billed.
+        assertEquals(listOf(apr(29), apr(30), may(1), may(2)), dates(apr(28), may(6), 3))
+        assertEquals(7L, ApprovedReduction(1, "1", apr(28), may(6), 3).daysInBetween)
+        // Leave 25 Apr, arrive 4 May, deduction 3: 8 days in between, 5 reduced, all in April.
+        assertEquals((26..30).map(apr), dates(apr(25), may(4), 3))
+        // Deduction 0: every day in between, never the leaving or arrival day.
+        assertEquals((26..29).map(apr), dates(apr(25), apr(30), 0))
+        // Too few days in between: nothing, never negative.
+        assertTrue(dates(apr(25), apr(28), 3).isEmpty())
+        // A "to" date before the day before arrival ends the days that can be reduced.
+        assertEquals(listOf(apr(26), apr(27)), MessBillCalculator.reducedDates(ApprovedReduction(1, "1", apr(25), apr(30), 0, toDate = apr(27))))
+
+        // Older requests stored (leaving day to last day, both included) - deduction.
+        // Leave 11 Dec, to 17 Dec, arrive 18 Dec, stored 4 -> deduction 3; recounted: 12..17 is 6, 3 reduced.
+        val dec = { day: Int -> LocalDate.of(2026, 12, day) }
+        assertEquals(3, ApprovedReduction.legacyDeduction(dec(11), dec(17), dec(18), 4))
+        assertEquals(3, ApprovedReduction.legacyDeduction(dec(11), null, dec(18), 5))
+
+        // In a bill: leave 28 Oct, arrive 12 Nov, deduction 3, stored 13 the old way:
+        // 29 Oct to 11 Nov is 14 days, 11 reduced -> 29, 30, 31 Oct in October; the recount is shown.
+        val leave = ApprovedReduction(30, "1", d(28), LocalDate.of(2026, 11, 12), 3, storedDays = 13)
+        val result = MessBillCalculator.calculate(input(reductions = listOf(leave), tokens = emptyMap()))
+        val line = result.lines.single()
+        assertEquals(3, line.reductionDays)
+        assertEquals(d(29), line.reductionsUsed.single().firstReducedDate)
+        assertEquals(11L, line.reductionsUsed.single().approvedDays)
+        assertTrue(result.issues.any { it.code == "REDUCTION_SPANS_MONTHS" })
+        assertTrue(result.issues.any { it.code == "REDUCTION_RECOUNTED" && it.message.contains("reduces 11") }, result.issues.toString())
+        // A request counted with the new rule is not reported as recounted.
+        val fresh = MessBillCalculator.calculate(input(reductions = listOf(leave.copy(storedDays = 11)), tokens = emptyMap()))
+        assertFalse(fresh.issues.any { it.code == "REDUCTION_RECOUNTED" })
+    }
+
+    @Test
     fun `a common reduction date inside an approved leave is counted once, as common`() {
-        val leave = ApprovedReduction(12, "1", d(15), d(24), 7) // reduced 18..24, includes 20 and 21
+        val leave = ApprovedReduction(12, "1", d(15), d(25), 2) // 16..24 in between, reduced 16..22, includes 20 and 21
         val line = MessBillCalculator.calculate(input(reductions = listOf(leave))).lines.single()
         assertEquals(3, line.commonDays)
         assertEquals(5, line.reductionDays)
@@ -165,14 +206,14 @@ class MessBillCalculatorTest {
 
     @Test
     fun `a halt overlapping an approved request and a common date reduces each day once`() {
-        // Leave 15..24 approves 7 days (18..24); the halt 17..19 and common dates 20, 21 overlap it.
-        val leave = ApprovedReduction(12, "1", d(15), d(24), 7)
+        // Leave 15, arrive 25, deduction 2 reduces 7 days (16..22); the halt 17..19 and common dates 20, 21 overlap it.
+        val leave = ApprovedReduction(12, "1", d(15), d(25), 2)
         val halt = MessHalt(d(17), d(19), "Exams", listOf(HaltTarget(year = 1)))
         val line = MessBillCalculator.calculate(
             input(cfg = config().copy(messHalts = listOf(halt)), reductions = listOf(leave), tokens = emptyMap())
         ).lines.single()
         assertEquals(3 + 3, line.commonDays) // 2, 20, 21 and 17, 18, 19
-        assertEquals(3, line.reductionDays) // 22, 23, 24: 18 to 21 are already halt or common days
+        assertEquals(2, line.reductionDays) // 16 and 22: 17 to 21 are already halt or common days
         assertEquals(31, line.commonDays + line.reductionDays + line.messDays + line.admissionDays)
     }
 
@@ -272,7 +313,7 @@ class MessBillCalculatorTest {
     @Test
     fun `approved leave after the last day is not reduced twice`() {
         val left = student("1", stays = listOf(stay(to = d(15))))
-        val leave = ApprovedReduction(20, "1", d(10), d(25), 16) // reduced 10..25
+        val leave = ApprovedReduction(20, "1", d(9), d(26), 0) // reduced 10..25
         val line = MessBillCalculator.calculate(input(students = listOf(left), tokens = emptyMap(), reductions = listOf(leave))).lines.single()
         // 10..15 by the leave; 16..31 after leaving (20, 21 common). Every day is counted once.
         assertEquals(31, line.admissionDays + line.commonDays + line.reductionDays + line.messDays)

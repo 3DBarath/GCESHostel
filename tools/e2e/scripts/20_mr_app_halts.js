@@ -125,12 +125,12 @@ const NEW = [
   check('The app shows the request with its stage and history', r.status === 200 && r.json.data.tracking.currentStatus === 'PendingDeputyWarden' && Array.isArray(r.json.data.history), short(r));
   r = await call(GH, 'GET', `/api/mess-reduction/requests/${fA}`, S(B));
   check('Another student cannot read that request through the app', r.status >= 400 && r.status < 500, short(r));
-  const stored = (await q(`select f.form_id, f.current_status s, f.total_holidays n, f.year y, f.room_no room, f.leave_date::text l, f.arrival_date::text a, trim(d.register_no) reg from mr_reduction_form f join mr_student_details d on d.student_id=f.student_id where f.form_id=$1`, [fA]))[0];
-  check('The request is stored by Mess Reduction for the signed-in student only, with its own rule (days away minus the deduction)', stored && stored.reg === A && stored.s === 'PendingDeputyWarden' && Number(stored.n) > 0, JSON.stringify(stored));
+  const stored = (await q(`select f.form_id, f.current_status s, f.total_holidays n, f.holiday_deduction_days k, f.year y, f.room_no room, f.leave_date::text l, f.to_date::text t, f.arrival_date::text a, trim(d.register_no) reg from mr_reduction_form f join mr_student_details d on d.student_id=f.student_id where f.form_id=$1`, [fA]))[0];
+  check('The request is stored by Mess Reduction for the signed-in student only, with its own rule (days between leaving and arrival minus the deduction)', stored && stored.reg === A && stored.s === 'PendingDeputyWarden' && Number(stored.n) === lib.mrReducedDates(stored).length && stored.k !== null, JSON.stringify(stored));
   check('The stored year and room are the hostel record (2, 214), not what was sent (4, 999)', stored && stored.y === 2 && stored.room === '214', JSON.stringify(stored));
 
   // Delete (withdraw) from the app.
-  r = await call(GH, 'POST', '/api/mess-reduction/requests', S(B, { body: form('2026-12-16', '2026-12-20', 'E2E: plan changed later') }));
+  r = await call(GH, 'POST', '/api/mess-reduction/requests', S(B, { body: form('2026-12-16', '2026-12-21', 'E2E: plan changed later') }));
   const fB0 = r.json.data && r.json.data.formId;
   check('Student B submits from the app', r.status === 200 && fB0, short(r));
   r = await call(GH, 'DELETE', `/api/mess-reduction/requests/${fB0}`, S(B));
@@ -224,7 +224,7 @@ const NEW = [
 
   // Bulk office approval is refused while any selected request is unverified.
   const bulkForms = [];
-  for (const [reg, leave, arrive] of [[B, '2026-12-27', '2026-12-31'], [C, '2026-12-20', '2026-12-25']]) {
+  for (const [reg, leave, arrive] of [[B, '2026-12-26', '2026-12-31'], [C, '2026-12-20', '2026-12-25']]) {
     r = await call(GH, 'POST', '/api/mess-reduction/requests', S(reg, { body: { ...form(leave, arrive, 'E2E: going home'), year: NEW.find((n) => n.reg === reg).year } }));
     check(`${reg} submits ${leave} to ${arrive} from the app`, r.status === 200, short(r));
     const id = r.json.data && r.json.data.formId; bulkForms.push(id);
@@ -310,7 +310,7 @@ const NEW = [
   const hostelOf = (g) => (g === 'MALE' ? 'POTHIGAI' : g === 'FEMALE' ? 'KAVERI' : null);
   const matches = (t, s) => (!t.hostel || hostelOf(s.gender) === t.hostel) && (!t.dept || String(t.dept).toUpperCase() === String(s.dept || '').trim().toUpperCase()) && (!t.year || t.year === s.year);
   const haltDates = (s) => new Set(HALTS.filter((h) => !h.targets.length || h.targets.some((t) => matches(t, s))).flatMap((h) => range(h.from, h.to)));
-  const forms = await q(`select trim(d.register_no) reg, f.leave_date::text l, coalesce(f.to_date, f.arrival_date)::text e, f.total_holidays n
+  const forms = await q(`select trim(d.register_no) reg, f.leave_date::text l, f.to_date::text t, f.arrival_date::text a, f.total_holidays n, f.holiday_deduction_days k
                          from mr_reduction_form f join mr_student_details d on d.student_id=f.student_id
                          where f.deleted_by_student=false and f.current_status='Approved' and f.leave_date <= '2026-12-31' and coalesce(f.to_date, f.arrival_date) >= '2026-12-01'`);
   const idToReg = {};
@@ -325,8 +325,7 @@ const NEW = [
     const common = new Set([...globalCommon, ...haltDates(who[reg] || {})]);
     const reduced = new Set();
     for (const fm of forms.filter((x) => x.reg === reg)) {
-      const span = range(fm.l, fm.e);
-      span.slice(Math.max(0, span.length - Number(fm.n))).forEach((d) => { if (inStay.has(d)) reduced.add(d); });
+      lib.mrReducedDates(fm).forEach((d) => { if (inStay.has(d)) reduced.add(d); });
     }
     const firstIn = [...inStay].sort()[0];
     const c = { adm: 0, com: 0, red: 0, mess: 0 };
@@ -366,7 +365,7 @@ const NEW = [
   const ela = L('830124114401'); // MECH year 4 male: only the all-student halt
   check('A MECH final year gets only the all-student halt', ela && ela.haltsApplied.join() === '4', JSON.stringify(ela && ela.haltsApplied));
   const bha = L(A); // ECE year 2 female: ECE/EEE yr2 + Kaveri + all; overlaps her approved leave
-  const redA = (() => { const st = forms.find((f) => f.reg === A); const span = range(st.l, st.e); return span.slice(span.length - Number(st.n)); })();
+  const redA = lib.mrReducedDates(forms.find((f) => f.reg === A));
   const haltA = new Set([...range('2026-12-17', '2026-12-19'), ...range('2026-12-24', '2026-12-25'), ...range('2026-12-30', '2026-12-31')]);
   const overlapA = redA.filter((d) => haltA.has(d) || globalCommon.has(d));
   check(`Student A's approved leave overlapping the symposium halt is counted once (${overlapA.length} overlapping days are common, not also reduced)`,

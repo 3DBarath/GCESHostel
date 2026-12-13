@@ -206,8 +206,11 @@ const addDays = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDa
     check(`${who} approves at the ${stage} stage`, r.status === 200, `${r.status} ${r.text.slice(0, 160)}`);
   }
   }
-  const f = (await q(`select current_status, total_holidays from mr_reduction_form where form_id=$1`, [formId]))[0];
-  check('The request is approved with its reduced days stored on the form', f && f.current_status === 'Approved', JSON.stringify(f));
+  const f = (await q(`select current_status, total_holidays, holiday_deduction_days from mr_reduction_form where form_id=$1`, [formId]))[0];
+  // Leave 20 Dec, to 26 Dec, arrive 27 Dec, deduction 3: 21 to 26 Dec in between (6), 3 reduced.
+  // In the fixture this request was stored the old way (7 - 3 = 4, no deduction recorded); it counts the same.
+  const joinerForm = f && { l: '2026-12-20', t: '2026-12-26', a: '2026-12-27', n: f.total_holidays, k: f.holiday_deduction_days };
+  check('The request is approved; with the leaving and arrival days billed it reduces 3 days (deduction 3)', f && f.current_status === 'Approved' && lib.mrDeduction(joinerForm) === 3 && lib.mrReducedDates(joinerForm).length === 3, JSON.stringify(f));
 
   // ── 6. Readiness: December shows what is missing, by name ─────────────
   const month = async (y, m) => (await call(GH, 'GET', `/api/office/mess-billing/${y}/${m}`, O())).json.data;
@@ -257,7 +260,7 @@ const addDays = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDa
     const common = new Set(view.config.commonReductionDates);
     const idToReg = {}; for (const [reg, list] of Object.entries(ids)) for (const id of list) idToReg[id] = reg;
     const toks = await q(`select student_id, token_name, date::text d from student_token_history where date between $1 and $2`, [first, last]);
-    const forms = await q(`select f.form_id, trim(d.register_no) reg, f.leave_date::text l, coalesce(f.to_date, f.arrival_date)::text e, f.total_holidays n
+    const forms = await q(`select f.form_id, trim(d.register_no) reg, f.leave_date::text l, f.to_date::text t, f.arrival_date::text a, f.total_holidays n, f.holiday_deduction_days k
                            from mr_reduction_form f join mr_student_details d on d.student_id=f.student_id
                            where f.deleted_by_student=false and f.current_status='Approved' and f.leave_date <= $2 and coalesce(f.to_date, f.arrival_date) >= $1`, [first, last]);
     const fromStays = {};
@@ -270,8 +273,7 @@ const addDays = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDa
       if (!inStay.size) continue;
       const reduced = new Set();
       for (const fm of forms.filter((x) => x.reg === reg)) {
-        const span = []; for (let d = fm.l; d <= fm.e; d = addDays(d, 1)) span.push(d);
-        span.slice(Math.max(0, span.length - Number(fm.n))).forEach((d) => { if (inStay.has(d)) reduced.add(d); });
+        lib.mrReducedDates(fm).forEach((d) => { if (inStay.has(d)) reduced.add(d); });
       }
       const firstIn = [...inStay].sort()[0];
       const c = { adm: 0, com: 0, red: 0, mess: 0 };
@@ -324,11 +326,10 @@ const addDays = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDa
   check('Tokens booked after the last day are not billed and are flagged', abdul && abdul.unbilledTokens > 0 && dec.issues.some((i) => i.code === 'TOKENS_OUTSIDE_STAY' && i.studentId === abdul.studentId), JSON.stringify(abdul && { unbilled: abdul.unbilledTokens }));
   check('An approved leave after the last day is flagged and adds no reduced days', dec.issues.some((i) => i.code === 'REDUCTION_OUTSIDE_STAY' && i.studentId === abdul.studentId) && abdul.reductions.every((x) => x.daysInMonth === 0), JSON.stringify(abdul.reductions));
   const joiner = L(dec, n1);
-  // The reduced days are the last total_holidays days of the leave; any that fall on a common
+  // The reduced days follow the leaving day (21, 22, 23 Dec); any that fall on a common
   // reduction date are counted once, as common days, not twice.
-  const redSpan = []; for (let d = '2026-12-20'; d <= '2026-12-26'; d = addDays(d, 1)) redSpan.push(d);
-  const redOnCommon = redSpan.slice(redSpan.length - Number(f.total_holidays)).filter((d) => dec.config.commonReductionDates.includes(d)).length;
-  check('The new joiner\'s approved leave reduces December', joiner && joiner.reductionDays === Number(f.total_holidays) - redOnCommon && joiner.reductions.length === 1, JSON.stringify(joiner && { red: joiner.reductionDays, stored: f.total_holidays, onCommonDates: redOnCommon }));
+  const redOnCommon = lib.mrReducedDates(joinerForm).filter((d) => dec.config.commonReductionDates.includes(d)).length;
+  check('The new joiner\'s approved leave reduces December', joiner && joiner.reductionDays === lib.mrReducedDates(joinerForm).length - redOnCommon && joiner.reductions.length === 1, JSON.stringify(joiner && { red: joiner.reductionDays, stored: f.total_holidays, onCommonDates: redOnCommon }));
   check('Removed students are on the bill, marked as removed', ['830126103201', '830126106251', '830126106201', '830103106001'].every((x) => L(dec, x) && L(dec, x).accountActive === false));
   check('A student who left and rejoined is billed once', dec.lines.filter((l) => l.registerNo === rej).length === 1);
   check('The lateral entry who joined on 5 Dec has 4 days of admission reduction', L(dec, '830125104355').admissionDays === 4 - dec.config.commonReductionDates.filter((d) => d < '2026-12-05').length, JSON.stringify(L(dec, '830125104355')));

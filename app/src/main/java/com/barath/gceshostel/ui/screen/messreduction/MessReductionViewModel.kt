@@ -19,12 +19,11 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 
-/** The reasons students choose from (as in Mess Reduction); "Other" asks for a description. */
+/** The reasons students choose from (same list as the Mess Reduction web app); "Others" asks for a description. */
 val MR_REASONS = listOf(
-    "Going to home", "Going to hospital", "Attending symposium", "Attending conference",
-    "Attending workshop", "Industrial visit", "Sports event"
+    "Study holidays", "Exam holidays", "Medical leave", "Going to home", "Sports event"
 )
-const val MR_OTHER = "Other"
+const val MR_OTHER = "Others"
 
 enum class MrTab { STATUS, APPLY, HISTORY }
 
@@ -40,10 +39,13 @@ data class MrFormState(
     val remarks: String = "",
     val errors: Map<String, String> = emptyMap()
 ) {
-    /** Leave days, both ends included, as Mess Reduction counts them. */
-    val leaveDays: Long?
+    /**
+     * Days between the leaving day and the return day, both left out: those two
+     * days are billed, as Mess Reduction counts them.
+     */
+    val daysInBetween: Long?
         get() = if (leaveDate != null && arrivalDate != null && !arrivalDate.isBefore(leaveDate))
-            ChronoUnit.DAYS.between(leaveDate, arrivalDate) + 1 else null
+            maxOf(0L, ChronoUnit.DAYS.between(leaveDate, arrivalDate) - 1) else null
 }
 
 data class MrUiState(

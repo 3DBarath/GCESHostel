@@ -24,6 +24,11 @@
 //       same fixture, so results repeat. Those scenarios are written for the
 //       November/December 2026 billing months held in the fixture.
 //
+//   node run-isolated.js serve
+//       Starts the servers on <E2E_DB> as it is (no reset, no scenarios; pending
+//       migrations are applied) and holds them until RUN/release exists, to go on
+//       with a manual test after the servers were rebuilt.
+//
 // Configuration (environment): E2E_PG_HOST/PORT/USER/PASSWORD (default
 // 127.0.0.1:55432 postgres/postgres), E2E_DB, JAVA_HOME (Java 21), GH_JAR, MR_JAR,
 // OP_DIR, E2E_GH_PORT/E2E_MR_PORT/E2E_OP_PORT (11000/18080/15000).
@@ -208,8 +213,13 @@ async function main() {
     await recreate(DB, FIXTURE);
     await startGh();
     scripts = ['00_contacts.js', '16_lifecycle_billing.js', '17_central_settings.js', '18_round3.js', '18b_review_fixes.js', '19_promotion.js', '20_mr_app_halts.js', '21_rbac.js', '22_existing_admission.js'];
+  } else if (mode === 'serve') {
+    assertTestDb(DB);
+    await startGh();
+    scripts = [];
+    if (!rest.includes('--hold')) rest.push('--hold');
   } else {
-    throw new Error('usage: run-isolated.js fresh | fixture | freeze --from <database>');
+    throw new Error('usage: run-isolated.js fresh | fixture | serve | freeze --from <database>');
   }
   await startMr();
   await startOp();

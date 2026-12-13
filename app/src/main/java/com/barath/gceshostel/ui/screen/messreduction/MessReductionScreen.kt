@@ -175,7 +175,7 @@ private fun StatusTab(state: MrUiState, o: MrOverviewDto, vm: MessReductionViewM
     val current = state.current
     if (current == null) {
         Card(icon = Icons.Rounded.Info, title = "No request in progress") {
-            Text("When you will be away from the hostel for more than ${o.holidayDeductionDays} days, apply here before you leave.",
+            Text("When you will be away for more than ${o.holidayDeductionDays} days between your leaving day and return day, apply here before you leave.",
                 style = MaterialTheme.typography.bodyMedium, color = LocalHostelTokens.current.bodyInk)
             Spacer(Modifier.height(12.dp))
             Button(onClick = vm::startNew, enabled = state.blocker == null, modifier = Modifier.testTag("mr_new_request")) { Text("Apply for mess reduction") }
@@ -322,7 +322,7 @@ private fun ApplyTab(state: MrUiState, o: MrOverviewDto, vm: MessReductionViewMo
     }
     var pick by remember { mutableStateOf<String?>(null) }
     Card(title = if (resubmitting) "Correct and send again" else "New request") {
-        Text("Apply before you leave. Leave days, both ends included, minus ${o.holidayDeductionDays} are reduced; the leave must be longer than ${o.holidayDeductionDays} days.",
+        Text("Apply before you leave. Your leaving day and return day are billed. Of the days in between, ${o.holidayDeductionDays} are not reduced and the rest are.",
             style = MaterialTheme.typography.bodySmall, color = tokens.subtitleInk)
         Spacer(Modifier.height(12.dp))
         val hostel = o.student.hostel
@@ -337,10 +337,11 @@ private fun ApplyTab(state: MrUiState, o: MrOverviewDto, vm: MessReductionViewMo
         PickerField("Leaving time", f.leaveTime?.format(TIME), f.errors["leaveTime"], "mr_leave_time") { pick = "leaveTime" }
         PickerField("Return day", f.arrivalDate?.format(DAY), f.errors["arrivalDate"], "mr_arrival_date") { pick = "arrivalDate" }
         PickerField("Return time", f.arrivalTime?.format(TIME), f.errors["arrivalTime"], "mr_arrival_time") { pick = "arrivalTime" }
-        f.leaveDays?.let { d ->
+        f.daysInBetween?.let { d ->
             val reduced = d - o.holidayDeductionDays
+            val between = "$d day${if (d == 1L) "" else "s"} between leaving and return"
             Text(
-                if (reduced > 0) "$d leave days: $reduced would be reduced." else "$d leave days: the leave must be longer than ${o.holidayDeductionDays} days.",
+                if (reduced > 0) "$between: $reduced would be reduced." else "$between: there must be more than ${o.holidayDeductionDays}.",
                 style = MaterialTheme.typography.bodySmall, color = if (reduced > 0) tokens.bodyInk else tokens.errorSoftInk,
                 modifier = Modifier.padding(vertical = 4.dp)
             )

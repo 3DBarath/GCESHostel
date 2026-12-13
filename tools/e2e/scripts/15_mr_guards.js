@@ -12,7 +12,7 @@ const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.
   let otherForm = Array.isArray(otherForms.json) && otherForms.json.length ? (otherForms.json[0].formId || otherForms.json[0].id) : null;
   if (!otherForm) {
     await recordStudentRoom('830101104002', PW, '103');
-    const f = await call(MR, 'POST', `/api/student-form/StudentForm/${osid}`, { token: otok, body: { leaveDate: day(2), leaveTime: '08:00', arrivalDate: day(6), arrivalTime: '18:00', toDate: day(5), reason: 'E2E: second student' } });
+    const f = await call(MR, 'POST', `/api/student-form/StudentForm/${osid}`, { token: otok, body: { leaveDate: day(2), leaveTime: '08:00', arrivalDate: day(8), arrivalTime: '18:00', toDate: day(7), reason: 'E2E: second student' } });
     otherForm = f.json && (f.json.formId || f.json.id);
   }
   check("Student Two has a form (another student's form for the checks below)", !!otherForm, String(otherForm));

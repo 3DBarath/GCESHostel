@@ -342,10 +342,15 @@ class MessBillingService(
         var pending = 0
         val mrAvailable = messReductionAvailable()
         if (mrAvailable) {
-            val deduction = mrHolidayDeduction()
+            val currentDeduction = mrHolidayDeduction()
+            // Requests record the deduction they were counted with (V72); a Mess Reduction
+            // version that does not write it yet leaves it NULL, like older requests.
+            val storedDeduction = if (jdbc.queryForObject(
+                    "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'mr_reduction_form' AND column_name = 'holiday_deduction_days')",
+                    MapSqlParameterSource(), Boolean::class.java) == true) "f.holiday_deduction_days" else "NULL::int"
             jdbc.query(
-                """SELECT f.form_id, TRIM(d.register_no) AS register_no, f.leave_date, COALESCE(f.to_date, f.arrival_date) AS last_date,
-                          f.arrival_date, f.total_holidays, f.current_status
+                """SELECT f.form_id, TRIM(d.register_no) AS register_no, f.leave_date, f.to_date,
+                          f.arrival_date, f.total_holidays, $storedDeduction AS deduction, f.current_status
                    FROM mr_reduction_form f JOIN mr_student_details d ON d.student_id = f.student_id
                    WHERE f.deleted_by_student = false
                      AND f.leave_date <= :l AND COALESCE(f.to_date, f.arrival_date) >= :f""",
@@ -360,15 +365,19 @@ class MessBillingService(
                                 unmatched += (reg ?: "(none)")
                             } else {
                                 val leave = rs.getObject("leave_date", LocalDate::class.java)
-                                val arrival = rs.getObject("arrival_date", LocalDate::class.java)
+                                val toDate = rs.getObject("to_date", LocalDate::class.java)
+                                val arrival = rs.getObject("arrival_date", LocalDate::class.java) ?: toDate?.plusDays(1) ?: leave
+                                val stored = rs.getObject("total_holidays")?.let { (it as Number).toLong() }
+                                // The deduction the request was counted with; for older requests it is
+                                // worked out from the days they stored; the current setting only when
+                                // neither is known.
+                                val deduction = (rs.getObject("deduction") as? Number)?.toInt()
+                                    ?: stored?.let { ApprovedReduction.legacyDeduction(leave, toDate, arrival, it) }
+                                    ?: currentDeduction
                                 reductions += ApprovedReduction(
                                     formId = rs.getLong("form_id"), studentId = student.studentId,
-                                    leaveDate = leave,
-                                    lastLeaveDate = rs.getObject("last_date", LocalDate::class.java),
-                                    reducedDays = rs.getLong("total_holidays"),
-                                    // Same rule as Mess Reduction's office report (HolidayReportHelper / mapToOfficeReportDTO).
-                                    mrReportDays = if (arrival != null && !arrival.isBefore(leave))
-                                        maxOf(0L, java.time.temporal.ChronoUnit.DAYS.between(leave, arrival) + 1 - deduction) else null
+                                    leaveDate = leave, arrivalDate = arrival, deduction = deduction,
+                                    toDate = toDate, storedDays = stored
                                 )
                             }
                         }

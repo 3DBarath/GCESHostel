@@ -85,16 +85,51 @@ data class MessHalt(val from: LocalDate, val to: LocalDate, val reason: String, 
     fun describe(): String = targets.joinToString(", ") { it.describe() }
 }
 
-/** An approved MessReduction request, already matched to a central student. */
+/**
+ * An approved MessReduction request, already matched to a central student.
+ *
+ * The leaving day and the arrival day are always billed; only the days in
+ * between can be reduced, less the [deduction] (Mess Reduction's
+ * HOLIDAY_DEDUCTION_DAYS when the request was counted). The reduced days are the
+ * ones right after the leaving day, so each month's bill gets those that fall in
+ * it. Example: deduction 3, leave 28 Apr, arrive 6 May: 29 Apr to 5 May is 7
+ * days, 4 are reduced (29, 30 Apr in April; 1, 2 May in May). Mess Reduction
+ * counts and splits requests by the same rule (ReducedDays, HolidayReportHelper).
+ */
 data class ApprovedReduction(
     val formId: Long,
     val studentId: String,
     val leaveDate: LocalDate,
-    val lastLeaveDate: LocalDate,
-    val reducedDays: Long,
-    /** Days Mess Reduction's own office report shows for this request (leave to arrival date), when it can be worked out. */
-    val mrReportDays: Long? = null
-)
+    val arrivalDate: LocalDate,
+    val deduction: Int,
+    /** The request's optional "to" date: the last day away, when before the day before arrival. */
+    val toDate: LocalDate? = null,
+    /** The days stored on the request, which older requests counted the old way. */
+    val storedDays: Long? = null
+) {
+    /** The last day that can be reduced: the day before arrival, or the "to" date when earlier. */
+    val lastAwayDay: LocalDate
+        get() = arrivalDate.minusDays(1).let { if (toDate != null && toDate.isBefore(it)) toDate else it }
+
+    /** Days strictly between the leaving day and the arrival day (capped by the "to" date). */
+    val daysInBetween: Long
+        get() = if (lastAwayDay.isAfter(leaveDate)) java.time.temporal.ChronoUnit.DAYS.between(leaveDate, lastAwayDay) else 0
+
+    val reducedDays: Long
+        get() = maxOf(0L, daysInBetween - maxOf(0, deduction))
+
+    companion object {
+        /**
+         * The deduction of a request saved before requests recorded it: they stored
+         * (days from the leaving day to the last day, both included) minus the deduction.
+         */
+        fun legacyDeduction(leaveDate: LocalDate, toDate: LocalDate?, arrivalDate: LocalDate, storedDays: Long): Int {
+            val end = toDate ?: arrivalDate
+            val inclusive = if (end.isBefore(leaveDate)) 0 else java.time.temporal.ChronoUnit.DAYS.between(leaveDate, end) + 1
+            return maxOf(0L, inclusive - storedDays).toInt()
+        }
+    }
+}
 
 /**
  * Per-student values the office decides for one month. Joining and leaving
@@ -159,7 +194,7 @@ data class BillIssue(val severity: Severity, val code: String, val message: Stri
 data class ReductionUse(
     val formId: Long,
     val leaveDate: LocalDate,
-    val lastLeaveDate: LocalDate,
+    val arrivalDate: LocalDate,
     val approvedDays: Long,
     val firstReducedDate: LocalDate?,
     val daysInMonth: Int
@@ -373,18 +408,17 @@ object MessBillCalculator {
             val studentForms = reductionsByStudent[student.studentId].orEmpty().sortedBy { it.leaveDate }
             for (form in studentForms) {
                 val dates = reducedDates(form)
-                val span = daysBetween(form.leaveDate, form.lastLeaveDate)
-                if (form.reducedDays <= 0 || form.reducedDays > span) {
+                if (form.reducedDays <= 0) {
                     issues += BillIssue(
-                        Severity.WARNING, "REDUCTION_DAYS_MISMATCH",
-                        "Reduction #${form.formId} of ${label(student)} approves ${form.reducedDays} days for a $span-day leave; only the leave dates are used.",
+                        Severity.WARNING, "REDUCTION_NO_DAYS",
+                        "Reduction #${form.formId} of ${label(student)} (${form.leaveDate} to ${form.arrivalDate}) has ${form.daysInBetween} day${if (form.daysInBetween == 1L) "" else "s"} between leaving and arrival and a deduction of ${form.deduction}, so no day is reduced.",
                         student.studentId
                     )
                 }
-                if (form.mrReportDays != null && form.mrReportDays != form.reducedDays) {
+                if (form.storedDays != null && form.storedDays != form.reducedDays) {
                     issues += BillIssue(
-                        Severity.WARNING, "MR_REPORT_DIFFERS",
-                        "Reduction #${form.formId} of ${label(student)}: Mess Reduction's office report counts ${form.mrReportDays} days (leave to arrival), the approved request has ${form.reducedDays}. The bill uses the approved ${form.reducedDays}.",
+                        Severity.WARNING, "REDUCTION_RECOUNTED",
+                        "Reduction #${form.formId} of ${label(student)} stored ${form.storedDays} days, counted with the leaving day included. The bill reduces ${form.reducedDays}: the leaving day (${form.leaveDate}) and the arrival day (${form.arrivalDate}) are billed, and ${form.deduction} days are deducted from the days in between.",
                         student.studentId
                     )
                 }
@@ -405,15 +439,15 @@ object MessBillCalculator {
                         student.studentId
                     )
                 }
-                if (form.leaveDate.isBefore(first) || form.lastLeaveDate.isAfter(last)) {
+                if (dates.any { it.isBefore(first) || it.isAfter(last) }) {
                     issues += BillIssue(
                         Severity.WARNING, "REDUCTION_SPANS_MONTHS",
-                        "Reduction #${form.formId} of ${label(student)} (${form.leaveDate} to ${form.lastLeaveDate}) spans months; ${inMonth.size} of its ${dates.size} reduced days fall in this month.",
+                        "Reduction #${form.formId} of ${label(student)} (${form.leaveDate} to ${form.arrivalDate}) spans months; ${inMonth.size} of its ${dates.size} reduced days fall in this month.",
                         student.studentId
                     )
                 }
                 reduced.addAll(applied)
-                uses += ReductionUse(form.formId, form.leaveDate, form.lastLeaveDate, form.reducedDays, dates.firstOrNull(), applied.size)
+                uses += ReductionUse(form.formId, form.leaveDate, form.arrivalDate, form.reducedDays, dates.firstOrNull(), applied.size)
             }
 
             var admission = 0
@@ -557,21 +591,12 @@ object MessBillCalculator {
     )
 
     /**
-     * The dates a form reduces. MessReduction approves (leave days - its holiday
-     * deduction) days for the leave from [ApprovedReduction.leaveDate] to
-     * [ApprovedReduction.lastLeaveDate], inclusive; the deducted days are the
-     * first days of the leave, so the reduced dates are the last
-     * [ApprovedReduction.reducedDays] days of the leave.
+     * The dates a form reduces: the [ApprovedReduction.reducedDays] days right
+     * after the leaving day (see [ApprovedReduction]); a leave across a month end
+     * reduces each month by the reduced days that fall in it.
      */
-    fun reducedDates(form: ApprovedReduction): List<LocalDate> {
-        val span = daysBetween(form.leaveDate, form.lastLeaveDate)
-        val count = form.reducedDays.coerceIn(0, span)
-        val start = form.lastLeaveDate.minusDays(count - 1)
-        return (0 until count).map { start.plusDays(it) }
-    }
-
-    private fun daysBetween(from: LocalDate, to: LocalDate): Long =
-        if (to.isBefore(from)) 0 else java.time.temporal.ChronoUnit.DAYS.between(from, to) + 1
+    fun reducedDates(form: ApprovedReduction): List<LocalDate> =
+        (1..form.reducedDays).map { form.leaveDate.plusDays(it) }
 
     private fun rate(
         amount: BigDecimal?, divisor: Long, approved: BigDecimal?,
