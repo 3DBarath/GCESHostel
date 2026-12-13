@@ -50,13 +50,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.barath.common.data.Student
 import com.barath.common.data.User
 import com.barath.common.dto.DailyReviewStats
 import com.barath.gceshostel.R
 import com.barath.gceshostel.Screen
-import com.barath.gceshostel.ui.theme.DisplayFontFamily
 import com.barath.gceshostel.ui.theme.Haptics
 import com.barath.gceshostel.ui.theme.HostelPaletteTokens
 import com.barath.gceshostel.ui.theme.MotionTokens
@@ -148,11 +146,6 @@ internal fun ScenicMealHeader(
     val isTimeOpen = currentMinutes >= meal.openMinute
     val isEnrolled = mealEligibility[meal.key] ?: true
     val isOpen = isTimeOpen && user.permission.reviewCap.canPost && !isUserAtHome && isEnrolled
-    val timing = when {
-        currentMinutes < meal.openMinute -> if (selected == activeIndex) "Up next" else "Later today"
-        currentMinutes < meal.openMinute + 120 -> "Now"
-        else -> "Earlier today"
-    }
     val onRateClick = remember(
         meal.key,
         isOpen,
@@ -200,10 +193,10 @@ internal fun ScenicMealHeader(
                         .fillMaxWidth().clickable(onClick = onRateClick)
                         .testTag("home_review_${meal.title.lowercase()}")
                 ) {
-                    Text(timing, color = tokens.brandPrimary, style = MaterialTheme.typography.titleSmall)
                     Text(
-                        meal.title, fontFamily = DisplayFontFamily, fontSize = 43.sp,
-                        lineHeight = 52.sp, fontWeight = FontWeight.SemiBold, color = tokens.headingInk
+                        meal.title,
+                        color = tokens.brandPrimary,
+                        style = MaterialTheme.typography.titleSmall
                     )
                     Text(
                         todayDishes[meal.key]?.takeIf { it.isNotBlank() } ?: meal.timeWindow,
