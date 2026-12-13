@@ -54,23 +54,145 @@ internal fun rememberCampusMinute(): Int {
     return minute
 }
 
-internal data class SkyTime(val daylight: Boolean, val progress: Float, val warmth: Float)
+internal data class SkyTime(val daylight: Boolean, val progress: Float)
 
 internal fun skyTime(minute: Int): SkyTime {
     val hour = minute / 60f
     val day = hour >= 5f && hour < 19f
     val progress = if (day) (hour - 5f) / 14f else ((hour + 5f) % 24f) / 10f
-    val warmth = when {
-        !day -> 0f
-        hour < 8 -> (8f - hour) / 3f
-        else -> ((hour - 16f) / 3f).coerceAtLeast(0f)
-    }
-    return SkyTime(day, progress, warmth)
+    return SkyTime(day, progress)
+}
+
+internal data class SkyPalette(
+    val top: Color,
+    val mid: Color,
+    val horizon: Color,
+    val hill: Color,
+    val orb: Color,
+    val cloud: Color,
+    val bird: Color,
+    val star: Color,
+    val night: Float,
+    val warmth: Float,
+    val tintR: Float,
+    val tintG: Float,
+    val tintB: Float
+)
+
+private data class SkyKeyframe(val minute: Int, val palette: SkyPalette)
+
+private fun lerpFloat(from: Float, to: Float, fraction: Float): Float = from + (to - from) * fraction
+
+private val nightPalette = SkyPalette(
+    top = Color(0xFF08162E), mid = Color(0xFF132E52), horizon = Color(0xFF243A5E),
+    hill = Color(0xFF11243C), orb = Color(0xFFFFE6AE), cloud = Color(0xFFDCE8FF),
+    bird = Color(0xFF0E1E33), star = Color(0xFFFFFFFF),
+    night = 1f, warmth = 0f, tintR = .38f, tintG = .46f, tintB = .64f
+)
+
+private val skyKeyframes = listOf(
+    SkyKeyframe(0, nightPalette),
+    SkyKeyframe(255, nightPalette),
+    SkyKeyframe(
+        300,
+        SkyPalette(
+            top = Color(0xFF2B3468), mid = Color(0xFF8A5A9E), horizon = Color(0xFFFFA37E),
+            hill = Color(0xFF33405E), orb = Color(0xFFFFB45A), cloud = Color(0xFFFFC4B2),
+            bird = Color(0xFF2E2438), star = Color(0xFFE8EEFF),
+            night = .65f, warmth = .85f, tintR = .66f, tintG = .56f, tintB = .62f
+        )
+    ),
+    SkyKeyframe(
+        390,
+        SkyPalette(
+            top = Color(0xFF6D5BD0), mid = Color(0xFFFF8FAB), horizon = Color(0xFFFFC98A),
+            hill = Color(0xFF66785E), orb = Color(0xFFFFCF7A), cloud = Color(0xFFFFDCC8),
+            bird = Color(0xFF46324E), star = Color(0xFFFFF3E0),
+            night = .12f, warmth = 1f, tintR = .94f, tintG = .82f, tintB = .72f
+        )
+    ),
+    SkyKeyframe(
+        480,
+        SkyPalette(
+            top = Color(0xFF2F8DE4), mid = Color(0xFF8ED4FF), horizon = Color(0xFFDFF6FF),
+            hill = Color(0xFF639C68), orb = Color(0xFFFFE6AE), cloud = Color.White,
+            bird = Color(0xFF27405E), star = Color.White,
+            night = 0f, warmth = 0f, tintR = 1f, tintG = 1f, tintB = 1f
+        )
+    ),
+    SkyKeyframe(
+        720,
+        SkyPalette(
+            top = Color(0xFF2485E8), mid = Color(0xFF6FC2FF), horizon = Color(0xFFD8F3FF),
+            hill = Color(0xFF5B9A63), orb = Color(0xFFFFEBB0), cloud = Color.White,
+            bird = Color(0xFF27405E), star = Color.White,
+            night = 0f, warmth = 0f, tintR = 1f, tintG = 1f, tintB = 1f
+        )
+    ),
+    SkyKeyframe(
+        960,
+        SkyPalette(
+            top = Color(0xFF3A8FE0), mid = Color(0xFF83C6F7), horizon = Color(0xFFF2EFD2),
+            hill = Color(0xFF6A9A5F), orb = Color(0xFFFFDF8A), cloud = Color(0xFFFFF6E8),
+            bird = Color(0xFF2A445F), star = Color.White,
+            night = 0f, warmth = 0f, tintR = 1f, tintG = .99f, tintB = .96f
+        )
+    ),
+    SkyKeyframe(
+        1050,
+        SkyPalette(
+            top = Color(0xFF6056B8), mid = Color(0xFFFF9E64), horizon = Color(0xFFFFC46B),
+            hill = Color(0xFF77704F), orb = Color(0xFFFFB45A), cloud = Color(0xFFFFC9A8),
+            bird = Color(0xFF3D324E), star = Color(0xFFFFF3E0),
+            night = .08f, warmth = .55f, tintR = .98f, tintG = .88f, tintB = .74f
+        )
+    ),
+    SkyKeyframe(
+        1125,
+        SkyPalette(
+            top = Color(0xFF50409A), mid = Color(0xFFFF6B4A), horizon = Color(0xFFFFBE6B),
+            hill = Color(0xFF5E4B55), orb = Color(0xFFFF8A3D), cloud = Color(0xFFFFA98A),
+            bird = Color(0xFF352A45), star = Color(0xFFFFEEDD),
+            night = .35f, warmth = 1f, tintR = .96f, tintG = .74f, tintB = .58f
+        )
+    ),
+    SkyKeyframe(
+        1170,
+        SkyPalette(
+            top = Color(0xFF2C2A63), mid = Color(0xFF8A517E), horizon = Color(0xFFFF8A5C),
+            hill = Color(0xFF2E3852), orb = Color(0xFFFFD9A0), cloud = Color(0xFFFFB49A),
+            bird = Color(0xFF1E2A3F), star = Color(0xFFFFEEDD),
+            night = .6f, warmth = .7f, tintR = .74f, tintG = .64f, tintB = .68f
+        )
+    ),
+    SkyKeyframe(1260, nightPalette),
+    SkyKeyframe(1440, nightPalette)
+)
+
+internal fun skyPalette(minute: Int): SkyPalette {
+    val normalized = ((minute % 1440) + 1440) % 1440
+    val index = skyKeyframes.indexOfFirst { normalized < it.minute } - 1
+    val from = skyKeyframes[index.coerceAtLeast(0)]
+    val to = skyKeyframes[index.coerceAtLeast(0) + 1]
+    val fraction = (normalized - from.minute).toFloat() / (to.minute - from.minute)
+    if (fraction == 0f || from.palette === to.palette) return from.palette
+    val a = from.palette
+    val b = to.palette
+    return SkyPalette(
+        top = lerp(a.top, b.top, fraction), mid = lerp(a.mid, b.mid, fraction),
+        horizon = lerp(a.horizon, b.horizon, fraction), hill = lerp(a.hill, b.hill, fraction),
+        orb = lerp(a.orb, b.orb, fraction), cloud = lerp(a.cloud, b.cloud, fraction),
+        bird = lerp(a.bird, b.bird, fraction), star = lerp(a.star, b.star, fraction),
+        night = lerpFloat(a.night, b.night, fraction), warmth = lerpFloat(a.warmth, b.warmth, fraction),
+        tintR = lerpFloat(a.tintR, b.tintR, fraction), tintG = lerpFloat(a.tintG, b.tintG, fraction),
+        tintB = lerpFloat(a.tintB, b.tintB, fraction)
+    )
 }
 
 @Composable
 internal fun HomeSky(minute: Int, tokens: HostelPaletteTokens, modifier: Modifier) {
     val time = remember(minute) { skyTime(minute) }
+    val palette = remember(minute) { skyPalette(minute) }
     val reduced = rememberReducedMotion()
     val phase = remember { mutableStateOf(0f) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -85,15 +207,9 @@ internal fun HomeSky(minute: Int, tokens: HostelPaletteTokens, modifier: Modifie
     }
 
     val campus = ImageBitmap.imageResource(R.drawable.campus_hostel)
-    val night = when {
-        !time.daylight -> 1f
-        minute < 360 -> (360 - minute) / 60f
-        else -> ((minute - 1050) / 90f).coerceIn(0f, 1f)
-    }
-    val tint = remember(night, tokens.isDark) {
-        val shade = if (tokens.isDark) .24f + .55f * night else .62f * night
+    val tint = remember(palette) {
         ColorFilter.colorMatrix(ColorMatrix().apply {
-            setToScale(1f - shade, 1f - shade * .85f, 1f - shade * .58f, 1f)
+            setToScale(palette.tintR, palette.tintG, palette.tintB, 1f)
         })
     }
 
@@ -101,23 +217,31 @@ internal fun HomeSky(minute: Int, tokens: HostelPaletteTokens, modifier: Modifie
         val w = size.width
         val h = size.height
         val motion = if (reduced) 0f else phase.value * 2f * PI.toFloat()
-        val dark = tokens.isDark
         val base = tokens.canvasBg
-        val blue = tokens.brandContainerActive
-        val sky = if (time.daylight) blue else if (dark) Color(0xFF102B49) else Color(0xFFA9BEDF)
-        val gold = Color(0xFFFFB45A)
-        val horizon = lerp(base, gold, time.warmth * if (dark) .15f else .58f)
-        drawRect(Brush.verticalGradient(listOf(lerp(base, sky, .64f), horizon, base)))
+        drawRect(
+            Brush.verticalGradient(
+                0f to palette.top, .48f to palette.mid, .74f to palette.horizon, 1f to base
+            )
+        )
         val radius = minOf(34.dp.toPx(), w * .085f)
         val x = w * (.76f + .12f * time.progress)
         val y = h * (.52f - .16f * sin(PI * time.progress).toFloat())
         val center = Offset(x, y)
         if (time.daylight) {
-            drawCircle(lerp(Color(0xFFFFE6AE), gold, time.warmth), radius, center)
+            if (palette.warmth > 0f) {
+                drawCircle(
+                    Brush.radialGradient(
+                        listOf(palette.orb.copy(alpha = .6f * palette.warmth), palette.orb.copy(alpha = 0f)),
+                        center, radius * 2.4f
+                    ),
+                    radius * 2.4f, center
+                )
+            }
+            drawCircle(palette.orb, radius, center)
             repeat(3) { i ->
                 val dx = sin(motion + i) * 14.dp.toPx()
                 drawLine(
-                    Color.White.copy(alpha = if (dark) .26f else .76f),
+                    palette.cloud.copy(alpha = .82f),
                     Offset(x - radius * 1.55f + dx, y + i * 9.dp.toPx()),
                     Offset(x + dx, y + i * 9.dp.toPx()), 4.dp.toPx(),
                     cap = androidx.compose.ui.graphics.StrokeCap.Round
@@ -127,7 +251,7 @@ internal fun HomeSky(minute: Int, tokens: HostelPaletteTokens, modifier: Modifie
                 repeat(3) { i ->
                     val bird = Offset(w * .57f + i * 18.dp.toPx(), h * .31f - i % 2 * 7.dp.toPx())
                     for (direction in listOf(-1, 1)) {
-                        drawLine(tokens.subtitleInk, bird, bird + Offset(direction * 5.dp.toPx(), -3.dp.toPx()), 1.dp.toPx())
+                        drawLine(palette.bird, bird, bird + Offset(direction * 5.dp.toPx(), -3.dp.toPx()), 1.dp.toPx())
                     }
                 }
             }
@@ -135,15 +259,17 @@ internal fun HomeSky(minute: Int, tokens: HostelPaletteTokens, modifier: Modifie
             repeat(28) { i ->
                 val point = Offset(w * (.51f + (i * 37 % 49) / 100f), h * (.27f + (i * 17 % 25) / 100f))
                 if ((point - center).getDistance() > radius * 1.1f) {
-                    drawCircle(if (dark) Color.White else Color(0xFF445E88),
-                        (1f + .35f * cos(i + motion * 6)).dp.toPx(), point)
+                    drawCircle(
+                        palette.star.copy(alpha = palette.night),
+                        (1f + .35f * cos(i + motion * 6)).dp.toPx(), point
+                    )
                 }
             }
             val moon = Path().apply { addOval(androidx.compose.ui.geometry.Rect(center, radius)) }
             val shade = Path().apply {
                 addOval(androidx.compose.ui.geometry.Rect(center - Offset(radius * .46f, radius * .37f), radius))
             }
-            drawPath(Path.combine(PathOperation.Difference, moon, shade), Color(0xFFFFE6AE))
+            drawPath(Path.combine(PathOperation.Difference, moon, shade), palette.orb)
         }
 
         val hill = Path().apply {
@@ -153,7 +279,14 @@ internal fun HomeSky(minute: Int, tokens: HostelPaletteTokens, modifier: Modifie
             lineTo(0f, h)
             close()
         }
-        drawPath(hill, lerp(base, tokens.brandPrimary, if (dark) .26f else .46f))
+        drawPath(hill, palette.hill)
+        drawRect(
+            Brush.horizontalGradient(
+                0f to base.copy(alpha = .88f), .5f to base.copy(alpha = .78f), 1f to base.copy(alpha = 0f),
+                startX = 0f, endX = w * .72f
+            ),
+            topLeft = Offset.Zero, size = Size(w * .72f, h)
+        )
         // Preserve the facade's 2:1 aspect ratio and leave the left side clear for text.
         val width = minOf(w * .62f, 224.dp.toPx()).toInt()
         val height = width / 2
@@ -163,11 +296,11 @@ internal fun HomeSky(minute: Int, tokens: HostelPaletteTokens, modifier: Modifie
             image = campus, dstOffset = IntOffset(left, top),
             dstSize = IntSize(width, height), colorFilter = tint
         )
-        if (night > 0f) {
+        if (palette.night > 0f) {
             // Upper window bays measured on the 1024 x 512 campus artwork.
             val unit = width / 1024f
             for (bay in 0..14) {
-                val brightness = (night * 3 - (bay * 7 % 4)).coerceIn(0f, 1f)
+                val brightness = (palette.night * 3 - (bay * 7 % 4)).coerceIn(0f, 1f)
                 if (brightness == 0f) continue
                 val windowX = left + (73 + bay * 60) * unit
                 drawRect(
