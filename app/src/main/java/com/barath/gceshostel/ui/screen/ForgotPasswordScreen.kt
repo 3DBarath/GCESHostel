@@ -15,12 +15,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -68,7 +70,6 @@ fun ForgotPasswordRoute(
     )
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ForgotPasswordScreen(
     formState: ForgotPasswordFormState,
@@ -77,6 +78,67 @@ fun ForgotPasswordScreen(
     onNavigateBack: () -> Unit
 ) {
     val focusManager = LocalFocusManager.current
+    val tokens = LocalHostelTokens.current
+
+    PasswordRecoveryLayout(
+        topBarTitle = "Recovery",
+        heading = "Reset Your Password",
+        icon = Icons.Default.LockReset,
+        topPadding = 12.dp,
+        onNavigateBack = onNavigateBack
+    ) {
+        BorderlessTonalInputWell(
+            value = formState.email,
+            onValueChange = { onEvent(ForgotPasswordEvent.OnEmailChange(it.trim())) },
+            label = "Email Address",
+            placeholder = "example@gcek.ac.in",
+            leadingIcon = Icons.Default.Email,
+            errorMessage = formState.emailError,
+            enabled = !isLoading,
+            tokens = tokens,
+            keyboardOptions = KeyboardOptions(
+                imeAction = ImeAction.Done,
+                keyboardType = KeyboardType.Email
+            ),
+            keyboardActions = KeyboardActions(
+                onDone = {
+                    focusManager.clearFocus()
+                    onEvent(ForgotPasswordEvent.OnSubmit)
+                }
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("forgot_email")
+        )
+
+        Spacer(modifier = Modifier.height(22.dp))
+
+        TactilePrimaryLoginButton(
+            text = "Send OTP Code",
+            isLoading = isLoading,
+            onClick = {
+                focusManager.clearFocus()
+                onEvent(ForgotPasswordEvent.OnSubmit)
+            },
+            tokens = tokens,
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 54.dp)
+                .testTag("forgot_submit_button")
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun PasswordRecoveryLayout(
+    topBarTitle: String,
+    heading: String,
+    icon: ImageVector,
+    topPadding: Dp,
+    onNavigateBack: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit
+) {
     val tokens = LocalHostelTokens.current
 
     Box(
@@ -91,7 +153,7 @@ fun ForgotPasswordScreen(
 
         Scaffold(
             topBar = NavBackTopBar(
-                title = "Recovery",
+                title = topBarTitle,
                 onNavBack = onNavigateBack
             ),
             containerColor = Color.Transparent
@@ -110,14 +172,14 @@ fun ForgotPasswordScreen(
                         .imeNestedScroll()
                         .imePadding()
                         .padding(horizontal = 20.dp)
-                        .padding(top = 12.dp, bottom = 24.dp),
+                        .padding(top = topPadding, bottom = 24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Top
                 ) {
                     HostelEmblemMedallion(
                         backgroundColor = tokens.brandContainerActive,
                         iconTint = tokens.onBrandContainerActive,
-                        icon = Icons.Default.LockReset,
+                        icon = icon,
                         size = 72.dp,
                         iconSize = 32.dp
                     )
@@ -125,7 +187,7 @@ fun ForgotPasswordScreen(
                     Spacer(modifier = Modifier.height(14.dp))
 
                     Text(
-                        text = "Reset Your Password",
+                        text = heading,
                         style = MaterialTheme.typography.headlineMedium.copy(
                             fontFamily = DisplayFontFamily,
                             fontWeight = FontWeight.Bold
@@ -150,45 +212,7 @@ fun ForgotPasswordScreen(
                                 .padding(24.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            BorderlessTonalInputWell(
-                                value = formState.email,
-                                onValueChange = { onEvent(ForgotPasswordEvent.OnEmailChange(it.trim())) },
-                                label = "Email Address",
-                                placeholder = "example@gcek.ac.in",
-                                leadingIcon = Icons.Default.Email,
-                                errorMessage = formState.emailError,
-                                enabled = !isLoading,
-                                tokens = tokens,
-                                keyboardOptions = KeyboardOptions(
-                                    imeAction = ImeAction.Done,
-                                    keyboardType = KeyboardType.Email
-                                ),
-                                keyboardActions = KeyboardActions(
-                                    onDone = {
-                                        focusManager.clearFocus()
-                                        onEvent(ForgotPasswordEvent.OnSubmit)
-                                    }
-                                ),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("forgot_email")
-                            )
-
-                            Spacer(modifier = Modifier.height(22.dp))
-
-                            TactilePrimaryLoginButton(
-                                text = "Send OTP Code",
-                                isLoading = isLoading,
-                                onClick = {
-                                    focusManager.clearFocus()
-                                    onEvent(ForgotPasswordEvent.OnSubmit)
-                                },
-                                tokens = tokens,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .defaultMinSize(minHeight = 54.dp)
-                                    .testTag("forgot_submit_button")
-                            )
+                            content.invoke(this)
                         }
                     }
                 }
