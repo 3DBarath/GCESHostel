@@ -117,7 +117,9 @@ data class DeleteFinalYearRequest(
     val dept: String? = null,
     val confirmation: String,
     /** The graduates' last day in the hostel, YYYY-MM-DD (optional; billing asks for it when missing). */
-    val lastDay: String? = null
+    val lastDay: String? = null,
+    /** MALE (boys hostel), FEMALE (girls hostel) or null for both hostels. */
+    val gender: String? = null
 )
 
 
@@ -129,7 +131,9 @@ data class CascadePromoteRequest(
     /** Name of the new academic period, for example "2027-28". Optional; the office can rename it. */
     val academicYear: String? = null,
     /** The graduates' last day in the hostel, YYYY-MM-DD (optional; billing asks for it when missing). */
-    val lastDay: String? = null
+    val lastDay: String? = null,
+    /** MALE (boys hostel), FEMALE (girls hostel) or null for both hostels. */
+    val gender: String? = null
 )
 
 

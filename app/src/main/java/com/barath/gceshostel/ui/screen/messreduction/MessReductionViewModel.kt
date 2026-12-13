@@ -31,8 +31,6 @@ enum class MrTab { STATUS, APPLY, HISTORY }
 /** The request form. Times and dates are local to the hostel (IST). */
 data class MrFormState(
     val editingFormId: Long? = null,
-    val year: String = "",
-    val room: String = "",
     val leaveDate: LocalDate? = null,
     val leaveTime: LocalTime? = null,
     val arrivalDate: LocalDate? = null,
@@ -85,6 +83,9 @@ data class MrUiState(
             }
         }
 
+    /** Why no request can be sent at all (no room or year on the hostel record), or null. */
+    val placementBlocker: String? get() = overview?.student?.hostel?.blockedReason
+
     val pendingExtra: Boolean get() = overview?.extraRequests.orEmpty().any { it.status == "PENDING" }
 }
 
@@ -107,18 +108,9 @@ class MessReductionViewModel @Inject constructor(
         _state.update { it.copy(loading = it.overview == null, refreshing = refresh, loadError = null) }
         viewModelScope.launch {
             repository.overview()
-                .onSuccess { o -> _state.update { it.copy(loading = false, refreshing = false, overview = o, form = prefill(it.form, o)) } }
+                .onSuccess { o -> _state.update { it.copy(loading = false, refreshing = false, overview = o) } }
                 .onFailure { e -> _state.update { it.copy(loading = false, refreshing = false, loadError = e.message ?: "Mess Reduction could not be loaded.") } }
         }
-    }
-
-    /** Year and room from the latest request, as the web form did, unless the student typed them. */
-    private fun prefill(form: MrFormState, o: MrOverviewDto): MrFormState {
-        val last = o.student.reductionForms.maxByOrNull { it.formId } ?: return form
-        return form.copy(
-            year = form.year.ifEmpty { last.year?.toString().orEmpty() },
-            room = form.room.ifEmpty { last.roomNo?.toString().orEmpty() }
-        )
     }
 
     fun selectTab(tab: MrTab) = _state.update { it.copy(tab = tab) }
@@ -135,7 +127,6 @@ class MessReductionViewModel @Inject constructor(
                 tab = MrTab.APPLY, submitError = null,
                 form = MrFormState(
                     editingFormId = f.formId,
-                    year = f.year?.toString().orEmpty(), room = f.roomNo?.toString().orEmpty(),
                     leaveDate = f.leaveDate?.let { d -> runCatching { LocalDate.parse(d) }.getOrNull() },
                     leaveTime = f.leaveTime?.let { t -> runCatching { LocalTime.parse(t) }.getOrNull() },
                     arrivalDate = f.arrivalDate?.let { d -> runCatching { LocalDate.parse(d) }.getOrNull() },
@@ -148,14 +139,11 @@ class MessReductionViewModel @Inject constructor(
         }
     }
 
-    fun startNew() = _state.update { s -> s.copy(tab = MrTab.APPLY, submitError = null, form = prefill(MrFormState(), s.overview ?: MrOverviewDto())) }
+    fun startNew() = _state.update { s -> s.copy(tab = MrTab.APPLY, submitError = null, form = MrFormState()) }
 
     /** Checks the form as the web form did; Mess Reduction checks it again. */
     private fun validate(f: MrFormState, today: LocalDate): Map<String, String> {
         val e = mutableMapOf<String, String>()
-        val year = f.year.toIntOrNull()
-        if (year == null || year !in 1..4) e["year"] = "Choose your year of study."
-        if ((f.room.toLongOrNull() ?: 0) < 1) e["room"] = "Enter your room number."
         if (f.leaveDate == null) e["leaveDate"] = "Choose the day you leave."
         else if (f.leaveDate.isBefore(today)) e["leaveDate"] = "The leaving day cannot be in the past."
         if (f.leaveTime == null) e["leaveTime"] = "Choose the time you leave."
@@ -180,7 +168,6 @@ class MessReductionViewModel @Inject constructor(
         val f = s.form
         val hm = DateTimeFormatter.ofPattern("HH:mm")
         val body = MrRequestDto(
-            year = f.year.toInt(), roomNo = f.room.toLong(),
             leaveDate = f.leaveDate.toString(), leaveTime = f.leaveTime!!.format(hm),
             arrivalDate = f.arrivalDate.toString(), arrivalTime = f.arrivalTime!!.format(hm),
             reason = if (f.reason == MR_OTHER) f.otherReason.trim() else f.reason,
@@ -194,7 +181,7 @@ class MessReductionViewModel @Inject constructor(
                     st.copy(
                         submitting = false, tab = MrTab.STATUS,
                         message = if (f.editingFormId != null) "Request sent again" else "Request sent to the deputy warden",
-                        form = MrFormState(year = f.year, room = f.room)
+                        form = MrFormState()
                     )
                 }
                 load()

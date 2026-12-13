@@ -70,6 +70,9 @@ fun EditStudentScreen(
     val view = LocalView.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val studentDetails = uiState.selectedStudent
+    // Changing a student (attendance, meals, tokens, role, account status) is for the hostel
+    // office; student representatives see this screen read-only. The server enforces the same.
+    val canManage = uiState.userRole == "DEV_ADMIN" || uiState.userRole == "STAFF_ADMIN"
 
     var showWeeklyDialog by rememberSaveable { mutableStateOf(false) }
     var showDisableDialog by rememberSaveable { mutableStateOf(false) }
@@ -165,6 +168,24 @@ fun EditStudentScreen(
                             .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 28.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
+                        if (!canManage) {
+                            Surface(
+                                shape = ShapeInnerSlot,
+                                color = tokens.tonalWellFill,
+                                border = BorderStroke(1.dp, tokens.cardBorder),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("edit_student_view_only_notice")
+                            ) {
+                                Text(
+                                    text = "View only. Changes to a student are made by the hostel office in GCES Office.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = tokens.subtitleInk,
+                                    modifier = Modifier.padding(14.dp)
+                                )
+                            }
+                        }
+
                         // Academic Identity Card
                         Surface(
                             color = tokens.cardSurface,
@@ -238,6 +259,7 @@ fun EditStudentScreen(
 
                                         Switch(
                                             checked = localAttendance,
+                                            enabled = canManage,
                                             onCheckedChange = {
                                                 Haptics.toggle(view, it)
                                                 localAttendance = it
@@ -290,7 +312,7 @@ fun EditStudentScreen(
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .testTag("edit_student_meal_bf"),
-                                            onClick = { nextDayBf = !nextDayBf }
+                                            onClick = { if (canManage) nextDayBf = !nextDayBf }
                                         )
                                         TactileSpringMealChip(
                                             label = "Lunch",
@@ -299,7 +321,7 @@ fun EditStudentScreen(
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .testTag("edit_student_meal_ln"),
-                                            onClick = { nextDayLn = !nextDayLn }
+                                            onClick = { if (canManage) nextDayLn = !nextDayLn }
                                         )
                                         TactileSpringMealChip(
                                             label = "Dinner",
@@ -308,7 +330,7 @@ fun EditStudentScreen(
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .testTag("edit_student_meal_dn"),
-                                            onClick = { nextDayDn = !nextDayDn }
+                                            onClick = { if (canManage) nextDayDn = !nextDayDn }
                                         )
                                     }
 
@@ -404,7 +426,7 @@ fun EditStudentScreen(
                                     )
                                 }
 
-                                Surface(
+                                if (canManage) Surface(
                                     onClick = { showWeeklyDialog = true },
                                     shape = ShapePill,
                                     color = tokens.brandContainerActive,
@@ -477,7 +499,7 @@ fun EditStudentScreen(
                                                         isLoading = isMainLoading,
                                                         isBadgeLoading = isBadgeLoading,
                                                         isHalted = token.isHalted,
-                                                        isLocked = token.isLocked,
+                                                        isLocked = token.isLocked || !canManage,
                                                         primaryColor = tokens.brandPrimary,
                                                         icon = Icons.Default.Fastfood,
                                                         onToggleTaken = { take ->
@@ -527,12 +549,8 @@ fun EditStudentScreen(
                                     var isAdminExpanded by rememberSaveable { mutableStateOf(false) }
                                     val targetAdminLevel = AdminLevel.fromString(studentDetails.adminLevel ?: "NONE")
                                     val currentAdminLevel = AdminLevel.fromString(uiState.userRole)
-                                    val canEditRole = if (currentAdminLevel == AdminLevel.DEV_ADMIN) {
-                                        true
-                                    } else {
-                                        currentAdminLevel.priority > targetAdminLevel.priority &&
-                                            targetAdminLevel != AdminLevel.HEAD && targetAdminLevel != AdminLevel.DEV_ADMIN
-                                    }
+                                    // Only the developer administrator changes roles here; the office uses GCES Office.
+                                    val canEditRole = canManage && currentAdminLevel == AdminLevel.DEV_ADMIN
 
                                     Surface(
                                         shape = ShapeInnerSlot,
@@ -591,13 +609,7 @@ fun EditStudentScreen(
                                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                             var selectedRole by rememberSaveable(studentDetails.id) { mutableStateOf(studentDetails.adminLevel) }
 
-                                            val availableRoles = if (uiState.userRole == "DEV_ADMIN") {
-                                                AdminLevel.entries.toList()
-                                            } else if (uiState.userRole == "HEAD") {
-                                                AdminLevel.entries.filter { it.name != "HEAD" && it.name != "DEV_ADMIN" }
-                                            } else {
-                                                listOf(AdminLevel.NONE, AdminLevel.NORMAL)
-                                            }
+                                            val availableRoles = AdminLevel.entries.toList()
 
                                             availableRoles.forEach { role ->
                                                 val isChosen = selectedRole == role.name
@@ -704,7 +716,7 @@ fun EditStudentScreen(
                                         }
                                     }
 
-                                    LoadingButton(
+                                    if (canManage) LoadingButton(
                                         onClick = { showDisableDialog = true },
                                         modifier = Modifier
                                             .fillMaxWidth()

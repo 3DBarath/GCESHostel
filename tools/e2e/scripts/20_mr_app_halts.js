@@ -97,7 +97,8 @@ const NEW = [
   check('First time: the app is told to collect the phone number', ovA && ovA.onboardingRequired === true, JSON.stringify(ovA && { onboardingRequired: ovA.onboardingRequired }));
   check('The holiday deduction shown comes from the central setting', ovA && ovA.holidayDeductionDays === Number((await q(`select setting_value v from mr_system_settings where setting_key='HOLIDAY_DEDUCTION_DAYS'`))[0]?.v ?? 3), JSON.stringify(ovA && ovA.holidayDeductionDays));
   fs.writeFileSync(`${EV}/overview_first.json`, JSON.stringify(ovA || null, null, 2));
-  const form = (leave, arrive, reason) => ({ year: null, roomNo: 214, leaveDate: leave, leaveTime: '08:00', arrivalDate: arrive, arrivalTime: '18:00', reason, additionalRemarks: 'Submitted from the app (E2E)' });
+  // Year and room are not on the form: Mess Reduction takes them from the hostel records.
+  const form = (leave, arrive, reason) => ({ leaveDate: leave, leaveTime: '08:00', arrivalDate: arrive, arrivalTime: '18:00', reason, additionalRemarks: 'Submitted from the app (E2E)' });
   // Note: like the web (its sign-in dialog), the app asks for the phone number before anything else;
   // the Mess Reduction server itself does not refuse requests without it (existing behaviour, reported).
   // Student E is left for the device walk-through (first-time setup on the phone).
@@ -107,24 +108,29 @@ const NEW = [
   }
   r = await call(GH, 'GET', '/api/mess-reduction/overview', S(A));
   check('After setup the app is no longer asked for it', r.status === 200 && r.json.data.onboardingRequired === false, short(r));
+  const hostelA = r.json && r.json.data && r.json.data.student && r.json.data.student.hostel;
+  check('The form shows department, year and room from the hostel records (ECE, year 2, room 214)',
+    hostelA && hostelA.department === 'ECE' && hostelA.year === 2 && hostelA.roomNo === '214' && hostelA.blockedReason === null, JSON.stringify(hostelA));
 
   // Validation stays in Mess Reduction and its message reaches the app unchanged.
-  r = await call(GH, 'POST', '/api/mess-reduction/requests', S(A, { body: { ...form('2026-12-22', '2026-12-15', 'E2E: wrong order'), year: 2 } }));
+  r = await call(GH, 'POST', '/api/mess-reduction/requests', S(A, { body: form('2026-12-22', '2026-12-15', 'E2E: wrong order') }));
   check('Arrival before leaving is refused with Mess Reduction\'s message', r.status === 400 && r.json && r.json.message && !/Internal/i.test(r.json.message), short(r));
-  r = await call(GH, 'POST', '/api/mess-reduction/requests', S(A, { body: { ...form('2026-12-15', '2026-12-22', 'E2E: going home for a family function'), year: 2 } }));
+  // An old app that still sends a year and room cannot change them.
+  r = await call(GH, 'POST', '/api/mess-reduction/requests', S(A, { body: { ...form('2026-12-15', '2026-12-22', 'E2E: going home for a family function'), year: 4, roomNo: 999 } }));
   check('Student A (ECE year 2) submits 15 to 22 Dec from the app', r.status === 200 && r.json.data && r.json.data.formId, short(r));
   const fA = r.json.data && r.json.data.formId;
-  r = await call(GH, 'POST', '/api/mess-reduction/requests', S(A, { body: { ...form('2026-12-26', '2026-12-30', 'E2E: second while one is open'), year: 2 } }));
+  r = await call(GH, 'POST', '/api/mess-reduction/requests', S(A, { body: form('2026-12-26', '2026-12-30', 'E2E: second while one is open') }));
   check('A second request while one is open is refused (existing rule)', r.status >= 400 && r.status < 500, short(r));
   r = await call(GH, 'GET', `/api/mess-reduction/requests/${fA}`, S(A));
   check('The app shows the request with its stage and history', r.status === 200 && r.json.data.tracking.currentStatus === 'PendingDeputyWarden' && Array.isArray(r.json.data.history), short(r));
   r = await call(GH, 'GET', `/api/mess-reduction/requests/${fA}`, S(B));
   check('Another student cannot read that request through the app', r.status >= 400 && r.status < 500, short(r));
-  const stored = (await q(`select f.form_id, f.current_status s, f.total_holidays n, f.leave_date::text l, f.arrival_date::text a, trim(d.register_no) reg from mr_reduction_form f join mr_student_details d on d.student_id=f.student_id where f.form_id=$1`, [fA]))[0];
+  const stored = (await q(`select f.form_id, f.current_status s, f.total_holidays n, f.year y, f.room_no room, f.leave_date::text l, f.arrival_date::text a, trim(d.register_no) reg from mr_reduction_form f join mr_student_details d on d.student_id=f.student_id where f.form_id=$1`, [fA]))[0];
   check('The request is stored by Mess Reduction for the signed-in student only, with its own rule (days away minus the deduction)', stored && stored.reg === A && stored.s === 'PendingDeputyWarden' && Number(stored.n) > 0, JSON.stringify(stored));
+  check('The stored year and room are the hostel record (2, 214), not what was sent (4, 999)', stored && stored.y === 2 && stored.room === '214', JSON.stringify(stored));
 
   // Delete (withdraw) from the app.
-  r = await call(GH, 'POST', '/api/mess-reduction/requests', S(B, { body: { ...form('2026-12-16', '2026-12-20', 'E2E: plan changed later'), year: 2 } }));
+  r = await call(GH, 'POST', '/api/mess-reduction/requests', S(B, { body: form('2026-12-16', '2026-12-20', 'E2E: plan changed later') }));
   const fB0 = r.json.data && r.json.data.formId;
   check('Student B submits from the app', r.status === 200 && fB0, short(r));
   r = await call(GH, 'DELETE', `/api/mess-reduction/requests/${fB0}`, S(B));
@@ -148,7 +154,7 @@ const NEW = [
   check(`${dwA} (deputy warden for the student's group) rejects A with a reason`, r.status === 200, short(r));
   r = await call(GH, 'GET', `/api/mess-reduction/requests/${fA}`, S(A));
   check('The app shows the rejection', r.status === 200 && /Rejected/.test(r.json.data.tracking.currentStatus), short(r));
-  r = await call(GH, 'POST', `/api/mess-reduction/requests/${fA}/resubmit`, S(A, { body: { ...form('2026-12-15', '2026-12-22', 'E2E: going home for a family function'), year: 2, additionalRemarks: 'Train 12676, back 22 Dec evening' } }));
+  r = await call(GH, 'POST', `/api/mess-reduction/requests/${fA}/resubmit`, S(A, { body: { ...form('2026-12-15', '2026-12-22', 'E2E: going home for a family function'), additionalRemarks: 'Train 12676, back 22 Dec evening' } }));
   check('Student A resubmits from the app', r.status === 200, short(r));
   for (const [who, role, stage] of [[dwA, null, 'deputyWarden'], ['WD01', 'Warden', 'warden']]) {
     r = await call(MR, 'PATCH', `/api/hostelStaff/staff/${stage}/${fA}?action=Approve`, { token: await staff(who, role) });

@@ -207,7 +207,7 @@ async function main() {
     if (!has) throw new Error(`${FIXTURE} does not exist; create it with: node run-isolated.js freeze --from <database>`);
     await recreate(DB, FIXTURE);
     await startGh();
-    scripts = ['16_lifecycle_billing.js', '17_central_settings.js', '18_round3.js', '18b_review_fixes.js', '19_promotion.js', '20_mr_app_halts.js'];
+    scripts = ['16_lifecycle_billing.js', '17_central_settings.js', '18_round3.js', '18b_review_fixes.js', '19_promotion.js', '20_mr_app_halts.js', '21_rbac.js'];
   } else {
     throw new Error('usage: run-isolated.js fresh | fixture | freeze --from <database>');
   }

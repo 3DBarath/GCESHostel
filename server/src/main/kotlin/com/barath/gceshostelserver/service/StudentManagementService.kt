@@ -133,9 +133,7 @@ class StudentManagementService(
         val head = userRepository.getOrThrow(headId, "User")
         val role = head.role ?: "NONE"
 
-        if (role !in listOf("HEAD", "HEAD_DEPT", "DEV_ADMIN") && role != "STAFF_ADMIN") {
-            throw PermissionDeniedException("Only HEAD_DEPT or higher can add users")
-        }
+        com.barath.gceshostelserver.security.AccessPolicy.requireOffice(head, "add students")
 
         val (dept, year, gender) = if (head is StudentEntity) {
             Triple(head.dept, head.year, head.gender)
@@ -186,9 +184,7 @@ class StudentManagementService(
         val head = userRepository.getOrThrow(headId, "User")
         val role = head.role ?: "NONE"
 
-        if (role != "HEAD" && role != "STAFF_ADMIN" && role != "DEV_ADMIN") {
-            throw PermissionDeniedException("Only HEAD can add students with full details")
-        }
+        com.barath.gceshostelserver.security.AccessPolicy.requireOffice(head, "add students")
 
         if (head is StudentEntity && role != "DEV_ADMIN") {
             if (gender != head.gender) {
@@ -239,9 +235,7 @@ class StudentManagementService(
     ): String {
         val head = userRepository.getOrThrow(headId, "User")
         val role = head.role ?: "NONE"
-        if (role != "HEAD" && role != "STAFF_ADMIN" && role != "DEV_ADMIN") {
-            throw PermissionDeniedException("Only HEAD can use bulk add")
-        }
+        com.barath.gceshostelserver.security.AccessPolicy.requireOffice(head, "add students")
 
         if (head is StudentEntity && head.gender != gender && role != "DEV_ADMIN") {
             throw PermissionDeniedException("Cannot add students to different gender block")
@@ -329,9 +323,7 @@ class StudentManagementService(
         val head = userRepository.getOrThrow(headId, "User")
         val role = head.role ?: "NONE"
 
-        if (role != "DEV_ADMIN" && role != "STAFF_ADMIN") {
-            throw PermissionDeniedException("Only admins can remove users")
-        }
+        com.barath.gceshostelserver.security.AccessPolicy.requireOffice(head, "remove students")
 
         val student = userRepository.findByIdentifier(regno) ?: throw ResourceNotFoundException("Student", regno)
 
@@ -604,9 +596,7 @@ class StudentManagementService(
         val head = userRepository.getOrThrow(headId, "User")
         val role = head.role ?: "NONE"
 
-        if (role != "STAFF_ADMIN" && role != "DEV_ADMIN") {
-            throw PermissionDeniedException("Only admins can perform bulk delete operations")
-        }
+        com.barath.gceshostelserver.security.AccessPolicy.requireOffice(head, "remove students")
 
         if (year == null && dept == null && regnos.isNullOrEmpty()) {
             throw ValidationException("Must provide either year/dept filters or specific student IDs")

@@ -46,7 +46,10 @@ async function post(form) {
   r = await post(h.form); const ofCode = codeFrom(r.location, 'code');
   r = await call(MR, 'POST', '/api/auth/staff-sso-exchange', { body: { code: ofCode } });
   check('OF02 SSO asks to choose a position (409)', r.status === 409 && /CHOOSE_POSITION/.test(r.text), `${r.status} ${r.text.slice(0, 200)}`);
-  r = await call(MR, 'POST', '/api/auth/staff-sso-exchange', { body: { code: ofCode, position: 'office' } });
+  // Pick the Office position from the server's list, as the portal does; names carry no meaning.
+  const officePos = ((r.json && r.json.positions) || []).find((p) => p.role === 'Office');
+  check('Position choices carry role and label', !!(officePos && officePos.position && officePos.label === 'Hostel Office'), `${r.text.slice(0, 300)}`);
+  r = await call(MR, 'POST', '/api/auth/staff-sso-exchange', { body: { code: ofCode, position: officePos && officePos.position } });
   check('OF02 continues with same code after choosing office', r.status === 200 && r.json.role === 'Office', `${r.status} ${r.text.slice(0, 200)}`);
 
   h = await handoff(s.gh.NA01, '/api/auth/messreduction-sso');

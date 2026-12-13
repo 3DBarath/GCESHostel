@@ -70,9 +70,9 @@ class TokenController(
     }
 
     /**
-     * Self-edit is allowed except for DEV_ADMIN. Editing *another* student's tokens needs admin
-     * rights, mirroring [StudentDetailService.updateStudentField]: full admins and
-     * HEADs pass, HEAD_DEPT is scoped to its own class, everyone else is denied.
+     * Self-edit is allowed except for DEV_ADMIN. A student's tokens are billed, so changing
+     * *another* student's tokens is a billing correction: the hostel office only, as in
+     * [StudentDetailService.updateStudentField]. Student roles never pass.
      * Fail-closed when the caller is unauthenticated.
      */
     private fun authorizeTokenEdit(requesterId: String?, targetId: String) {
@@ -85,18 +85,7 @@ class TokenController(
             }
             return
         }
-        // ponytail: staff cannot edit student tokens at all — self + student-admin chain only
-        if (role == "DEV_ADMIN") return
-        if (requester is StudentEntity && (role == "HEAD" || role == "HEAD_DEPT")) {
-            if (role == "HEAD_DEPT") {
-                val target = userRepository.getStudentOrThrow(targetId)
-                if (target.dept != requester.dept || target.year != requester.year || target.gender != requester.gender) {
-                    throw PermissionDeniedException("Cannot edit tokens of a student from another class")
-                }
-            }
-            return
-        }
-        throw PermissionDeniedException("Insufficient permissions to edit another student's tokens")
+        com.barath.gceshostelserver.security.AccessPolicy.requireOffice(requester, "change another student's tokens")
     }
 
     @GetMapping("/tokens/available")

@@ -18,10 +18,11 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 
-/** A new or resubmitted request, as the app sends it. Mess Reduction validates every field. */
+/**
+ * A new or resubmitted request, as the app sends it. Mess Reduction validates every field
+ * and takes the year and room from the hostel records, so the app does not send them.
+ */
 data class MrRequestBody(
-    val year: Int? = null,
-    val roomNo: Long? = null,
     val leaveDate: String? = null,
     val leaveTime: String? = null,
     val arrivalDate: String? = null,

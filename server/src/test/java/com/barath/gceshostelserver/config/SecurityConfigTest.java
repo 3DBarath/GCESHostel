@@ -21,16 +21,11 @@ import static org.junit.jupiter.api.Assertions.*;
 @Tag("security")
 class SecurityConfigTest {
 
-    /** Mirrors the hierarchy string literally defined in SecurityConfig.roleHierarchy(). */
-    private final RoleHierarchy roleHierarchy = RoleHierarchyImpl.fromHierarchy(
-            "DEV_ADMIN > HEAD\n" +
-            "HEAD > STAFF_ADMIN\n" +
-            "STAFF_ADMIN > HEAD_DEPT\n" +
-            "STAFF_WARDEN > HEAD_DEPT\n" +
-            "STAFF_MAINTENANCE > HEAD_DEPT\n" +
-            "STAFF_MESS > HEAD_DEPT\n" +
-            "HEAD_DEPT > NORMAL\n" +
-            "NORMAL > NONE");
+    /** The hierarchy SecurityConfig actually registers. */
+    private final RoleHierarchy roleHierarchy = new SecurityConfig(
+            org.mockito.Mockito.mock(com.barath.gceshostelserver.security.JwtAuthenticationFilter.class),
+            org.mockito.Mockito.mock(com.barath.gceshostelserver.repository.UserRepository.class)
+    ).roleHierarchy();
 
     @Test
     @DisplayName("DEV_ADMIN can act as every role down to NONE")
@@ -52,8 +47,34 @@ class SecurityConfigTest {
     @Test
     @DisplayName("Every staff grade exceeds HEAD_DEPT")
     void allStaffReachHeadDept() {
-        for (String role : new String[]{"STAFF_WARDEN", "STAFF_MAINTENANCE", "STAFF_MESS"}) {
+        for (String role : new String[]{"STAFF_WARDEN", "STAFF_MESS"}) {
             assertImplies(role, "HEAD_DEPT");
+        }
+    }
+
+    @Test
+    @DisplayName("Student roles never inherit hostel office authority")
+    void studentRolesNeverReachOffice() {
+        for (String role : new String[]{"HEAD", "HEAD_DEPT", "NORMAL", "NONE"}) {
+            assertDoesNotImply(role, "STAFF_ADMIN");
+            assertDoesNotImply(role, "DEV_ADMIN");
+        }
+        assertImplies("HEAD", "HEAD_DEPT");
+    }
+
+    @Test
+    @DisplayName("The office does not inherit the Hostel Rep's student controls")
+    void officeIsNotHead() {
+        assertDoesNotImply("STAFF_ADMIN", "HEAD");
+        assertImplies("DEV_ADMIN", "STAFF_ADMIN");
+    }
+
+    @Test
+    @DisplayName("Maintenance and electrician staff inherit no student or admin role")
+    void tradeStaffInheritNothing() {
+        for (String role : new String[]{"STAFF_MAINTENANCE", "STAFF_ELECTRICIAN", "STAFF_NORMAL"}) {
+            assertDoesNotImply(role, "HEAD_DEPT");
+            assertDoesNotImply(role, "NORMAL");
         }
     }
 
@@ -71,6 +92,14 @@ class SecurityConfigTest {
                 .stream().map(GrantedAuthority::getAuthority)
                 .anyMatch(a -> !a.equals("NONE"));
         assertFalse(found, "NONE must not inherit any role privileges");
+    }
+
+    private void assertDoesNotImply(String role, String other) {
+        boolean found = roleHierarchy.getReachableGrantedAuthorities(
+                        Collections.singletonList(new SimpleGrantedAuthority(role)))
+                .stream().map(GrantedAuthority::getAuthority)
+                .anyMatch(a -> a.equals(other));
+        assertFalse(found, role + " must not act as " + other);
     }
 
     private void assertImplies(String reachable, String implied) {

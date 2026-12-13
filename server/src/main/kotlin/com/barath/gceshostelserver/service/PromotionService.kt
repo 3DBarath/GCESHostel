@@ -30,6 +30,13 @@ class PromotionService(
     private val log = LoggerFactory.getLogger(PromotionService::class.java)
 
     @Transactional
+    /** The hostel to promote: MALE (boys), FEMALE (girls) or null for both. */
+    private fun hostelGender(gender: String?): String? {
+        val g = gender?.trim()?.uppercase()?.takeIf { it.isNotEmpty() } ?: return null
+        if (g != "MALE" && g != "FEMALE") throw ValidationException("Choose the boys hostel (MALE), the girls hostel (FEMALE) or both.")
+        return g
+    }
+
     fun promoteStudentsYear(headId: String, fromYear: Int, toYear: Int, dept: String? = null): String {
         val head = userRepository.getOrThrow(headId, "User")
         val role = head.role ?: "NONE"
@@ -42,23 +49,8 @@ class PromotionService(
             throw ValidationException("Target year must be greater than current year")
         }
 
-        val targetDept: String?
-
-        if (role == "HEAD" || role == "STAFF_ADMIN" || role == "DEV_ADMIN") {
-            targetDept = dept
-        } else if (role == "HEAD_DEPT") {
-            if (head !is StudentEntity) throw PermissionDeniedException("Invalid state")
-
-            if (dept != null && dept != head.dept) {
-                throw PermissionDeniedException("Cannot promote students from another department")
-            }
-            if (fromYear != head.year) {
-                throw PermissionDeniedException("Cannot promote students from other years")
-            }
-            targetDept = head.dept
-        } else {
-            throw PermissionDeniedException("Insufficient permissions to promote students")
-        }
+        com.barath.gceshostelserver.security.AccessPolicy.requireOffice(head, "promote students")
+        val targetDept: String? = dept
 
         val queryStr = StringBuilder("SELECT s FROM StudentEntity s WHERE s.year = :year")
         if (targetDept != null) {
@@ -134,19 +126,17 @@ class PromotionService(
     }
 
     @Transactional
-    fun deleteFinalYearStudents(headId: String, dept: String? = null, confirmation: String, lastDay: String? = null): String {
+    fun deleteFinalYearStudents(headId: String, dept: String? = null, confirmation: String, lastDay: String? = null, gender: String? = null): String {
         val head = userRepository.getOrThrow(headId, "User")
 
         val role = head.role ?: "NONE"
-        if (role != "HEAD" && role != "STAFF_ADMIN" && role != "DEV_ADMIN") {
-            throw PermissionDeniedException("Only HEAD can delete final year students")
-        }
+        com.barath.gceshostelserver.security.AccessPolicy.requireOffice(head, "remove final-year students")
 
         if (confirmation != "DELETE YEAR 4") {
             throw ValidationException("Incorrect confirmation text. Please type 'DELETE YEAR 4'")
         }
 
-        val targetGender = if (head is StudentEntity && role != "DEV_ADMIN") head.gender else null
+        val targetGender = hostelGender(gender)
 
         val studentIds = studentRepository.findStudentIdsForBulkDelete(
             gender = targetGender,
@@ -211,19 +201,17 @@ class PromotionService(
     }
 
     @Transactional
-    fun cascadePromotion(headId: String, dept: String? = null, confirmation: String, academicYear: String? = null, lastDay: String? = null): String {
+    fun cascadePromotion(headId: String, dept: String? = null, confirmation: String, academicYear: String? = null, lastDay: String? = null, gender: String? = null): String {
         val head = userRepository.getOrThrow(headId, "User")
         val role = head.role ?: "NONE"
 
-        if (role != "HEAD" && role != "STAFF_ADMIN" && role != "DEV_ADMIN") {
-            throw PermissionDeniedException("Only HEAD can perform cascade promotion")
-        }
+        com.barath.gceshostelserver.security.AccessPolicy.requireOffice(head, "promote students")
 
         if (confirmation != "DELETE YEAR 4") {
             throw ValidationException("Incorrect confirmation text. Please type 'DELETE YEAR 4'")
         }
 
-        val targetGender = if (head is StudentEntity && role != "DEV_ADMIN") head.gender else null
+        val targetGender = hostelGender(gender)
 
         // A whole-hostel promotion starts a new academic period; refuse to repeat one.
         if (dept == null) {

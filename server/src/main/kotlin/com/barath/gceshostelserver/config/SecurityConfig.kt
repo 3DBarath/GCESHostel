@@ -26,15 +26,20 @@ class SecurityConfig(
     private val log = LoggerFactory.getLogger(SecurityConfig::class.java)
 
 
+    /**
+     * The Hostel Rep (HEAD) and the hostel office (STAFF_ADMIN) are separate branches: a student
+     * role never inherits office authority. Maintenance and electrician staff inherit nothing
+     * (they work with complaints and the menu only).
+     */
     @Bean
     fun roleHierarchy(): RoleHierarchy {
         return RoleHierarchyImpl.fromHierarchy(
             """
             DEV_ADMIN > HEAD
-            HEAD > STAFF_ADMIN
+            DEV_ADMIN > STAFF_ADMIN
+            HEAD > HEAD_DEPT
             STAFF_ADMIN > HEAD_DEPT
             STAFF_WARDEN > HEAD_DEPT
-            STAFF_MAINTENANCE > HEAD_DEPT
             STAFF_MESS > HEAD_DEPT
             HEAD_DEPT > NORMAL
             NORMAL > NONE
@@ -58,8 +63,9 @@ class SecurityConfig(
             setRoleHierarchy(roleHierarchy)
         }
 
-        val headOrOfficeAuthManager =
-            AuthorityAuthorizationManager.hasAnyAuthority<RequestAuthorizationContext>("HEAD", "STAFF_ADMIN").apply {
+        // Student membership, roles, promotion and staff accounts: the hostel office only.
+        val officeAuthManager =
+            AuthorityAuthorizationManager.hasAnyAuthority<RequestAuthorizationContext>("STAFF_ADMIN", "DEV_ADMIN").apply {
                 setRoleHierarchy(roleHierarchy)
             }
 
@@ -163,13 +169,34 @@ class SecurityConfig(
                     "/api/admin/add-bundle",
                     "/api/admin/manage/add",
                     "/api/admin/manage/add-single",
-                    "/api/admin/manage/add-bundle"
-                ).access(headOrOfficeAuthManager)
-
-                auth.requestMatchers(
+                    "/api/admin/manage/add-bundle",
                     "/api/admin/students/promote-cascade",
-                    "/api/admin/transfer-access",
                     "/api/admin/manage/students/promote-cascade",
+                    "/api/admin/manage/students/promote-year",
+                    "/api/admin/manage/students/final-year",
+                    "/api/admin/manage/students/bulk",
+                    "/api/admin/manage/students/bulk-register-numbers",
+                    "/api/admin/manage/students/*/planned-departure",
+                    "/api/admin/manage/remove/**",
+                    "/api/admin/manage/student/update",
+                    "/api/admin/manage/student/role",
+                    "/api/admin/manage/student/admin-edit",
+                    "/api/admin/roles/**",
+                    "/api/admin/manage/toggle-user-status",
+                    "/api/admin/manage/disable-class",
+                    "/api/admin/manage/disable-year",
+                    "/api/admin/manage/staffs",
+                    "/api/admin/manage/staffs/**",
+                    "/api/admin/manage/app-access/catalog",
+                    "/api/admin/departments",
+                    "/api/admin/departments/**",
+                    "/api/admin/system/**",
+                    "/api/admin/manage/system/**"
+                ).access(officeAuthManager)
+
+                // Hostel Rep day-to-day controls: pass on the role, pause token types, broadcasts.
+                auth.requestMatchers(
+                    "/api/admin/transfer-access",
                     "/api/admin/manage/transfer-access",
                     "/api/admin/tokens/*/toggle-halt",
                     "/api/notifications/broadcast"

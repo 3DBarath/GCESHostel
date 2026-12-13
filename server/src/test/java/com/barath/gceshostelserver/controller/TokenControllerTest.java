@@ -237,22 +237,17 @@ class TokenControllerTest {
     }
 
     @Test
-    @DisplayName("AUTHZ-03: HEAD editing another student's tokens is allowed")
-    void headEditsOther_allowed() {
+    @DisplayName("AUTHZ-03: HEAD (Hostel Rep) editing another student's tokens is denied, office only")
+    void headEditsOther_denied() {
         StudentEntity head = new StudentEntity(
                 "head-1", "Head", "hash", "CSE", 2, "MALE",
                 false, "HEAD", true, "STANDARD", new java.util.HashSet<>(), new java.util.HashSet<>());
         when(userRepository.findById("head-1")).thenReturn(Optional.of(head));
-        when(menuTokenRepository.findById(11L)).thenReturn(Optional.of(openToken));
-        when(userRepository.findByIdForUpdate("std-1")).thenReturn(Optional.of(student));
-        when(menuTokenRepository.findByIdForUpdate(11L)).thenReturn(Optional.of(openToken));
-        when(userRepository.saveAndFlush(any(StudentEntity.class))).thenReturn(student);
 
-        ResponseEntity<MessageResponse> response = tokenController.updateToken("head-1",
-                new TokenRequest("std-1", "Lunch", true, false, 11L));
-
-        assertEquals(200, response.getStatusCode().value());
-        assertTrue(response.getBody().getSuccess());
+        assertThrows(PermissionDeniedException.class, () ->
+                tokenController.updateToken("head-1",
+                        new TokenRequest("std-1", "Lunch", true, false, 11L)));
+        verify(userRepository, never()).saveAndFlush(any());
     }
 
     @Test
@@ -265,13 +260,31 @@ class TokenControllerTest {
     }
 
     @Test
-    @DisplayName("AUTHZ-05: STAFF_ADMIN editing a student's tokens is denied")
-    void staffAdminEditsOther_denied() {
-        StaffEntity warden = new StaffEntity("warden-1", "Warden", "hash", "STAFF_ADMIN");
-        when(userRepository.findById("warden-1")).thenReturn(Optional.of(warden));
+    @DisplayName("AUTHZ-05: STAFF_ADMIN (hostel office) correcting a student's tokens is allowed")
+    void staffAdminEditsOther_allowed() {
+        StaffEntity office = new StaffEntity("office-1", "Office", "hash", "STAFF_ADMIN");
+        when(userRepository.findById("office-1")).thenReturn(Optional.of(office));
+        when(menuTokenRepository.findById(11L)).thenReturn(Optional.of(openToken));
+        when(userRepository.findByIdForUpdate("std-1")).thenReturn(Optional.of(student));
+        when(menuTokenRepository.findByIdForUpdate(11L)).thenReturn(Optional.of(openToken));
+        when(userRepository.saveAndFlush(any(StudentEntity.class))).thenReturn(student);
+
+        ResponseEntity<MessageResponse> response = tokenController.updateToken("office-1",
+                new TokenRequest("std-1", "Lunch", true, false, 11L));
+
+        assertEquals(200, response.getStatusCode().value());
+        assertTrue(response.getBody().getSuccess());
+    }
+
+    @Test
+    @DisplayName("AUTHZ-05b: a disabled STAFF_ADMIN cannot edit a student's tokens")
+    void disabledStaffAdminEditsOther_denied() {
+        StaffEntity office = new StaffEntity("office-1", "Office", "hash", "STAFF_ADMIN");
+        office.setEnabled(false);
+        when(userRepository.findById("office-1")).thenReturn(Optional.of(office));
 
         assertThrows(PermissionDeniedException.class, () ->
-                tokenController.updateToken("warden-1",
+                tokenController.updateToken("office-1",
                         new TokenRequest("std-1", "Lunch", true, false, 11L)));
         verify(userRepository, never()).saveAndFlush(any());
     }

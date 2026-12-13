@@ -93,12 +93,12 @@ class AdminControllerTest {
     @Test
     @DisplayName("WF-STATE-05: promote-cascade delegates to promotion service")
     void promoteCascade_delegates() {
-        when(promotionService.cascadePromotion("dev-1", "CSE", "CONFIRM", "2027-28", "2027-05-31")).thenReturn("Promotion done");
+        when(promotionService.cascadePromotion("dev-1", "CSE", "CONFIRM", "2027-28", "2027-05-31", null)).thenReturn("Promotion done");
 
         ResponseEntity<ApiResponse<String>> response = adminController.promoteCascade("dev-1",
-                new CascadePromoteRequest("dev-1", "CSE", "CONFIRM", "2027-28", "2027-05-31"));
+                new CascadePromoteRequest("dev-1", "CSE", "CONFIRM", "2027-28", "2027-05-31", null));
 
         assertEquals(200, response.getStatusCode().value());
-        verify(promotionService).cascadePromotion("dev-1", "CSE", "CONFIRM", "2027-28", "2027-05-31");
+        verify(promotionService).cascadePromotion("dev-1", "CSE", "CONFIRM", "2027-28", "2027-05-31", null);
     }
 }

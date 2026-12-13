@@ -10,7 +10,7 @@ import kotlinx.serialization.Serializable
 data class MrFormDto(
     val formId: Long,
     val year: Int? = null,
-    val roomNo: Long? = null,
+    val roomNo: String? = null,
     val leaveDate: String? = null,
     val leaveTime: String? = null,
     val arrivalDate: String? = null,
@@ -43,7 +43,20 @@ data class MrStudentDto(
     val phoneNo: String? = null,
     val serverDate: String? = null,
     val serverDateTime: String? = null,
-    val reductionForms: List<MrFormDto> = emptyList()
+    val reductionForms: List<MrFormDto> = emptyList(),
+    val hostel: MrHostelDto? = null
+)
+
+/**
+ * The student's department, year and current room from the hostel records. A request
+ * always uses these; [blockedReason] says why a request cannot be sent (no room or year on record).
+ */
+@Serializable
+data class MrHostelDto(
+    val department: String? = null,
+    val year: Int? = null,
+    val roomNo: String? = null,
+    val blockedReason: String? = null
 )
 
 @Serializable
@@ -109,11 +122,9 @@ data class MrDetailDto(
     val history: List<MrHistoryDto> = emptyList()
 )
 
-/** A new or resubmitted request. Times are HH:mm. */
+/** A new or resubmitted request. Times are HH:mm. Year and room come from the hostel records on the server. */
 @Serializable
 data class MrRequestDto(
-    val year: Int,
-    val roomNo: Long,
     val leaveDate: String,
     val leaveTime: String,
     val arrivalDate: String,

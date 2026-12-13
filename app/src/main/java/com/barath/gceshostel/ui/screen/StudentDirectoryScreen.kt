@@ -93,6 +93,9 @@ fun StudentDirectoryScreen(
     val view = LocalView.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val isHead = uiState.userRole == "HEAD" || uiState.userRole == "DEV_ADMIN"
+    // Changing students (tokens, account status, removal) is for the hostel office; student
+    // representatives see the directory read-only. The server enforces the same rule.
+    val canManageStudents = uiState.userRole == "DEV_ADMIN" || uiState.userRole == "STAFF_ADMIN"
     val selectionMode = uiState.isSelectionMode
     val isViewingList = uiState.isViewingList
     val selectedCount = uiState.selectedStudents.size
@@ -155,10 +158,8 @@ fun StudentDirectoryScreen(
                         onTokens = { viewModel.openBulkTokenDialog() },
                         onToggleStatus = { viewModel.showBulkDisableSelectDialog(true) },
                         onDelete = { viewModel.showBulkDeleteDialog(true) },
-                        showDeleteOption = uiState.userRole == "DEV_ADMIN" || uiState.userRole == "STAFF",
-                        showTokensOption = uiState.userRole == "DEV_ADMIN"
-                            || uiState.userRole == "HEAD"
-                            || uiState.userRole == "HEAD_DEPT"
+                        showDeleteOption = canManageStudents,
+                        showTokensOption = canManageStudents
                     )
                 } else {
                     DirectoryTopBar(
@@ -271,8 +272,10 @@ fun StudentDirectoryScreen(
                                                 }
                                             },
                                             onLongClick = {
-                                                Haptics.clockTick(view)
-                                                viewModel.toggleStudentSelection(student.id)
+                                                if (canManageStudents) {
+                                                    Haptics.clockTick(view)
+                                                    viewModel.toggleStudentSelection(student.id)
+                                                }
                                             },
                                             onEditClick = { onNavigateToEdit(student.id) }
                                         )

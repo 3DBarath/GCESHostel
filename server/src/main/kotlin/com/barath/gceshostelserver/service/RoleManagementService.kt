@@ -34,35 +34,21 @@ class RoleManagementService(
         val head = userRepository.getOrThrow(headId, "User")
         val role = head.role ?: "NONE"
 
-        if (role !in listOf("HEAD", "STAFF_ADMIN", "HEAD_DEPT", "DEV_ADMIN")) {
-            throw PermissionDeniedException("Insufficient permissions to change user roles")
-        }
+        // Student roles (Mess Committee, Dept. Rep, Hostel Rep) are given by the hostel office only.
+        com.barath.gceshostelserver.security.AccessPolicy.requireOffice(head, "change student roles")
 
         val targetUser = userRepository.getStudentOrThrow(targetId)
-
-        val protectedTargetRoles = setOf("HEAD", "DEV_ADMIN", "STAFF_ADMIN")
-        if (targetUser.admin_level in protectedTargetRoles && targetUser.id != head.id && role != "DEV_ADMIN") {
-            throw PermissionDeniedException("Cannot modify ${targetUser.admin_level} accounts")
+        if (targetUser.id == head.id) throw ValidationException("You cannot change your own role.")
+        if (targetUser.admin_level == "DEV_ADMIN" && role != "DEV_ADMIN") {
+            throw PermissionDeniedException("Only the developer administrator can change a developer administrator.")
         }
 
-        if (role == "HEAD_DEPT") {
-            if (head is StudentEntity) {
-                if (targetUser.dept != head.dept || targetUser.year != head.year || targetUser.gender != head.gender) {
-                    throw PermissionDeniedException("Cannot change role of student from another class")
-                }
-            }
-            if (targetUser.admin_level == "HEAD_DEPT" && targetUser.id != head.id) {
-                throw PermissionDeniedException("Cannot modify other Class Reps")
-            }
-        }
-
-        val validRoles = if (role == "DEV_ADMIN") {
-            listOf("NONE", "HEAD_DEPT", "NORMAL", "HEAD", "STAFF_ADMIN", "DEV_ADMIN")
-        } else {
-            listOf("NONE", "HEAD_DEPT", "NORMAL")
-        }
+        val validRoles = if (role == "DEV_ADMIN") com.barath.gceshostelserver.security.AccessPolicy.STUDENT_ROLES + "DEV_ADMIN" else com.barath.gceshostelserver.security.AccessPolicy.STUDENT_ROLES
         if (newRole !in validRoles) {
-            throw ValidationException("Invalid role: $newRole")
+            throw ValidationException("Choose a student role: ${validRoles.joinToString()}.")
+        }
+        if (!targetUser.isEnabled && newRole != "NONE") {
+            throw ValidationException("Enable the student's account before giving it a role.")
         }
 
         if (newRole == "HEAD_DEPT") {
@@ -89,7 +75,8 @@ class RoleManagementService(
             )
         )
         jwtAuthenticationFilter.invalidateUserRoleCache(targetUser.id)
-        if (newRole == "NONE") {
+        // A lowered role ends the student's sessions, so the app reloads with the new permissions.
+        if (com.barath.common.data.AdminLevel.fromString(newRole).priority < com.barath.common.data.AdminLevel.fromString(previousRole).priority) {
             sessionRepository.findByUserIdAndIsActive(targetUser.id, true).forEach { s ->
                 s.sessionId?.let { jwtAuthenticationFilter.invalidateSessionCache(it) }
             }
@@ -122,8 +109,10 @@ class RoleManagementService(
         val currentHead = userRepository.getStudentOrThrow(currentHeadId)
         val role = currentHead.role ?: "NONE"
 
-        if (role != "HEAD" && role != "STAFF_ADMIN" && role != "DEV_ADMIN") {
-            throw PermissionDeniedException("Only HEAD can transfer admin access")
+        // Only a Hostel Rep hands over their own role. It moves the role; it never adds one,
+        // and it cannot reach the office or developer roles (the office assigns roles in GCES Office).
+        if (role != "HEAD" || !currentHead.isEnabled) {
+            throw PermissionDeniedException("Only the Hostel Rep can pass on the Hostel Rep role.")
         }
 
         if (confirmation != "TRANSFER ADMIN ACCESS") {
@@ -143,6 +132,12 @@ class RoleManagementService(
 
         if (targetUser.admin_level == "HEAD") {
             throw ValidationException("Target user is already a HEAD. Cannot transfer to existing HEAD.")
+        }
+        if (targetUser.admin_level !in setOf("NONE", "NORMAL", "HEAD_DEPT")) {
+            throw PermissionDeniedException("The Hostel Rep role can only be passed to a student.")
+        }
+        if (!targetUser.isEnabled) {
+            throw ValidationException("The chosen student's account is disabled.")
         }
 
         currentHead.admin_level = "NONE"

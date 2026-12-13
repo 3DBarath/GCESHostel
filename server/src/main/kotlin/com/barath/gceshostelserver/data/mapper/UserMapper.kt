@@ -13,11 +13,15 @@ fun UserEntity.toDomain(): User {
         is StaffEntity -> {
             val staffRole = when {
                 this.role?.startsWith("STAFF_ADMIN") == true -> com.barath.common.data.StaffRole.STAFF_ADMIN
+                // The developer administrator's staff account: the server grants it everything the
+                // office has (DEV_ADMIN > STAFF_ADMIN), so the apps show it the office screens.
+                this.role == "DEV_ADMIN" -> com.barath.common.data.StaffRole.STAFF_ADMIN
                 this.role?.startsWith("STAFF_MESS") == true -> com.barath.common.data.StaffRole.STAFF_MESS
                 this.role?.startsWith("STAFF_WARDEN") == true -> com.barath.common.data.StaffRole.STAFF_WARDEN
                 this.role?.startsWith("STAFF_MAINTENANCE") == true -> com.barath.common.data.StaffRole.STAFF_MAINTENANCE
                 this.role?.startsWith("STAFF_ELECTRICIAN") == true || this.role?.startsWith("STAFF_ELECTRITION") == true -> com.barath.common.data.StaffRole.STAFF_ELECTRICIAN
-                else -> com.barath.common.data.StaffRole.STAFF_WARDEN // Default fallback
+                // Normal staff, and any unknown role, get the least access (was: Warden).
+                else -> com.barath.common.data.StaffRole.STAFF_NORMAL
             }
             
             Staff(

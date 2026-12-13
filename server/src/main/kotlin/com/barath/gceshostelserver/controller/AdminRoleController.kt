@@ -32,20 +32,13 @@ class AdminRoleController(
 
         val requesterId = jwtUtils.getUserIdFromToken(token)
 
-        return try {
-            roleService.changeUserRole(
-                requesterId = requesterId,
-                targetUserId = request.targetUserId,
-                newRole = request.newRole,
-                ipAddress = httpRequest.remoteAddr
-            )
-            ResponseEntity.ok(mapOf("message" to "Role updated successfully"))
-        } catch (e: SecurityException) {
-            ResponseEntity.status(HttpStatus.FORBIDDEN).body(e.message)
-        } catch (e: IllegalArgumentException) {
-            ResponseEntity.status(HttpStatus.CONFLICT).body(e.message)
-        } catch (e: Exception) {
-            ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("An unexpected error occurred: ${e.message}")
-        }
+        // Refusals (PermissionDeniedException, ValidationException) reach the global handler as 403/400.
+        roleService.changeUserRole(
+            requesterId = requesterId,
+            targetUserId = request.targetUserId,
+            newRole = request.newRole,
+            ipAddress = httpRequest.remoteAddr
+        )
+        return ResponseEntity.ok(mapOf("message" to "Role updated successfully"))
     }
 }

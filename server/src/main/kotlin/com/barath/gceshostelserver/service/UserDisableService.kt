@@ -36,27 +36,9 @@ class UserDisableService(
             val admin = userRepository.getOrThrow(adminId, "User")
             val targetUser = userRepository.getStudentOrThrow(targetUserId) // Target is still Student
 
-            val role = admin.role ?: "NONE"
-            val isStaff = role.startsWith("STAFF")
-            val isStudentAdmin = role in listOf("HEAD", "HEAD_DEPT", "DEV_ADMIN")
-
-            if (!isStaff && !isStudentAdmin) {
-                throw PermissionDeniedException("Insufficient permissions to enable/disable users")
-            }
-            if (role == "STAFF_WARDEN" || role == "STAFF_NORMAL") {
-                throw PermissionDeniedException("Wardens and Normal staff cannot enable/disable users")
-            }
-
-            if (admin is com.barath.gceshostelserver.data.entity.StudentEntity) {
-                if (role == "HEAD" && targetUser.gender != admin.gender && role != "DEV_ADMIN") {
-                    throw PermissionDeniedException("Cannot disable user from different gender block")
-                } else if (role == "HEAD_DEPT") {
-                    if (targetUser.dept != admin.dept || targetUser.year != admin.year || targetUser.gender != admin.gender) {
-                        throw PermissionDeniedException("Can only disable users within your own class")
-                    }
-                }
-            }
-            // Staff are allowed to disable any student (role-based restrictions can be added here if needed)
+            // A disabled account cannot sign in or take meals, so only the hostel office decides it.
+            com.barath.gceshostelserver.security.AccessPolicy.requireOffice(admin, "enable or disable student accounts")
+            if (targetUser.id == admin.id) throw ValidationException("You cannot disable your own account.")
 
             if (targetUser.role == "HEAD" || targetUser.role == "DEV_ADMIN") {
                 throw PermissionDeniedException("Cannot disable HEAD or DEV_ADMIN users")
@@ -185,11 +167,7 @@ class UserDisableService(
 
         val result = transactionTemplate.execute {
             val admin = userRepository.getOrThrow(adminId, "User")
-            val role = admin.role ?: "NONE"
-
-            if (role != "HEAD" && role != "STAFF_ADMIN" && role != "DEV_ADMIN") {
-                throw PermissionDeniedException("Only HEAD or Admin Staff can perform bulk disable operations")
-            }
+            com.barath.gceshostelserver.security.AccessPolicy.requireOffice(admin, "enable or disable student accounts")
 
             val targetGender =
                 if (admin is com.barath.gceshostelserver.data.entity.StudentEntity) admin.gender else null

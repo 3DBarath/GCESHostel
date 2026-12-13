@@ -163,13 +163,16 @@ const addDays = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDa
   ids[rej] = rs.map((x) => x.student_id);
   setMember(rej, [[null, '2026-11-10'], ['2026-11-25', null]]);
 
-  // ── 4. Promotion (HEAD, department) keeps membership; graduates leave ─
+  // ── 4. Promotion (office, department) keeps membership; graduates leave ─
   const headF = await ghLogin('830125104251', PW); // E2E Kalaimathi R, female HEAD
   const alreadyPromoted = (await q(`select 1 from student_hostel_stays where register_no='830103106001' and exit_reason='GRADUATED'`)).length > 0;
   if (!alreadyPromoted) {
   const staysBefore = await q(`select register_no, id, joined_on::text j, version from student_hostel_stays where exit_processed_at is null and gender='FEMALE' and dept='ECE' order by register_no`);
   r = await call(GH, 'POST', '/api/admin/manage/students/promote-cascade', as('830125104251', headF.json.token, { body: { headId: headF.json.user?.id || '', dept: 'ECE', confirmation: 'DELETE YEAR 4' } }));
-  check('Female HEAD promotes ECE (year 4 graduates)', r.status === 200, `${r.status} ${r.text.slice(0, 200)}`);
+  check('A Hostel Rep (female HEAD) cannot promote students (office only)', r.status === 403, `${r.status} ${r.text.slice(0, 200)}`);
+  check('The refused promotion changed nothing', (await q(`select 1 from student_hostel_stays where register_no='830103106001' and exit_reason='GRADUATED'`)).length === 0);
+  r = await call(GH, 'POST', '/api/admin/manage/students/promote-cascade', O({ body: { headId: '', dept: 'ECE', gender: 'FEMALE', confirmation: 'DELETE YEAR 4' } }));
+  check('The office promotes ECE in the girls hostel (year 4 graduates)', r.status === 200, `${r.status} ${r.text.slice(0, 200)}`);
   const staysAfter = await q(`select register_no, id, joined_on::text j, exit_processed_at, exit_reason from student_hostel_stays where register_no = any($1) order by register_no`, [staysBefore.map((x) => x.register_no)]);
   const promoted = staysAfter.filter((x) => x.register_no !== '830103106001');
   check('Promoted students keep the same open stay (promotion is not a new admission)',

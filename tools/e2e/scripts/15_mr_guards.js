@@ -1,4 +1,4 @@
-const { MR, call, check, summary, loadState } = require('./lib');
+const { MR, call, check, summary, loadState, recordStudentRoom } = require('./lib');
 const PW = 'Own@Pass123';
 const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
 (async () => {
@@ -11,7 +11,8 @@ const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.
   let otherForms = await call(MR, 'GET', `/api/student-form/StudentForm/${osid}`, { token: otok });
   let otherForm = Array.isArray(otherForms.json) && otherForms.json.length ? (otherForms.json[0].formId || otherForms.json[0].id) : null;
   if (!otherForm) {
-    const f = await call(MR, 'POST', `/api/student-form/StudentForm/${osid}`, { token: otok, body: { year: 1, roomNo: 103, leaveDate: day(2), leaveTime: '08:00', arrivalDate: day(6), arrivalTime: '18:00', toDate: day(5), reason: 'E2E: second student' } });
+    await recordStudentRoom('830101104002', PW, '103');
+    const f = await call(MR, 'POST', `/api/student-form/StudentForm/${osid}`, { token: otok, body: { leaveDate: day(2), leaveTime: '08:00', arrivalDate: day(6), arrivalTime: '18:00', toDate: day(5), reason: 'E2E: second student' } });
     otherForm = f.json && (f.json.formId || f.json.id);
   }
   check("Student Two has a form (another student's form for the checks below)", !!otherForm, String(otherForm));

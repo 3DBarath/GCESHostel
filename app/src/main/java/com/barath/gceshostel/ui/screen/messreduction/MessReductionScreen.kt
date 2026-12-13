@@ -202,7 +202,7 @@ private fun CurrentRequestCard(f: MrFormDto, state: MrUiState, vm: MessReduction
         Stepper(f)
         when {
             f.currentStatus == "PendingOffice" && !f.officeVerified -> Notice(Tone.WAITING,
-                "Go to the hostel office in person with your latest mess bill payment receipt. The office gives its final approval only after checking it.")
+                "Go to the hostel office in person with your latest mess bill payment receipt. The office gives its final approval only after checking it. If your mess reduction falls during your examinations, also bring your hall ticket.")
             f.currentStatus == "PendingOffice" -> Notice(Tone.INFO, "The hostel office has checked your visit and receipt. Your request is waiting for its final approval.")
             f.currentStatus == "Approved" -> Notice(Tone.DONE, "Your mess reduction is confirmed. These days are not charged in your mess bill.")
             rejected -> Notice(Tone.REFUSED, "Reason: " + (f.rejectReason?.takeIf { it.isNotBlank() } ?: "No reason was recorded."))
@@ -312,6 +312,10 @@ private fun ApplyTab(state: MrUiState, o: MrOverviewDto, vm: MessReductionViewMo
     val tokens = LocalHostelTokens.current
     val f = state.form
     val resubmitting = f.editingFormId != null
+    state.placementBlocker?.let {
+        Notice(Tone.INFO, it)
+        return
+    }
     if (!resubmitting && state.blocker != null) {
         Notice(Tone.INFO, state.blocker!!)
         return
@@ -321,16 +325,14 @@ private fun ApplyTab(state: MrUiState, o: MrOverviewDto, vm: MessReductionViewMo
         Text("Apply before you leave. Leave days, both ends included, minus ${o.holidayDeductionDays} are reduced; the leave must be longer than ${o.holidayDeductionDays} days.",
             style = MaterialTheme.typography.bodySmall, color = tokens.subtitleInk)
         Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            YearPicker(f.year, f.errors["year"], Modifier.weight(1f)) { y -> vm.editForm { it.copy(year = y) } }
-            OutlinedTextField(
-                value = f.room, onValueChange = { v -> vm.editForm { it.copy(room = v.filter(Char::isDigit).take(6)) } },
-                label = { Text("Room") }, singleLine = true, isError = f.errors["room"] != null,
-                supportingText = f.errors["room"]?.let { { Text(it) } },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.weight(1f).testTag("mr_room")
-            )
+        val hostel = o.student.hostel
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth().testTag("mr_hostel_details")) {
+            Box(Modifier.weight(1f)) { Labelled("Department", hostel?.department ?: "-") }
+            Box(Modifier.weight(1f)) { Labelled("Year", hostel?.year?.let { "Year $it" } ?: "-") }
+            Box(Modifier.weight(1f)) { Labelled("Room", hostel?.roomNo ?: "-") }
         }
+        Text("From your hostel records. If your room is wrong, update it in the Room section.",
+            style = MaterialTheme.typography.bodySmall, color = tokens.subtitleInk, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
         PickerField("Leaving day", f.leaveDate?.format(DAY), f.errors["leaveDate"], "mr_leave_date") { pick = "leaveDate" }
         PickerField("Leaving time", f.leaveTime?.format(TIME), f.errors["leaveTime"], "mr_leave_time") { pick = "leaveTime" }
         PickerField("Return day", f.arrivalDate?.format(DAY), f.errors["arrivalDate"], "mr_arrival_date") { pick = "arrivalDate" }
@@ -387,23 +389,6 @@ private fun ApplyTab(state: MrUiState, o: MrOverviewDto, vm: MessReductionViewMo
                 vm.editForm { if (which == "leaveTime") it.copy(leaveTime = t) else it.copy(arrivalTime = t) }
                 pick = null
             }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun YearPicker(value: String, error: String?, modifier: Modifier, onPick: (String) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    ExposedDropdownMenuBox(expanded = open, onExpandedChange = { open = it }, modifier = modifier) {
-        OutlinedTextField(
-            value = value.takeIf { it.isNotEmpty() }?.let { "Year $it" } ?: "", onValueChange = {}, readOnly = true,
-            label = { Text("Year") }, isError = error != null, supportingText = error?.let { { Text(it) } },
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(open) },
-            modifier = Modifier.menuAnchor().fillMaxWidth().testTag("mr_year")
-        )
-        ExposedDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            (1..4).forEach { y -> DropdownMenuItem(text = { Text("Year $y") }, onClick = { onPick(y.toString()); open = false }) }
         }
     }
 }

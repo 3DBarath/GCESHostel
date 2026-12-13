@@ -1,4 +1,4 @@
-const { MR, call, check, mrOfficeVerify, loadState, saveState, summary } = require('./lib');
+const { MR, call, check, mrOfficeVerify, recordStudentRoom, loadState, saveState, summary } = require('./lib');
 const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
 (async () => {
   const s = loadState(); const sid = s.mr.studentId; const t = s.mr;
@@ -8,8 +8,17 @@ const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.
   check('Student details come from central record', r.status === 200 && /Student One/.test(r.text), `${r.status} ${r.text.slice(0, 250)}`);
   r = await call(MR, 'GET', `/api/student-form/Student/${sid + 1}`, { token: t.stu });
   check('Student cannot read another student id', r.status >= 400, `${r.status} ${r.text.slice(0, 100)}`);
-  const form = { year: 1, roomNo: 101, leaveDate: day(1), leaveTime: '08:00', arrivalDate: day(8), arrivalTime: '18:00', toDate: day(7), reason: 'E2E: going home for festival' };
+  // Year and room come from the hostel records; anything the client sends for them is ignored.
+  const form = { year: 4, roomNo: 999, leaveDate: day(1), leaveTime: '08:00', arrivalDate: day(8), arrivalTime: '18:00', toDate: day(7), reason: 'E2E: going home for festival' };
   r = await call(MR, 'POST', `/api/student-form/StudentForm/${sid}`, { token: t.stu, body: form });
+  check('Without a room on record the request is refused, pointing to the Room section', r.status === 400 && /Room section/.test(r.text), `${r.status} ${r.text.slice(0, 200)}`);
+  r = await recordStudentRoom(s.student.reg, 'Own@Pass123', 'B-101');
+  check('Student records their room in the GCES Hostel app', r.status === 200, `${r.status} ${r.text.slice(0, 200)}`);
+  r = await call(MR, 'GET', `/api/student-form/Student/${sid}`, { token: t.stu });
+  const hostel = r.json && r.json.hostel;
+  check('Mess Reduction shows department, year and room from the hostel records', hostel && hostel.department === 'CSE' && hostel.year === 1 && hostel.roomNo === 'B-101' && !hostel.blockedReason, JSON.stringify(hostel));
+  r = await call(MR, 'POST', `/api/student-form/StudentForm/${sid}`, { token: t.stu, body: form });
+  check('The request carries the recorded year and room (1, B-101), not the ones sent (4, 999)', r.json && r.json.year === 1 && r.json.roomNo === 'B-101', `${r.status} ${r.text.slice(0, 200)}`);
   check('Student submits mess reduction request', r.status === 200 || r.status === 201, `${r.status} ${r.text.slice(0, 300)}`);
   const formId = r.json && (r.json.formId || r.json.id);
   s.mr.formId = formId; saveState(s);

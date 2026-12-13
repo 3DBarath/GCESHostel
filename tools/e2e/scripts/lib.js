@@ -89,4 +89,25 @@ function mrOfficeVerify(token, formId, receiptNumber = 'E2E-R-' + formId) {
     body: { visitedInPerson: true, duesCleared: true, receiptVerified: true, receiptNumber, note: 'Checked at the counter (E2E)' } });
 }
 
-module.exports = { mrOfficeVerify, clientIp, GH, MR, OP, DB, EVIDENCE, db, call, check, loadState, saveState, summary, parseSsoForm, sleep, ghLogin };
+/**
+ * The student records their room in the GCES Hostel app, as the app asks them to. Mess Reduction
+ * takes the room from these records. If room collection is not open for the student's hostel,
+ * the office opens it first (as it does at the start of an academic year).
+ */
+async function recordStudentRoom(reg, password, roomNumber) {
+  const login = await ghLogin(reg, password);
+  const token = login.json && login.json.token;
+  if (!token) return login;
+  const headers = { 'X-Forwarded-For': clientIp(reg) };
+  let r = await call(GH, 'GET', '/api/student/room', { token, headers });
+  const st = r.json && r.json.data;
+  if (st && st.state === 'NO_PERIOD') {
+    const office = await ghLogin('OFF001', 'Office@123');
+    r = await call(GH, 'POST', '/api/office/rooms/periods', { token: office.json && office.json.token, headers: { 'X-Forwarded-For': clientIp('OFF001') },
+      body: { hostel: st.hostel, label: 'E2E academic year', notifyStudents: false } });
+    if (r.status !== 200) return r;
+  }
+  return call(GH, 'PUT', '/api/student/room', { token, headers, body: { roomNumber } });
+}
+
+module.exports = { recordStudentRoom, mrOfficeVerify, clientIp, GH, MR, OP, DB, EVIDENCE, db, call, check, loadState, saveState, summary, parseSsoForm, sleep, ghLogin };
