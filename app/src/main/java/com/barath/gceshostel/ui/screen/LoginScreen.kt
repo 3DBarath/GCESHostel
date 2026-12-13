@@ -4,7 +4,6 @@ import android.annotation.SuppressLint
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -28,31 +27,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Matrix
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.asComposePath
-import androidx.compose.ui.graphics.drawscope.Fill
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.graphics.shapes.CornerRounding
-import androidx.graphics.shapes.RoundedPolygon
-import androidx.graphics.shapes.star
-import androidx.graphics.shapes.toPath
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalAutofillManager
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
@@ -78,15 +65,12 @@ import com.barath.gceshostel.ui.theme.GirlsBlossomPalette
 import com.barath.gceshostel.ui.theme.HostelPaletteTokens
 import com.barath.gceshostel.ui.theme.LocalHostelTokens
 import com.barath.gceshostel.ui.theme.MotionTokens
-import com.barath.gceshostel.ui.theme.ShapeHeroCard
 import com.barath.gceshostel.ui.theme.ShapeInnerSlot
 import com.barath.gceshostel.ui.theme.rememberReducedMotion
 import com.barath.gceshostel.ui.viewmodel.LoginEvent
 import com.barath.gceshostel.ui.viewmodel.LoginFormState
 import com.barath.gceshostel.ui.viewmodel.LoginResult
 import com.barath.gceshostel.ui.viewmodel.LoginViewModel
-
-val LocalHostelPalette get() = LocalHostelTokens
 
 @Composable
 fun LoginRoute(
@@ -164,7 +148,7 @@ fun LoginScreen(
                 .fillMaxSize()
                 .background(tokens.canvasBg)
                 .semantics { testTagsAsResourceId = true },
-            contentAlignment = Alignment.Center
+            contentAlignment = Alignment.TopCenter
         ) {
             ExpressiveDaylightBackdrop(
                 tokens = tokens,
@@ -180,161 +164,144 @@ fun LoginScreen(
                     .statusBarsPadding()
                     .navigationBarsPadding()
                     .imePadding()
-                    .padding(horizontal = 20.dp, vertical = 24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
+                    .padding(horizontal = 24.dp, vertical = 32.dp),
+                horizontalAlignment = Alignment.Start,
+                verticalArrangement = Arrangement.Top
             ) {
                 ExpressiveDaylightHeader(tokens = tokens)
 
+                Spacer(modifier = Modifier.height(40.dp))
+
+                TonalPillSwitcher(
+                    isStaffMode = formState.isStaffMode,
+                    onToggleMode = { onEvent(LoginEvent.ToggleLoginMode(it)) },
+                    enabled = !isLoading,
+                    tokens = tokens,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
                 Spacer(modifier = Modifier.height(28.dp))
 
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = ShapeHeroCard,
-                    color = tokens.cardSurface,
-                    tonalElevation = 1.dp,
-                    shadowElevation = if (tokens.isDark) 0.dp else 3.dp,
-                    border = BorderStroke(1.dp, tokens.cardBorder)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        TonalPillSwitcher(
-                            isStaffMode = formState.isStaffMode,
-                            onToggleMode = { onEvent(LoginEvent.ToggleLoginMode(it)) },
-                            enabled = !isLoading,
-                            tokens = tokens
+                BorderlessTonalInputWell(
+                    value = formState.registerNo,
+                    onValueChange = {
+                        onEvent(
+                            LoginEvent.OnRegisterNoChange(
+                                if (formState.isStaffMode) it.trim() else it.filter { c -> c.isDigit() }
+                            )
                         )
+                    },
+                    label = if (formState.isStaffMode) {
+                        stringResource(R.string.staff_user_id_label)
+                    } else {
+                        stringResource(R.string.roll_number_label)
+                    },
+                    placeholder = if (formState.isStaffMode) {
+                        stringResource(R.string.staff_id_placeholder)
+                    } else {
+                        stringResource(R.string.roll_number_placeholder)
+                    },
+                    leadingIcon = Icons.Default.Person,
+                    errorMessage = formState.registerNoError,
+                    enabled = !isLoading,
+                    keyboardOptions = KeyboardOptions(
+                        imeAction = ImeAction.Next,
+                        keyboardType = if (formState.isStaffMode) KeyboardType.Text else KeyboardType.Number
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onNext = { focusManager.moveFocus(FocusDirection.Down) }
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("login_username")
+                        .semantics { contentType = ContentType.Username },
+                    tokens = tokens
+                )
 
-                        Spacer(modifier = Modifier.height(22.dp))
+                Spacer(modifier = Modifier.height(18.dp))
 
-                        BorderlessTonalInputWell(
-                            value = formState.registerNo,
-                            onValueChange = {
-                                onEvent(
-                                    LoginEvent.OnRegisterNoChange(
-                                        if (formState.isStaffMode) it.trim() else it.filter { c -> c.isDigit() }
-                                    )
-                                )
-                            },
-                            label = if (formState.isStaffMode) {
-                                stringResource(R.string.staff_user_id_label)
-                            } else {
-                                stringResource(R.string.roll_number_label)
-                            },
-                            placeholder = if (formState.isStaffMode) {
-                                stringResource(R.string.staff_id_placeholder)
-                            } else {
-                                stringResource(R.string.roll_number_placeholder)
-                            },
-                            leadingIcon = Icons.Default.Person,
-                            errorMessage = formState.registerNoError,
+                BorderlessTonalInputWell(
+                    value = formState.password,
+                    onValueChange = { onEvent(LoginEvent.OnPasswordChange(it)) },
+                    label = stringResource(R.string.password_label),
+                    placeholder = stringResource(R.string.password_label),
+                    leadingIcon = Icons.Default.Lock,
+                    errorMessage = formState.passwordError,
+                    enabled = !isLoading,
+                    visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingContent = {
+                        val image = if (passwordVisible) Icons.Filled.Visibility else Icons.Filled.VisibilityOff
+                        IconButton(
+                            onClick = { passwordVisible = !passwordVisible },
                             enabled = !isLoading,
-                            keyboardOptions = KeyboardOptions(
-                                imeAction = ImeAction.Next,
-                                keyboardType = if (formState.isStaffMode) KeyboardType.Text else KeyboardType.Number
-                            ),
-                            keyboardActions = KeyboardActions(
-                                onNext = { focusManager.moveFocus(FocusDirection.Down) }
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("login_username")
-                                .semantics { contentType = ContentType.Username },
-                            tokens = tokens
-                        )
-
-                        Spacer(modifier = Modifier.height(14.dp))
-
-                        BorderlessTonalInputWell(
-                            value = formState.password,
-                            onValueChange = { onEvent(LoginEvent.OnPasswordChange(it)) },
-                            label = stringResource(R.string.password_label),
-                            placeholder = stringResource(R.string.password_label),
-                            leadingIcon = Icons.Default.Lock,
-                            errorMessage = formState.passwordError,
-                            enabled = !isLoading,
-                            visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                            trailingContent = {
-                                val image = if (passwordVisible) Icons.Filled.Visibility else Icons.Filled.VisibilityOff
-                                IconButton(
-                                    onClick = { passwordVisible = !passwordVisible },
-                                    enabled = !isLoading,
-                                    modifier = Modifier.minimumInteractiveComponentSize()
-                                ) {
-                                    Icon(
-                                        imageVector = image,
-                                        contentDescription = if (passwordVisible) {
-                                            stringResource(R.string.hide_password)
-                                        } else {
-                                            stringResource(R.string.show_password)
-                                        },
-                                        tint = tokens.subtitleInk
-                                    )
-                                }
-                            },
-                            keyboardOptions = KeyboardOptions(
-                                imeAction = ImeAction.Done,
-                                keyboardType = KeyboardType.Password
-                            ),
-                            keyboardActions = KeyboardActions(
-                                onDone = {
-                                    focusManager.clearFocus()
-                                    passwordVisible = false
-                                    onEvent(LoginEvent.OnLogin)
-                                }
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("login_password")
-                                .semantics { contentType = ContentType.Password },
-                            tokens = tokens
-                        )
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        Box(
-                            modifier = Modifier.fillMaxWidth(),
-                            contentAlignment = Alignment.Center
+                            modifier = Modifier.minimumInteractiveComponentSize()
                         ) {
-                            TextButton(
-                                onClick = onForgotPassword,
-                                enabled = !isLoading,
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .testTag("login_forgot_password_button")
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.forgot_password),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = tokens.brandPrimary
-                                )
-                            }
+                            Icon(
+                                imageVector = image,
+                                contentDescription = if (passwordVisible) {
+                                    stringResource(R.string.hide_password)
+                                } else {
+                                    stringResource(R.string.show_password)
+                                },
+                                tint = tokens.subtitleInk
+                            )
                         }
+                    },
+                    keyboardOptions = KeyboardOptions(
+                        imeAction = ImeAction.Done,
+                        keyboardType = KeyboardType.Password
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onDone = {
+                            focusManager.clearFocus()
+                            passwordVisible = false
+                            onEvent(LoginEvent.OnLogin)
+                        }
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("login_password")
+                        .semantics { contentType = ContentType.Password },
+                    tokens = tokens
+                )
 
-                        Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(6.dp))
 
-                        TactilePrimaryLoginButton(
-                            text = stringResource(R.string.login_button),
-                            isLoading = isLoading,
-                            onClick = {
-                                focusManager.clearFocus()
-                                passwordVisible = false
-                                onEvent(LoginEvent.OnLogin)
-                            },
-                            tokens = tokens,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .defaultMinSize(minHeight = 54.dp)
-                                .testTag("login_submit_button")
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.CenterEnd
+                ) {
+                    TextButton(
+                        onClick = onForgotPassword,
+                        enabled = !isLoading,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("login_forgot_password_button")
+                    ) {
+                        Text(
+                            text = stringResource(R.string.forgot_password),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = tokens.brandPrimary
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(20.dp))
+
+                TactilePrimaryLoginButton(
+                    text = stringResource(R.string.login_button),
+                    isLoading = isLoading,
+                    onClick = {
+                        focusManager.clearFocus()
+                        passwordVisible = false
+                        onEvent(LoginEvent.OnLogin)
+                    },
+                    tokens = tokens,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 54.dp)
+                        .testTag("login_submit_button")
+                )
             }
         }
     }
@@ -348,14 +315,6 @@ fun ExpressiveDaylightBackdrop(
     HostelAmbientBackdrop(tokens = tokens, modifier = modifier)
 }
 
-private val LoginCrestScallopedPath: Path by lazy(LazyThreadSafetyMode.NONE) {
-    RoundedPolygon.star(
-        numVerticesPerRadius = 10,
-        innerRadius = 0.82f,
-        rounding = CornerRounding(radius = 0.45f)
-    ).toPath().asComposePath()
-}
-
 @Composable
 fun ExpressiveDaylightHeader(
     tokens: HostelPaletteTokens,
@@ -363,40 +322,24 @@ fun ExpressiveDaylightHeader(
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally
+        horizontalAlignment = Alignment.Start
     ) {
-        Box(
-            modifier = Modifier
-                .size(136.dp)
-                .drawWithCache {
-                    val scale = size.minDimension * 0.48f
-                    val matrix = Matrix().apply {
-                        translate(size.width / 2f, size.height / 2f)
-                        scale(scale, scale)
-                    }
-                    val finalPath = Path().apply {
-                        addPath(LoginCrestScallopedPath)
-                        transform(matrix)
-                    }
-                    val fillColor = tokens.tonalWellFill
-                    val strokeColor = tokens.brandPrimary.copy(alpha = if (tokens.isDark) 0.72f else 0.78f)
-                    val strokeWidthPx = 2.dp.toPx()
-                    onDrawBehind {
-                        drawPath(path = finalPath, color = fillColor, style = Fill)
-                        drawPath(path = finalPath, color = strokeColor, style = Stroke(width = strokeWidthPx))
-                    }
-                },
-            contentAlignment = Alignment.Center
-        ) {
-            Image(
-                painter = painterResource(id = R.drawable.gces),
-                contentDescription = stringResource(R.string.gces_logo_description),
-                modifier = Modifier.size(92.dp),
-                contentScale = ContentScale.Fit
-            )
-        }
+        Image(
+            painter = painterResource(id = R.drawable.gces),
+            contentDescription = stringResource(R.string.gces_logo_description),
+            modifier = Modifier.size(84.dp),
+            contentScale = ContentScale.Fit
+        )
 
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(20.dp))
+
+        Text(
+            text = stringResource(R.string.app_name),
+            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+            color = tokens.brandPrimary
+        )
+
+        Spacer(modifier = Modifier.height(6.dp))
 
         Text(
             text = stringResource(R.string.welcome),
@@ -404,7 +347,8 @@ fun ExpressiveDaylightHeader(
                 fontFamily = DisplayFontFamily,
                 fontWeight = FontWeight.Bold
             ),
-            color = tokens.headingInk
+            color = tokens.headingInk,
+            modifier = Modifier.semantics { heading() }
         )
     }
 }
