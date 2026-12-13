@@ -60,7 +60,6 @@ class ComplaintViewModel @Inject constructor(
     private val _statusCounts = MutableStateFlow<Map<String, Long>>(emptyMap())
     val statusCounts: StateFlow<Map<String, Long>> = _statusCounts.asStateFlow()
 
-    // Pagination state
     private var currentPage = 0
     private var hasNextPage = false
     private var allLoadedComplaints = mutableListOf<ComplaintDTO>()

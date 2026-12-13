@@ -153,7 +153,6 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                // Global Reveal Overlay — sits at the very root of the content
                 if (ThemeTransitionController.isRevealing) {
                     ThemeTransitionController.snapshot?.let { snapshot ->
                         CircularRevealOverlay(

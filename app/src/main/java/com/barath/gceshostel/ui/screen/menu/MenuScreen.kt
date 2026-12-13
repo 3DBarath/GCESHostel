@@ -261,7 +261,6 @@ private fun MenuTimelineDayPager(weeklyMenu: List<WeeklyMenuDto>) {
     val currentDayIndex = Math.floorMod(pagerState.currentPage, 7)
 
     Column(modifier = Modifier.fillMaxSize()) {
-        // Single-row Capsule Day Selector synced circularly with HorizontalPager
         DaySelector(
             selectedDayIndex = currentDayIndex,
             onDaySelected = { index ->
@@ -395,7 +394,6 @@ private fun TimelineSpotlightMealRow(
 
         Spacer(modifier = Modifier.width(12.dp))
 
-        // Right Meal Content Surface with In-Place Spotlight Accent
         Surface(
             modifier = Modifier
                 .weight(1f)

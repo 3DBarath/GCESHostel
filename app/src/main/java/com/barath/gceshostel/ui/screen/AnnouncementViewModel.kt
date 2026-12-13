@@ -25,7 +25,6 @@ class AnnouncementViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(AnnouncementUiState())
     val uiState = _uiState.asStateFlow()
 
-    // Pagination state
     private var currentPage = 0
     private var hasNextPage = false
     private var allLoadedAnnouncements = mutableListOf<AnnouncementResponse>()

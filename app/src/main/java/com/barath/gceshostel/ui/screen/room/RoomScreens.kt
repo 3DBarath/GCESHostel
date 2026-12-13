@@ -409,7 +409,6 @@ private fun ErrorPanel(message: String, onRetry: () -> Unit) {
     }
 }
 
-// ── Inbox ───────────────────────────────────────────────────────────────
 
 private fun categoryLabel(c: String) = when (c) {
     "ROOM_UPDATE" -> "Room update"

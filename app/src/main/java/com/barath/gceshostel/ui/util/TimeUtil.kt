@@ -23,7 +23,6 @@ object TimeUtil {
      * Returns true if the curren time in Asia/Kolkata is between 12 AM and 6 AM.
      */
     suspend fun isMaintenanceTime(): Boolean = withContext(Dispatchers.IO) {
-        // Fast path: use cached value if still fresh
         val now = System.currentTimeMillis()
         cachedKolkataHour?.let { hour ->
             if (now - cachedAtMs < CACHE_TTL_MS) {

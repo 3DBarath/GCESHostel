@@ -2,7 +2,6 @@ package com.barath.gceshostel.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// ─── Male Light Palette (Cerulean Daylight) ─────────────────────────────────
 val MaleLightPrimary = Color(0xFF006493)
 val MaleLightOnPrimary = Color(0xFFFFFFFF)
 val MaleLightPrimaryContainer = Color(0xFFBCE2FD)
@@ -30,7 +29,6 @@ val MaleLightSurfaceContainer = Color(0xFFFFFFFF)
 val MaleLightSurfaceContainerHigh = Color(0xFFD5E9F8)
 val MaleLightSurfaceContainerHighest = Color(0xFFC4E0F5)
 
-// ─── Female Light Palette (Rose Blossom Daylight) ───────────────────────────
 val FemaleLightPrimary = Color(0xFFB4245C)
 val FemaleLightOnPrimary = Color(0xFFFFFFFF)
 val FemaleLightPrimaryContainer = Color(0xFFFFC5DB)
@@ -58,7 +56,6 @@ val FemaleLightSurfaceContainer = Color(0xFFFFFFFF)
 val FemaleLightSurfaceContainerHigh = Color(0xFFF4D4E1)
 val FemaleLightSurfaceContainerHighest = Color(0xFFECC2D3)
 
-// ─── Male Dark Palette (Midnight Sapphire Slate — Crisp Obsidian Depth) ──────
 val MaleDarkPrimary = Color(0xFF5CC8FA)
 val MaleDarkOnPrimary = Color(0xFF002B3F)
 val MaleDarkPrimaryContainer = Color(0xFF124B73)
@@ -86,7 +83,6 @@ val MaleDarkSurfaceContainer = Color(0xFF132030)
 val MaleDarkSurfaceContainerHigh = Color(0xFF1A2B40)
 val MaleDarkSurfaceContainerHighest = Color(0xFF223752)
 
-// ─── Female Dark Palette (Velvet Midnight Berry — Cool Obsidian, Zero Mud) ──
 val FemaleDarkPrimary = Color(0xFFFF85B8)
 val FemaleDarkOnPrimary = Color(0xFF470322)
 val FemaleDarkPrimaryContainer = Color(0xFF6B1E48)
@@ -114,7 +110,6 @@ val FemaleDarkSurfaceContainer = Color(0xFF1A1426)
 val FemaleDarkSurfaceContainerHigh = Color(0xFF241C36)
 val FemaleDarkSurfaceContainerHighest = Color(0xFF2E2445)
 
-// ─── Unified Semantic Tokens (Full Light & Dark Parity) ─────────────────────
 @androidx.compose.runtime.Immutable
 data class HostelPaletteTokens(
     val isDark: Boolean = false,

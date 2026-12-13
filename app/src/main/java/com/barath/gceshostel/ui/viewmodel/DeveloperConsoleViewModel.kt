@@ -35,7 +35,6 @@ class DeveloperConsoleViewModel @Inject constructor(
     private val _uiState = MutableStateFlow<DeveloperConsoleUiState>(DeveloperConsoleUiState.Idle)
     val uiState: StateFlow<DeveloperConsoleUiState> = _uiState
 
-    // Server Environment Management
     val allServers: List<String> = serverRegistry.allUrls
     
     private val _manualServerUrl = MutableStateFlow<String?>(null)
@@ -50,7 +49,6 @@ class DeveloperConsoleViewModel @Inject constructor(
     private val _isCheckingHealth = MutableStateFlow(false)
     val isCheckingHealth: StateFlow<Boolean> = _isCheckingHealth
 
-    // Monitoring State
     private val _monitorResponse = MutableStateFlow<MonitorResponse?>(null)
     val monitorResponse: StateFlow<MonitorResponse?> = _monitorResponse
 
@@ -63,7 +61,6 @@ class DeveloperConsoleViewModel @Inject constructor(
     private val _isLoadingSystemStatus = MutableStateFlow(false)
     val isLoadingSystemStatus: StateFlow<Boolean> = _isLoadingSystemStatus
 
-    // Sync Dashboard State
     private val _syncStatus = MutableStateFlow<SyncDashboardResponse?>(null)
     val syncStatus: StateFlow<SyncDashboardResponse?> = _syncStatus
 
@@ -155,7 +152,6 @@ class DeveloperConsoleViewModel @Inject constructor(
         }
     }
 
-    // ── Monitoring Actions ──────────────────────
 
     fun fetchMonitorMetrics() {
         if (_isLoadingMetrics.value) return
@@ -227,7 +223,6 @@ class DeveloperConsoleViewModel @Inject constructor(
         _uiState.value = DeveloperConsoleUiState.Idle
     }
 
-    // -- Sync Dashboard Actions --
 
     fun fetchSyncStatus(full: Boolean = false) {
         if (_isLoadingSync.value) return

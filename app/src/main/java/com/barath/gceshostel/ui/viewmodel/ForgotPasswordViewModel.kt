@@ -45,7 +45,6 @@ class ForgotPasswordViewModel @Inject constructor(
         
         val currentForm = _formState.value
         
-        // Basic email validation
         if (currentForm.email.isBlank()) {
             _formState.update { it.copy(emailError = "Email is required") }
             return

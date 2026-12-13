@@ -165,7 +165,6 @@ fun EditStudentScreen(
                             .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 28.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        // Academic Identity Card
                         Surface(
                             color = tokens.cardSurface,
                             shape = ShapeBentoTile,
@@ -191,7 +190,6 @@ fun EditStudentScreen(
                             }
                         }
 
-                        // Hostel Presence & Meals Card
                         val hasAttendanceChanged = localAttendance != studentDetails.attendance
                         val hasMealsChanged = nextDayBf != studentDetails.next_day_bf ||
                             nextDayLn != studentDetails.next_day_ln ||
@@ -373,7 +371,6 @@ fun EditStudentScreen(
                             }
                         }
 
-                        // Weekly Schedule Card
                         Surface(
                             color = tokens.cardSurface,
                             shape = ShapeBentoTile,
@@ -437,7 +434,6 @@ fun EditStudentScreen(
                             }
                         }
 
-                        // Token Subscriptions Card
                         Surface(
                             color = tokens.cardSurface,
                             shape = ShapeBentoTile,
@@ -510,7 +506,6 @@ fun EditStudentScreen(
                             }
                         }
 
-                        // Administrative Control Card
                         if (uiState.userRole == "HEAD" || uiState.userRole == "DEV_ADMIN" || uiState.userRole == "HEAD_DEPT") {
                             Surface(
                                 color = tokens.cardSurface,

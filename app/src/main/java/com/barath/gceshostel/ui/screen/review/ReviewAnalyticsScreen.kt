@@ -851,14 +851,12 @@ fun PerformanceDashboard(
 
         if (analytics != null) {
 
-            // 1. Sculpted Hero Health Card (24dp CardPure container, 38sp tabular health score, scalloped verdict)
             item(span = { GridItemSpan(maxLineSpan) }, contentType = "hero_metric") {
                 StaggeredItem(index = 0) {
                     HeroMetricCard(analytics.overallStats, analytics.confidenceScore)
                 }
             }
 
-            // 2. Trend Graph Section (Cubic bezier curve, halo dots, gradient area fill)
             if (analytics.dailyTrend.isNotEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }, contentType = "trend_graph") {
                     StaggeredItem(index = 1) {
@@ -867,21 +865,18 @@ fun PerformanceDashboard(
                 }
             }
 
-            // 3. Studio-Grade Attention Bento (ScoreCoralBg container, ScoreCoralInk text, Tamil menu typography)
             item(span = { GridItemSpan(maxLineSpan) }, contentType = "alert_section") {
                 StaggeredItem(index = 2) {
                     AlertSection(analytics.worstItems)
                 }
             }
 
-            // 4. Best & Worst Duality Bento (Side-by-side Bento cards with sculpted rating squircles)
             item(span = { GridItemSpan(maxLineSpan) }, contentType = "quick_stats") {
                 StaggeredItem(index = 3) {
                     QuickStatsRow(analytics.bestItems, analytics.worstItems)
                 }
             }
 
-            // 5. Detailed Breakdown Header & Sorting Pills
             item(span = { GridItemSpan(maxLineSpan) }, contentType = "ranking_header") {
                 StaggeredItem(index = 4) {
                     Row(
@@ -912,7 +907,6 @@ fun PerformanceDashboard(
                 }
             }
 
-            // 6. Detailed Item Rows with Stable Keying (flat editorial list)
             itemsIndexed(
                 items = allItems,
                 key = { _, item -> item.itemName },
@@ -926,7 +920,6 @@ fun PerformanceDashboard(
                 }
             }
 
-            // 7. Harmonious Participation Notice
             item(span = { GridItemSpan(maxLineSpan) }, contentType = "participation_insight") {
                 StaggeredItem(index = 6) {
                     ParticipationInsight(analytics.overallStats.participationRate)
@@ -1332,7 +1325,6 @@ fun HeroMetricCard(stats: com.barath.common.dto.RangeSummaryDTO, confidence: Dou
                 color = tokens.brandPrimary
             )
 
-            // Organic verdict pill
             val (verdictBg, verdictInk) = when {
                 stats.avgRating >= 4.0 -> tokens.brandContainerActive to tokens.brandPrimary
                 stats.avgRating >= 3.0 -> tokens.tonalWellFill to tokens.headingInk
@@ -1364,7 +1356,6 @@ fun HeroMetricCard(stats: com.barath.common.dto.RangeSummaryDTO, confidence: Dou
             }
         }
 
-        // Big 40sp tabular health score & vote metadata
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp)
@@ -1402,7 +1393,6 @@ fun HeroMetricCard(stats: com.barath.common.dto.RangeSummaryDTO, confidence: Dou
 
         HorizontalDivider(color = tokens.dividerHairline)
 
-        // Open 3-column inline metric strip (Confidence | Participation | Trend)
         Row(
             modifier = Modifier
                 .fillMaxWidth()

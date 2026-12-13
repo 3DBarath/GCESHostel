@@ -53,7 +53,6 @@ fun SkeletonHomeScreen() {
                     .fillMaxSize()
                     .widthIn(max = 760.dp)
             ) {
-                // Greeting Header Skeleton
                 item(span = { GridItemSpan(2) }) {
                     Row(
                         modifier = Modifier
@@ -90,7 +89,6 @@ fun SkeletonHomeScreen() {
                     }
                 }
 
-                // Chromatic Bento Action Skeleton Tiles
                 items(4) {
                     Box(
                         modifier = Modifier

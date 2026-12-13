@@ -364,13 +364,6 @@ class StudentDirectoryViewModel @Inject constructor(
                 currentPage = 0
             )
         }
-        // If needed, reload from backend for certain filters if not handled locally
-        // But logic in init block handles filtering of _rawStudents
-        // However, if we need to fetch new data based on filters (like year/dept which might be passed to API)
-        // loadStudents handles filterDept and filterYear if passed to it, but currently loadStudents uses state values.
-        // The loadStudents call in init or manual refresh uses state.
-        // We should probably reload if dept/year changes and we are not in global search mode (or depends on API).
-        // The original code called loadStudents(dept, year)
         loadStudents()
     }
 

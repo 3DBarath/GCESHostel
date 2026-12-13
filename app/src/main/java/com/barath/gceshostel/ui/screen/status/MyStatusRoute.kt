@@ -88,9 +88,6 @@ private val InnerSlotShape = ShapeInnerSlot
 private val CapsuleShape = ShapePill
 private val MealSelectorPillShape = RoundedCornerShape(18.dp)
 
-// =========================================================================
-// 2. ENTRY POINT & ROUTE
-// =========================================================================
 @Composable
 fun MyStatusRoute(
     onShowToast: (String) -> Unit,
@@ -275,9 +272,6 @@ fun MyStatusScreen(
     }
 }
 
-// =========================================================================
-// 3. TOMORROW'S DINING BENTO CARD (Three-Column Tactile Pill Selector)
-// =========================================================================
 /**
  * Tomorrow's Dining Bento:
  * Enclosed in a 28dp pure white card with gentle elevation.
@@ -405,7 +399,6 @@ private fun TomorrowDiningBentoCard(
                     )
                 }
 
-                // Action Controls: Confirm / Edit State with Friendly Limit Handling
                 if (!hasConfirmed || isEditing) {
                     val isChanged = bf != (status?.next_day_bf ?: false) ||
                             ln != (status?.next_day_ln ?: false) ||
@@ -610,7 +603,6 @@ private fun MealColumnPill(
                 }
             }
 
-            // Tactile Status Pill
             Surface(
                 shape = CapsuleShape,
                 color = if (isActive) tokens.brandPrimary else tokens.subtitleInk.copy(alpha = 0.12f)
@@ -638,9 +630,6 @@ private fun MealColumnPill(
     }
 }
 
-// =========================================================================
-// 4. WEEKLY ROUTINE TRIGGER BENTO CARD
-// =========================================================================
 @Composable
 private fun WeeklyRoutineTriggerCard(
     weeklyUpdateCount: Int,
@@ -860,9 +849,6 @@ private fun DiningPausedAdvisoryCard(
     }
 }
 
-// =========================================================================
-// 7. DAYLIGHT PREVIEWS
-// =========================================================================
 @Preview(name = "My Status Screen - Present State", showBackground = true)
 @Composable
 fun MyStatusScreenPresentPreview() {

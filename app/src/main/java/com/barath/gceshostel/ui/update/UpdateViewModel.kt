@@ -21,7 +21,6 @@ class UpdateViewModel @Inject constructor(
     fun checkForUpdates() {
         viewModelScope.launch {
             try {
-                // Fetch the config response directly from the new simple endpoint
                 val response = apiService.getUpdateConfig()
                 val targetVersion = response.min_required_minor
                 val currentVersion = BuildConfig.VERSION_NAME

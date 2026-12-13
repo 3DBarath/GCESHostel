@@ -313,7 +313,6 @@ fun FloatingHostelDock(
                         .height(IntrinsicSize.Min)
                         .padding(5.dp)
                 ) {
-                    // Sliding Active Pill Capsule
                     Box(
                         modifier = Modifier
                             .fillMaxHeight()

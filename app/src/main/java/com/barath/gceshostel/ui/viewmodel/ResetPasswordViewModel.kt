@@ -68,7 +68,6 @@ class ResetPasswordViewModel @Inject constructor(
             confirmPasswordError = null
         )
         
-        // Validate token (6-character OTP)
         if (currentForm.token.isBlank()) {
             newState = newState.copy(tokenError = "OTP is required")
             hasError = true
@@ -77,14 +76,12 @@ class ResetPasswordViewModel @Inject constructor(
             hasError = true
         }
         
-        // Validate password
         val passValidation = InputValidator.validatePassword(currentForm.newPassword)
         if (passValidation is InputValidator.ValidationResult.Invalid) {
             newState = newState.copy(newPasswordError = passValidation.reason)
             hasError = true
         }
         
-        // Validate confirm password
         if (currentForm.confirmPassword != currentForm.newPassword) {
             newState = newState.copy(confirmPasswordError = "Passwords do not match")
             hasError = true

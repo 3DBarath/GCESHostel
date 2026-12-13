@@ -69,14 +69,12 @@ class EncryptedTokenStore(
 
     private fun clearCorruptedKeyAndPrefs(context: Context) {
         try {
-            // Delete SharedPreferences file
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                 context.deleteSharedPreferences(PREFS_NAME)
             } else {
                 context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().clear().apply()
             }
 
-            // Remove master key from Android KeyStore
             val keyStore = KeyStore.getInstance("AndroidKeyStore")
             keyStore.load(null)
             keyStore.deleteEntry(MasterKey.DEFAULT_MASTER_KEY_ALIAS)

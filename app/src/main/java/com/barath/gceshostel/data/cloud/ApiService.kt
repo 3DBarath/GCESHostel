@@ -325,7 +325,6 @@ interface ApiService {
         @Query("minVersion") minVersion: String
     ): ApiResponse<String>
 
-    // --- Developer/Debug Diagnostics ---
     @POST("/api/debug/trigger/snap")
     suspend fun triggerSnapshot(): ApiResponse<String>
 
@@ -334,7 +333,6 @@ interface ApiService {
         @Path("index") index: Int
     ): ApiResponse<String>
 
-    // --- Monitoring / Metrics ---
     @GET("/api/admin/monitor/metrics")
     suspend fun getMonitorMetrics(): ApiResponse<MonitorResponse>
 
@@ -346,7 +344,6 @@ interface ApiService {
         @Query("topN") topN: Int = 10
     ): ApiResponse<List<EndpointMetricSummary>>
 
-    // --- Sync Dashboard (internal cron) ---
     @GET("/api/admin/monitor/sync")
     suspend fun getSyncStatus(@Query("full") full: Boolean = false): ApiResponse<SyncDashboardResponse>
 

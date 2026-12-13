@@ -233,9 +233,6 @@ fun ViewStatusRoute(
     }
 }
 
-// ─────────────────────────────────────────────────────────────
-// ATTENDANCE TAB
-// ─────────────────────────────────────────────────────────────
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -848,9 +845,6 @@ private fun StatusDateHeader(
     }
 }
 
-// ─────────────────────────────────────────────────────────────
-// FOOD COUNT TAB
-// ─────────────────────────────────────────────────────────────
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -1746,9 +1740,6 @@ fun GenderMealChip(
     }
 }
 
-// ─────────────────────────────────────────────────────────────
-// Shared helpers
-// ─────────────────────────────────────────────────────────────
 
 @Composable
 private fun ErrorState(onRetry: () -> Unit) {
@@ -1828,9 +1819,6 @@ private fun EmptyState(
     }
 }
 
-// ─────────────────────────────────────────────────────────────
-// TOKEN COUNT TAB
-// ─────────────────────────────────────────────────────────────
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

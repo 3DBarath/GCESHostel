@@ -227,7 +227,6 @@ fun OnboardingContent(
                         )
                     }
 
-                    // ─── Personal Details Bento Card
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -328,7 +327,6 @@ fun OnboardingContent(
                         }
                     }
 
-                    // ─── Gender Bento Card
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -380,7 +378,6 @@ fun OnboardingContent(
                         }
                     }
 
-                    // ─── Security Bento Card
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(8.dp)

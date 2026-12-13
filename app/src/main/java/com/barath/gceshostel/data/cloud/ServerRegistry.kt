@@ -33,7 +33,6 @@ class ServerRegistry @Inject constructor(
         .map { it.trim() }
         .filter { it.isNotEmpty() }
 
-    // State tracks
     private val quarantinedUrls = ConcurrentHashMap<String, Long>()
     private val manualOverrideUrl = AtomicReference<String?>(null)
     private val userDisabledUrls = AtomicReference<Set<String>>(emptySet())
@@ -43,10 +42,8 @@ class ServerRegistry @Inject constructor(
     private val RESURRECTION_INTERVAL_MS = 30_000L // Check every 30s
 
     init {
-        // Start the Sentinel (The Resurrector)
         startResurrector()
 
-        // Sync with SessionManager flows
         scope.launch {
             sessionManager.getManualServerUrl().collect {
                 manualOverrideUrl.set(it)
@@ -177,7 +174,6 @@ class ServerRegistry @Inject constructor(
         return getAvailableServers().firstOrNull() ?: BuildConfig.API_BASE_URL
     }
 
-    // Public API for UI controls
     fun setManualUrl(url: String?) {
         scope.launch { sessionManager.saveManualServerUrl(url) }
     }

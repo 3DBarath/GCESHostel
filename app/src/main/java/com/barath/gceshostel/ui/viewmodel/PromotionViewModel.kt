@@ -47,8 +47,6 @@ class PromotionViewModel @Inject constructor(
                     }
                 },
                 onFailure = { e ->
-                    // Typically specific errors on loading counts might not need a full screen error, 
-                    // but we can log or show toast if needed.
                     _uiState.update { it.copy(error = e.message) }
                 }
             )
