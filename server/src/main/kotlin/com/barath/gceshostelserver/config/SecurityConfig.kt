@@ -242,7 +242,6 @@ class SecurityConfig(
                     "/api/notifications/send",
                     "/api/admin/**",
                     "/api/reports/**",
-                    "/api/reviews/analytics/admin",
                     "/api/tokens/history"
                 ).access(headDeptAuthManager)
 
