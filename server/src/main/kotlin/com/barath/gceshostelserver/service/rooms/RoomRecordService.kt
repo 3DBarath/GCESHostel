@@ -487,9 +487,7 @@ class RoomRecordService(
         newTransaction.execute {
             openPeriodForUpdate(hostel) ?: run {
                 val label = "From " + LocalDate.now(ZONE).format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH))
-                openPeriod(hostel, label, DEFAULT_GRACE_DAYS, "AUTOMATIC", "SYSTEM").also {
-                    audit("SYSTEM", null, "ROOM_PERIOD_OPENED", null, "${hostel.name}: $label (automatic)")
-                }
+                openPeriod(hostel, label, DEFAULT_GRACE_DAYS, "AUTOMATIC", "SYSTEM")
             }
         }
         // No cache eviction here: this runs inside the gate cache's loader. Other students'
