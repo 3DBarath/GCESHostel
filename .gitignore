@@ -79,3 +79,11 @@ docs/
 .superpowers/
 
 debug.keystore
+
+# Local credentials and generated server output
+**/service-account*.json
+**/*-firebase-adminsdk-*.json
+*.p12
+*.jks
+*.keystore
+**/server/bin/

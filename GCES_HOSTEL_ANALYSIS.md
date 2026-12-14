@@ -90,7 +90,7 @@ See commit for full details. The following runtime-crash and silent-failure bugs
 
 ### CRITICAL: Hardcoded JWT secret in dev profile
 - **File:** `server/src/main/resources/application-dev.properties:7`
-- **Value:** `REDACTED_JWT_SECRET`
+- **Value:** [redacted]
 - **Impact:** Anyone with source code access can forge valid JWTs. If dev profile deployed to prod — catastrophic.
 - **Fix:** Remove hardcoded fallback. Require `JWT_SECRET` env var in all profiles. Use randomly generated 256-bit secret.
 
