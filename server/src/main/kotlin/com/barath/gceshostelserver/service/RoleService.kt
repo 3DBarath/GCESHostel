@@ -6,8 +6,8 @@ import org.springframework.transaction.annotation.Transactional
 
 /**
  * The older role endpoint (/api/admin/roles/update). It follows the same rule as
- * /api/admin/manage/student/role ([RoleManagementService.updateUserRole]): only the
- * hostel office changes student roles, and every change is audited with who made it.
+ * /api/admin/manage/student/role ([RoleManagementService.updateUserRole]): scoped
+ * student-role assignment, and every change is audited with who made it.
  */
 @Service
 class RoleService(

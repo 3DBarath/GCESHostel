@@ -121,3 +121,29 @@ enum class AdminLevel(val priority: Int) {
         }
     }
 }
+
+fun canChangeStudentRole(
+    actorLevel: AdminLevel,
+    actorDept: String?,
+    actorYear: Int?,
+    actorGender: String?,
+    targetCurrentLevel: AdminLevel,
+    targetDept: String?,
+    targetYear: Int?,
+    targetGender: String?,
+    newRole: AdminLevel
+): Boolean {
+    val sameHostel = actorGender != null && targetGender != null && actorGender.equals(targetGender, ignoreCase = true)
+    val sameClass = sameHostel && actorDept != null && targetDept != null &&
+        actorDept.equals(targetDept, ignoreCase = true) && actorYear != null && actorYear == targetYear
+    return when (actorLevel) {
+        AdminLevel.DEV_ADMIN -> true
+        AdminLevel.HEAD -> sameHostel &&
+            newRole in setOf(AdminLevel.NONE, AdminLevel.NORMAL, AdminLevel.HEAD_DEPT) &&
+            targetCurrentLevel in setOf(AdminLevel.NONE, AdminLevel.NORMAL, AdminLevel.HEAD_DEPT)
+        AdminLevel.HEAD_DEPT -> sameClass &&
+            newRole in setOf(AdminLevel.NONE, AdminLevel.NORMAL) &&
+            targetCurrentLevel in setOf(AdminLevel.NONE, AdminLevel.NORMAL)
+        else -> false
+    }
+}

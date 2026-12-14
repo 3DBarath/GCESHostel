@@ -33,9 +33,7 @@ class RoleManagementService(
     fun updateUserRole(headId: String, targetId: String, newRole: String): String {
         val head = userRepository.getOrThrow(headId, "User")
         val role = head.role ?: "NONE"
-
-        // Student roles (Mess Committee, Dept. Rep, Hostel Rep) are given by the hostel office only.
-        com.barath.gceshostelserver.security.AccessPolicy.requireOffice(head, "change student roles")
+        if (!head.isEnabled) throw PermissionDeniedException("Disabled accounts cannot change student roles.")
 
         val targetUser = userRepository.getStudentOrThrow(targetId)
         if (targetUser.id == head.id) throw ValidationException("You cannot change your own role.")
@@ -46,6 +44,21 @@ class RoleManagementService(
         val validRoles = if (role == "DEV_ADMIN") com.barath.gceshostelserver.security.AccessPolicy.STUDENT_ROLES + "DEV_ADMIN" else com.barath.gceshostelserver.security.AccessPolicy.STUDENT_ROLES
         if (newRole !in validRoles) {
             throw ValidationException("Choose a student role: ${validRoles.joinToString()}.")
+        }
+        val actorStudent = head as? StudentEntity
+        if (!com.barath.common.data.canChangeStudentRole(
+                actorLevel = com.barath.common.data.AdminLevel.fromString(role),
+                actorDept = actorStudent?.dept,
+                actorYear = actorStudent?.year,
+                actorGender = actorStudent?.gender,
+                targetCurrentLevel = com.barath.common.data.AdminLevel.fromString(targetUser.admin_level),
+                targetDept = targetUser.dept,
+                targetYear = targetUser.year,
+                targetGender = targetUser.gender,
+                newRole = com.barath.common.data.AdminLevel.fromString(newRole)
+            )
+        ) {
+            throw PermissionDeniedException("You cannot change this student's role to $newRole.")
         }
         if (!targetUser.isEnabled && newRole != "NONE") {
             throw ValidationException("Enable the student's account before giving it a role.")

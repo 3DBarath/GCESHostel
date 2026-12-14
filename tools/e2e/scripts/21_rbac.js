@@ -1,6 +1,8 @@
 // Role-based access, end to end (fixture copy only: it changes roles and account status of
-// fixture students and adds one staff account). Student roles never manage students; the
-// hostel office (STAFF_ADMIN) and the developer administrator do, and every change is logged.
+// fixture students and adds one staff account). The Hostel Rep manages Dept. Rep and Mess
+// Committee roles in their own hostel, a Dept. Rep manages Mess Committee roles in their own
+// class, the developer administrator is unscoped, and the hostel office (STAFF_ADMIN) cannot
+// change student roles; every change is logged.
 const lib = require('./lib');
 const { GH, MR, call, check, summary, ghLogin, clientIp } = lib;
 const db = lib.db();
@@ -34,7 +36,6 @@ const as = (who, token, extra = {}) => ({ token, headers: { 'X-Forwarded-For': c
   // ── Student roles cannot manage students ─────────────────────────────
   const refused = [
     ['add a student', 'POST', '/api/admin/manage/add-single', { body: { id: '830127104398', dept: 'CSE', year: 1, gender: 'MALE', joinedOn: '2026-12-01' } }],
-    ['give a role', 'PUT', `/api/admin/manage/student/role?targetId=${target.id}&newRole=NORMAL`, {}],
     ['disable an account', 'POST', '/api/admin/manage/toggle-user-status', { body: { targetUserId: target.id, enabled: false, disableOption: 'UNTIL_CHANGED', reason: 'E2E' } }],
     ['edit student details', 'PUT', '/api/admin/manage/student/update', { body: { targetId: target.id, newYear: 4 } }],
     ['remove a student', 'DELETE', `/api/admin/manage/remove/${target.reg}?via=APP`, {}],
@@ -55,6 +56,62 @@ const as = (who, token, extra = {}) => ({ token, headers: { 'X-Forwarded-For': c
   let r = await call(GH, 'GET', '/api/admin/manage/students?page=0&size=5', H());
   check('The Hostel Rep still sees the student list (read only)', r.status === 200, `${r.status}`);
 
+  // ── Scoped student-role assignment ───────────────────────────────────
+  r = await call(GH, 'PUT', `/api/admin/manage/student/role?targetId=${target.id}&newRole=NORMAL`, H());
+  check('The Hostel Rep makes a student of the same hostel Mess Committee', r.status === 200, `${r.status} ${r.text.slice(0, 120)}`);
+  r = await call(GH, 'PUT', `/api/admin/manage/student/role?targetId=${target.id}&newRole=NONE`, H());
+  check('The Hostel Rep revokes the Mess Committee role', r.status === 200, `${r.status} ${r.text.slice(0, 120)}`);
+  r = await call(GH, 'PUT', `/api/admin/manage/student/role?targetId=${target.id}&newRole=HEAD`, H());
+  check('The Hostel Rep cannot assign the Hostel Rep role directly (403)', r.status === 403, `${r.status} ${r.text.slice(0, 120)}`);
+  const otherHostel = (await q(`select u.id from users u join students s on s.user_id=u.id where u.role='NONE' and u.is_enabled and s.gender='FEMALE' order by u.register_number limit 1`))[0];
+  if (otherHostel) {
+    r = await call(GH, 'PUT', `/api/admin/manage/student/role?targetId=${otherHostel.id}&newRole=NORMAL`, H());
+    check('The Hostel Rep cannot give a role in the other hostel (403)', r.status === 403, `${r.status} ${r.text.slice(0, 120)}`);
+  }
+
+  // A Dept. Rep of a class with no rep yet, made by the Hostel Rep, manages NORMAL in that class.
+  let repTarget = null;
+  for (const row of await q(`select u.id, u.register_number::text reg, s.dept, s.year from users u join students s on s.user_id=u.id
+      where u.role='NONE' and u.is_enabled and s.gender='MALE' and u.register_number is not null
+        and not exists (select 1 from users r join students rs on rs.user_id=r.id
+          where r.role='HEAD_DEPT' and rs.dept=s.dept and rs.year=s.year and rs.gender=s.gender)
+      order by u.register_number`)) {
+    const l = await ghLogin(row.reg, PW);
+    if (l.status === 200) { repTarget = { ...row, token: l.json.token }; break; }
+  }
+  check('A student without a Dept. Rep is available', !!repTarget);
+  if (repTarget) {
+    r = await call(GH, 'PUT', `/api/admin/manage/student/role?targetId=${repTarget.id}&newRole=HEAD_DEPT`, H());
+    check('The Hostel Rep makes the student Dept. Rep', r.status === 200, `${r.status} ${r.text.slice(0, 120)}`);
+    const repLogin = await ghLogin(repTarget.reg, PW);
+    const R = (extra = {}) => as(repTarget.reg, repLogin.json.token, extra);
+    const classmate = (await q(`select u.id from users u join students s on s.user_id=u.id
+        where u.role='NONE' and u.is_enabled and s.dept=$1 and s.year=$2 and s.gender='MALE' and u.id<>$3 order by u.register_number limit 1`,
+      [repTarget.dept, repTarget.year, repTarget.id]))[0];
+    check('A classmate is available for the Dept. Rep checks', !!classmate);
+    if (classmate) {
+      r = await call(GH, 'PUT', `/api/admin/manage/student/role?targetId=${classmate.id}&newRole=NORMAL`, R());
+      check('The Dept. Rep makes a classmate Mess Committee', r.status === 200, `${r.status} ${r.text.slice(0, 120)}`);
+      r = await call(GH, 'PUT', `/api/admin/manage/student/role?targetId=${classmate.id}&newRole=NONE`, R());
+      check('The Dept. Rep revokes the Mess Committee role', r.status === 200, `${r.status} ${r.text.slice(0, 120)}`);
+      r = await call(GH, 'PUT', `/api/admin/manage/student/role?targetId=${classmate.id}&newRole=HEAD_DEPT`, R());
+      check('The Dept. Rep cannot create another Dept. Rep (403)', r.status === 403, `${r.status} ${r.text.slice(0, 120)}`);
+      r = await call(GH, 'PUT', `/api/admin/manage/student/role?targetId=${classmate.id}&newRole=HEAD`, R());
+      check('The Dept. Rep cannot assign the Hostel Rep role (403)', r.status === 403, `${r.status} ${r.text.slice(0, 120)}`);
+    }
+    const outsider = (await q(`select u.id from users u join students s on s.user_id=u.id
+        where u.role='NONE' and u.is_enabled and s.gender='MALE' and (s.dept<>$1 or s.year<>$2) order by u.register_number limit 1`,
+      [repTarget.dept, repTarget.year]))[0];
+    if (outsider) {
+      r = await call(GH, 'PUT', `/api/admin/manage/student/role?targetId=${outsider.id}&newRole=NORMAL`, R());
+      check('The Dept. Rep cannot give a role outside their class (403)', r.status === 403, `${r.status} ${r.text.slice(0, 120)}`);
+    }
+    r = await call(GH, 'PUT', `/api/admin/manage/student/role?targetId=${repTarget.id}&newRole=NONE`, H());
+    check('The Hostel Rep revokes the Dept. Rep role', r.status === 200, `${r.status} ${r.text.slice(0, 120)}`);
+    check('Roles are restored after the scoped checks', (await q(`select role from users where id=$1`, [repTarget.id]))[0].role === 'NONE' &&
+      (await q(`select role from users where id=$1`, [target.id]))[0].role === 'NONE');
+  }
+
   // ── Transfer cannot reach staff or developer accounts ────────────────
   r = await call(GH, 'POST', '/api/admin/manage/transfer-access', H({ body: { currentHeadId: headId, targetUserId: 'DEV001', confirmation: 'TRANSFER ADMIN ACCESS' } }));
   check('The Hostel Rep cannot pass the role to the developer account', r.status >= 400 && r.status < 500 && !/Invalid request format/.test(r.text), `${r.status} ${r.text.slice(0, 120)}`);
@@ -74,15 +131,23 @@ const as = (who, token, extra = {}) => ({ token, headers: { 'X-Forwarded-For': c
     (await q(`select role from users where id=$1`, [target.id]))[0].role === 'NONE');
   target.token = (await ghLogin(target.reg, PW)).json.token;
 
-  // ── The office manages roles and accounts, and each change is logged ─
-  r = await call(GH, 'PUT', `/api/admin/manage/student/role?targetId=${target.id}&newRole=NORMAL`, O());
-  check('The office makes the student Mess Committee', r.status === 200, `${r.status} ${r.text.slice(0, 120)}`);
-  const log = (await q(`select actor_id, previous_value, new_value from admin_audit_log where action_type='ROLE_CHANGE' and target_id=$1 order by id desc limit 1`, [target.id]))[0];
-  check('The role change is logged with the office as actor', log && log.actor_id === 'OFF001' && log.previous_value === 'NONE' && log.new_value === 'NORMAL', JSON.stringify(log));
+  // ── The office cannot change student roles; the developer administrator can ─
+  for (const role of ['NORMAL', 'HEAD_DEPT', 'HEAD', 'NONE']) {
+    r = await call(GH, 'PUT', `/api/admin/manage/student/role?targetId=${target.id}&newRole=${role}`, O());
+    check(`The office cannot change a student role to ${role} (403)`, r.status === 403, `${r.status} ${r.text.slice(0, 120)}`);
+  }
+  check('The office changed nothing', (await q(`select role from users where id=$1`, [target.id]))[0].role === 'NONE');
   r = await call(GH, 'PUT', `/api/admin/manage/student/role?targetId=${target.id}&newRole=DEV_ADMIN`, O());
   check('The office cannot make a student a developer administrator', r.status === 400, `${r.status} ${r.text.slice(0, 120)}`);
-  r = await call(GH, 'PUT', `/api/admin/manage/student/role?targetId=${target.id}&newRole=NONE`, O());
-  check('The office returns the student to Student', r.status === 200, `${r.status}`);
+
+  const devLogin = await ghLogin('DEV001', 'DevAdmin@123');
+  const D = (extra = {}) => as('DEV001', devLogin.json.token, extra);
+  r = await call(GH, 'PUT', `/api/admin/manage/student/role?targetId=${target.id}&newRole=NORMAL`, D());
+  check('The developer administrator makes the student Mess Committee', r.status === 200, `${r.status} ${r.text.slice(0, 120)}`);
+  const log = (await q(`select actor_id, previous_value, new_value from admin_audit_log where action_type='ROLE_CHANGE' and target_id=$1 order by id desc limit 1`, [target.id]))[0];
+  check('The role change is logged with the developer administrator as actor', log && log.actor_id === 'DEV001' && log.previous_value === 'NONE' && log.new_value === 'NORMAL', JSON.stringify(log));
+  r = await call(GH, 'PUT', `/api/admin/manage/student/role?targetId=${target.id}&newRole=NONE`, D());
+  check('The developer administrator returns the student to Student', r.status === 200, `${r.status}`);
 
   r = await call(GH, 'POST', '/api/admin/manage/toggle-user-status', O({ body: { targetUserId: target.id, enabled: false, disableOption: 'UNTIL_CHANGED', reason: 'E2E access check' } }));
   check('The office disables the account', r.status === 200, `${r.status} ${r.text.slice(0, 120)}`);

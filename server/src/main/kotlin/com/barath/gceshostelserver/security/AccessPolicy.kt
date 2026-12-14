@@ -7,10 +7,11 @@ import com.barath.gceshostelserver.data.entity.UserEntity
 /**
  * Who may change student membership and administrative roles.
  *
- * Admission, removal, deactivation, promotion, student details, student roles and
+ * Admission, removal, deactivation, promotion, student details and
  * billing-related corrections change who is billed and for what, so they belong to the
  * hostel office in GCES Office (STAFF_ADMIN) and the developer administrator (DEV_ADMIN).
- * Student roles (Mess Committee, Dept. Rep, Hostel Rep) never grant them.
+ * Student roles (Mess Committee, Dept. Rep, Hostel Rep) never grant them; student-role
+ * assignment itself follows the scoped rules in RoleManagementService.
  */
 object AccessPolicy {
 

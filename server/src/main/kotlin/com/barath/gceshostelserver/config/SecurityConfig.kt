@@ -63,7 +63,7 @@ class SecurityConfig(
             setRoleHierarchy(roleHierarchy)
         }
 
-        // Student membership, roles, promotion and staff accounts: the hostel office only.
+        // Student membership, promotion and staff accounts: the hostel office only.
         val officeAuthManager =
             AuthorityAuthorizationManager.hasAnyAuthority<RequestAuthorizationContext>("STAFF_ADMIN", "DEV_ADMIN").apply {
                 setRoleHierarchy(roleHierarchy)
@@ -161,6 +161,13 @@ class SecurityConfig(
                 // student record, and Mess Reduction checks the same again.
                 auth.requestMatchers("/api/mess-reduction/**").authenticated()
 
+                // Student role changes: scoped by the service (HEAD own hostel, HEAD_DEPT own
+                // class for NORMAL only, DEV_ADMIN unscoped; STAFF_ADMIN is refused there).
+                auth.requestMatchers(
+                    "/api/admin/manage/student/role",
+                    "/api/admin/roles/**"
+                ).access(headDeptAuthManager)
+
                 // Admitting students: the HEAD (their own hostel block) and the hostel office.
                 // The service checks the same roles and the HEAD's block. HEAD ranks above
                 // STAFF_ADMIN in the role hierarchy, so the office has to be named here.
@@ -180,9 +187,7 @@ class SecurityConfig(
                     "/api/admin/manage/students/*/planned-departure",
                     "/api/admin/manage/remove/**",
                     "/api/admin/manage/student/update",
-                    "/api/admin/manage/student/role",
                     "/api/admin/manage/student/admin-edit",
-                    "/api/admin/roles/**",
                     "/api/admin/manage/toggle-user-status",
                     "/api/admin/manage/disable-class",
                     "/api/admin/manage/disable-year",
