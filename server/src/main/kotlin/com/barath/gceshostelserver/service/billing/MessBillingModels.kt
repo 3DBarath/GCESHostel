@@ -31,8 +31,12 @@ data class BillConfigRequest(
     val commonReductionDates: List<String>? = null,
     val tokenCharges: List<TokenChargeRequest>? = null,
     /** Mess halts for chosen groups of students. Null keeps nothing: the whole list is replaced on every save. */
-    val messHalts: List<MessHaltRequest>? = null
+    val messHalts: List<MessHaltRequest>? = null,
+    /** Expense items added for this month only. Null keeps the saved list; a list replaces it. */
+    val extraExpenses: List<ExtraExpenseRequest>? = null
 )
+
+data class ExtraExpenseRequest(val label: String? = null, val amount: BigDecimal? = null)
 
 data class HaltTargetRequest(val hostel: String? = null, val dept: String? = null, val year: Int? = null)
 
@@ -87,7 +91,8 @@ data class ConfigView(
     val approvedSalaryRate: BigDecimal?,
     val commonReductionDates: List<LocalDate>,
     val tokenCharges: List<TokenChargeView>,
-    val messHalts: List<MessHaltView> = emptyList()
+    val messHalts: List<MessHaltView> = emptyList(),
+    val extraExpenses: List<ExtraExpense> = emptyList()
 )
 
 data class MessHaltView(

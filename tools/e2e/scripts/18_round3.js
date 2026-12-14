@@ -53,7 +53,14 @@ const dstr = (v) => (v instanceof Date ? new Date(v.getTime() + 330 * 60000).toI
   // ── B. Planned departure for a resident (Naveen) ──────────────────────
   const navReg = '830127104261';
   const navUser = (await q(`select id from users where id=$1 or register_number::text=$1`, [navReg]))[0].id;
-  const planDay = addDays(today, 5);
+  // The last day falls the day before the latest menu token of the coming week, so one token
+  // falls after it and one before it, whatever weekday the run is on.
+  const dowNames = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
+  const tokenDates = (await q(`select day from menu_tokens`)).map((t) => {
+    for (let i = 0; i < 7; i++) { const d = addDays(today, i); if (dowNames[new Date(d + 'T00:00:00Z').getUTCDay()] === String(t.day).toUpperCase()) return d; }
+    return null;
+  }).filter(Boolean).sort();
+  const planDay = tokenDates.length ? [addDays(tokenDates[tokenDates.length - 1], -1), addDays(today, 1)].sort().pop() : addDays(today, 5);
   r = await call(GH, 'PUT', `/api/admin/manage/students/${navReg}/planned-departure`, O({ body: { lastDay: planDay } }));
   check('A plan without a reason is refused', r.status === 400 && /why/i.test(r.text), `${r.status} ${r.text.slice(0, 160)}`);
   r = await call(GH, 'PUT', `/api/admin/manage/students/${navReg}/planned-departure`, O({ body: { exitReason: 'VACATED', lastDay: addDays(today, 400) } }));

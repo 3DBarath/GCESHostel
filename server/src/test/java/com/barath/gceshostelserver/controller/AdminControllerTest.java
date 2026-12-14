@@ -48,6 +48,7 @@ class AdminControllerTest {
     @MockitoBean private RoleManagementService roleManagementService;
     @MockitoBean private AuditLogService auditLogService;
     @MockitoBean private UserDisableService userDisableService;
+    @MockitoBean private com.barath.gceshostelserver.service.ResponsibilityGapService responsibilityGapService;
     @MockitoBean private SystemSettingsRepository systemSettingsRepository;
     @MockitoBean private FCMService fcmService;
     @MockitoBean private UserRepository userRepository;

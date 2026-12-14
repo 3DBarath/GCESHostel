@@ -132,7 +132,8 @@ const startOp = () => start('op', process.execPath, ['server.js'], {
     PORT: String(PORTS.op), DATABASE_URL: `postgresql://${PG.user}:${PG.password}@${PG.host}:${PG.port}/${DB}`, SOURCE_DATABASE_URL: '',
     JWT_SECRET: SECRET.opJwt, RESEND_API_KEY: '', FIREBASE_PROJECT_ID: '', FIREBASE_CLIENT_EMAIL: '', FIREBASE_PRIVATE_KEY: '',
     FIREBASE_SERVICE_ACCOUNT_KEY: '', FIREBASE_SERVICE_ACCOUNT_PATH: '', OUTPASS_SSO_SECRET: SECRET.opSso, QR_SECRET: SECRET.qr,
-    RUN_DB_MIGRATIONS: 'true', OUTPASS_STAFF_SYNC_INTERVAL_MINUTES: '0', NODE_ENV: 'production'
+    RUN_DB_MIGRATIONS: 'true', OUTPASS_STAFF_SYNC_INTERVAL_MINUTES: '0', NODE_ENV: 'production',
+    HOSTEL_API_URL: `http://localhost:${PORTS.gh}`
   }
 });
 function mkdir(d) { fs.mkdirSync(d, { recursive: true }); return d; }
@@ -164,7 +165,7 @@ function runScripts(list) {
   const env = {
     ...process.env, E2E_GH: `http://localhost:${PORTS.gh}`, E2E_MR: `http://localhost:${PORTS.mr}`, E2E_OP: `http://localhost:${PORTS.op}`,
     E2E_DB: DB, E2E_PG_HOST: PG.host, E2E_PG_PORT: String(PG.port), E2E_PG_USER: PG.user, E2E_PG_PASSWORD: PG.password,
-    E2E_STATE: path.join(RUN, 'state.json'), E2E_MR_SSO_SECRET: SECRET.mrSso, E2E_EVIDENCE: mkdir(path.join(RUN, 'evidence'))
+    E2E_STATE: path.join(RUN, 'state.json'), E2E_MR_SSO_SECRET: SECRET.mrSso, E2E_OP_SSO_SECRET: SECRET.opSso, OP_DIR, E2E_EVIDENCE: mkdir(path.join(RUN, 'evidence'))
   };
   const rows = [];
   for (const s of list) {
@@ -212,7 +213,7 @@ async function main() {
     if (!has) throw new Error(`${FIXTURE} does not exist; create it with: node run-isolated.js freeze --from <database>`);
     await recreate(DB, FIXTURE);
     await startGh();
-    scripts = ['00_contacts.js', '16_lifecycle_billing.js', '17_central_settings.js', '18_round3.js', '18b_review_fixes.js', '19_promotion.js', '20_mr_app_halts.js', '21_rbac.js', '22_existing_admission.js'];
+    scripts = ['00_contacts.js', '16_lifecycle_billing.js', '17_central_settings.js', '18_round3.js', '18b_review_fixes.js', '19_promotion.js', '20_mr_app_halts.js', '21_rbac.js', '22_existing_admission.js', '23_new_rules.js'];
   } else if (mode === 'serve') {
     assertTestDb(DB);
     await startGh();

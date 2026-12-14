@@ -345,7 +345,7 @@ class ApplicationSettingsService(
         jdbc.query(
             """SELECT CASE WHEN current_status LIKE 'Pending%' THEN 'pending'
                            WHEN current_status = 'Approved' THEN 'approved' ELSE 'other' END AS s, COUNT(*)::int AS n
-               FROM mr_reduction_form WHERE deleted_by_student = false GROUP BY 1""",
+               FROM mr_reduction_form WHERE deleted_by_student = false AND archived_at IS NULL GROUP BY 1""",
             MapSqlParameterSource()
         ) { rs, _ -> rs.getString("s") to rs.getInt("n") }.toMap()
 

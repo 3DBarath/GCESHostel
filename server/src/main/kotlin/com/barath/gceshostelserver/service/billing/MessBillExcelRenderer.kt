@@ -129,7 +129,7 @@ object MessBillExcelRenderer {
         val items = listOf(
             "GROCERY" to c.grocery, "RICE" to c.rice, "VEGETABLES" to c.vegetables, "MILK" to c.milk,
             "GAS" to c.gas, "MISCELLANEOUS" to c.miscellaneous, "BREAD & JAM" to c.breadJam
-        )
+        ) + c.extraExpenses.map { it.label.uppercase() to it.amount }
         val firstItem = r
         items.forEachIndexed { i, (name, amount) ->
             row().apply {

@@ -117,6 +117,7 @@ class SecurityConfig(
                     "/api/auth/messreduction-sso",
                     // Signed by the Mess Reduction server (HMAC with the shared secret); checked in the controller.
                     "/api/internal/mess-reduction/student-notice",
+                    "/api/internal/staff-notice",
                     "/api/auth/outpass-sso",
                     "/api/auth/outpass-available",
                     "/api/auth/nodue-portal-sso",

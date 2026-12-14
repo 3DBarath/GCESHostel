@@ -19,8 +19,33 @@ class MainViewModel @Inject constructor(
     private val authRepository: AuthRepository,
     private val themeManager: ThemeManager,
     private val roomRepository: com.barath.gceshostel.data.repository.RoomRepository,
-    private val contactRepository: com.barath.gceshostel.data.repository.StudentContactRepository
+    private val contactRepository: com.barath.gceshostel.data.repository.StudentContactRepository,
+    private val apiService: com.barath.gceshostel.data.cloud.ApiService,
+    private val serverRegistry: com.barath.gceshostel.data.cloud.ServerRegistry
 ) : ViewModel() {
+    /**
+     * The signed-in address of a staff website for a staff notification: "open_mess_reduction"
+     * or "open_outpass". Uses a one-time single sign-on ticket, so the person lands signed in
+     * as themselves. Null when no ticket could be made (offline, or signed out).
+     */
+    suspend fun staffPortalUrl(screen: String): String? {
+        val path = when (screen) {
+            STAFF_OPEN_MESS_REDUCTION -> "messreduction-sso"
+            STAFF_OPEN_OUTPASS -> "outpass-sso"
+            else -> return null
+        }
+        val ticket = com.barath.gceshostel.data.cloud.safeApiCall {
+            val r = apiService.createSsoTicket()
+            if (r.success && !r.data.isNullOrBlank()) r.data!! else throw Exception(r.message ?: "No sign-in ticket")
+        }.getOrNull() ?: return null
+        return serverRegistry.getActiveUrl().trimEnd('/') + "/api/auth/$path?ticket=" + android.net.Uri.encode(ticket)
+    }
+
+    companion object {
+        const val STAFF_OPEN_MESS_REDUCTION = "open_mess_reduction"
+        const val STAFF_OPEN_OUTPASS = "open_outpass"
+    }
+
     /** True while the server requires this student's mobile number; checked before the room. */
     val phoneRequired = sessionManager.isPhoneRequired()
         .stateIn(viewModelScope, started = SharingStarted.WhileSubscribed(5000), false)

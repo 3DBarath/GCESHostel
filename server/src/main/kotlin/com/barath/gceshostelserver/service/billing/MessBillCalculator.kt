@@ -164,7 +164,9 @@ data class BillConfig(
     val commonReductionDates: Set<LocalDate>,
     val tokenCharges: List<TokenCharge> = emptyList(),
     /** Mess halts for chosen groups of students (direct reductions). */
-    val messHalts: List<MessHalt> = emptyList()
+    val messHalts: List<MessHalt> = emptyList(),
+    /** Expense items the office added for this month only, beyond the standard ones (for example "Pasta"). */
+    val extraExpenses: List<ExtraExpense> = emptyList()
 ) {
     fun charge(name: String): TokenCharge? = tokenCharges.firstOrNull { it.name == name }
 }
@@ -185,6 +187,9 @@ data class BillInput(
     /** Students the loader found but who are not billed this month, with the reason. */
     val excluded: List<Pair<BillStudent, String>> = emptyList()
 )
+
+/** An expense item added for one month's bill, with its amount. Part of the total expense. */
+data class ExtraExpense(val label: String, val amount: BigDecimal)
 
 enum class Severity { BLOCKING, WARNING }
 
@@ -504,7 +509,8 @@ object MessBillCalculator {
         val salaryStudents = lineDrafts.count { it.mess > 0 }.toLong()
 
         val expenseParts = listOf(cfg.grocery, cfg.rice, cfg.vegetables, cfg.milk, cfg.gas, cfg.miscellaneous, cfg.breadJam)
-        val totalExpense = if (expenseParts.all { it != null }) expenseParts.sumOf { it!! }.setScale(2) else null
+        val totalExpense = if (expenseParts.all { it != null })
+            (expenseParts.sumOf { it!! } + cfg.extraExpenses.sumOf { it.amount }).setScale(2) else null
         val netExpense = if (totalExpense != null && cfg.guestIncome != null) totalExpense.subtract(cfg.guestIncome).setScale(2) else null
 
         (
@@ -534,11 +540,13 @@ object MessBillCalculator {
                 "Approved reductions for register numbers ${input.unmatchedReductions.distinct().joinToString(", ")} do not match any student billed this month and are not applied."
             )
         }
+        // Approval cut-off: the month cannot be finalized while a request touching it waits, or
+        // the student would be billed for days that are about to be reduced.
         if (input.pendingReductions > 0) {
             issues += BillIssue(
-                Severity.WARNING, "REDUCTIONS_PENDING",
-                if (input.pendingReductions == 1) "1 mess reduction request for this month is still waiting for approval and is not included."
-                else "${input.pendingReductions} mess reduction requests for this month are still waiting for approval and are not included."
+                Severity.BLOCKING, "REDUCTIONS_PENDING",
+                if (input.pendingReductions == 1) "1 mess reduction request for this month is still waiting for approval. Ask the staff to decide it before finalizing."
+                else "${input.pendingReductions} mess reduction requests for this month are still waiting for approval. Ask the staff to decide them before finalizing."
             )
         }
 

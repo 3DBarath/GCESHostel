@@ -1,7 +1,14 @@
 const { GH, MR, OP, call, check, loadState, saveState, summary, parseSsoForm, ghLogin } = require('./lib');
 const codeFrom = (loc, key) => { const m = new RegExp(`[?&]${key}=([^&]+)`).exec(loc || ''); return m && decodeURIComponent(m[1]); };
 async function handoff(ghToken, ssoPath) {
-  const t = await call(GH, 'POST', '/api/auth/sso-ticket', { token: ghToken });
+  let t;
+  // The ticket endpoint is rate limited per address: wait as a patient user would.
+  for (let i = 0; i < 6; i++) {
+    t = await call(GH, 'POST', '/api/auth/sso-ticket', { token: ghToken });
+    if (t.status !== 429) break;
+    const m = /retry after (\d+)s/i.exec(t.text);
+    await new Promise((res) => setTimeout(res, ((m ? Number(m[1]) : 30) + 1) * 1000));
+  }
   const ticket = t.json && t.json.data;
   const page = await call(GH, 'GET', `${ssoPath}?ticket=${encodeURIComponent(ticket)}`);
   return { ticket, page, form: page.status === 200 ? parseSsoForm(page.text) : null };

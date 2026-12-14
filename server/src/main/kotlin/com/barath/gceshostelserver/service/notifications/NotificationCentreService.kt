@@ -212,6 +212,36 @@ class NotificationCentreService(
         return true
     }
 
+    /**
+     * A staff notice from Mess Reduction or Outpass for the given people (central user ids;
+     * students are never included). It goes to their GCES Hostel inbox with a phone push, and
+     * opening it opens that app's website. Returns how many staff it was addressed to.
+     */
+    fun sendStaffNotice(app: String, userIds: List<String>, title: String, body: String, dedupeKey: String): Int {
+        if (userIds.isEmpty()) return 0
+        val recipients = jdbc.query(
+            """SELECT u.id, u.name, u.is_enabled, (u.fcm_token IS NOT NULL) AS has_device
+               FROM users u WHERE u.id IN (:ids) AND NOT EXISTS (SELECT 1 FROM students s WHERE s.user_id = u.id)
+               ORDER BY u.name""",
+            MapSqlParameterSource("ids", userIds)
+        ) { rs, _ ->
+            RecipientCandidate(
+                studentId = rs.getString("id"), registerNo = null, name = rs.getString("name") ?: "",
+                dept = null, year = null, hostel = null, roomNumber = null, roomState = null,
+                deviceRegistered = rs.getBoolean("has_device"), accountEnabled = rs.getBoolean("is_enabled")
+            )
+        }
+        if (recipients.isEmpty()) return 0
+        val (category, link, label) = if (app == "OUTPASS") Triple("OUTPASS_STAFF", "open_outpass", "Outpass")
+            else Triple("MESS_REDUCTION_STAFF", "open_mess_reduction", "Mess Reduction")
+        val (id, duplicate) = create(
+            category, title.take(120), body.take(1000), link, "SYSTEM",
+            "$label staff: ${recipients.size} recipient(s)".take(300), null, dedupeKey.take(160), recipients
+        )
+        if (!duplicate) push(id, setOf("PENDING"))
+        return recipients.size
+    }
+
     /** Tries again for recipients whose push did not reach the provider: no device then, a failure, or an expired registration. */
     fun retry(actorId: String, messageId: Long): MessageDetail {
         requireOffice(actorId)

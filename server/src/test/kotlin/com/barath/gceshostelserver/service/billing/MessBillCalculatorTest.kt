@@ -403,4 +403,20 @@ class MessBillCalculatorTest {
         assertEquals(listOf("2"), result.excluded.map { it.first.studentId })
         assertTrue(result.issues.any { it.code == "NO_HOSTEL" && it.studentId == "3" })
     }
+
+    @Test
+    fun `extra expense items of the month are part of the total expense`() {
+        val base = MessBillCalculator.calculate(input())
+        val withPasta = MessBillCalculator.calculate(input(cfg = config().copy(extraExpenses = listOf(ExtraExpense("Pasta", bd("1250.50"))))))
+        assertEquals(base.totalExpense!! + bd("1250.50"), withPasta.totalExpense)
+        assertEquals(base.netExpense!! + bd("1250.50"), withPasta.netExpense)
+    }
+
+    @Test
+    fun `a request still waiting for approval blocks finalizing the month`() {
+        val result = MessBillCalculator.calculate(input().copy(pendingReductions = 2))
+        val issue = result.issues.single { it.code == "REDUCTIONS_PENDING" }
+        assertEquals(Severity.BLOCKING, issue.severity)
+        assertTrue(result.blocking)
+    }
 }

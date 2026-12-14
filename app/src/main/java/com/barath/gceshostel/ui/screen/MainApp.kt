@@ -124,6 +124,15 @@ fun MainApp(
     LaunchedEffect(deepLinkDestination, currentBackStackEntry) {
         val dest = deepLinkDestination
         if (dest != null && dest != consumedDeepLink && currentBackStackEntry != null) {
+            // A staff notice from Mess Reduction or Outpass opens that website, signed in.
+            if (dest == MainViewModel.STAFF_OPEN_MESS_REDUCTION || dest == MainViewModel.STAFF_OPEN_OUTPASS) {
+                consumedDeepLink = dest
+                val url = viewmodel.staffPortalUrl(dest)
+                navController.navigate(if (url != null) Screen.MessReduction.createRoute(url) else Screen.Notifications.route) {
+                    launchSingleTop = true
+                }
+                return@LaunchedEffect
+            }
             try {
                 navController.navigate(dest)
                 consumedDeepLink = dest

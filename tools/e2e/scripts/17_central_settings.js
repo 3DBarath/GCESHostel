@@ -184,15 +184,17 @@ const addDays = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDa
   check('Office turns the wait between requests off', r.status === 200, `${r.status} ${r.text.slice(0, 160)}`);
   r = await call(OP, 'GET', '/api/requests/policy', { token: ops });
   check('Outpass shows the new rules at once', r.json.data.maxReturnDays === 2 && r.json.data.returnLatestTime === '17:00' && r.json.data.requestCooldownSeconds === 0, JSON.stringify(r.json.data));
+  // Outpass dates from tomorrow (hostel time), so the run never asks for a time already past.
+  const opDay = (n) => { const d = new Date(Date.now() + 5.5 * 3600 * 1000); d.setUTCDate(d.getUTCDate() + 1 + n); return d.toISOString().slice(0, 10); };
   const op = (from, to) => ({ room: '101', dest: 'Salem', fromDate: from, toDate: to, travel: 'Bus', parentPhone: '9876501234', reason: 'E2E central settings', requestType: 'emergency' });
-  r = await call(OP, 'POST', '/api/requests', { token: ops, body: op('2026-12-14T10:00', '2026-12-17T16:00') });
+  r = await call(OP, 'POST', '/api/requests', { token: ops, body: op(`${opDay(0)}T10:00`, `${opDay(3)}T16:00`) });
   check('A 3-day outpass is refused under the 2-day rule, with the Office values in the message', r.status === 400 && /within 2 days/.test(r.text) && /5:00 PM/.test(r.text), `${r.status} ${r.text.slice(0, 200)}`);
-  r = await call(OP, 'POST', '/api/requests', { token: ops, body: op('2026-12-14T10:00', '2026-12-15T17:30') });
+  r = await call(OP, 'POST', '/api/requests', { token: ops, body: op(`${opDay(0)}T10:00`, `${opDay(1)}T17:30`) });
   check('A return at 17:30 is refused under the 17:00 rule', r.status === 400, `${r.status} ${r.text.slice(0, 160)}`);
-  r = await call(OP, 'POST', '/api/requests', { token: ops, body: op('2026-12-14T10:00', '2026-12-15T16:30') });
+  r = await call(OP, 'POST', '/api/requests', { token: ops, body: op(`${opDay(0)}T10:00`, `${opDay(1)}T16:30`) });
   check('A 2-day outpass returning at 16:30 is accepted', r.status === 200 || r.status === 201, `${r.status} ${r.text.slice(0, 200)}`);
   r = await set('OUTPASS', 'REQUEST_COOLDOWN_SECONDS', 600, 'Ten minutes between requests (E2E)', 0);
-  r = await call(OP, 'POST', '/api/requests', { token: ops, body: op('2026-12-16T10:00', '2026-12-16T16:00') });
+  r = await call(OP, 'POST', '/api/requests', { token: ops, body: op(`${opDay(2)}T10:00`, `${opDay(2)}T16:00`) });
   check('With a 10-minute wait set in the Office, an immediate second request is refused', r.status === 400 && /Please wait/.test(r.text) && r.json.remainingSeconds > 60, `${r.status} ${r.text.slice(0, 160)}`);
 
   // ── 7. Restore and review the history ─────────────────────────────────

@@ -144,7 +144,7 @@ class MessReductionViewModel @Inject constructor(
     fun startNew() = _state.update { s -> s.copy(tab = MrTab.APPLY, submitError = null, form = MrFormState()) }
 
     /** Checks the form as the web form did; Mess Reduction checks it again. */
-    private fun validate(f: MrFormState, today: LocalDate): Map<String, String> {
+    private fun validate(f: MrFormState, today: LocalDate, minAwayDays: Int?): Map<String, String> {
         val e = mutableMapOf<String, String>()
         if (f.leaveDate == null) e["leaveDate"] = "Choose the day you leave."
         else if (f.leaveDate.isBefore(today)) e["leaveDate"] = "The leaving day cannot be in the past."
@@ -152,6 +152,9 @@ class MessReductionViewModel @Inject constructor(
         if (f.arrivalDate == null) e["arrivalDate"] = "Choose the day you return."
         else if (f.leaveDate != null && f.arrivalDate.isBefore(f.leaveDate)) e["arrivalDate"] = "The return day is before the leaving day."
         if (f.arrivalTime == null) e["arrivalTime"] = "Choose the time you return."
+        val between = f.daysInBetween
+        if (e["arrivalDate"] == null && between != null && minAwayDays != null && between <= minAwayDays)
+            e["arrivalDate"] = "You must be away for more than $minAwayDays days between your leaving day and return day."
         if (f.reason.isBlank()) e["reason"] = "Choose a reason."
         else if (f.reason == MR_OTHER && f.otherReason.isBlank()) e["otherReason"] = "Describe the reason."
         if (f.otherReason.length > 200) e["otherReason"] = "Keep the reason under 200 characters."
@@ -162,7 +165,7 @@ class MessReductionViewModel @Inject constructor(
     fun submit() {
         val s = _state.value
         if (s.submitting) return
-        val errors = validate(s.form, s.today)
+        val errors = validate(s.form, s.today, s.overview?.holidayDeductionDays)
         if (errors.isNotEmpty()) {
             _state.update { it.copy(form = it.form.copy(errors = errors)) }
             return

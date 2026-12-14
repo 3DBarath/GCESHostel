@@ -79,6 +79,7 @@ private fun statusMeta(status: String, f: MrFormDto? = null): StatusMeta = when 
     "RejectedDeputyWarden" -> StatusMeta("Rejected by deputy warden", Tone.REFUSED)
     "RejectedWarden" -> StatusMeta("Rejected by warden", Tone.REFUSED)
     "RejectedOffice" -> StatusMeta("Rejected by hostel office", Tone.REFUSED)
+    "Expired" -> StatusMeta("Expired: not approved by the leaving day", Tone.REFUSED)
     else -> StatusMeta(status.ifBlank { "Unknown" }, Tone.INFO)
 }
 
@@ -322,7 +323,7 @@ private fun ApplyTab(state: MrUiState, o: MrOverviewDto, vm: MessReductionViewMo
     }
     var pick by remember { mutableStateOf<String?>(null) }
     Card(title = if (resubmitting) "Correct and send again" else "New request") {
-        Text("Apply before you leave. Your leaving day and return day are billed. Of the days in between, ${o.holidayDeductionDays} are not reduced and the rest are.",
+        Text("Apply before you leave. Your request must be fully approved by the end of your leaving day, or it expires.",
             style = MaterialTheme.typography.bodySmall, color = tokens.subtitleInk)
         Spacer(Modifier.height(12.dp))
         val hostel = o.student.hostel
@@ -337,15 +338,6 @@ private fun ApplyTab(state: MrUiState, o: MrOverviewDto, vm: MessReductionViewMo
         PickerField("Leaving time", f.leaveTime?.format(TIME), f.errors["leaveTime"], "mr_leave_time") { pick = "leaveTime" }
         PickerField("Return day", f.arrivalDate?.format(DAY), f.errors["arrivalDate"], "mr_arrival_date") { pick = "arrivalDate" }
         PickerField("Return time", f.arrivalTime?.format(TIME), f.errors["arrivalTime"], "mr_arrival_time") { pick = "arrivalTime" }
-        f.daysInBetween?.let { d ->
-            val reduced = d - o.holidayDeductionDays
-            val between = "$d day${if (d == 1L) "" else "s"} between leaving and return"
-            Text(
-                if (reduced > 0) "$between: $reduced would be reduced." else "$between: there must be more than ${o.holidayDeductionDays}.",
-                style = MaterialTheme.typography.bodySmall, color = if (reduced > 0) tokens.bodyInk else tokens.errorSoftInk,
-                modifier = Modifier.padding(vertical = 4.dp)
-            )
-        }
         ReasonPicker(f.reason, f.errors["reason"]) { r -> vm.editForm { it.copy(reason = r) } }
         if (f.reason == MR_OTHER) {
             OutlinedTextField(

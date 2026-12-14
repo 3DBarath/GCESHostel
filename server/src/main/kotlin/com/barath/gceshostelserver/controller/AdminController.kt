@@ -24,7 +24,8 @@ class AdminController(
     private val userDisableService: UserDisableService,
     private val systemSettingsRepository: SystemSettingsRepository,
     private val fcmService: FCMService,
-    private val userRepository: UserRepository
+    private val userRepository: UserRepository,
+    private val responsibilityGapService: ResponsibilityGapService
 ) {
 
     /** Admission details sent with a new student, or null when the client sent none. */
@@ -283,6 +284,12 @@ class AdminController(
     @GetMapping("/manage/app-access/catalog")
     fun getAppAccessCatalog() =
         ResponseEntity.ok(ApiResponse(success = true, data = com.barath.gceshostelserver.service.AppAccessCatalog.catalog))
+
+    /** Mess Reduction and Outpass responsibilities no one holds, for students who need them. */
+    @GetMapping("/manage/app-access/gaps")
+    fun getResponsibilityGaps(
+        @com.barath.gceshostelserver.security.CurrentUserId requesterId: String
+    ) = ResponseEntity.ok(ApiResponse(success = true, data = responsibilityGapService.view(requesterId)))
 
     @GetMapping("/manage/staffs")
     fun getStaffs(
