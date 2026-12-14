@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.data.AdminLevel
+import com.barath.common.data.canChangeStudentRole
 import com.barath.common.dto.DailyStatusRequest
 import com.barath.common.dto.DisableOption
 import com.barath.gceshostel.ui.components.HostelSubScreenScaffold
@@ -178,7 +179,7 @@ fun EditStudentScreen(
                                     .testTag("edit_student_view_only_notice")
                             ) {
                                 Text(
-                                    text = "View only. Changes to a student are made by the hostel office in GCES Office.",
+                                    text = "The hostel office manages student details and tokens in GCES Office.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = tokens.subtitleInk,
                                     modifier = Modifier.padding(14.dp)
@@ -544,8 +545,19 @@ fun EditStudentScreen(
                                     var isAdminExpanded by rememberSaveable { mutableStateOf(false) }
                                     val targetAdminLevel = AdminLevel.fromString(studentDetails.adminLevel ?: "NONE")
                                     val currentAdminLevel = AdminLevel.fromString(uiState.userRole)
-                                    // Only the developer administrator changes roles here; the office uses GCES Office.
-                                    val canEditRole = canManage && currentAdminLevel == AdminLevel.DEV_ADMIN
+                                    val canEditRole = AdminLevel.entries.any { role ->
+                                        role != targetAdminLevel && canChangeStudentRole(
+                                            currentAdminLevel,
+                                            uiState.currentUserDept,
+                                            uiState.currentUserYear,
+                                            uiState.currentUserGender,
+                                            targetAdminLevel,
+                                            studentDetails.dept,
+                                            studentDetails.year,
+                                            studentDetails.gender,
+                                            role
+                                        )
+                                    }
 
                                     Surface(
                                         shape = ShapeInnerSlot,
@@ -604,7 +616,19 @@ fun EditStudentScreen(
                                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                             var selectedRole by rememberSaveable(studentDetails.id) { mutableStateOf(studentDetails.adminLevel) }
 
-                                            val availableRoles = AdminLevel.entries.toList()
+                                            val availableRoles = AdminLevel.entries.filter { role ->
+                                                canChangeStudentRole(
+                                                    currentAdminLevel,
+                                                    uiState.currentUserDept,
+                                                    uiState.currentUserYear,
+                                                    uiState.currentUserGender,
+                                                    targetAdminLevel,
+                                                    studentDetails.dept,
+                                                    studentDetails.year,
+                                                    studentDetails.gender,
+                                                    role
+                                                )
+                                            }
 
                                             availableRoles.forEach { role ->
                                                 val isChosen = selectedRole == role.name

@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.barath.common.data.AdminLevel
+import com.barath.common.data.canChangeStudentRole
 import com.barath.gceshostel.ui.components.LoadingButton
 import com.barath.gceshostel.ui.theme.LocalHostelTokens
 import com.barath.gceshostel.ui.theme.ShapeBentoTile
@@ -48,6 +49,12 @@ fun UserRoleItem(
     userName: String,
     userRole: AdminLevel,
     currentUserRole: AdminLevel,
+    currentUserDept: String? = null,
+    currentUserYear: Int? = null,
+    currentUserGender: String? = null,
+    targetDept: String? = null,
+    targetYear: Int? = null,
+    targetGender: String? = null,
     isLoading: Boolean = false,
     onRoleChange: (AdminLevel) -> Unit
 ) {
@@ -63,7 +70,12 @@ fun UserRoleItem(
         AdminLevel.NONE -> tokens.subtitleInk
     }
 
-    val canEdit = currentUserRole == AdminLevel.HEAD || currentUserRole == AdminLevel.DEV_ADMIN
+    val canEdit = AdminLevel.entries.any { role ->
+        role != userRole && canChangeStudentRole(
+            currentUserRole, currentUserDept, currentUserYear, currentUserGender,
+            userRole, targetDept, targetYear, targetGender, role
+        )
+    }
 
     Surface(
         modifier = Modifier
@@ -141,7 +153,12 @@ fun UserRoleItem(
                     onDismissRequest = { expanded = false },
                     modifier = Modifier.background(tokens.cardSurface)
                 ) {
-                    AdminLevel.entries.forEach { level ->
+                    AdminLevel.entries.filter { level ->
+                        level != userRole && canChangeStudentRole(
+                            currentUserRole, currentUserDept, currentUserYear, currentUserGender,
+                            userRole, targetDept, targetYear, targetGender, level
+                        )
+                    }.forEach { level ->
                         DropdownMenuItem(
                             text = { Text(level.displayName, color = tokens.headingInk) },
                             onClick = {

@@ -23,6 +23,9 @@ data class StudentDetailUiState(
     val error: String? = null,
     val successMessage: String? = null,
     val userRole: String = "NONE",
+    val currentUserDept: String? = null,
+    val currentUserYear: Int? = null,
+    val currentUserGender: String? = null,
     val availableTokens: List<com.barath.gceshostel.ui.screen.token.TokenItem> = emptyList(),
     val loadingTokens: Set<String> = emptySet(),
     val loadingAlwaysTokens: Set<String> = emptySet()
@@ -42,7 +45,14 @@ class StudentDetailViewModel @Inject constructor(
         viewModelScope.launch {
             sessionManager.getUser().collect { user ->
                 if (user is com.barath.common.data.Student) {
-                    _uiState.update { it.copy(userRole = user.admin_level.name) }
+                    _uiState.update {
+                        it.copy(
+                            userRole = user.admin_level.name,
+                            currentUserDept = user.dept,
+                            currentUserYear = user.year,
+                            currentUserGender = user.gender.name
+                        )
+                    }
                 }
             }
         }

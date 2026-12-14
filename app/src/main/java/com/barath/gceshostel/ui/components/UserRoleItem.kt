@@ -34,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.barath.common.data.AdminLevel
+import com.barath.common.data.canChangeStudentRole
 import com.barath.common.dto.ManagedStudentDTO
 import com.barath.gceshostel.ui.theme.LocalHostelTokens
 import com.barath.gceshostel.ui.theme.ShapeBentoTile
@@ -44,6 +45,9 @@ import com.barath.gceshostel.ui.util.formatDisplayId
 fun UserRoleItem(
     student: ManagedStudentDTO,
     currentUserRole: AdminLevel,
+    currentUserDept: String? = null,
+    currentUserYear: Int? = null,
+    currentUserGender: String? = null,
     onRoleChange: (AdminLevel) -> Unit
 ) {
     val tokens = LocalHostelTokens.current
@@ -62,7 +66,12 @@ fun UserRoleItem(
         AdminLevel.NONE -> tokens.lockedChipBg to tokens.lockedChipInk
     }
 
-    val canEdit = currentUserRole == AdminLevel.HEAD || currentUserRole == AdminLevel.DEV_ADMIN
+    val canEdit = AdminLevel.entries.any { role ->
+        role != currentRole && canChangeStudentRole(
+            currentUserRole, currentUserDept, currentUserYear, currentUserGender,
+            currentRole, student.dept, student.year, student.gender, role
+        )
+    }
 
     Surface(
         modifier = Modifier
@@ -141,12 +150,11 @@ fun UserRoleItem(
                     onDismissRequest = { expanded = false },
                     modifier = Modifier.background(tokens.cardSurface)
                 ) {
-                    val selectableRoles = if (currentUserRole == AdminLevel.DEV_ADMIN) {
-                        AdminLevel.entries.filter { it != currentRole }
-                    } else {
-                        AdminLevel.entries.filter {
-                            it != currentRole && it != AdminLevel.HEAD && it != AdminLevel.DEV_ADMIN
-                        }
+                    val selectableRoles = AdminLevel.entries.filter { role ->
+                        role != currentRole && canChangeStudentRole(
+                            currentUserRole, currentUserDept, currentUserYear, currentUserGender,
+                            currentRole, student.dept, student.year, student.gender, role
+                        )
                     }
                     selectableRoles.forEach { role ->
                         val roleFg = when (role) {
