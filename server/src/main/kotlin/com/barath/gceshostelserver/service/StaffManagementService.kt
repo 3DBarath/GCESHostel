@@ -73,10 +73,8 @@ class StaffManagementService(
             throw ValidationException("Staff ID, Name, and Role are mandatory")
         }
 
-        val restrictedRoles = setOf("STAFF_ADMIN", "HEAD", "DEV_ADMIN")
-        if (request.role in restrictedRoles && role != "DEV_ADMIN") {
-            throw PermissionDeniedException("Creating staff with role ${request.role} is restricted to DEV_ADMIN.")
-        }
+        // Only staff roles; STAFF_ADMIN only from the developer administrator.
+        val staffRole = com.barath.gceshostelserver.security.AccessPolicy.staffRole(request.role, admin)
 
         if (userRepository.existsById(request.id)) {
             throw ValidationException("User with ID ${request.id} already exists")
@@ -90,7 +88,7 @@ class StaffManagementService(
             id = request.id,
             name = request.name,
             password = passwordEncoder.encode(request.id),
-            role = request.role,
+            role = staffRole,
             gender = request.gender,
             department = request.department,
             phoneNumber = request.phoneNumber,
@@ -124,8 +122,10 @@ class StaffManagementService(
             throw PermissionDeniedException("Cannot modify ${targetUser.role} staff members")
         }
 
-        if (request.role != null && request.role in restrictedRoles && targetUser.role != request.role && adminRole != "DEV_ADMIN") {
-            throw PermissionDeniedException("Promoting staff to ${request.role} is restricted to DEV_ADMIN.")
+        // A changed role must be a staff role (STAFF_ADMIN only from the developer administrator).
+        val newRole = request.role?.takeIf { it.trim().uppercase() != targetUser.role }?.let { com.barath.gceshostelserver.security.AccessPolicy.staffRole(it, admin) }
+        if (newRole != null && targetUser.role == "DEV_ADMIN") {
+            throw PermissionDeniedException("The developer administrator's role cannot be changed here.")
         }
 
         val newName = request.name?.trim()
@@ -137,7 +137,7 @@ class StaffManagementService(
 
         val previousRole = targetUser.role
         newName?.let { targetUser.name = it }
-        request.role?.let { targetUser.role = it }
+        newRole?.let { targetUser.role = it }
         request.gender?.let { targetUser.gender = it }
         request.department?.let { targetUser.department = it }
         request.phoneNumber?.let { targetUser.phoneNumber = it }

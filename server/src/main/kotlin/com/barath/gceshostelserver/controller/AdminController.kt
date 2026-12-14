@@ -24,7 +24,8 @@ class AdminController(
     private val userDisableService: UserDisableService,
     private val systemSettingsRepository: SystemSettingsRepository,
     private val fcmService: FCMService,
-    private val userRepository: UserRepository
+    private val userRepository: UserRepository,
+    private val responsibilityGapService: ResponsibilityGapService
 ) {
 
     /** Admission details sent with a new student, or null when the client sent none. */
@@ -118,7 +119,7 @@ class AdminController(
             requesterId
         } else {
             val requester = userRepository.findById(requesterId).orElseThrow { ResourceNotFoundException("User", requesterId) }
-            if (requester.role !in setOf("DEV_ADMIN", "HEAD", "STAFF_ADMIN")) {
+            if (!com.barath.gceshostelserver.security.AccessPolicy.isOffice(requester)) {
                 throw PermissionDeniedException("You can only complete your own profile")
             }
             request.userId
@@ -209,7 +210,7 @@ class AdminController(
         @com.barath.gceshostelserver.security.CurrentUserId requesterId: String,
         @Valid @RequestBody request: DeleteFinalYearRequest
     ): ResponseEntity<ApiResponse<String>> {
-        val message = promotionService.deleteFinalYearStudents(requesterId, request.dept, request.confirmation, request.lastDay)
+        val message = promotionService.deleteFinalYearStudents(requesterId, request.dept, request.confirmation, request.lastDay, request.gender)
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
     }
 
@@ -218,7 +219,7 @@ class AdminController(
         @com.barath.gceshostelserver.security.CurrentUserId requesterId: String,
         @Valid @RequestBody request: CascadePromoteRequest
     ): ResponseEntity<ApiResponse<String>> {
-        val message = promotionService.cascadePromotion(requesterId, request.dept, request.confirmation, request.academicYear, request.lastDay)
+        val message = promotionService.cascadePromotion(requesterId, request.dept, request.confirmation, request.academicYear, request.lastDay, request.gender)
         return ResponseEntity.ok(ApiResponse(success = true, message = message, data = message))
     }
 
@@ -283,6 +284,12 @@ class AdminController(
     @GetMapping("/manage/app-access/catalog")
     fun getAppAccessCatalog() =
         ResponseEntity.ok(ApiResponse(success = true, data = com.barath.gceshostelserver.service.AppAccessCatalog.catalog))
+
+    /** Mess Reduction and Outpass responsibilities no one holds, for students who need them. */
+    @GetMapping("/manage/app-access/gaps")
+    fun getResponsibilityGaps(
+        @com.barath.gceshostelserver.security.CurrentUserId requesterId: String
+    ) = ResponseEntity.ok(ApiResponse(success = true, data = responsibilityGapService.view(requesterId)))
 
     @GetMapping("/manage/staffs")
     fun getStaffs(

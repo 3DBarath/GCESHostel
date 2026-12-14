@@ -1,6 +1,6 @@
 // Part 1: Office creates staff with application responsibilities, a student is
 // added, and everyone completes first-time setup in GCESHostel.
-const { GH, MR, OP, call, check, saveState, summary, ghLogin } = require('./lib');
+const { GH, MR, OP, call, check, saveState, summary, ghLogin, testPhone } = require('./lib');
 
 const PW = 'Own@Pass123';
 
@@ -9,7 +9,7 @@ async function onboard(id, name, email, gender = 'MALE') {
   if (!first.json || !first.json.token) return { ok: false, detail: `default login ${first.status} ${first.text.slice(0, 120)}` };
   const r = await call(GH, 'POST', '/api/auth/onboarding/complete', {
     token: first.json.token,
-    body: { name, gender, email, newPassword: PW, confirmPassword: PW }
+    body: { name, gender, email, newPassword: PW, confirmPassword: PW, phoneNumber: testPhone(id) }
   });
   return { ok: r.status === 200, detail: `${r.status} ${r.text.slice(0, 160)}` };
 }

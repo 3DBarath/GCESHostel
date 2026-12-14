@@ -11,9 +11,10 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * The server answers 428 ROOM_UPDATE_REQUIRED to a student who must give their room
- * number for the new academic period. Any such answer turns the room screen on, so an
- * old session or a request made before the app knew still leads the student there.
+ * The server answers 428 PHONE_REQUIRED to a student with no mobile number, and 428
+ * ROOM_UPDATE_REQUIRED to one who must give their room number for the new academic period.
+ * Any such answer turns the matching screen on, so an old session or a request made before
+ * the app knew still leads the student there.
  */
 @Singleton
 class RoomGateInterceptor @Inject constructor(
@@ -26,7 +27,9 @@ class RoomGateInterceptor @Inject constructor(
         val response = chain.proceed(chain.request())
         if (response.code == 428) {
             val body = runCatching { response.peekBody(2048).string() }.getOrDefault("")
-            if (body.contains("ROOM_UPDATE_REQUIRED")) {
+            if (body.contains("PHONE_REQUIRED")) {
+                scope.launch { sessionManager.setPhoneRequired(true) }
+            } else if (body.contains("ROOM_UPDATE_REQUIRED")) {
                 scope.launch { sessionManager.setRoomUpdateRequired(true) }
             }
         }

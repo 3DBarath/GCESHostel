@@ -121,17 +121,7 @@ class StudentDetailService(
         val role = head.role ?: "NONE"
         val student = userRepository.getStudentOrThrow(targetId)
 
-        if (role == "HEAD" || role == "STAFF_ADMIN" || role == "DEV_ADMIN") {
-            // Allowed
-        } else if (role == "HEAD_DEPT") {
-            if (head is StudentEntity) {
-                if (student.dept != head.dept || student.year != head.year || student.gender != head.gender) {
-                    throw PermissionDeniedException("Cannot edit student from another class")
-                }
-            }
-        } else {
-            throw PermissionDeniedException("Insufficient permissions to update student details")
-        }
+        com.barath.gceshostelserver.security.AccessPolicy.requireOffice(head, "edit student details")
 
         newYear?.let {
             if (it < 1 || it > 4) throw ValidationException("Year must be between 1 and 4")
@@ -172,9 +162,7 @@ class StudentDetailService(
     fun bulkUpdateRegisterNumbers(headId: String, mappings: List<RegisterNumberMapping>): String {
         val head = userRepository.getOrThrow(headId, "User")
         val role = head.role ?: "NONE"
-        if (role != "STAFF_ADMIN" && role != "DEV_ADMIN") {
-            throw PermissionDeniedException("Only admins can perform bulk updates")
-        }
+        com.barath.gceshostelserver.security.AccessPolicy.requireOffice(userRepository.getOrThrow(headId, "User"), "update register numbers")
 
         val toUpdate = mutableListOf<StudentEntity>()
         var skippedCount = 0
@@ -222,19 +210,8 @@ class StudentDetailService(
         val student = userRepository.getStudentOrThrow(request.targetUserId)
         val adminRole = admin.role ?: "NONE"
 
-        if (adminRole !in listOf("DEV_ADMIN", "STAFF_ADMIN", "HEAD", "HEAD_DEPT")) {
-            throw PermissionDeniedException("Insufficient permissions to edit students")
-        }
-
-        if (adminRole == "HEAD_DEPT" && admin is StudentEntity) {
-            if (student.dept != admin.dept || student.year != admin.year || student.gender != admin.gender) {
-                throw PermissionDeniedException("Cannot edit student from another class")
-            }
-        } else if (adminRole == "HEAD" && admin is StudentEntity) {
-            if (student.gender != admin.gender) {
-                throw PermissionDeniedException("Cannot edit student from another gender block")
-            }
-        }
+        // Attendance and the weekly meal plan decide what a student is billed for.
+        com.barath.gceshostelserver.security.AccessPolicy.requireOffice(admin, "change another student's attendance or meal plan")
 
         when (request.field) {
             EditField.ATTENDANCE -> {

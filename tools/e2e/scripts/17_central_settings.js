@@ -3,7 +3,7 @@
 // applications follow them. Everything goes through the applications' APIs; the
 // database is only read.
 const lib = require('./lib');
-const { GH, MR, OP, check, summary, ghLogin, clientIp, sleep } = lib;
+const { GH, MR, OP, check, summary, ghLogin, clientIp, sleep, testPhone } = lib;
 const fs = require('fs');
 const PW = 'Own@Pass123';
 const EV = require('path').join(lib.EVIDENCE, 'central');
@@ -91,7 +91,7 @@ const addDays = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDa
   const reg = '830127104262';
   const g = await ghLogin(reg, reg);
   if (g.status === 200 && g.json.token) {
-    await call(GH, 'POST', '/api/auth/onboarding/complete', { token: g.json.token, body: { name: 'E2E Joiner Karthi', gender: 'MALE', email: 'joiner3@test.local', newPassword: PW, confirmPassword: PW } });
+    await call(GH, 'POST', '/api/auth/onboarding/complete', { token: g.json.token, body: { name: 'E2E Joiner Karthi', gender: 'MALE', email: 'joiner3@test.local', newPassword: PW, confirmPassword: PW, phoneNumber: testPhone('joiner3@test.local') } });
   }
   r = await call(MR, 'POST', '/api/auth/login', { body: { identifier: reg, password: PW } });
   check('The student signs in to Mess Reduction', r.status === 200 && r.json.token, `${r.status} ${r.text.slice(0, 120)}`);
@@ -101,7 +101,7 @@ const addDays = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDa
   const staff = async (who, role) => (await call(MR, 'POST', '/api/staff/login', { body: { userName: who, password: PW, ...(role ? { role } : {}) } })).json.token;
   const dw = await staff('DW01');
 
-  const formsOf = () => q(`select f.form_id, f.current_status s, f.total_holidays::int n from mr_reduction_form f join mr_student_details d on d.student_id=f.student_id where trim(d.register_no)=$1 order by f.form_id`, [reg]);
+  const formsOf = () => q(`select f.form_id, f.current_status s, f.total_holidays::int n, f.holiday_deduction_days k, f.leave_date::text l, f.to_date::text t, f.arrival_date::text a from mr_reduction_form f join mr_student_details d on d.student_id=f.student_id where trim(d.register_no)=$1 order by f.form_id`, [reg]);
   let forms = await formsOf();
   let fid2 = (forms.find((f) => f.s === 'Approved') || {}).form_id;
   if (!forms.length) {
@@ -112,7 +112,9 @@ const addDays = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDa
     forms = await formsOf();
   }
   const first = forms[0];
-  check('Its reduced days use the Office deduction: 5 days away minus 2 = 3 (it would be 2 with the old setting)', first && first.n === 3, JSON.stringify(first));
+  // Leave 22, arrive 27: 23 to 26 Dec in between (4), minus 2 = 2 (1 with the old setting of 3).
+  // (In the fixture it was stored the old way, 5 - 2 = 3, so its deduction of 2 is worked out from that.)
+  check('Its reduced days use the Office deduction: 4 days between leaving and arrival minus 2 = 2', first && lib.mrDeduction(first) === 2 && lib.mrReducedDates(first).length === 2, JSON.stringify(first));
   if (!fid2) {
     const pending = forms.find((f) => /^Pending/.test(f.s));
     if (pending) {
@@ -129,12 +131,15 @@ const addDays = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDa
     check('The same request is now accepted', r.status === 200 || r.status === 201, `${r.status} ${r.text.slice(0, 200)}`);
     fid2 = r.json && r.json.formId;
     for (const [who, role, stage] of [['DW01', null, 'deputyWarden'], ['WD01', 'Warden', 'warden'], ['OF02', 'Office', 'office']]) {
-      r = await call(MR, 'PATCH', `/api/hostelStaff/staff/${stage}/${fid2}?action=Approve`, { token: await staff(who, role) });
+      const tk = await staff(who, role);
+      if (stage === 'office') await lib.mrOfficeVerify(tk, fid2);
+      r = await call(MR, 'PATCH', `/api/hostelStaff/staff/${stage}/${fid2}?action=Approve`, { token: tk });
       check(`${who} approves at the ${stage} stage`, r.status === 200, `${r.status} ${r.text.slice(0, 120)}`);
     }
   }
-  const st2 = (await q(`select total_holidays::int n, current_status s from mr_reduction_form where form_id=$1`, [fid2]))[0];
-  check('The approved request stores 6 days away minus 2 = 4 reduced days', st2.s === 'Approved' && st2.n === 4, JSON.stringify(st2));
+  const st2 = (await q(`select total_holidays::int n, holiday_deduction_days k, leave_date::text l, to_date::text t, arrival_date::text a, current_status s from mr_reduction_form where form_id=$1`, [fid2]))[0];
+  // Leave 21, arrive 27: 22 to 26 Dec in between (5), minus 2 = 3.
+  check('The approved request reduces 5 days between leaving and arrival minus 2 = 3', st2.s === 'Approved' && lib.mrDeduction(st2) === 2 && lib.mrReducedDates(st2).length === 3, JSON.stringify(st2));
 
   // ── 5. Earlier requests and finalized bills are not touched ───────────
   const approvedAfter = await q(`select form_id, total_holidays::int n from mr_reduction_form where current_status='Approved' and form_id = any($1) order by form_id`, [approvedBefore.map((a) => a.form_id)]);
@@ -145,7 +150,9 @@ const addDays = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDa
     const a0 = byId(officeReport0.json); const a1 = byId(officeReport1.json);
     const same = Object.keys(a0).every((k) => a0[k] === a1[k]);
     check('The Mess Reduction office report shows the same days for earlier requests after the change', same, JSON.stringify(Object.keys(a0).filter((k) => a0[k] !== a1[k]).map((k) => `${k}:${a0[k]}->${a1[k]}`)));
-    check('The office report matches the days stored on each approved request', Object.entries(a1).every(([k, v]) => { const st = approvedAfter.find((x) => String(x.form_id) === k); return !st || st.n === v; }));
+    const approvedRows = await q(`select form_id, total_holidays n, holiday_deduction_days k, leave_date::text l, to_date::text t, arrival_date::text a from mr_reduction_form where current_status='Approved'`);
+    const reportBad = Object.entries(a1).filter(([k, v]) => { const st = approvedRows.find((x) => String(x.form_id) === k); return st && lib.mrReducedDates(st).length !== v; });
+    check('The office report shows the days the bill reduces for each approved request (leaving and arrival days billed)', !reportBad.length, JSON.stringify(reportBad));
   } else {
     check('Mess Reduction office report is reachable for the office', false, `${officeReport0.status} ${officeReport1.status}`);
   }
@@ -177,15 +184,17 @@ const addDays = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDa
   check('Office turns the wait between requests off', r.status === 200, `${r.status} ${r.text.slice(0, 160)}`);
   r = await call(OP, 'GET', '/api/requests/policy', { token: ops });
   check('Outpass shows the new rules at once', r.json.data.maxReturnDays === 2 && r.json.data.returnLatestTime === '17:00' && r.json.data.requestCooldownSeconds === 0, JSON.stringify(r.json.data));
+  // Outpass dates from tomorrow (hostel time), so the run never asks for a time already past.
+  const opDay = (n) => { const d = new Date(Date.now() + 5.5 * 3600 * 1000); d.setUTCDate(d.getUTCDate() + 1 + n); return d.toISOString().slice(0, 10); };
   const op = (from, to) => ({ room: '101', dest: 'Salem', fromDate: from, toDate: to, travel: 'Bus', parentPhone: '9876501234', reason: 'E2E central settings', requestType: 'emergency' });
-  r = await call(OP, 'POST', '/api/requests', { token: ops, body: op('2026-12-14T10:00', '2026-12-17T16:00') });
+  r = await call(OP, 'POST', '/api/requests', { token: ops, body: op(`${opDay(0)}T10:00`, `${opDay(3)}T16:00`) });
   check('A 3-day outpass is refused under the 2-day rule, with the Office values in the message', r.status === 400 && /within 2 days/.test(r.text) && /5:00 PM/.test(r.text), `${r.status} ${r.text.slice(0, 200)}`);
-  r = await call(OP, 'POST', '/api/requests', { token: ops, body: op('2026-12-14T10:00', '2026-12-15T17:30') });
+  r = await call(OP, 'POST', '/api/requests', { token: ops, body: op(`${opDay(0)}T10:00`, `${opDay(1)}T17:30`) });
   check('A return at 17:30 is refused under the 17:00 rule', r.status === 400, `${r.status} ${r.text.slice(0, 160)}`);
-  r = await call(OP, 'POST', '/api/requests', { token: ops, body: op('2026-12-14T10:00', '2026-12-15T16:30') });
+  r = await call(OP, 'POST', '/api/requests', { token: ops, body: op(`${opDay(0)}T10:00`, `${opDay(1)}T16:30`) });
   check('A 2-day outpass returning at 16:30 is accepted', r.status === 200 || r.status === 201, `${r.status} ${r.text.slice(0, 200)}`);
   r = await set('OUTPASS', 'REQUEST_COOLDOWN_SECONDS', 600, 'Ten minutes between requests (E2E)', 0);
-  r = await call(OP, 'POST', '/api/requests', { token: ops, body: op('2026-12-16T10:00', '2026-12-16T16:00') });
+  r = await call(OP, 'POST', '/api/requests', { token: ops, body: op(`${opDay(2)}T10:00`, `${opDay(2)}T16:00`) });
   check('With a 10-minute wait set in the Office, an immediate second request is refused', r.status === 400 && /Please wait/.test(r.text) && r.json.remainingSeconds > 60, `${r.status} ${r.text.slice(0, 160)}`);
 
   // ── 7. Restore and review the history ─────────────────────────────────

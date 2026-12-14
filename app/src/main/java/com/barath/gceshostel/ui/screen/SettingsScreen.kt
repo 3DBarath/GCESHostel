@@ -19,7 +19,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.barath.common.data.AdminLevel
-import com.barath.common.data.Gender
 import com.barath.common.data.Student
 import com.barath.gceshostel.R
 import com.barath.gceshostel.Screen
@@ -86,27 +85,24 @@ fun SettingsScreen(
                         SectionTitle(stringResource(R.string.management_section))
                         HostelCardGroup(tokens = tokens) {
                             val routes = mutableListOf<String>()
-                            val canAddRemove = localUser.admin_level == AdminLevel.DEV_ADMIN
-
-                            if (canAddRemove) {
+                            // Admission, deactivation and promotion belong to the hostel office
+                            // (GCES Office); here only the developer administrator keeps them.
+                            // The Hostel Rep can only pass on their own role.
+                            val isDev = localUser.admin_level == AdminLevel.DEV_ADMIN
+                            if (isDev) {
                                 routes.add(Screen.AddStudent.route)
-                            }
-
-                            val gender = localUser.gender
-                            if (gender == Gender.MALE || isDevAdmin) {
                                 routes.add(Screen.BulkDisable.route)
-                                if (canAddRemove) {
-                                    routes.add(Screen.PromotionScreen.route)
-                                }
+                                routes.add(Screen.PromotionScreen.route)
+                            }
+                            if (localUser.admin_level == AdminLevel.HEAD) {
+                                routes.add(Screen.PassAdminAccess.route)
                             }
 
-                            routes.add(Screen.PassAdminAccess.route)
-
-                            val isFemaleHead = gender == Gender.FEMALE && localUser.admin_level == AdminLevel.HEAD
+                            val isRepOnly = !isDev
                             if (routes.isNotEmpty()) {
                                 HostelActionRow(
-                                    icon = if (isFemaleHead) Icons.Default.AdminPanelSettings else Icons.Default.People,
-                                    title = stringResource(if (isFemaleHead) R.string.pass_access else R.string.manage_students),
+                                    icon = if (isRepOnly) Icons.Default.AdminPanelSettings else Icons.Default.People,
+                                    title = stringResource(if (isRepOnly) R.string.pass_access else R.string.manage_students),
                                     tokens = tokens,
                                     onClick = { onNavigateToManageUsers(routes) },
                                     modifier = Modifier.testTag("settings_manage_users_row")

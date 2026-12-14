@@ -89,6 +89,8 @@ fun OnboardingContent(
     var initialTouched by rememberSaveable { mutableStateOf(false) }
     var emailFocused by remember { mutableStateOf(false) }
     var emailTouched by rememberSaveable { mutableStateOf(false) }
+    var phoneFocused by remember { mutableStateOf(false) }
+    var phoneTouched by rememberSaveable { mutableStateOf(false) }
     var passwordFocused by remember { mutableStateOf(false) }
     var passwordTouched by rememberSaveable { mutableStateOf(false) }
     var confirmPasswordFocused by remember { mutableStateOf(false) }
@@ -104,6 +106,13 @@ fun OnboardingContent(
         when {
             formState.email.isBlank() -> "Email address is required"
             !Patterns.EMAIL_ADDRESS.matcher(formState.email.trim()).matches() -> "Enter a valid email address"
+            else -> null
+        }
+    } else null
+    val phoneError = if (phoneTouched || submitAttempted) {
+        when {
+            formState.phone.isBlank() -> "Mobile number is required"
+            OnboardingViewModel.normalizePhone(formState.phone) == null -> "Enter a valid 10-digit mobile number"
             else -> null
         }
     } else null
@@ -319,6 +328,38 @@ fun OnboardingContent(
                                     leadingIcon = { Icon(Icons.Default.Email, contentDescription = null) },
                                     keyboardOptions = KeyboardOptions(
                                         keyboardType = KeyboardType.Email,
+                                        imeAction = ImeAction.Next
+                                    ),
+                                    keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) })
+                                )
+
+                                OutlinedTextField(
+                                    value = formState.phone,
+                                    onValueChange = { value ->
+                                        val cleaned = value.filter { it.isDigit() || it == '+' || it == ' ' }.take(16)
+                                        onFormEvent { state -> state.copy(phone = cleaned, errorMessage = null) }
+                                    },
+                                    label = { Text("Mobile Number") },
+                                    isError = phoneError != null,
+                                    supportingText = {
+                                        Text(phoneError ?: "The hostel office uses this to contact you")
+                                    },
+                                    shape = ShapeInnerSlot,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .onFocusChanged {
+                                            if (it.isFocused) phoneFocused = true
+                                            else if (phoneFocused) phoneTouched = true
+                                        }
+                                        .testTag("onboarding_phone")
+                                        .semantics {
+                                            contentType = ContentType.PhoneNumber
+                                            if (phoneError != null) error(phoneError)
+                                        },
+                                    singleLine = true,
+                                    leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null) },
+                                    keyboardOptions = KeyboardOptions(
+                                        keyboardType = KeyboardType.Phone,
                                         imeAction = ImeAction.Next
                                     ),
                                     keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Next) })

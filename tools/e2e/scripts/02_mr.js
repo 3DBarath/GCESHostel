@@ -13,7 +13,17 @@ const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.
   check('MR rejects legacy position login (no shared accounts)', r.status >= 400, `${r.status} ${r.text.slice(0, 120)}`);
   r = await staffLogin({ userName: 'DW01', password: PW });
   check('DW01 signs in to MR as deputy warden position', r.status === 200 && r.json.role === 'DeputyWarden', `${r.status} ${r.text.slice(0, 200)}`);
+  check('MR login gives the position scope (hostel, year) and label, not just a name',
+    !!r.json && ['MALE', 'FEMALE'].includes(r.json.gender) && Number.isInteger(r.json.year)
+      && /^Deputy Warden - (Boys|Girls) hostel, Year [1-4]$/.test(r.json.positionLabel || ''), `${r.text.slice(0, 300)}`);
   s.mr.dw = r.json && r.json.token;
+  if (s.mr.dw) {
+    const v = await call(MR, 'GET', '/api/staff/validate', { token: s.mr.dw });
+    check('MR validate returns the same scope', v.status === 200 && v.json.gender === r.json.gender && v.json.year === r.json.year
+      && v.json.positionLabel === r.json.positionLabel, `${v.status} ${v.text.slice(0, 200)}`);
+  }
+  r = await call(MR, 'POST', '/api/auth/verify-hostel', { body: { registerNo: 'x', password: 'x' } });
+  check('MR no longer passes hostel credentials through (verify-hostel removed)', r.status === 404 || r.status === 401 || r.status === 403 || r.status === 405, `${r.status} ${r.text.slice(0, 120)}`);
   r = await staffLogin({ userName: 'WD01', password: PW });
   check('WD01 signs in to MR as Warden', r.status === 200 && r.json.role === 'Warden', `${r.status} ${r.text.slice(0, 200)}`);
   s.mr.wd = r.json && r.json.token;

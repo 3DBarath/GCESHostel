@@ -83,4 +83,53 @@ async function ghLogin(identifier, password) {
   throw new Error('GCESHostel login still rate limited');
 }
 
-module.exports = { clientIp, GH, MR, OP, DB, EVIDENCE, db, call, check, loadState, saveState, summary, parseSsoForm, sleep, ghLogin };
+/** The office records the in-person check (visit, dues, receipt) that final approval now requires. */
+function mrOfficeVerify(token, formId, receiptNumber = 'E2E-R-' + formId) {
+  return call(MR, 'PUT', `/api/hostelStaff/staff/office/${formId}/verification`, { token,
+    body: { visitedInPerson: true, duesCleared: true, receiptVerified: true, receiptNumber, note: 'Checked at the counter (E2E)' } });
+}
+
+/**
+ * The student records their room in the GCES Hostel app, as the app asks them to. Mess Reduction
+ * takes the room from these records. If room collection is not open for the student's hostel,
+ * the office opens it first (as it does at the start of an academic year).
+ */
+async function recordStudentRoom(reg, password, roomNumber) {
+  const login = await ghLogin(reg, password);
+  const token = login.json && login.json.token;
+  if (!token) return login;
+  const headers = { 'X-Forwarded-For': clientIp(reg) };
+  let r = await call(GH, 'GET', '/api/student/room', { token, headers });
+  const st = r.json && r.json.data;
+  if (st && st.state === 'NO_PERIOD') {
+    const office = await ghLogin('OFF001', 'Office@123');
+    r = await call(GH, 'POST', '/api/office/rooms/periods', { token: office.json && office.json.token, headers: { 'X-Forwarded-For': clientIp('OFF001') },
+      body: { hostel: st.hostel, label: 'E2E academic year', notifyStudents: false } });
+    if (r.status !== 200) return r;
+  }
+  return call(GH, 'PUT', '/api/student/room', { token, headers, body: { roomNumber } });
+}
+
+// A valid, made-up 10-digit mobile number for a test account (the same id always gets the same number).
+function testPhone(id) { let h = 7; for (const ch of String(id)) h = (h * 131 + ch.charCodeAt(0)) % 1000000000; return '9' + String(h).padStart(9, '0'); }
+
+// The days a Mess Reduction request reduces, worked out independently of the servers.
+// f: { l: leave date, t: "to" date or null, a: arrival date, n: stored days, k: stored deduction or null }
+// (dates as YYYY-MM-DD). The leaving and arrival days are billed; of the days in between
+// (up to the "to" date when earlier), the deduction is not reduced and the rest are,
+// starting the day after leaving. Requests without a stored deduction stored their days
+// as (leave to "to"/arrival, both included) - deduction, so it is worked out from those.
+function mrDeduction(f) {
+  const count = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / 86400000) + 1;
+  return f.k !== null && f.k !== undefined ? Number(f.k) : Math.max(0, count(f.l, f.t || f.a) - Number(f.n));
+}
+function mrReducedDates(f) {
+  const day = (s, n) => { const d = new Date(s + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  let lastAway = day(f.a, -1);
+  if (f.t && f.t < lastAway) lastAway = f.t;
+  const between = [];
+  for (let d = day(f.l, 1); d <= lastAway; d = day(d, 1)) between.push(d);
+  return between.slice(0, Math.max(0, between.length - mrDeduction(f)));
+}
+
+module.exports = { mrReducedDates, mrDeduction, testPhone, recordStudentRoom, mrOfficeVerify, clientIp, GH, MR, OP, DB, EVIDENCE, db, call, check, loadState, saveState, summary, parseSsoForm, sleep, ghLogin };

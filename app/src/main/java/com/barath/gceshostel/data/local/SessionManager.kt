@@ -182,6 +182,7 @@ class SessionManager @Inject constructor(
             prefs.remove(ONBOARDING_TOKEN)
             prefs.remove(LAST_PROFILE_FETCH_TIME)
             prefs.remove(ROOM_UPDATE_REQUIRED)
+            prefs.remove(PHONE_REQUIRED)
             
             // Menu caches
             prefs.remove(WEEKLY_MENU_DATA)
@@ -430,6 +431,15 @@ class SessionManager @Inject constructor(
     }
 
     fun isRoomUpdateRequired(): Flow<Boolean> = dataStore.data.map { it[ROOM_UPDATE_REQUIRED] ?: false }.distinctUntilChanged()
+
+    // Set when the server says this student must give a mobile number before using the app.
+    private val PHONE_REQUIRED = booleanPreferencesKey("phone_required")
+
+    suspend fun setPhoneRequired(required: Boolean) {
+        dataStore.edit { it[PHONE_REQUIRED] = required }
+    }
+
+    fun isPhoneRequired(): Flow<Boolean> = dataStore.data.map { it[PHONE_REQUIRED] ?: false }.distinctUntilChanged()
 
     private val IS_APP_LOCKED = booleanPreferencesKey("is_app_locked")
     private val APP_LOCK_MESSAGE = stringPreferencesKey("app_lock_message")

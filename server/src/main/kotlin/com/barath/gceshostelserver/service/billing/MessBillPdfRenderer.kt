@@ -28,6 +28,7 @@ object MessBillPdfRenderer {
     private const val BOTTOM = 34f
     private const val HEADER_HEIGHT = 94f
     private const val ROW_HEIGHT = 18f
+    private const val NOTE_WIDTH = 540f
     private const val CELL_FONT = 7.2f
     private const val HEADER_FONT = 6.4f
     private val SHADE = Color(0.82f, 0.82f, 0.82f)
@@ -82,6 +83,14 @@ object MessBillPdfRenderer {
             y -= 12f
             val stamp = "Prepared " + LocalDateTime.now(ZoneId.of("Asia/Kolkata")).format(DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm"))
             centered(cs, "$it $stamp", bold, 8f, pageWidth, y)
+        }
+        // Every halt is printed (wrapped, never cut): the bill must show why each group's days were reduced.
+        MessBillReportColumns.haltNote(report)?.let { note ->
+            y -= 2f
+            for (line in wrap(note, regular, 7f, NOTE_WIDTH)) {
+                y -= 9f
+                centered(cs, line, regular, 7f, pageWidth, y)
+            }
         }
         return y - 7f
     }

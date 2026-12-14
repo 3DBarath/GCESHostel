@@ -84,6 +84,7 @@ class MainActivity : ComponentActivity() {
             val isMaintenanceTime by viewModel.isMaintenanceTime.collectAsStateWithLifecycle()
             val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
             val roomUpdateRequired by viewModel.roomUpdateRequired.collectAsStateWithLifecycle()
+            val phoneRequired by viewModel.phoneRequired.collectAsStateWithLifecycle()
 
             val windowSizeClass = calculateWindowSizeClass(this)
 
@@ -129,6 +130,7 @@ class MainActivity : ComponentActivity() {
                                         disabledUntil = disabledUntil,
                                         isRefreshing = isRefreshing,
                                         roomUpdateRequired = roomUpdateRequired,
+                                        phoneRequired = phoneRequired,
                                         windowSizeClass = windowSizeClass,
                                         onLogout = { viewModel.logout() },
                                         onRefresh = { viewModel.refreshUserStatus() }
@@ -231,6 +233,7 @@ private fun AppContent(
     disabledUntil: String?,
     isRefreshing: Boolean,
     roomUpdateRequired: Boolean,
+    phoneRequired: Boolean,
     windowSizeClass: androidx.compose.material3.windowsizeclass.WindowSizeClass,
     onLogout: () -> Unit,
     onRefresh: () -> Unit
@@ -264,6 +267,12 @@ private fun AppContent(
 
         // The server requires the room number for the new academic period. Not a navigation
         // route, so the back button cannot leave it; the server refuses other requests meanwhile.
+        // The hostel office needs a mobile number to reach the student. Same rule as the room:
+        // not a route, so Back cannot leave it, and the server refuses other requests meanwhile.
+        phoneRequired -> {
+            com.barath.gceshostel.ui.screen.contact.PhoneGateScreen(onLogout = onLogout)
+        }
+
         roomUpdateRequired -> {
             com.barath.gceshostel.ui.screen.room.RoomGateHost(onLogout = onLogout)
         }

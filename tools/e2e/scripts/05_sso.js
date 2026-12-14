@@ -1,7 +1,14 @@
 const { GH, MR, OP, call, check, loadState, saveState, summary, parseSsoForm, ghLogin } = require('./lib');
 const codeFrom = (loc, key) => { const m = new RegExp(`[?&]${key}=([^&]+)`).exec(loc || ''); return m && decodeURIComponent(m[1]); };
 async function handoff(ghToken, ssoPath) {
-  const t = await call(GH, 'POST', '/api/auth/sso-ticket', { token: ghToken });
+  let t;
+  // The ticket endpoint is rate limited per address: wait as a patient user would.
+  for (let i = 0; i < 6; i++) {
+    t = await call(GH, 'POST', '/api/auth/sso-ticket', { token: ghToken });
+    if (t.status !== 429) break;
+    const m = /retry after (\d+)s/i.exec(t.text);
+    await new Promise((res) => setTimeout(res, ((m ? Number(m[1]) : 30) + 1) * 1000));
+  }
   const ticket = t.json && t.json.data;
   const page = await call(GH, 'GET', `${ssoPath}?ticket=${encodeURIComponent(ticket)}`);
   return { ticket, page, form: page.status === 200 ? parseSsoForm(page.text) : null };
@@ -46,7 +53,10 @@ async function post(form) {
   r = await post(h.form); const ofCode = codeFrom(r.location, 'code');
   r = await call(MR, 'POST', '/api/auth/staff-sso-exchange', { body: { code: ofCode } });
   check('OF02 SSO asks to choose a position (409)', r.status === 409 && /CHOOSE_POSITION/.test(r.text), `${r.status} ${r.text.slice(0, 200)}`);
-  r = await call(MR, 'POST', '/api/auth/staff-sso-exchange', { body: { code: ofCode, position: 'office' } });
+  // Pick the Office position from the server's list, as the portal does; names carry no meaning.
+  const officePos = ((r.json && r.json.positions) || []).find((p) => p.role === 'Office');
+  check('Position choices carry role and label', !!(officePos && officePos.position && officePos.label === 'Hostel Office'), `${r.text.slice(0, 300)}`);
+  r = await call(MR, 'POST', '/api/auth/staff-sso-exchange', { body: { code: ofCode, position: officePos && officePos.position } });
   check('OF02 continues with same code after choosing office', r.status === 200 && r.json.role === 'Office', `${r.status} ${r.text.slice(0, 200)}`);
 
   h = await handoff(s.gh.NA01, '/api/auth/messreduction-sso');

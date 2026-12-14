@@ -48,6 +48,7 @@ class AdminControllerTest {
     @MockitoBean private RoleManagementService roleManagementService;
     @MockitoBean private AuditLogService auditLogService;
     @MockitoBean private UserDisableService userDisableService;
+    @MockitoBean private com.barath.gceshostelserver.service.ResponsibilityGapService responsibilityGapService;
     @MockitoBean private SystemSettingsRepository systemSettingsRepository;
     @MockitoBean private FCMService fcmService;
     @MockitoBean private UserRepository userRepository;
@@ -93,12 +94,12 @@ class AdminControllerTest {
     @Test
     @DisplayName("WF-STATE-05: promote-cascade delegates to promotion service")
     void promoteCascade_delegates() {
-        when(promotionService.cascadePromotion("dev-1", "CSE", "CONFIRM", "2027-28", "2027-05-31")).thenReturn("Promotion done");
+        when(promotionService.cascadePromotion("dev-1", "CSE", "CONFIRM", "2027-28", "2027-05-31", null)).thenReturn("Promotion done");
 
         ResponseEntity<ApiResponse<String>> response = adminController.promoteCascade("dev-1",
-                new CascadePromoteRequest("dev-1", "CSE", "CONFIRM", "2027-28", "2027-05-31"));
+                new CascadePromoteRequest("dev-1", "CSE", "CONFIRM", "2027-28", "2027-05-31", null));
 
         assertEquals(200, response.getStatusCode().value());
-        verify(promotionService).cascadePromotion("dev-1", "CSE", "CONFIRM", "2027-28", "2027-05-31");
+        verify(promotionService).cascadePromotion("dev-1", "CSE", "CONFIRM", "2027-28", "2027-05-31", null);
     }
 }

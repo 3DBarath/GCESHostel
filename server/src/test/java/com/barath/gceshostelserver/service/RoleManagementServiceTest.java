@@ -1,0 +1,207 @@
+package com.barath.gceshostelserver.service;
+
+import com.barath.common.exception.PermissionDeniedException;
+import com.barath.common.exception.ValidationException;
+import com.barath.gceshostelserver.data.entity.AdminAuditLog;
+import com.barath.gceshostelserver.data.entity.StaffEntity;
+import com.barath.gceshostelserver.data.entity.StudentEntity;
+import com.barath.gceshostelserver.data.entity.UserEntity;
+import com.barath.gceshostelserver.repository.AdminAuditLogRepository;
+import com.barath.gceshostelserver.repository.SessionRepository;
+import com.barath.gceshostelserver.repository.StudentRepository;
+import com.barath.gceshostelserver.repository.UserRepository;
+import com.barath.gceshostelserver.security.AccessPolicy;
+import com.barath.gceshostelserver.security.JwtAuthenticationFilter;
+import com.barath.gceshostelserver.util.AfterCommitExecutor;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+
+import java.util.HashSet;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+/**
+ * Student roles are given by the hostel office only; a Hostel Rep can only hand over
+ * their own role, and only to an enabled student of the same hostel.
+ */
+@Tag("service")
+class RoleManagementServiceTest {
+
+    private UserRepository userRepository;
+    private StudentRepository studentRepository;
+    private SessionRepository sessionRepository;
+    private AdminAuditLogRepository auditLogRepository;
+    private RoleManagementService service;
+
+    @BeforeEach
+    void setUp() {
+        userRepository = mock(UserRepository.class);
+        studentRepository = mock(StudentRepository.class);
+        sessionRepository = mock(SessionRepository.class);
+        auditLogRepository = mock(AdminAuditLogRepository.class);
+        service = new RoleManagementService(userRepository, mock(FCMService.class), studentRepository,
+                mock(JwtAuthenticationFilter.class), sessionRepository, mock(AfterCommitExecutor.class), auditLogRepository);
+    }
+
+    private static StudentEntity student(String id, String level, String gender) {
+        return new StudentEntity(id, id, "hash", "CSE", 2, gender, false, level, true, "STANDARD",
+                new HashSet<>(), new HashSet<>());
+    }
+
+    private void known(UserEntity... users) {
+        for (UserEntity u : users) {
+            when(userRepository.findById(u.getId())).thenReturn(Optional.of(u));
+            if (u instanceof StudentEntity s) when(studentRepository.findById(u.getId())).thenReturn(Optional.of(s));
+        }
+    }
+
+    @Test
+    @DisplayName("Hostel Rep cannot give student roles")
+    void headCannotAssignRoles() {
+        StudentEntity head = student("head", "HEAD", "MALE");
+        StudentEntity target = student("s1", "NONE", "MALE");
+        known(head, target);
+
+        assertThrows(PermissionDeniedException.class, () -> service.updateUserRole("head", "s1", "HEAD_DEPT"));
+        assertEquals("NONE", target.getAdmin_level());
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Dept. Rep and Mess Committee cannot give student roles")
+    void lowerRepsCannotAssignRoles() {
+        StudentEntity rep = student("rep", "HEAD_DEPT", "MALE");
+        StudentEntity mess = student("mess", "NORMAL", "MALE");
+        StudentEntity target = student("s1", "NONE", "MALE");
+        known(rep, mess, target);
+
+        assertThrows(PermissionDeniedException.class, () -> service.updateUserRole("rep", "s1", "NORMAL"));
+        assertThrows(PermissionDeniedException.class, () -> service.updateUserRole("mess", "s1", "NORMAL"));
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Office gives a student role and the change is logged with the office as actor")
+    void officeAssignsRole() {
+        StaffEntity office = new StaffEntity("office", "Office", "hash", "STAFF_ADMIN");
+        StudentEntity target = student("s1", "NONE", "MALE");
+        known(office, target);
+
+        service.updateUserRole("office", "s1", "HEAD_DEPT");
+
+        assertEquals("HEAD_DEPT", target.getAdmin_level());
+        verify(auditLogRepository).save(argThat((AdminAuditLog a) ->
+                a.getActorId().equals("office") && a.getActionType().equals("ROLE_CHANGE")));
+    }
+
+    @Test
+    @DisplayName("Office cannot make anyone a developer administrator or change one")
+    void officeCannotReachDevAdmin() {
+        StaffEntity office = new StaffEntity("office", "Office", "hash", "STAFF_ADMIN");
+        StudentEntity target = student("s1", "NONE", "MALE");
+        StudentEntity dev = student("dev", "DEV_ADMIN", "MALE");
+        known(office, target, dev);
+
+        assertThrows(ValidationException.class, () -> service.updateUserRole("office", "s1", "DEV_ADMIN"));
+        assertThrows(ValidationException.class, () -> service.updateUserRole("office", "s1", "STAFF_ADMIN"));
+        assertThrows(PermissionDeniedException.class, () -> service.updateUserRole("office", "dev", "NONE"));
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("A disabled office account cannot give roles")
+    void disabledOfficeRefused() {
+        StaffEntity office = new StaffEntity("office", "Office", "hash", "STAFF_ADMIN");
+        office.setEnabled(false);
+        StudentEntity target = student("s1", "NONE", "MALE");
+        known(office, target);
+
+        assertThrows(PermissionDeniedException.class, () -> service.updateUserRole("office", "s1", "NORMAL"));
+    }
+
+    @Test
+    @DisplayName("A disabled student cannot be given a role")
+    void disabledTargetRefused() {
+        StaffEntity office = new StaffEntity("office", "Office", "hash", "STAFF_ADMIN");
+        StudentEntity target = student("s1", "NONE", "MALE");
+        target.setEnabled(false);
+        known(office, target);
+
+        assertThrows(ValidationException.class, () -> service.updateUserRole("office", "s1", "HEAD"));
+    }
+
+    @Test
+    @DisplayName("Hostel Rep hands over the role to a student; both lose their sessions")
+    void headTransfersToStudent() {
+        StudentEntity head = student("head", "HEAD", "MALE");
+        StudentEntity target = student("s1", "NORMAL", "MALE");
+        known(head, target);
+
+        service.transferAdminAccess("head", "s1", "TRANSFER ADMIN ACCESS");
+
+        assertEquals("NONE", head.getAdmin_level());
+        assertEquals("HEAD", target.getAdmin_level());
+        verify(sessionRepository).invalidateAllUserSessions("head");
+        verify(sessionRepository).invalidateAllUserSessions("s1");
+    }
+
+    @Test
+    @DisplayName("Transfer cannot be used by anyone but the Hostel Rep, including the office")
+    void transferOnlyByHead() {
+        StudentEntity rep = student("rep", "HEAD_DEPT", "MALE");
+        StudentEntity dev = student("dev", "DEV_ADMIN", "MALE");
+        StudentEntity target = student("s1", "NONE", "MALE");
+        known(rep, dev, target);
+
+        assertThrows(PermissionDeniedException.class, () -> service.transferAdminAccess("rep", "s1", "TRANSFER ADMIN ACCESS"));
+        assertThrows(PermissionDeniedException.class, () -> service.transferAdminAccess("dev", "s1", "TRANSFER ADMIN ACCESS"));
+        assertEquals("NONE", target.getAdmin_level());
+    }
+
+    @Test
+    @DisplayName("Transfer cannot demote a developer administrator, a disabled student or the other hostel")
+    void transferTargetRules() {
+        StudentEntity head = student("head", "HEAD", "MALE");
+        StudentEntity dev = student("dev", "DEV_ADMIN", "MALE");
+        StudentEntity disabled = student("off", "NONE", "MALE");
+        disabled.setEnabled(false);
+        StudentEntity female = student("f1", "NONE", "FEMALE");
+        known(head, dev, disabled, female);
+
+        assertThrows(PermissionDeniedException.class, () -> service.transferAdminAccess("head", "dev", "TRANSFER ADMIN ACCESS"));
+        assertThrows(ValidationException.class, () -> service.transferAdminAccess("head", "off", "TRANSFER ADMIN ACCESS"));
+        assertThrows(ValidationException.class, () -> service.transferAdminAccess("head", "f1", "TRANSFER ADMIN ACCESS"));
+        assertEquals("HEAD", head.getAdmin_level());
+        assertEquals("DEV_ADMIN", dev.getAdmin_level());
+    }
+
+    @Test
+    @DisplayName("Staff roles: only staff roles are accepted; Office admin only from the developer administrator")
+    void staffRoleRules() {
+        StaffEntity office = new StaffEntity("office", "Office", "hash", "STAFF_ADMIN");
+        StudentEntity dev = student("dev", "DEV_ADMIN", "MALE");
+
+        assertEquals("STAFF_ELECTRICIAN", AccessPolicy.INSTANCE.staffRole("STAFF_ELECTRITION", office));
+        assertEquals("STAFF_WARDEN", AccessPolicy.INSTANCE.staffRole(" staff_warden ", office));
+        assertThrows(ValidationException.class, () -> AccessPolicy.INSTANCE.staffRole("HEAD", office));
+        assertThrows(ValidationException.class, () -> AccessPolicy.INSTANCE.staffRole("DEV_ADMIN", dev));
+        assertThrows(ValidationException.class, () -> AccessPolicy.INSTANCE.staffRole(null, office));
+        assertThrows(PermissionDeniedException.class, () -> AccessPolicy.INSTANCE.staffRole("STAFF_ADMIN", office));
+        assertEquals("STAFF_ADMIN", AccessPolicy.INSTANCE.staffRole("STAFF_ADMIN", dev));
+    }
+
+    @Test
+    @DisplayName("Office check: only enabled STAFF_ADMIN and DEV_ADMIN accounts")
+    void officeCheck() {
+        assertTrue(AccessPolicy.INSTANCE.isOffice(new StaffEntity("o", "O", "h", "STAFF_ADMIN")));
+        assertTrue(AccessPolicy.INSTANCE.isOffice(student("d", "DEV_ADMIN", "MALE")));
+        assertFalse(AccessPolicy.INSTANCE.isOffice(student("h", "HEAD", "MALE")));
+        assertFalse(AccessPolicy.INSTANCE.isOffice(new StaffEntity("w", "W", "h", "STAFF_WARDEN")));
+        assertFalse(AccessPolicy.INSTANCE.isOffice(null));
+    }
+}

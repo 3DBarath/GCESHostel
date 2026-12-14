@@ -24,6 +24,8 @@ enum class AdmissionCategory(val label: String) {
     LATERAL("Lateral entry"),
     TRANSFER("Transfer admission"),
     REJOIN("Hostel rejoining"),
+    /** Living in the hostel before the app was used; no joining date is asked. */
+    EXISTING("Already in the hostel"),
     OTHER("Other");
 
     companion object {
@@ -202,7 +204,10 @@ class StudentLifecycleService(
         if (students.isEmpty()) return
         val today = today()
         val category = AdmissionCategory.parse(details?.admissionCategory)
+        // A student already living in the hostel is billed for the whole month they are added in,
+        // so their stay starts on the first day of this month unless the office gives a date.
         val joined = details?.joinedOn?.let { parseDate(it, "Joining date") }
+            ?: if (category == AdmissionCategory.EXISTING) today.withDayOfMonth(1) else null
         val note = cleanNote(details?.note)
         joined?.let {
             if (it.isAfter(today.plusDays(MAX_DAYS_AHEAD))) throw ValidationException("The joining date $it is more than $MAX_DAYS_AHEAD days ahead.")

@@ -86,8 +86,8 @@ class ApplicationSettingsService(
     private val definitions: List<Definition> = listOf(
         Definition(
             App.MESS_REDUCTION, "HOLIDAY_DEDUCTION_DAYS", "Days deducted from each leave",
-            "The first days of every leave are not reduced. A request needs more days away than this to qualify.",
-            "Applies to requests submitted or resubmitted after the change. Requests already submitted, pending or approved, keep the days worked out when they were submitted, and finalized mess bills do not change.",
+            "The leaving day and the arrival day are always billed. Of the days in between, this many are not reduced; the rest are reduced, starting the day after leaving. A request needs more days in between than this.",
+            "Applies to requests submitted or resubmitted after the change. Requests already submitted, pending or approved, keep the deduction they were counted with, and finalized mess bills do not change.",
             Kind.NUMBER, "days", 0, 15, "3"
         ),
         Definition(
@@ -345,7 +345,7 @@ class ApplicationSettingsService(
         jdbc.query(
             """SELECT CASE WHEN current_status LIKE 'Pending%' THEN 'pending'
                            WHEN current_status = 'Approved' THEN 'approved' ELSE 'other' END AS s, COUNT(*)::int AS n
-               FROM mr_reduction_form WHERE deleted_by_student = false GROUP BY 1""",
+               FROM mr_reduction_form WHERE deleted_by_student = false AND archived_at IS NULL GROUP BY 1""",
             MapSqlParameterSource()
         ) { rs, _ -> rs.getString("s") to rs.getInt("n") }.toMap()
 

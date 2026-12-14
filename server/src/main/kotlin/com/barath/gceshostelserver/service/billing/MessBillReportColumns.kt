@@ -43,6 +43,21 @@ object MessBillReportColumns {
     fun draftNote(report: BillReport): String? =
         if (report.finalized) null else "DRAFT - NOT FINAL. Figures can change until the office finalizes this month."
 
+    /**
+     * The mess halts behind this hostel's common reduction column, for example
+     * "Mess halts (direct reduction): 10.12.2026 to 12.12.2026 year 3 ECE (Symposium)".
+     * Only halts that apply to a student in this report are listed.
+     */
+    fun haltNote(report: BillReport): String? {
+        val used = report.lines.flatMap { it.haltsApplied }.toSet()
+        val halts = report.view.config.messHalts.filterIndexed { i, _ -> i in used }
+        if (halts.isEmpty()) return null
+        fun d(x: java.time.LocalDate) = "%02d.%02d.%d".format(x.dayOfMonth, x.monthValue, x.year)
+        return "Mess halts (direct reduction): " + halts.joinToString("; ") { h ->
+            (if (h.from == h.to) d(h.from) else "${d(h.from)} to ${d(h.to)}") + " ${h.appliesTo} (${h.reason})"
+        }
+    }
+
     /** Widest table that fits an A4 page with its margins. */
     private const val MAX_TABLE_WIDTH = 560f
 

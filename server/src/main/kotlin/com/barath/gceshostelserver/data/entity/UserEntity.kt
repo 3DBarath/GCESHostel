@@ -127,6 +127,10 @@ open class StudentEntity(
         get() = role ?: "NONE"
         set(value) { role = value }
 
+    /** The student's mobile number (10 digits), given in the hostel app. See V70. */
+    @Column(name = "phone_number", length = 15)
+    var phoneNumber: String? = null
+
 
     @com.fasterxml.jackson.annotation.JsonManagedReference
     @OneToOne(mappedBy = "student", cascade = [CascadeType.ALL], orphanRemoval = true, fetch = FetchType.LAZY)

@@ -56,16 +56,80 @@ data class StayPeriod(
     fun covers(day: LocalDate) = (from == null || !day.isBefore(from)) && (to == null || !day.isAfter(to))
 }
 
-/** An approved MessReduction request, already matched to a central student. */
+/**
+ * Who a mess halt applies to. A null field matches everyone, so an empty target
+ * is every student; {dept = "ECE", year = 3} is third-year ECE only.
+ */
+data class HaltTarget(val hostel: String? = null, val dept: String? = null, val year: Int? = null) {
+    fun matches(student: BillStudent): Boolean =
+        (hostel == null || Hostel.ofGender(student.gender)?.name == hostel) &&
+            (dept == null || dept.equals(student.dept?.trim(), ignoreCase = true)) &&
+            (year == null || year == student.year)
+
+    fun describe(): String = listOfNotNull(
+        year?.let { "year $it" },
+        dept,
+        hostel?.let { h -> Hostel.entries.firstOrNull { it.name == h }?.reportName ?: h }
+    ).joinToString(" ").ifEmpty { "all students" }
+}
+
+/**
+ * A direct mess reduction: the mess was closed for a group of students from
+ * [from] to [to] (both included). Those days are not charged to a matching
+ * student, in full: no holiday deduction applies, unlike an individual
+ * request. A student matches when any target matches.
+ */
+data class MessHalt(val from: LocalDate, val to: LocalDate, val reason: String, val targets: List<HaltTarget>) {
+    fun appliesTo(student: BillStudent) = targets.any { it.matches(student) }
+    fun dates(): List<LocalDate> = generateSequence(from) { it.plusDays(1) }.takeWhile { !it.isAfter(to) }.toList()
+    fun describe(): String = targets.joinToString(", ") { it.describe() }
+}
+
+/**
+ * An approved MessReduction request, already matched to a central student.
+ *
+ * The leaving day and the arrival day are always billed; only the days in
+ * between can be reduced, less the [deduction] (Mess Reduction's
+ * HOLIDAY_DEDUCTION_DAYS when the request was counted). The reduced days are the
+ * ones right after the leaving day, so each month's bill gets those that fall in
+ * it. Example: deduction 3, leave 28 Apr, arrive 6 May: 29 Apr to 5 May is 7
+ * days, 4 are reduced (29, 30 Apr in April; 1, 2 May in May). Mess Reduction
+ * counts and splits requests by the same rule (ReducedDays, HolidayReportHelper).
+ */
 data class ApprovedReduction(
     val formId: Long,
     val studentId: String,
     val leaveDate: LocalDate,
-    val lastLeaveDate: LocalDate,
-    val reducedDays: Long,
-    /** Days Mess Reduction's own office report shows for this request (leave to arrival date), when it can be worked out. */
-    val mrReportDays: Long? = null
-)
+    val arrivalDate: LocalDate,
+    val deduction: Int,
+    /** The request's optional "to" date: the last day away, when before the day before arrival. */
+    val toDate: LocalDate? = null,
+    /** The days stored on the request, which older requests counted the old way. */
+    val storedDays: Long? = null
+) {
+    /** The last day that can be reduced: the day before arrival, or the "to" date when earlier. */
+    val lastAwayDay: LocalDate
+        get() = arrivalDate.minusDays(1).let { if (toDate != null && toDate.isBefore(it)) toDate else it }
+
+    /** Days strictly between the leaving day and the arrival day (capped by the "to" date). */
+    val daysInBetween: Long
+        get() = if (lastAwayDay.isAfter(leaveDate)) java.time.temporal.ChronoUnit.DAYS.between(leaveDate, lastAwayDay) else 0
+
+    val reducedDays: Long
+        get() = maxOf(0L, daysInBetween - maxOf(0, deduction))
+
+    companion object {
+        /**
+         * The deduction of a request saved before requests recorded it: they stored
+         * (days from the leaving day to the last day, both included) minus the deduction.
+         */
+        fun legacyDeduction(leaveDate: LocalDate, toDate: LocalDate?, arrivalDate: LocalDate, storedDays: Long): Int {
+            val end = toDate ?: arrivalDate
+            val inclusive = if (end.isBefore(leaveDate)) 0 else java.time.temporal.ChronoUnit.DAYS.between(leaveDate, end) + 1
+            return maxOf(0L, inclusive - storedDays).toInt()
+        }
+    }
+}
 
 /**
  * Per-student values the office decides for one month. Joining and leaving
@@ -98,7 +162,11 @@ data class BillConfig(
     val approvedDailyRate: BigDecimal?,
     val approvedSalaryRate: BigDecimal?,
     val commonReductionDates: Set<LocalDate>,
-    val tokenCharges: List<TokenCharge> = emptyList()
+    val tokenCharges: List<TokenCharge> = emptyList(),
+    /** Mess halts for chosen groups of students (direct reductions). */
+    val messHalts: List<MessHalt> = emptyList(),
+    /** Expense items the office added for this month only, beyond the standard ones (for example "Pasta"). */
+    val extraExpenses: List<ExtraExpense> = emptyList()
 ) {
     fun charge(name: String): TokenCharge? = tokenCharges.firstOrNull { it.name == name }
 }
@@ -120,6 +188,9 @@ data class BillInput(
     val excluded: List<Pair<BillStudent, String>> = emptyList()
 )
 
+/** An expense item added for one month's bill, with its amount. Part of the total expense. */
+data class ExtraExpense(val label: String, val amount: BigDecimal)
+
 enum class Severity { BLOCKING, WARNING }
 
 data class BillIssue(val severity: Severity, val code: String, val message: String, val studentId: String? = null)
@@ -128,7 +199,7 @@ data class BillIssue(val severity: Severity, val code: String, val message: Stri
 data class ReductionUse(
     val formId: Long,
     val leaveDate: LocalDate,
-    val lastLeaveDate: LocalDate,
+    val arrivalDate: LocalDate,
     val approvedDays: Long,
     val firstReducedDate: LocalDate?,
     val daysInMonth: Int
@@ -160,7 +231,9 @@ data class BillLine(
     /** Last day in the hostel, when the student was not in the hostel at the end of the month. */
     val vacatedOn: LocalDate?,
     /** Tokens dated outside the student's stays: not billed. */
-    val unbilledTokens: Int
+    val unbilledTokens: Int,
+    /** The month's mess halts that apply to this student, as positions in [BillConfig.messHalts]. */
+    val haltsApplied: List<Int> = emptyList()
 )
 
 data class RateFigure(
@@ -193,6 +266,12 @@ data class BillResult(
  * The monthly mess bill, as in the official report:
  *
  *   mess days      = month days - admission reduction - common reduction - individual reduction
+ *
+ * Common reduction is the direct reduction: the dates the mess was closed for
+ * everyone, plus the mess halts the office set for a group of students (a
+ * hostel, departments, years, or department and year). Each is reduced in full.
+ * Individual reduction is the indirect one: approved MessReduction requests,
+ * already net of the holiday deduction.
  *   mess bill      = mess days x approved daily rate
  *   token cost     = consumed tokens of a type x that type's approved rate,
  *                    for every token type of the month (for example Egg and Chicken)
@@ -201,7 +280,8 @@ data class BillResult(
  *   total          = current bill + previous dues
  *
  * Every day of the month falls in exactly one class, in this order, so no day is
- * reduced twice: common reduction date; outside the student's hostel stays,
+ * reduced twice: common reduction date (for everyone, or a mess halt that
+ * applies to the student); outside the student's hostel stays,
  * before the first one (admission reduction) or after leaving or between two
  * stays (individual reduction); approved MessReduction leave (individual
  * reduction); otherwise a mess day. Joining and last days are inside the stay,
@@ -240,6 +320,12 @@ object MessBillCalculator {
             issues += BillIssue(Severity.BLOCKING, "COMMON_DATE_OUTSIDE_MONTH", "A common reduction date is outside $month.")
         }
 
+        input.config.messHalts.forEachIndexed { i, h ->
+            if (h.from.isBefore(first) || h.to.isAfter(last) || h.to.isBefore(h.from)) {
+                issues += BillIssue(Severity.BLOCKING, "HALT_OUTSIDE_MONTH", "Mess halt ${i + 1} (${h.from} to ${h.to}) is not inside $month.")
+            }
+        }
+
         val days = generateSequence(first) { it.plusDays(1) }.takeWhile { !it.isAfter(last) }.toList()
         val memberDaysBy = input.students.associate { st -> st.studentId to days.filter { d -> st.stays.any { it.covers(d) } }.toSet() }
         // Token types come from billable tokens only, so a type consumed only outside the stays asks for nothing.
@@ -254,6 +340,11 @@ object MessBillCalculator {
 
         for (student in input.students) {
             val adj = input.adjustments[student.studentId] ?: BillAdjustment()
+            // Direct reductions for this student: the dates closed for everyone and every halt that applies to them.
+            val haltsApplied = cfg.messHalts.withIndex().filter { it.value.appliesTo(student) }.map { it.index }
+            val commonForStudent = commonDates + haltsApplied.flatMap { i ->
+                cfg.messHalts[i].dates().filter { !it.isBefore(first) && !it.isAfter(last) }
+            }
             val stays = student.stays.sortedWith(compareBy(nullsFirst()) { it.from })
             val memberDays = memberDaysBy.getValue(student.studentId)
             if (memberDays.isEmpty()) {
@@ -322,18 +413,17 @@ object MessBillCalculator {
             val studentForms = reductionsByStudent[student.studentId].orEmpty().sortedBy { it.leaveDate }
             for (form in studentForms) {
                 val dates = reducedDates(form)
-                val span = daysBetween(form.leaveDate, form.lastLeaveDate)
-                if (form.reducedDays <= 0 || form.reducedDays > span) {
+                if (form.reducedDays <= 0) {
                     issues += BillIssue(
-                        Severity.WARNING, "REDUCTION_DAYS_MISMATCH",
-                        "Reduction #${form.formId} of ${label(student)} approves ${form.reducedDays} days for a $span-day leave; only the leave dates are used.",
+                        Severity.WARNING, "REDUCTION_NO_DAYS",
+                        "Reduction #${form.formId} of ${label(student)} (${form.leaveDate} to ${form.arrivalDate}) has ${form.daysInBetween} day${if (form.daysInBetween == 1L) "" else "s"} between leaving and arrival and a deduction of ${form.deduction}, so no day is reduced.",
                         student.studentId
                     )
                 }
-                if (form.mrReportDays != null && form.mrReportDays != form.reducedDays) {
+                if (form.storedDays != null && form.storedDays != form.reducedDays) {
                     issues += BillIssue(
-                        Severity.WARNING, "MR_REPORT_DIFFERS",
-                        "Reduction #${form.formId} of ${label(student)}: Mess Reduction's office report counts ${form.mrReportDays} days (leave to arrival), the approved request has ${form.reducedDays}. The bill uses the approved ${form.reducedDays}.",
+                        Severity.WARNING, "REDUCTION_RECOUNTED",
+                        "Reduction #${form.formId} of ${label(student)} stored ${form.storedDays} days, counted with the leaving day included. The bill reduces ${form.reducedDays}: the leaving day (${form.leaveDate}) and the arrival day (${form.arrivalDate}) are billed, and ${form.deduction} days are deducted from the days in between.",
                         student.studentId
                     )
                 }
@@ -354,15 +444,15 @@ object MessBillCalculator {
                         student.studentId
                     )
                 }
-                if (form.leaveDate.isBefore(first) || form.lastLeaveDate.isAfter(last)) {
+                if (dates.any { it.isBefore(first) || it.isAfter(last) }) {
                     issues += BillIssue(
                         Severity.WARNING, "REDUCTION_SPANS_MONTHS",
-                        "Reduction #${form.formId} of ${label(student)} (${form.leaveDate} to ${form.lastLeaveDate}) spans months; ${inMonth.size} of its ${dates.size} reduced days fall in this month.",
+                        "Reduction #${form.formId} of ${label(student)} (${form.leaveDate} to ${form.arrivalDate}) spans months; ${inMonth.size} of its ${dates.size} reduced days fall in this month.",
                         student.studentId
                     )
                 }
                 reduced.addAll(applied)
-                uses += ReductionUse(form.formId, form.leaveDate, form.lastLeaveDate, form.reducedDays, dates.firstOrNull(), applied.size)
+                uses += ReductionUse(form.formId, form.leaveDate, form.arrivalDate, form.reducedDays, dates.firstOrNull(), applied.size)
             }
 
             var admission = 0
@@ -371,7 +461,7 @@ object MessBillCalculator {
             var mess = 0
             for (day in days) {
                 when {
-                    day in commonDates -> common++
+                    day in commonForStudent -> common++
                     day !in memberDays && day.isBefore(firstMemberDay) -> admission++
                     day !in memberDays || day in reduced -> individual++
                     else -> mess++
@@ -390,8 +480,18 @@ object MessBillCalculator {
                     student.studentId
                 )
             }
+            // Tokens on a direct-reduction day inside a stay: billed as consumed, flagged for review.
+            val onHalt = dated.values.flatten().count { it in memberDays && it in commonForStudent }
+            if (onHalt > 0) {
+                issues += BillIssue(
+                    Severity.WARNING, "TOKENS_ON_COMMON_DAYS",
+                    "${label(student)} has " + (if (onHalt == 1) "1 token on a day the mess was halted for them; it is billed because it was booked and not cancelled."
+                        else "$onHalt tokens on days the mess was halted for them; they are billed because they were booked and not cancelled."),
+                    student.studentId
+                )
+            }
             // Tokens on approved leave inside a stay: billed as consumed, flagged for review.
-            val onLeave = dated.values.flatten().count { it in memberDays && it in reduced }
+            val onLeave = dated.values.flatten().count { it in memberDays && it in reduced && it !in commonForStudent }
             if (onLeave > 0) {
                 issues += BillIssue(
                     Severity.WARNING, "TOKENS_ON_REDUCED_DAYS",
@@ -401,7 +501,7 @@ object MessBillCalculator {
                 )
             }
 
-            lineDrafts += LineDraft(student, hostel, adj, admission, common, individual, mess, tokenCounts, uses, joinedOn, vacatedOn, outside)
+            lineDrafts += LineDraft(student, hostel, adj, admission, common, individual, mess, tokenCounts, uses, joinedOn, vacatedOn, outside, haltsApplied)
         }
 
         // Divisors come from the same lines that are billed.
@@ -409,7 +509,8 @@ object MessBillCalculator {
         val salaryStudents = lineDrafts.count { it.mess > 0 }.toLong()
 
         val expenseParts = listOf(cfg.grocery, cfg.rice, cfg.vegetables, cfg.milk, cfg.gas, cfg.miscellaneous, cfg.breadJam)
-        val totalExpense = if (expenseParts.all { it != null }) expenseParts.sumOf { it!! }.setScale(2) else null
+        val totalExpense = if (expenseParts.all { it != null })
+            (expenseParts.sumOf { it!! } + cfg.extraExpenses.sumOf { it.amount }).setScale(2) else null
         val netExpense = if (totalExpense != null && cfg.guestIncome != null) totalExpense.subtract(cfg.guestIncome).setScale(2) else null
 
         (
@@ -439,11 +540,13 @@ object MessBillCalculator {
                 "Approved reductions for register numbers ${input.unmatchedReductions.distinct().joinToString(", ")} do not match any student billed this month and are not applied."
             )
         }
+        // Approval cut-off: the month cannot be finalized while a request touching it waits, or
+        // the student would be billed for days that are about to be reduced.
         if (input.pendingReductions > 0) {
             issues += BillIssue(
-                Severity.WARNING, "REDUCTIONS_PENDING",
-                if (input.pendingReductions == 1) "1 mess reduction request for this month is still waiting for approval and is not included."
-                else "${input.pendingReductions} mess reduction requests for this month are still waiting for approval and are not included."
+                Severity.BLOCKING, "REDUCTIONS_PENDING",
+                if (input.pendingReductions == 1) "1 mess reduction request for this month is still waiting for approval. Ask the staff to decide it before finalizing."
+                else "${input.pendingReductions} mess reduction requests for this month are still waiting for approval. Ask the staff to decide them before finalizing."
             )
         }
 
@@ -462,7 +565,8 @@ object MessBillCalculator {
                 messAmount = messAmount, tokens = lineTokens,
                 salaryAmount = salaryAmount, currentAmount = current, previousDues = previous,
                 totalAmount = current + previous, adjustment = d.adj, reductionsUsed = d.uses,
-                salaryApplies = salaryApplies, joinedOn = d.joinedOn, vacatedOn = d.vacatedOn, unbilledTokens = d.unbilledTokens
+                salaryApplies = salaryApplies, joinedOn = d.joinedOn, vacatedOn = d.vacatedOn, unbilledTokens = d.unbilledTokens,
+                haltsApplied = d.haltsApplied
             )
         }.sortedWith(reportOrder)
 
@@ -495,21 +599,12 @@ object MessBillCalculator {
     )
 
     /**
-     * The dates a form reduces. MessReduction approves (leave days - its holiday
-     * deduction) days for the leave from [ApprovedReduction.leaveDate] to
-     * [ApprovedReduction.lastLeaveDate], inclusive; the deducted days are the
-     * first days of the leave, so the reduced dates are the last
-     * [ApprovedReduction.reducedDays] days of the leave.
+     * The dates a form reduces: the [ApprovedReduction.reducedDays] days right
+     * after the leaving day (see [ApprovedReduction]); a leave across a month end
+     * reduces each month by the reduced days that fall in it.
      */
-    fun reducedDates(form: ApprovedReduction): List<LocalDate> {
-        val span = daysBetween(form.leaveDate, form.lastLeaveDate)
-        val count = form.reducedDays.coerceIn(0, span)
-        val start = form.lastLeaveDate.minusDays(count - 1)
-        return (0 until count).map { start.plusDays(it) }
-    }
-
-    private fun daysBetween(from: LocalDate, to: LocalDate): Long =
-        if (to.isBefore(from)) 0 else java.time.temporal.ChronoUnit.DAYS.between(from, to) + 1
+    fun reducedDates(form: ApprovedReduction): List<LocalDate> =
+        (1..form.reducedDays).map { form.leaveDate.plusDays(it) }
 
     private fun rate(
         amount: BigDecimal?, divisor: Long, approved: BigDecimal?,
@@ -547,6 +642,7 @@ object MessBillCalculator {
         val student: BillStudent, val hostel: Hostel?, val adj: BillAdjustment,
         val admission: Int, val common: Int, val individual: Int, val mess: Int,
         val tokenCounts: List<Int>, val uses: List<ReductionUse>,
-        val joinedOn: LocalDate?, val vacatedOn: LocalDate?, val unbilledTokens: Int
+        val joinedOn: LocalDate?, val vacatedOn: LocalDate?, val unbilledTokens: Int,
+        val haltsApplied: List<Int>
     )
 }

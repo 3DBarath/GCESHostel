@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component
 import org.springframework.web.servlet.HandlerInterceptor
 
 /**
- * Blocks the hostel app's features for a student who must give a room number for the
+ * Blocks the hostel app's features for a student who has not given a mobile number, or who must give a room number for the
  * open academic period (after a promotion, a new admission, a correction request, or an
  * expired "no room yet" declaration). Enforced here, on the server, so an old app
  * version, a restarted app or an old session cannot get around it.
@@ -19,7 +19,10 @@ import org.springframework.web.servlet.HandlerInterceptor
  * inbox stay available. Staff are never blocked.
  */
 @Component
-class RoomGateInterceptor(private val rooms: RoomRecordService) : HandlerInterceptor {
+class RoomGateInterceptor(
+    private val rooms: RoomRecordService,
+    private val contacts: com.barath.gceshostelserver.service.StudentContactService
+) : HandlerInterceptor {
 
     private val log = LoggerFactory.getLogger(RoomGateInterceptor::class.java)
 
@@ -29,21 +32,30 @@ class RoomGateInterceptor(private val rooms: RoomRecordService) : HandlerInterce
         val auth = SecurityContextHolder.getContext().authentication
         if (auth == null || !auth.isAuthenticated || auth is AnonymousAuthenticationToken) return true
         val userId = auth.principal as? String ?: return true
-        val required = try {
-            rooms.isRoomUpdateRequired(userId)
-        } catch (e: Exception) {
-            // Never lock students out because of a fault in this check: let the request through,
-            // but as an error, so a broken gate is noticed instead of silently doing nothing.
-            log.error("Room gate check failed for a request to {}; the request was let through", path, e)
-            false
+        // The mobile number first (asked once), then the room number for the open period.
+        if (check(path, "Phone") { contacts.isPhoneRequired(userId) }) {
+            return refuse(response, "PHONE_REQUIRED", "Add your mobile number in the hostel app to continue.")
         }
-        if (!required) return true
+        if (check(path, "Room") { rooms.isRoomUpdateRequired(userId) }) {
+            return refuse(response, "ROOM_UPDATE_REQUIRED", "Update your room number in the hostel app to continue.")
+        }
+        return true
+    }
+
+    private fun check(path: String, what: String, test: () -> Boolean): Boolean = try {
+        test()
+    } catch (e: Exception) {
+        // Never lock students out because of a fault in this check: let the request through,
+        // but as an error, so a broken gate is noticed instead of silently doing nothing.
+        log.error("{} gate check failed for a request to {}; the request was let through", what, path, e)
+        false
+    }
+
+    private fun refuse(response: HttpServletResponse, code: String, message: String): Boolean {
         response.status = 428 // Precondition Required
         response.contentType = "application/json"
         response.setHeader("Cache-Control", "no-store")
-        response.writer.write(
-            """{"success":false,"code":"ROOM_UPDATE_REQUIRED","message":"Update your room number in the hostel app to continue."}"""
-        )
+        response.writer.write("""{"success":false,"code":"$code","message":"$message"}""")
         return false
     }
 
@@ -58,6 +70,7 @@ class RoomGateInterceptor(private val rooms: RoomRecordService) : HandlerInterce
             "/api/user/me",
             "/api/user/fcm-token",
             "/api/student/room",
+            "/api/student/contact",
             "/api/me/notifications",
             "/api/admin/manage/complete-profile",
             "/api/admin/manage/profile-status",

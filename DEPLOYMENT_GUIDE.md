@@ -51,6 +51,34 @@ before the first deployment.
 - The room gate still lets a request through when its own check fails, but now logs it as
   an ERROR (`Room gate check failed`). Report such lines.
 
+### Mess halts, office verification and Mess Reduction in the app
+
+- **Mess halts for groups of students (GCES Office, Mess billing).** In a draft month the
+  office can enter halts for all students, a hostel, departments, years, or departments and
+  years together. Halt days are charged to nobody in the group, with no holiday deduction.
+  A day that is both a halt and an approved leave day counts once (as a halt day). The
+  bills, rates, PDF and Excel reports show the halts. A halt that crosses months is
+  entered in each month. Finalized months are not changed. Migration `V67` adds the column
+  `mess_bill_periods.mess_halts` (empty list for existing months).
+- **In-person verification before the office's final approval (Mess Reduction).** When a
+  request reaches the hostel office, the student is told in the GCES Hostel app to come to
+  the office with the latest mess bill payment receipt. The office records the visit,
+  cleared dues and the receipt number, and only then can it approve, one by one or in bulk.
+  The record keeps who checked and when. Payments are not recorded anywhere: the office
+  checks the paper receipt. On first start Mess Reduction adds seven columns to
+  `mr_reduction_form`; existing rows are kept, unverified.
+  **Requests already waiting at the hostel office on the deployment day also need this
+  check before approval.** Tell the office before deploying.
+- **Mess Reduction for students inside the GCES Hostel app (native screen).** Profile,
+  Services, University Services, Mess Reduction. The app uses its normal session and talks
+  only to the GCESHostel server, which calls Mess Reduction for the signed-in student. All
+  Mess Reduction rules stay in Mess Reduction. Staff keep using the Mess Reduction website.
+  Student notices from Mess Reduction now also arrive in the app's notification inbox;
+  migration `V68` adds the inbox category `MESS_REDUCTION`. Older app versions keep
+  working (they open the website).
+- Needs the two new variables in 2.2 (`MESSREDUCTION_API_URL`, `HOSTEL_API_URL`). Without
+  them the app screen says Mess Reduction is not set up and notices stay in Mess Reduction.
+
 ## 2. Before the deployment day
 
 ### 2.1 Generate the shared secrets
@@ -85,6 +113,7 @@ those files readable only by the service account (`chmod 600`).
 | `OUTPASS_SSO_SECRET` | new | See 2.1 |
 | `MESSREDUCTION_SSO_SECRET` | keep / set | See 2.1 |
 | `MESSREDUCTION_ALLOW_QUERY_TOKEN` | new, optional | Default `true`. Older Android builds open Mess Reduction with the session token in the link. Each use logs the warning `old ?token= link`. Once the log no longer shows it, set `false` |
+| `MESSREDUCTION_API_URL` | new | Address the GCESHostel server uses to call the Mess Reduction server, for example `http://localhost:8080` when both run on the same machine. Empty: `MESSREDUCTION_URL` is used |
 | `MESSREDUCTION_STAFF_USERNAME`, `MESSREDUCTION_STAFF_PASSWORD`, `MESSREDUCTION_STAFF_ROLE`, `MESSREDUCTION_COOKIE_DOMAIN` | **removed** | Delete them. The shared staff login no longer exists |
 
 `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `PORT` and the other existing variables are unchanged.
@@ -96,6 +125,7 @@ those files readable only by the service account (`chmod 600`).
 | `MESSREDUCTION_SSO_SECRET` | required | Same value as on the GCESHostel server |
 | `APP_FRONTEND_URL` | required | Address of the Mess Reduction web client |
 | `HOSTEL_DATABASE_URL`, `..._USERNAME`, `..._PASSWORD` | optional | Leave empty: Mess Reduction runs on `hosteldb` itself. Mess Reduction must be able to read the central account tables: students and staff cannot sign in to it when it can't |
+| `HOSTEL_API_URL` | new | Address the Mess Reduction server uses to send student notices to the GCESHostel server, for example `http://localhost:10000`. Signed with `MESSREDUCTION_SSO_SECRET` |
 | `MR_SEED_TEST_DATA` | new | `false` (anything else creates fake students; development only) |
 
 **Outpass backend** (see `GCES_Kaveri_Hostel/backend/.env.example`)
@@ -184,6 +214,14 @@ servers are stopped.
 - A student signs in to Mess Reduction and to Outpass with their GCES Hostel register
   number and password.
 - A warden signs in to Outpass and sees the pending requests.
+- A student opens Profile, Services, Mess Reduction in the updated app and sees their
+  requests. A request moved to the hostel office puts "Visit the hostel office" in the
+  student's app inbox. If it does not, search the Mess Reduction log for
+  `could not be sent to the GCES Hostel app`.
+- The office opens a request at its stage: "Confirm reduction" stays disabled until the
+  in-person check is saved.
+- Mess billing, current month: the "Mess halts for a group of students" section loads its
+  department list.
 - Watch each server's log for errors for the first hour.
 - On the GCESHostel server, search the log for `old ?token= link` over the first weeks
   (see `MESSREDUCTION_ALLOW_QUERY_TOKEN`) and for `Room gate check failed`.
