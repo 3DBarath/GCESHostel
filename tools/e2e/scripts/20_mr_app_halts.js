@@ -99,6 +99,11 @@ const NEW = [
   fs.writeFileSync(`${EV}/overview_first.json`, JSON.stringify(ovA || null, null, 2));
   // Year and room are not on the form: Mess Reduction takes them from the hostel records.
   const form = (leave, arrive, reason) => ({ leaveDate: leave, leaveTime: '08:00', arrivalDate: arrive, arrivalTime: '18:00', reason, additionalRemarks: 'Submitted from the app (E2E)' });
+  // The request dates below were written for a run on 14 Dec. Mess Reduction refuses a leaving day
+  // before today, so they move forward together until the first one is tomorrow (hostel time).
+  const tomorrowIst = (() => { const d = new Date(Date.now() + 5.5 * 3600 * 1000); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); })();
+  const SHIFT = Math.max(0, Math.round((Date.parse(tomorrowIst) - Date.parse('2026-12-15')) / 86400000));
+  const dd = (iso) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + SHIFT); return d.toISOString().slice(0, 10); };
   // Note: like the web (its sign-in dialog), the app asks for the phone number before anything else;
   // the Mess Reduction server itself does not refuse requests without it (existing behaviour, reported).
   // Student E is left for the device walk-through (first-time setup on the phone).
@@ -113,13 +118,13 @@ const NEW = [
     hostelA && hostelA.department === 'ECE' && hostelA.year === 2 && hostelA.roomNo === '214' && hostelA.blockedReason === null, JSON.stringify(hostelA));
 
   // Validation stays in Mess Reduction and its message reaches the app unchanged.
-  r = await call(GH, 'POST', '/api/mess-reduction/requests', S(A, { body: form('2026-12-22', '2026-12-15', 'E2E: wrong order') }));
+  r = await call(GH, 'POST', '/api/mess-reduction/requests', S(A, { body: form(dd('2026-12-22'), dd('2026-12-15'), 'E2E: wrong order') }));
   check('Arrival before leaving is refused with Mess Reduction\'s message', r.status === 400 && r.json && r.json.message && !/Internal/i.test(r.json.message), short(r));
   // An old app that still sends a year and room cannot change them.
-  r = await call(GH, 'POST', '/api/mess-reduction/requests', S(A, { body: { ...form('2026-12-15', '2026-12-22', 'E2E: going home for a family function'), year: 4, roomNo: 999 } }));
-  check('Student A (ECE year 2) submits 15 to 22 Dec from the app', r.status === 200 && r.json.data && r.json.data.formId, short(r));
+  r = await call(GH, 'POST', '/api/mess-reduction/requests', S(A, { body: { ...form(dd('2026-12-15'), dd('2026-12-22'), 'E2E: going home for a family function'), year: 4, roomNo: 999 } }));
+  check(`Student A (ECE year 2) submits ${dd('2026-12-15')} to ${dd('2026-12-22')} from the app`, r.status === 200 && r.json.data && r.json.data.formId, short(r));
   const fA = r.json.data && r.json.data.formId;
-  r = await call(GH, 'POST', '/api/mess-reduction/requests', S(A, { body: form('2026-12-26', '2026-12-30', 'E2E: second while one is open') }));
+  r = await call(GH, 'POST', '/api/mess-reduction/requests', S(A, { body: form(dd('2026-12-26'), dd('2026-12-30'), 'E2E: second while one is open') }));
   check('A second request while one is open is refused (existing rule)', r.status >= 400 && r.status < 500, short(r));
   r = await call(GH, 'GET', `/api/mess-reduction/requests/${fA}`, S(A));
   check('The app shows the request with its stage and history', r.status === 200 && r.json.data.tracking.currentStatus === 'PendingDeputyWarden' && Array.isArray(r.json.data.history), short(r));
@@ -130,7 +135,7 @@ const NEW = [
   check('The stored year and room are the hostel record (2, 214), not what was sent (4, 999)', stored && stored.y === 2 && stored.room === '214', JSON.stringify(stored));
 
   // Delete (withdraw) from the app.
-  r = await call(GH, 'POST', '/api/mess-reduction/requests', S(B, { body: form('2026-12-16', '2026-12-21', 'E2E: plan changed later') }));
+  r = await call(GH, 'POST', '/api/mess-reduction/requests', S(B, { body: form(dd('2026-12-16'), dd('2026-12-21'), 'E2E: plan changed later') }));
   const fB0 = r.json.data && r.json.data.formId;
   check('Student B submits from the app', r.status === 200 && fB0, short(r));
   r = await call(GH, 'DELETE', `/api/mess-reduction/requests/${fB0}`, S(B));
@@ -154,7 +159,7 @@ const NEW = [
   check(`${dwA} (deputy warden for the student's group) rejects A with a reason`, r.status === 200, short(r));
   r = await call(GH, 'GET', `/api/mess-reduction/requests/${fA}`, S(A));
   check('The app shows the rejection', r.status === 200 && /Rejected/.test(r.json.data.tracking.currentStatus), short(r));
-  r = await call(GH, 'POST', `/api/mess-reduction/requests/${fA}/resubmit`, S(A, { body: { ...form('2026-12-15', '2026-12-22', 'E2E: going home for a family function'), additionalRemarks: 'Train 12676, back 22 Dec evening' } }));
+  r = await call(GH, 'POST', `/api/mess-reduction/requests/${fA}/resubmit`, S(A, { body: { ...form(dd('2026-12-15'), dd('2026-12-22'), 'E2E: going home for a family function'), additionalRemarks: 'Train 12676, back 22 Dec evening' } }));
   check('Student A resubmits from the app', r.status === 200, short(r));
   for (const [who, role, stage] of [[dwA, null, 'deputyWarden'], ['WD01', 'Warden', 'warden']]) {
     r = await call(MR, 'PATCH', `/api/hostelStaff/staff/${stage}/${fA}?action=Approve`, { token: await staff(who, role) });
@@ -224,7 +229,7 @@ const NEW = [
 
   // Bulk office approval is refused while any selected request is unverified.
   const bulkForms = [];
-  for (const [reg, leave, arrive] of [[B, '2026-12-26', '2026-12-31'], [C, '2026-12-20', '2026-12-25']]) {
+  for (const [reg, leave, arrive] of [[B, dd('2026-12-26'), dd('2026-12-31')], [C, dd('2026-12-20'), dd('2026-12-25')]]) {
     r = await call(GH, 'POST', '/api/mess-reduction/requests', S(reg, { body: { ...form(leave, arrive, 'E2E: going home'), year: NEW.find((n) => n.reg === reg).year } }));
     check(`${reg} submits ${leave} to ${arrive} from the app`, r.status === 200, short(r));
     const id = r.json.data && r.json.data.formId; bulkForms.push(id);
