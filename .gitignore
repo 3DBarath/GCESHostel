@@ -87,3 +87,9 @@ debug.keystore
 *.jks
 *.keystore
 **/server/bin/
+
+# Tool caches and build outputs: never part of a source sync.
+.tuber/
+*.apk
+*.aab
+app/release/

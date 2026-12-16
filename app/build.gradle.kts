@@ -79,6 +79,10 @@ android {
             )
             isMinifyEnabled = true
             isShrinkResources = true
+            // A release build that installs side by side with the normal one:
+            //   ./gradlew :app:assembleRelease -Pgces.idSuffix=.debug
+            (project.findProperty("gces.idSuffix") as String?)?.trim()?.takeIf { it.isNotEmpty() }
+                ?.let { applicationIdSuffix = it }
             proguardFiles(getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro")
         }
         debug {
