@@ -744,12 +744,6 @@ fun ProfileDetailsSection(
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionTitle("Services")
 
-        Text(
-            "University Services",
-            style = MaterialTheme.typography.labelLarge,
-            color = tokens.subtitleInk,
-            modifier = Modifier.padding(start = 4.dp, top = 2.dp).semantics { heading() }.testTag("profile_university_services")
-        )
         Surface(
             shape = ShapeBentoTile,
             color = sectionBg,
@@ -777,26 +771,12 @@ fun ProfileDetailsSection(
                     tokens = tokens,
                     iconContainerColor = tokens.brandContainerActive,
                     iconTint = tokens.onBrandContainerActive,
-                    subtitle = if (user is Student) "Apply and follow your requests" else null,
                     onClick = onNavigateToMessReduction,
                     modifier = Modifier.testTag("profile_mess_reduction_row")
                 )
-            }
-        }
 
-        Text(
-            "Hostel",
-            style = MaterialTheme.typography.labelLarge,
-            color = tokens.subtitleInk,
-            modifier = Modifier.padding(start = 4.dp, top = 6.dp).semantics { heading() }
-        )
-        Surface(
-            shape = ShapeBentoTile,
-            color = sectionBg,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
                 if (user is Student) {
+                    HorizontalDivider(color = tokens.dividerHairline, thickness = 1.dp, modifier = Modifier.padding(horizontal = 16.dp))
                     HostelActionRow(
                         icon = Icons.Default.MeetingRoom,
                         title = "Room number",
@@ -806,9 +786,9 @@ fun ProfileDetailsSection(
                         onClick = onNavigateToRoom,
                         modifier = Modifier.testTag("profile_room_row")
                     )
-                    HorizontalDivider(color = tokens.dividerHairline, thickness = 1.dp, modifier = Modifier.padding(horizontal = 16.dp))
                 }
 
+                HorizontalDivider(color = tokens.dividerHairline, thickness = 1.dp, modifier = Modifier.padding(horizontal = 16.dp))
                 HostelActionRow(
                     icon = Icons.Default.Notifications,
                     title = "Notifications",

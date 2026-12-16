@@ -55,6 +55,7 @@ import com.barath.common.data.User
 import com.barath.common.dto.DailyReviewStats
 import com.barath.gceshostel.R
 import com.barath.gceshostel.Screen
+import com.barath.gceshostel.ui.screen.menu.parseMenuText
 import com.barath.gceshostel.ui.theme.Haptics
 import com.barath.gceshostel.ui.theme.HostelPaletteTokens
 import com.barath.gceshostel.ui.theme.MotionTokens
@@ -199,7 +200,7 @@ internal fun ScenicMealHeader(
                         style = MaterialTheme.typography.titleSmall
                     )
                     Text(
-                        todayDishes[meal.key]?.takeIf { it.isNotBlank() } ?: meal.timeWindow,
+                        parseMenuText(todayDishes[meal.key]?.takeIf { it.isNotBlank() } ?: meal.timeWindow),
                         modifier = Modifier.padding(top = 8.dp, end = 52.dp),
                         style = MaterialTheme.typography.bodyLarge, color = tokens.headingInk
                     )
