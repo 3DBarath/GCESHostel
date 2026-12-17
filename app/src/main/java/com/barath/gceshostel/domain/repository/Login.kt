@@ -8,6 +8,7 @@ interface AuthRepository {
         token: String,
         request: com.barath.common.dto.OnboardingRequest
     ): Result<Pair<User, String>>
+    suspend fun onboardingForm(token: String): Result<com.barath.common.dto.OnboardingForm>
 
     suspend fun syncFcmToken(userId: String, fcmToken: String): Result<Unit>
     suspend fun refreshAccessToken(): Result<com.barath.common.dto.AuthResponse>

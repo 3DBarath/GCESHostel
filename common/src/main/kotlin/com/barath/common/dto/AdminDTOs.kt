@@ -254,12 +254,10 @@ data class StaffAppRoleDTO(
 @Serializable
 data class AddStaffRequest(
     val id: String,
-    val name: String,
     val role: String,
+    /** MALE or FEMALE. */
     val gender: String? = null,
     val department: String? = null,
-    val phoneNumber: String? = null,
-    val email: String? = null,
     /** Null or empty: no access to the other applications. */
     val appRoles: List<StaffAppRoleDTO>? = null
 )
@@ -270,10 +268,8 @@ data class UpdateStaffRequest(
     val role: String? = null,
     val gender: String? = null,
     val department: String? = null,
-    val phoneNumber: String? = null,
-    val name: String? = null,
-    /** Null: unchanged. Blank string: clear the email. */
-    val email: String? = null,
+    // Name, email and mobile number are the staff member's own: they give them at first
+    // sign-in to the GCES Hostel app, so the office does not change them here.
     /** Null: unchanged. Empty list: revoke all application access. Otherwise the complete new set. */
     val appRoles: List<StaffAppRoleDTO>? = null
 )

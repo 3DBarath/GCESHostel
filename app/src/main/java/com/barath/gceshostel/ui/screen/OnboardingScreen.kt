@@ -368,6 +368,7 @@ fun OnboardingContent(
                         }
                     }
 
+                    if (formState.askGender) {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -417,6 +418,8 @@ fun OnboardingContent(
                                 }
                             }
                         }
+                    }
+
                     }
 
                     Column(

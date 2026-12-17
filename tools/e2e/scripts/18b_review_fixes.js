@@ -46,7 +46,7 @@ const dstr = (v) => (v instanceof Date ? new Date(v.getTime() + 330 * 60000).toI
   let audit = await q(`select actor_id, previous_value, new_value from admin_audit_log where action_type='ROLE_CHANGE' and target_id='FA01' order by id desc limit 1`);
   check('The role change is in the audit log with the office user and both roles',
     audit[0] && audit[0].actor_id === 'OFF001' && audit[0].previous_value === fa.role && audit[0].new_value === newRole, JSON.stringify(audit[0]));
-  r = await call(GH, 'PUT', '/api/admin/manage/staffs', O({ body: { targetId: 'FA01', phoneNumber: '9000000001' } }));
+  r = await call(GH, 'PUT', '/api/admin/manage/staffs', O({ body: { targetId: 'FA01', department: 'CSE' } }));
   const after = Number((await q(`select count(*) n from admin_audit_log where action_type='ROLE_CHANGE' and target_id='FA01'`))[0].n);
   check('Editing other details writes no role-change entry', r.status === 200 && after === before + 1, `${r.status} ${before} -> ${after}`);
   r = await call(GH, 'PUT', '/api/admin/manage/staffs', O({ body: { targetId: 'FA01', role: fa.role } }));

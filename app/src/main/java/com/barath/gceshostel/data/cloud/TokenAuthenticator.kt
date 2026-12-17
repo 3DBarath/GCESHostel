@@ -46,7 +46,7 @@ class TokenAuthenticator @Inject constructor(
         // Never authenticate public or refresh auth endpoints to prevent recursion loops
         if (path.contains("/api/auth/refresh") ||
             path.contains("/api/login") ||
-            path.contains("/api/auth/onboarding/complete") ||
+            path.contains("/api/auth/onboarding/") ||
             path.contains("/api/auth/forgot-password") ||
             path.contains("/api/auth/reset-password") ||
             path.contains("/api/auth/verify-details")

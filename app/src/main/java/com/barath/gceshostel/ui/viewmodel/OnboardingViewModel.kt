@@ -24,6 +24,8 @@ data class OnboardingFormState(
     val name: String = "",
     val initial: String = "",
     val gender: String? = null,
+    /** False for staff: the hostel office set their gender when it added them. */
+    val askGender: Boolean = true,
     val email: String = "",
     val phone: String = "",
     val password: String = "",
@@ -41,6 +43,23 @@ class OnboardingViewModel @Inject constructor(
     private val _formState = MutableStateFlow(OnboardingFormState())
     val formState: StateFlow<OnboardingFormState> = _formState.asStateFlow()
 
+    init {
+        // Ask the server what this account fills in. If it cannot say (an older server or no
+        // network), the form keeps asking everything, as before.
+        viewModelScope.launch {
+            val token = sessionManager.getOnboardingToken() ?: return@launch
+            authRepository.onboardingForm(token).onSuccess { form ->
+                _formState.update { s ->
+                    s.copy(
+                        askGender = form.askGender,
+                        email = s.email.ifBlank { form.email.orEmpty() },
+                        phone = s.phone.ifBlank { form.phoneNumber.orEmpty() }
+                    )
+                }
+            }
+        }
+    }
+
     fun onFormEvent(update: (OnboardingFormState) -> OnboardingFormState) {
         _formState.update(update)
     }
@@ -51,7 +70,7 @@ class OnboardingViewModel @Inject constructor(
             _formState.update { it.copy(errorMessage = "Please enter your name") }
             return
         }
-        if (state.gender == null) {
+        if (state.askGender && state.gender == null) {
             _formState.update { it.copy(errorMessage = "Please select your gender") }
             return
         }
@@ -92,7 +111,7 @@ class OnboardingViewModel @Inject constructor(
 
                 val request = OnboardingRequest(
                     name = finalName,
-                    gender = state.gender,
+                    gender = if (state.askGender) state.gender.orEmpty() else "",
                     email = state.email,
                     phoneNumber = phone,
                     newPassword = state.password,

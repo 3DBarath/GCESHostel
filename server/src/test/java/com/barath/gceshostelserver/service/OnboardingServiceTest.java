@@ -82,6 +82,61 @@ class OnboardingServiceTest {
         verify(refreshTokenRepository).save(any(RefreshTokenEntity.class));
     }
 
+    private StaffEntity newStaffFromOffice(String id, String token) {
+        // As the hostel office adds staff: no name yet, gender and role set by the office.
+        StaffEntity staff = new StaffEntity(id, "", "old-hash", "STAFF_WARDEN", "MALE", null, null, false);
+        when(jwtUtils.validateToken(token)).thenReturn(true);
+        when(jwtUtils.isTempToken(token)).thenReturn(true);
+        when(jwtUtils.getUserIdFromToken(token)).thenReturn(id);
+        when(userRepository.findById(id)).thenReturn(Optional.of(staff));
+        return staff;
+    }
+
+    @Test
+    @DisplayName("Staff set their own name, email and phone; the gender the office set is kept")
+    void completeOnboarding_staff_keepsOfficeGender() {
+        StaffEntity staff = newStaffFromOffice("DW09", "t-dw09");
+        when(passwordEncoder.encode("newPassword123")).thenReturn("new-pass-hash");
+        when(sessionRepository.save(any(SessionEntity.class))).thenReturn(
+                new SessionEntity("sess-9", "DW09", "onboarding_device", "", true, java.time.LocalDateTime.now(), java.time.LocalDateTime.now()));
+        when(jwtUtils.generateToken(anyString(), anyString(), anyString())).thenReturn("access");
+
+        onboardingService.completeOnboarding("t-dw09", new OnboardingRequest(
+                " Test Deputy S ", "FEMALE", "dw09@gcek.ac.in", "newPassword123", "newPassword123", "9876500009"));
+
+        assertEquals("Test Deputy S", staff.getName());
+        assertEquals("MALE", staff.getGender());
+        assertEquals("dw09@gcek.ac.in", staff.getEmail());
+        assertEquals("9876500009", staff.getPhoneNumber());
+        assertTrue(staff.isProfileComplete());
+    }
+
+    @Test
+    @DisplayName("Staff first-time setup without a mobile number is refused")
+    void completeOnboarding_staff_withoutPhone_isRefused() {
+        StaffEntity staff = newStaffFromOffice("DW10", "t-dw10");
+        ValidationException e = assertThrows(ValidationException.class, () -> onboardingService.completeOnboarding("t-dw10",
+                new OnboardingRequest("Test Deputy", "", "dw10@gcek.ac.in", "newPassword123", "newPassword123", null)));
+        assertTrue(e.getMessage().contains("mobile"));
+        assertFalse(staff.isProfileComplete());
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("The setup form asks students for a gender but not staff")
+    void form_staffAndStudent() {
+        newStaffFromOffice("DW11", "t-dw11");
+        com.barath.common.dto.OnboardingForm staffForm = onboardingService.form("t-dw11");
+        assertEquals("STAFF", staffForm.getKind());
+        assertFalse(staffForm.getAskGender());
+
+        StudentEntity student = newStudent("830101104077");
+        tempTokenFor("t-st", student);
+        com.barath.common.dto.OnboardingForm studentForm = onboardingService.form("t-st");
+        assertEquals("STUDENT", studentForm.getKind());
+        assertTrue(studentForm.getAskGender());
+    }
+
     @Test
     @DisplayName("Onboarding throws exception if passwords do not match")
     void completeOnboarding_mismatchedPasswords_throwsException() {

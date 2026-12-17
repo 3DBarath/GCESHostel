@@ -52,14 +52,19 @@ async function onboard(id, name, email, gender = 'MALE') {
       appRoles: [{ app: 'MESS_REDUCTION', role: 'OFFICE' }, { app: 'MESS_REDUCTION', role: 'ADMIN' }] },
     { id: 'NA01', name: 'No Access Staff', role: 'STAFF_NORMAL', gender: 'MALE', email: 'na01@test.local', appRoles: [] }
   ];
+  // The office gives only ID, role, gender, department and responsibilities; the person
+  // sets their own name, email, mobile number and password at first sign-in.
+  const noGender = await call(GH, 'POST', '/api/admin/manage/staffs', { token: state.officeToken, body: { id: 'BAD02', role: 'STAFF_NORMAL', appRoles: [] } });
+  check('Staff without a gender is refused', noGender.status === 400 && /gender/i.test(noGender.text), `${noGender.status} ${noGender.text.slice(0, 120)}`);
   for (const s of staff) {
-    const r = await call(GH, 'POST', '/api/admin/manage/staffs', { token: state.officeToken, body: s });
+    const { name, email, ...officeFields } = s;
+    const r = await call(GH, 'POST', '/api/admin/manage/staffs', { token: state.officeToken, body: officeFields });
     check(`Office adds staff ${s.id} with ${s.appRoles.length} responsibilities`, r.status === 200 && r.json && r.json.success !== false, `${r.status} ${r.text.slice(0, 160)}`);
   }
   const list = await call(GH, 'GET', '/api/admin/manage/staffs', { token: state.officeToken });
   const rows = (list.json && (list.json.data?.staffs || list.json.data || list.json.staffs)) || [];
   const wd = rows.find((x) => x.id === 'WD01');
-  check('Staff list shows WD01 with 3 app roles and email', wd && wd.appRoles && wd.appRoles.length === 3 && wd.email === 'wd01@test.local', JSON.stringify(wd && wd.appRoles));
+  check('Staff list shows WD01 with 3 app roles, no name or email yet', wd && wd.appRoles && wd.appRoles.length === 3 && !wd.name && !wd.email, JSON.stringify(wd));
   check('New staff are flagged "first sign-in pending"', wd && wd.profileComplete === false);
 
   // --- Student (added by the dev admin, as students are managed by HEAD)
@@ -78,10 +83,17 @@ async function onboard(id, name, email, gender = 'MALE') {
   check('Outpass refuses staff who have not completed first-time setup', opEarly.status >= 400 && /first-time setup/i.test(opEarly.text), `${opEarly.status} ${opEarly.text.slice(0, 140)}`);
 
   // --- First-time setup in GCESHostel (own password)
+  const firstDw = await ghLogin('DW01', 'DW01');
+  const form = await call(GH, 'GET', '/api/auth/onboarding/form', { token: firstDw.json && firstDw.json.token });
+  check('Setup form for staff asks no gender', form.status === 200 && form.json.kind === 'STAFF' && form.json.askGender === false, `${form.status} ${form.text.slice(0, 120)}`);
   for (const s of staff) {
-    const r = await onboard(s.id, s.name, s.email, s.gender);
+    // Staff send the other gender on purpose: the one the office set must stay.
+    const r = await onboard(s.id, s.name, s.email, s.gender === 'MALE' ? 'FEMALE' : 'MALE');
     check(`${s.id} completes first-time setup`, r.ok, r.detail);
   }
+  const after = await call(GH, 'GET', '/api/admin/manage/staffs', { token: state.officeToken });
+  const wd2 = ((after.json && (after.json.data?.staffs || after.json.data)) || []).find((x) => x.id === 'WD01');
+  check('After setup WD01 has the name and email they gave, and the gender the office set', wd2 && wd2.name === 'Warden One' && wd2.email === 'wd01@test.local' && wd2.gender === 'MALE', JSON.stringify(wd2 && { name: wd2.name, email: wd2.email, gender: wd2.gender }));
 
   saveState(state);
   summary();

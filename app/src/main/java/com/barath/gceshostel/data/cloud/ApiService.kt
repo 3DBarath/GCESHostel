@@ -65,6 +65,12 @@ interface ApiService {
     @POST("/api/auth/logout")
     suspend fun logout(): AuthResponse
 
+    /** What first-time setup asks for: staff choose no gender (the hostel office set it). */
+    @GET("/api/auth/onboarding/form")
+    suspend fun onboardingForm(
+        @Header("Authorization") token: String
+    ): com.barath.common.dto.OnboardingForm
+
     @POST("/api/auth/onboarding/complete")
     suspend fun completeOnboarding(
         @Header("Authorization") token: String,

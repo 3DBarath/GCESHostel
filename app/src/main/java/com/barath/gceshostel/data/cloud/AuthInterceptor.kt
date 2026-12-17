@@ -21,7 +21,7 @@ class AuthInterceptor @Inject constructor(
 
         val isPublicPath = originalRequest.url.encodedPath.contains("/api/auth/refresh") ||
                 originalRequest.url.encodedPath.contains("/api/login") ||
-                originalRequest.url.encodedPath.contains("/api/auth/onboarding/complete") ||
+                originalRequest.url.encodedPath.contains("/api/auth/onboarding/") ||
                 originalRequest.url.encodedPath.contains("/api/auth/forgot-password") ||
                 originalRequest.url.encodedPath.contains("/api/auth/reset-password")
 

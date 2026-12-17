@@ -1,5 +1,6 @@
 package com.barath.gceshostelserver.controller
 
+import com.barath.common.dto.OnboardingForm
 import com.barath.common.dto.OnboardingRequest
 import com.barath.common.dto.OnboardingResponse
 import com.barath.gceshostelserver.service.OnboardingService
@@ -12,6 +13,11 @@ import jakarta.validation.Valid
 class OnboardingController(
     private val onboardingService: OnboardingService
 ) {
+
+    /** What the first-time setup screen asks for (staff choose no gender). */
+    @GetMapping("/form")
+    fun form(@RequestHeader("Authorization") authHeader: String): ResponseEntity<OnboardingForm> =
+        ResponseEntity.ok(onboardingService.form(authHeader.removePrefix("Bearer ")))
 
     @PostMapping("/complete")
     fun completeOnboarding(

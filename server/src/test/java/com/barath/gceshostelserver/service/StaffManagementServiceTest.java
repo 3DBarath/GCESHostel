@@ -48,7 +48,7 @@ class StaffManagementServiceTest {
 
     @Test
     void roleChangeIsAuditedWithTheActingAdminAndTakesEffectImmediately() {
-        service.updateStaff("OF02", new UpdateStaffRequest("WD01", "STAFF_WARDEN", null, null, null, null, null, null));
+        service.updateStaff("OF02", new UpdateStaffRequest("WD01", "STAFF_WARDEN", null, null, null));
 
         ArgumentCaptor<AdminAuditLog> audit = ArgumentCaptor.forClass(AdminAuditLog.class);
         verify(auditLogRepository).save(audit.capture());
@@ -62,10 +62,10 @@ class StaffManagementServiceTest {
 
     @Test
     void editWithoutRoleChangeWritesNoRoleAudit() {
-        service.updateStaff("OF02", new UpdateStaffRequest("WD01", "STAFF_NORMAL", null, null, "9876543210", null, null, null));
+        service.updateStaff("OF02", new UpdateStaffRequest("WD01", "STAFF_NORMAL", null, "ECE", null));
 
         verify(auditLogRepository, never()).save(any());
         verify(jwtAuthenticationFilter, never()).invalidateUserRoleCache(any());
-        assertEquals("9876543210", target.getPhoneNumber());
+        assertEquals("ECE", target.getDepartment());
     }
 }

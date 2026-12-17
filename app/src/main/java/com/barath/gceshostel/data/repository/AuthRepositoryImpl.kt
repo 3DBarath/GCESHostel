@@ -89,6 +89,9 @@ class AuthRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun onboardingForm(token: String): Result<com.barath.common.dto.OnboardingForm> =
+        com.barath.gceshostel.data.cloud.safeApiCall { apiService.onboardingForm(token = "Bearer $token") }
+
     override suspend fun syncFcmToken(userId: String, fcmToken: String): Result<Unit> {
         return com.barath.gceshostel.data.cloud.safeApiCall {
             val request = com.barath.common.dto.FcmTokenRequest(userId, fcmToken)

@@ -28,22 +28,6 @@ class StaffManagementService(
     private val auditLogRepository: AdminAuditLogRepository
 ) {
 
-    private val emailPattern = Regex("^[^\\s@]+@[^\\s@]+\\.[A-Za-z0-9-]{2,}$")
-
-    /** Returns the cleaned email, or null to clear it. Rejects invalid or duplicate addresses. */
-    private fun cleanEmail(raw: String?, ownerId: String): String? {
-        val email = raw?.trim()?.lowercase()
-        if (email.isNullOrEmpty()) return null
-        if (!emailPattern.matches(email)) {
-            throw ValidationException("Enter a valid email address")
-        }
-        val holder = userRepository.findByEmail(email).orElse(null)
-        if (holder != null && holder.id != ownerId) {
-            throw ValidationException("Email $email is already used by another account")
-        }
-        return email
-    }
-
     @Transactional(readOnly = true)
     fun getStaffs(adminId: String): ManagedStaffsResponse {
         val admin = userRepository.getOrThrow(adminId, "User")
@@ -69,8 +53,12 @@ class StaffManagementService(
             throw PermissionDeniedException("Only STAFF_ADMIN can add staff members")
         }
 
-        if (request.id.isBlank() || request.name.isBlank() || request.role.isBlank()) {
-            throw ValidationException("Staff ID, Name, and Role are mandatory")
+        if (request.id.isBlank() || request.role.isBlank()) {
+            throw ValidationException("Staff ID and Role are mandatory")
+        }
+        val gender = request.gender?.trim()?.uppercase()
+        if (gender != "MALE" && gender != "FEMALE") {
+            throw ValidationException("Choose the staff member's gender")
         }
 
         // Only staff roles; STAFF_ADMIN only from the developer administrator.
@@ -80,27 +68,27 @@ class StaffManagementService(
             throw ValidationException("User with ID ${request.id} already exists")
         }
 
-        val email = cleanEmail(request.email, request.id)
         // Validate application access before anything is written.
         val appRoles = staffAppAccessService.validate(request.appRoles ?: emptyList())
 
+        // The office sets who the person is to the hostel (ID, role, gender, responsibilities).
+        // The staff member gives their own name, email, mobile number and password at first
+        // sign-in to the GCES Hostel app, so the name stays empty until then.
         val staff = StaffEntity(
             id = request.id,
-            name = request.name,
+            name = "",
             password = passwordEncoder.encode(request.id),
             role = staffRole,
-            gender = request.gender,
-            department = request.department,
-            phoneNumber = request.phoneNumber,
+            gender = gender,
+            department = request.department?.trim()?.takeIf { it.isNotEmpty() },
             isProfileComplete = false
         )
-        staff.email = email
 
         userRepository.saveAndFlush(staff)
         if (appRoles.isNotEmpty()) {
             staffAppAccessService.replaceRoles(adminId, staff.id, appRoles)
         }
-        return "Staff ${request.name} (${request.id}) added successfully."
+        return "Staff ${request.id} added. They sign in to the GCES Hostel app with ${request.id} as the password and set their name, email, mobile number and password there."
     }
 
     @Transactional
@@ -128,20 +116,12 @@ class StaffManagementService(
             throw PermissionDeniedException("The developer administrator's role cannot be changed here.")
         }
 
-        val newName = request.name?.trim()
-        if (request.name != null && newName.isNullOrEmpty()) {
-            throw ValidationException("Name cannot be empty")
-        }
-        val emailChange = request.email?.let { cleanEmail(it, targetUser.id) to true }
         val appRoles = request.appRoles?.let { staffAppAccessService.validate(it) }
 
         val previousRole = targetUser.role
-        newName?.let { targetUser.name = it }
         newRole?.let { targetUser.role = it }
         request.gender?.let { targetUser.gender = it }
         request.department?.let { targetUser.department = it }
-        request.phoneNumber?.let { targetUser.phoneNumber = it }
-        if (emailChange != null) targetUser.email = emailChange.first
 
         userRepository.save(targetUser)
         if (targetUser.role != previousRole) {
