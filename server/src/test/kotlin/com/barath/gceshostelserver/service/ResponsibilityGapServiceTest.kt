@@ -26,6 +26,20 @@ class ResponsibilityGapServiceTest {
     }
 
     @Test
+    fun `one Mess Reduction warden line for all students when no warden covers every year`() {
+        val groups = listOf(g("MALE", 1, "CSE", 10), g("FEMALE", 3, "ECE", 4))
+        val none = ResponsibilityGapService.compute(emptyList(), groups).filter { it.app == "MESS_REDUCTION" && it.role == "WARDEN" }
+        assertEquals(1, none.size)
+        assertEquals("All years", none[0].scope)
+        assertEquals(14, none[0].students)
+        // A warden kept from before with only one year does not cover the others.
+        val oneYear = ResponsibilityGapService.compute(listOf(h("MESS_REDUCTION", "WARDEN", year = 1)), groups)
+        assertTrue(oneYear.any { it.app == "MESS_REDUCTION" && it.role == "WARDEN" })
+        val all = ResponsibilityGapService.compute(listOf(h("MESS_REDUCTION", "WARDEN")), groups)
+        assertTrue(all.none { it.app == "MESS_REDUCTION" && it.role == "WARDEN" })
+    }
+
+    @Test
     fun `responsibilities are described in words`() {
         assertEquals("Mess Reduction Deputy Warden (Boys hostel, Year 2)", ResponsibilityGapService.describe("MESS_REDUCTION", "DEPUTY_WARDEN", "MALE", 2, null))
         assertEquals("Outpass Faculty Advisor (CSE, Year 1)", ResponsibilityGapService.describe("OUTPASS", "FACULTY_ADVISOR", null, 1, "CSE"))

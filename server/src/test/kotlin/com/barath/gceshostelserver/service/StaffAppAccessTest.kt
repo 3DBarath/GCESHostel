@@ -35,14 +35,17 @@ class StaffAppAccessTest {
                 StaffAppRoleDTO("outpass", "faculty_advisor", gender = "MALE", year = 2, department = "cse"),
                 StaffAppRoleDTO("MESS_REDUCTION", "OFFICE", gender = "MALE", year = 3, department = "CSE"),
                 StaffAppRoleDTO("MESS_REDUCTION", "DEPUTY_WARDEN", gender = "female", year = 1),
-                StaffAppRoleDTO("MESS_REDUCTION", "DEPUTY_WARDEN", gender = "FEMALE", year = 2)
+                StaffAppRoleDTO("MESS_REDUCTION", "DEPUTY_WARDEN", gender = "FEMALE", year = 2),
+                StaffAppRoleDTO("MESS_REDUCTION", "WARDEN", gender = "MALE", year = 3)
             ),
             departments
         )
         assertEquals(StaffAppRoleDTO("OUTPASS", "FACULTY_ADVISOR", null, 2, "CSE"), result[0])
         assertEquals(StaffAppRoleDTO("MESS_REDUCTION", "OFFICE", null, null, null), result[1])
         assertEquals(StaffAppRoleDTO("MESS_REDUCTION", "DEPUTY_WARDEN", "FEMALE", 1, null), result[2])
-        assertEquals(4, result.size)
+        // One Mess Reduction warden covers both hostels and all years: any year sent is dropped.
+        assertEquals(StaffAppRoleDTO("MESS_REDUCTION", "WARDEN", null, null, null), result[4])
+        assertEquals(5, result.size)
     }
 
     @Test
@@ -55,7 +58,6 @@ class StaffAppAccessTest {
         bad(StaffAppRoleDTO("OUTPASS", "FACULTY_ADVISOR", year = 0, department = "CSE")) // all-years not allowed
         bad(StaffAppRoleDTO("OUTPASS", "FACULTY_ADVISOR", year = 1, department = "XYZ")) // unknown dept
         bad(StaffAppRoleDTO("MESS_REDUCTION", "DEPUTY_WARDEN", year = 1))            // no hostel
-        bad(StaffAppRoleDTO("MESS_REDUCTION", "WARDEN"))                             // no year
         bad(StaffAppRoleDTO("MESS_REDUCTION", "CONTROLLER"))                         // not an MR role
         bad(StaffAppRoleDTO("LIBRARY", "ADMIN"))                                     // unknown app
     }

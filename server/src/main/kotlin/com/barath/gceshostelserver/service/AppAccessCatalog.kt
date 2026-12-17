@@ -65,9 +65,8 @@ object AppAccessCatalog {
                     ),
                     AppRoleDefinitionDTO(
                         role = "WARDEN", label = "Warden",
-                        description = "Second review of requests for one year or all years.",
-                        gender = NONE, department = NONE, year = REQUIRED, years = listOf(0, 1, 2, 3, 4),
-                        multipleScopes = true
+                        description = "Second review of requests from both hostels and all years.",
+                        gender = NONE, department = NONE, year = NONE
                     ),
                     AppRoleDefinitionDTO(
                         role = "OFFICE", label = "Hostel Office",

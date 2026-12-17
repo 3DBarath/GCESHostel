@@ -141,13 +141,12 @@ class ResponsibilityGapService(
                         "These students cannot send mess reduction requests until a deputy warden is assigned."
                     )
                 }
-            // Mess Reduction: a warden for each year with students (a warden for all years covers every year).
-            groups.groupBy { it.year }.toSortedMap().forEach { (y, gs) ->
-                if (!held(MR, "WARDEN") { it.year == null || it.year == 0 || it.year == y }) out += ResponsibilityGap(
-                    MR, "Mess Reduction", "WARDEN", "Warden", "Year $y", null, y, null, gs.sumOf { it.n },
-                    "Requests approved by the deputy warden wait with no warden to review them, and expire."
-                )
-            }
+            // Mess Reduction: one warden reviews every year. A warden kept from before with only
+            // one year covers only that year, so it does not close this gap.
+            if (groups.isNotEmpty() && !held(MR, "WARDEN") { it.year == null || it.year == 0 }) out += ResponsibilityGap(
+                MR, "Mess Reduction", "WARDEN", "Warden", "All years", students = groups.sumOf { it.n },
+                effect = "Requests approved by the deputy warden wait with no warden to review them, and expire."
+            )
             if (!held(MR, "OFFICE")) out += ResponsibilityGap(
                 MR, "Mess Reduction", "OFFICE", "Hostel Office", "All requests", effect = "Requests approved by the warden cannot get final approval, and expire."
             )
