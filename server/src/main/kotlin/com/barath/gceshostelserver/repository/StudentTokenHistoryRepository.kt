@@ -36,6 +36,29 @@ interface StudentTokenHistoryRepository : JpaRepository<StudentTokenHistoryEntit
         @Param("gender") gender: String
     ): List<Array<Any>>
 
+    /**
+     * Tokens per student and type in a range, with the student's year, department
+     * and gender; [studyYear] 0 and blank [dept] mean every year and department.
+     */
+    @Query("""
+        SELECT sth.studentId, u.rollNumber, u.name, s.year, s.dept, s.gender, sth.tokenName, COUNT(sth)
+        FROM StudentTokenHistoryEntity sth
+        JOIN UserEntity u ON u.id = sth.studentId
+        JOIN StudentEntity s ON s.id = sth.studentId
+        WHERE sth.date BETWEEN :start AND :end
+          AND (:gender = '' OR UPPER(s.gender) = UPPER(:gender))
+          AND (:studyYear = 0 OR s.year = :studyYear)
+          AND (:dept = '' OR UPPER(TRIM(s.dept)) = UPPER(:dept))
+        GROUP BY sth.studentId, u.rollNumber, u.name, s.year, s.dept, s.gender, sth.tokenName
+    """)
+    fun findMonthlyTokenConsumptionDetailed(
+        @Param("start") start: LocalDate,
+        @Param("end") end: LocalDate,
+        @Param("gender") gender: String,
+        @Param("studyYear") studyYear: Int,
+        @Param("dept") dept: String
+    ): List<Array<Any?>>
+
     @Query("""
         SELECT DISTINCT sth.tokenName
         FROM StudentTokenHistoryEntity sth

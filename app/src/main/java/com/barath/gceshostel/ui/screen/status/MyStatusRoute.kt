@@ -73,6 +73,7 @@ import com.barath.common.dto.WeeklyDietPlanRequest
 import com.barath.gceshostel.ui.components.HostelAmbientBackdrop
 import com.barath.gceshostel.ui.components.LoadingButton
 import com.barath.gceshostel.ui.screen.LocalOnBack
+import com.barath.gceshostel.ui.screen.token.MessReductionAwayBanner
 import com.barath.gceshostel.ui.screen.NavBackTopBar
 import com.barath.gceshostel.ui.screen.daily_count.WeeklyPlanDialog
 import com.barath.gceshostel.ui.screen.menu.parseMenuText
@@ -138,6 +139,8 @@ fun MyStatusScreen(
 
     val canPostAttendance = uiState.user?.permission?.attendanceCap?.canPost == true
     val canEnterMealCount = uiState.user?.permission?.countPermission?.canEnter == true
+    // Away on an approved mess reduction: attendance and meals are closed until the arrival day.
+    val awayLock = uiState.awayLock
 
     Box(
         modifier = Modifier
@@ -172,7 +175,9 @@ fun MyStatusScreen(
                             modifier = Modifier.weight(1f),
                             verticalArrangement = Arrangement.spacedBy(18.dp)
                         ) {
-                            if (uiState.user != null && !canPostAttendance && !canEnterMealCount) {
+                            if (awayLock != null) {
+                                MessReductionAwayBanner(awayLock)
+                            } else if (uiState.user != null && !canPostAttendance && !canEnterMealCount) {
                                 SoftPermissionAdvisoryCard(tokens = tokens)
                             } else {
                                 if (canPostAttendance) {
@@ -193,7 +198,7 @@ fun MyStatusScreen(
                             modifier = Modifier.weight(1.2f),
                             verticalArrangement = Arrangement.spacedBy(18.dp)
                         ) {
-                            if (canEnterMealCount && (uiState.attendanceState || !canPostAttendance)) {
+                            if (awayLock == null && canEnterMealCount && (uiState.attendanceState || !canPostAttendance)) {
                                 TomorrowDiningBentoCard(
                                     uiState = uiState,
                                     tokens = tokens,
@@ -201,7 +206,7 @@ fun MyStatusScreen(
                                 )
                             }
 
-                            if (canEnterMealCount && (uiState.attendanceState || !canPostAttendance)) {
+                            if (awayLock == null && canEnterMealCount && (uiState.attendanceState || !canPostAttendance)) {
                                 WeeklyRoutineTriggerCard(
                                     weeklyUpdateCount = uiState.weeklyUpdateCount,
                                     tokens = tokens,
@@ -219,7 +224,9 @@ fun MyStatusScreen(
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        if (uiState.user != null && !canPostAttendance && !canEnterMealCount) {
+                        if (awayLock != null) {
+                            MessReductionAwayBanner(awayLock)
+                        } else if (uiState.user != null && !canPostAttendance && !canEnterMealCount) {
                             SoftPermissionAdvisoryCard(tokens = tokens)
                         } else {
                             if (canPostAttendance) {
@@ -234,7 +241,7 @@ fun MyStatusScreen(
                                 DiningPausedAdvisoryCard(tokens = tokens)
                             }
 
-                            if (canEnterMealCount && (uiState.attendanceState || !canPostAttendance)) {
+                            if (awayLock == null && canEnterMealCount && (uiState.attendanceState || !canPostAttendance)) {
                                 TomorrowDiningBentoCard(
                                     uiState = uiState,
                                     tokens = tokens,
@@ -242,7 +249,7 @@ fun MyStatusScreen(
                                 )
                             }
 
-                            if (canEnterMealCount && (uiState.attendanceState || !canPostAttendance)) {
+                            if (awayLock == null && canEnterMealCount && (uiState.attendanceState || !canPostAttendance)) {
                                 WeeklyRoutineTriggerCard(
                                     weeklyUpdateCount = uiState.weeklyUpdateCount,
                                     tokens = tokens,

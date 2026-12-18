@@ -5,6 +5,7 @@ import com.barath.gceshostelserver.data.entity.StudentEntity
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
+import org.springframework.data.repository.query.Param
 import org.springframework.stereotype.Repository
 import java.util.*
 
@@ -36,14 +37,14 @@ interface StudentDailyStatusRepository : JpaRepository<StudentDailyStatusEntity,
     fun countNextDayDinnerByGender(): List<Array<Any>>
 
 
-    @Query("SELECT s.student.gender, COUNT(s) FROM StudentDailyStatusEntity s WHERE s.next_day_bf = true AND s.isVerified = true AND s.student.attendance = true GROUP BY s.student.gender")
-    fun countVerifiedNextDayBreakfastByGender(): List<Array<Any>>
+    @Query("SELECT s.student.gender, COUNT(s) FROM StudentDailyStatusEntity s WHERE s.next_day_bf = true AND s.isVerified = true AND (s.student.attendance = true OR s.student.id IN :back) AND s.student.id NOT IN :away GROUP BY s.student.gender")
+    fun countVerifiedNextDayBreakfastByGender(@Param("away") away: Collection<String>, @Param("back") back: Collection<String>): List<Array<Any>>
 
-    @Query("SELECT s.student.gender, COUNT(s) FROM StudentDailyStatusEntity s WHERE s.next_day_ln = true AND s.isVerified = true AND s.student.attendance = true GROUP BY s.student.gender")
-    fun countVerifiedNextDayLunchByGender(): List<Array<Any>>
+    @Query("SELECT s.student.gender, COUNT(s) FROM StudentDailyStatusEntity s WHERE s.next_day_ln = true AND s.isVerified = true AND (s.student.attendance = true OR s.student.id IN :back) AND s.student.id NOT IN :away GROUP BY s.student.gender")
+    fun countVerifiedNextDayLunchByGender(@Param("away") away: Collection<String>, @Param("back") back: Collection<String>): List<Array<Any>>
 
-    @Query("SELECT s.student.gender, COUNT(s) FROM StudentDailyStatusEntity s WHERE s.next_day_dn = true AND s.isVerified = true AND s.student.attendance = true GROUP BY s.student.gender")
-    fun countVerifiedNextDayDinnerByGender(): List<Array<Any>>
+    @Query("SELECT s.student.gender, COUNT(s) FROM StudentDailyStatusEntity s WHERE s.next_day_dn = true AND s.isVerified = true AND (s.student.attendance = true OR s.student.id IN :back) AND s.student.id NOT IN :away GROUP BY s.student.gender")
+    fun countVerifiedNextDayDinnerByGender(@Param("away") away: Collection<String>, @Param("back") back: Collection<String>): List<Array<Any>>
 
     @Query("SELECT COUNT(s) FROM StudentDailyStatusEntity s WHERE s.isVerified = false")
     fun countUnverified(): Long
@@ -60,11 +61,11 @@ interface StudentDailyStatusRepository : JpaRepository<StudentDailyStatusEntity,
           SUM(CASE WHEN s.next_day_dn = true AND s.isVerified = true THEN 1 ELSE 0 END),
           SUM(CASE WHEN s.isVerified = false THEN 1 ELSE 0 END)
         FROM StudentDailyStatusEntity s
-        WHERE s.student.attendance = true
+        WHERE (s.student.attendance = true OR s.student.id IN :back) AND s.student.id NOT IN :away
         GROUP BY s.student.gender
         """
     )
-    fun getTomorrowAggregatedStatsByGender(): List<Array<Any>>
+    fun getTomorrowAggregatedStatsByGender(@Param("away") away: Collection<String>, @Param("back") back: Collection<String>): List<Array<Any>>
 
     @Modifying
     @Query(

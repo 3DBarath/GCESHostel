@@ -53,9 +53,10 @@ import java.time.LocalDate
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TokenRoute(onShowToast: (String) -> Unit) {
+fun TokenRoute(onShowToast: (String) -> Unit, onOpenHistory: () -> Unit = {}) {
     val viewModel: TokenViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val awayLock by viewModel.awayLock.collectAsStateWithLifecycle()
     val onNavBack = LocalOnBack.current
     val tokens = LocalHostelTokens.current
 
@@ -129,8 +130,10 @@ fun TokenRoute(onShowToast: (String) -> Unit) {
         else -> {
             TokenScreen(
                 uiState = uiState,
+                awayLock = awayLock,
+                onOpenHistory = onOpenHistory,
                 onDailyToggle = { key, isTaken ->
-                    viewModel.onToggleDailyToken(key, isTaken) { onShowToast(it) }
+                    viewModel.onToggleDailyToken(key, isTaken) { onShowToast(it); viewModel.refreshAwayLock() }
                 },
                 onSubscriptionToggle = { key, isAlways ->
                     viewModel.onToggleSubscription(key, isAlways) { onShowToast(it) }
@@ -141,7 +144,7 @@ fun TokenRoute(onShowToast: (String) -> Unit) {
                 onClosingTimeChange = { key, day, time ->
                     viewModel.onSetClosingTime(key, day, time) { onShowToast(it) }
                 },
-                onRefresh = { viewModel.refreshAvailableTokens() }
+                onRefresh = { viewModel.refreshAvailableTokens(); viewModel.refreshAwayLock() }
             )
         }
     }
@@ -151,6 +154,8 @@ fun TokenRoute(onShowToast: (String) -> Unit) {
 @Composable
 fun TokenScreen(
     uiState: TokenUiState,
+    awayLock: com.barath.common.dto.MessReductionLock? = null,
+    onOpenHistory: () -> Unit = {},
     onDailyToggle: (String, Boolean) -> Unit,
     onSubscriptionToggle: (String, Boolean) -> Unit,
     onHaltToggle: (String, Boolean) -> Unit,
@@ -190,6 +195,14 @@ fun TokenScreen(
     HostelSubScreenScaffold(
         title = "Tokens",
         onNavBack = LocalOnBack.current,
+        actions = {
+            if (user is Student) {
+                androidx.compose.material3.TextButton(
+                    onClick = onOpenHistory,
+                    modifier = Modifier.testTag("token_history_button")
+                ) { Text("History", color = tokens.brandPrimary) }
+            }
+        },
         headerExtension = if (tabItems.size > 1) {
             {
                 HostelSegmentedTabBar(
@@ -275,6 +288,10 @@ fun TokenScreen(
                             EmptyTokensState(onRefresh = onRefresh)
                         } else {
                             val student = user as Student
+                            Column(modifier = Modifier.fillMaxSize()) {
+                            if (awayLock != null) {
+                                MessReductionAwayBanner(awayLock, modifier = Modifier.padding(top = 12.dp))
+                            }
                             LazyVerticalGrid(
                                 columns = GridCells.Fixed(2),
                                 verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -303,13 +320,15 @@ fun TokenScreen(
                                         isLoading = isMainLoading,
                                         isBadgeLoading = isBadgeLoading,
                                         isHalted = token.isHalted,
-                                        isLocked = token.isLocked,
+                                        // While away only cancelling is open (the server refuses new bookings).
+                                        isLocked = token.isLocked || (awayLock != null && !isTaken),
                                         primaryColor = tokens.brandPrimary,
                                         icon = Icons.Default.Fastfood,
                                         onToggleTaken = { onDailyToggle(token.key, it) },
                                         onToggleAlways = { onSubscriptionToggle(token.key, it) }
                                     )
                                 }
+                            }
                             }
                         }
                     }

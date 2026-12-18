@@ -344,7 +344,7 @@ class TokenControllerTest {
     @DisplayName("WF-BOUND-08: empty subscriber list returns 'No one wants' + empty data, no error")
     void getSubscribers_emptyList_friendlyMessage() {
         ViewTokenRequest req = new ViewTokenRequest(2, "CSE", "MALE", "Lunch", null, "MONDAY");
-        when(userRepository.getTokenSubscribersWithDetails(2, "CSE", "MALE", "MONDAY", "Lunch"))
+        when(userRepository.getTokenSubscribersWithDetails(eq(2), eq("CSE"), eq("MALE"), eq("MONDAY"), eq("Lunch"), anyCollection()))
                 .thenReturn(Collections.emptyList());
 
         ResponseEntity<ViewTokenResponse> response =
@@ -376,7 +376,7 @@ class TokenControllerTest {
         assertEquals("21CSE01", response.getBody().getData().get(0).getRegisterNumber());
 
         verify(studentTokenHistoryRepository).findHistoricalTokenSubscribers(pastDate, 2, "CSE", "MALE", "Lunch");
-        verify(userRepository, never()).getTokenSubscribersWithDetails(anyInt(), anyString(), anyString(), anyString(), anyString());
+        verify(userRepository, never()).getTokenSubscribersWithDetails(anyInt(), anyString(), anyString(), anyString(), anyString(), anyCollection());
     }
 
     @Test
@@ -398,7 +398,7 @@ class TokenControllerTest {
         assertEquals("21CSE02", response.getBody().getData().get(0).getRegisterNumber());
 
         verify(studentTokenHistoryRepository).findHistoricalTokenSubscribers(pastDate, 2, "CSE", "MALE", "Lunch");
-        verify(userRepository, never()).getTokenSubscribersWithDetails(anyInt(), anyString(), anyString(), anyString(), anyString());
+        verify(userRepository, never()).getTokenSubscribersWithDetails(anyInt(), anyString(), anyString(), anyString(), anyString(), anyCollection());
     }
 
     @Test
@@ -407,7 +407,7 @@ class TokenControllerTest {
         ViewTokenRequest req = new ViewTokenRequest(4, "CSE", "MALE", "EGG", null, "MONDAY");
         Object[] user1 = new Object[] {"BARATH B", "830123104011"};
         Object[] user2 = new Object[] {"BARATH B", "830123104012"};
-        when(userRepository.getTokenSubscribersWithDetails(4, "CSE", "MALE", "MONDAY", "EGG"))
+        when(userRepository.getTokenSubscribersWithDetails(eq(4), eq("CSE"), eq("MALE"), eq("MONDAY"), eq("EGG"), anyCollection()))
                 .thenReturn(java.util.List.<Object[]>of(user1, user2));
 
         ResponseEntity<ViewTokenResponse> response =
@@ -427,7 +427,7 @@ class TokenControllerTest {
     void getSubscribers_omittedDateAndDay_resolvesTargetDay() {
         ViewTokenRequest req = new ViewTokenRequest(4, "CSE", "MALE", "EGG", null, null);
         Object[] user1 = new Object[] {"ARUN MUTHIAH P", "830123104008"};
-        when(userRepository.getTokenSubscribersWithDetails(eq(4), eq("CSE"), eq("MALE"), anyString(), eq("EGG")))
+        when(userRepository.getTokenSubscribersWithDetails(eq(4), eq("CSE"), eq("MALE"), anyString(), eq("EGG"), anyCollection()))
                 .thenReturn(java.util.List.<Object[]>of(user1));
 
         ResponseEntity<ViewTokenResponse> response =
@@ -439,7 +439,7 @@ class TokenControllerTest {
         assertEquals("ARUN MUTHIAH P", response.getBody().getData().get(0).getName());
         assertEquals("830123104008", response.getBody().getData().get(0).getRegisterNumber());
         // Verifies day is NOT empty string
-        verify(userRepository).getTokenSubscribersWithDetails(eq(4), eq("CSE"), eq("MALE"), argThat(day -> day != null && !day.isBlank()), eq("EGG"));
+        verify(userRepository).getTokenSubscribersWithDetails(eq(4), eq("CSE"), eq("MALE"), argThat(day -> day != null && !day.isBlank()), eq("EGG"), anyCollection());
     }
 
     // ─────────────────────────────────────────────

@@ -118,6 +118,14 @@ data class ApprovedReduction(
     val reducedDays: Long
         get() = maxOf(0L, daysInBetween - maxOf(0, deduction))
 
+    /**
+     * Every day the student is away: from the day after leaving to [lastAwayDay].
+     * Wider than the reduced days (the deduction is still billed), but no meal or
+     * token of these days is eaten in the hostel.
+     */
+    fun awayDates(): List<LocalDate> =
+        (1..daysInBetween).map { leaveDate.plusDays(it) }
+
     companion object {
         /**
          * The deduction of a request saved before requests recorded it: they stored
@@ -468,9 +476,11 @@ object MessBillCalculator {
                 }
             }
 
-            // Tokens: billed only on days inside a stay.
+            // Tokens: billed only on days inside a stay, and never on a day the student
+            // is away on an approved reduction (between leaving and arrival).
+            val away = studentForms.flatMap { it.awayDates() }.toSet()
             val dated = input.tokenDates[student.studentId].orEmpty()
-            val tokenCounts = tokenTypes.map { name -> dated[name].orEmpty().count { it in memberDays } }
+            val tokenCounts = tokenTypes.map { name -> dated[name].orEmpty().count { it in memberDays && it !in away } }
             val outside = dated.values.flatten().count { it !in memberDays }
             if (outside > 0) {
                 issues += BillIssue(
@@ -490,13 +500,13 @@ object MessBillCalculator {
                     student.studentId
                 )
             }
-            // Tokens on approved leave inside a stay: billed as consumed, flagged for review.
-            val onLeave = dated.values.flatten().count { it in memberDays && it in reduced && it !in commonForStudent }
+            // Tokens dated while away on an approved reduction: not billed, shown for review.
+            val onLeave = dated.values.flatten().count { it in memberDays && it in away }
             if (onLeave > 0) {
                 issues += BillIssue(
-                    Severity.WARNING, "TOKENS_ON_REDUCED_DAYS",
-                    "${label(student)} has " + (if (onLeave == 1) "1 token on a day that is reduced; it is billed because it was booked and not cancelled."
-                        else "$onLeave tokens on days that are reduced; they are billed because they were booked and not cancelled."),
+                    Severity.WARNING, "TOKENS_WHILE_AWAY",
+                    "${label(student)} has " + (if (onLeave == 1) "1 token dated while away on an approved mess reduction; it is not billed."
+                        else "$onLeave tokens dated while away on an approved mess reduction; they are not billed."),
                     student.studentId
                 )
             }
@@ -508,7 +518,10 @@ object MessBillCalculator {
         val totalMessDays = lineDrafts.sumOf { it.mess.toLong() }
         val salaryStudents = lineDrafts.count { it.mess > 0 }.toLong()
 
-        val expenseParts = listOf(cfg.grocery, cfg.rice, cfg.vegetables, cfg.milk, cfg.gas, cfg.miscellaneous, cfg.breadJam)
+        // Miscellaneous and bread and jam are not bought every month: blank counts as 0.
+        // The main expenses must be entered, so a forgotten one cannot slip through.
+        val expenseParts = listOf(cfg.grocery, cfg.rice, cfg.vegetables, cfg.milk, cfg.gas,
+            cfg.miscellaneous ?: BigDecimal.ZERO, cfg.breadJam ?: BigDecimal.ZERO)
         val totalExpense = if (expenseParts.all { it != null })
             (expenseParts.sumOf { it!! } + cfg.extraExpenses.sumOf { it.amount }).setScale(2) else null
         val netExpense = if (totalExpense != null && cfg.guestIncome != null) totalExpense.subtract(cfg.guestIncome).setScale(2) else null
@@ -516,7 +529,7 @@ object MessBillCalculator {
         (
             listOf(
                 "Grocery" to cfg.grocery, "Rice" to cfg.rice, "Vegetables" to cfg.vegetables, "Milk" to cfg.milk,
-                "Gas" to cfg.gas, "Miscellaneous" to cfg.miscellaneous, "Bread and jam" to cfg.breadJam,
+                "Gas" to cfg.gas,
                 "Less income (guest mess bill)" to cfg.guestIncome, "Mess workers salary" to cfg.workersSalary
             ) + tokenTypes.map { "$it purchase" to cfg.charge(it)?.purchase }
         ).filter { it.second == null }.forEach {

@@ -419,4 +419,45 @@ class MessBillCalculatorTest {
         assertEquals(Severity.BLOCKING, issue.severity)
         assertTrue(result.blocking)
     }
+
+    @Test
+    fun `two approved reductions in one month add up - 2 days and 3 days reduce 5`() {
+        // Leave 5, arrive 11: 6 to 10 in between (5), less 3 = 2 reduced.
+        // Leave 15, arrive 22: 16 to 21 in between (6), less 3 = 3 reduced.
+        val first = ApprovedReduction(20, "1", d(5), d(11), 3)
+        val second = ApprovedReduction(21, "1", d(15), d(22), 3)
+        val line = MessBillCalculator.calculate(input(reductions = listOf(first, second))).lines.single()
+        assertEquals(5, line.reductionDays)
+        assertEquals(31 - 3 - 5, line.messDays)
+    }
+
+    @Test
+    fun `tokens dated while away on an approved reduction are not billed, even on deducted days`() {
+        // Leave 5, arrive 11: away 6 to 10 (6 and 7 reduced, 8 to 10 still billed as the deduction).
+        val leave = ApprovedReduction(22, "1", d(5), d(11), 3)
+        val result = MessBillCalculator.calculate(input(
+            reductions = listOf(leave),
+            tokenDates = mapOf("1" to mapOf("Egg" to listOf(d(5), d(9), d(11)), "Chicken" to listOf(d(6))))
+        ))
+        val line = result.lines.single()
+        // The leaving day (5) and the arrival day (11) are eaten in the hostel: billed.
+        assertEquals(listOf(LineToken("Egg", 2, bd("14.00")), LineToken("Chicken", 0, bd("0.00"))), line.tokens)
+        val issue = result.issues.single { it.code == "TOKENS_WHILE_AWAY" }
+        assertEquals(Severity.WARNING, issue.severity)
+        assertTrue(issue.message.contains("2 tokens"), issue.message)
+        assertEquals(2L, result.token("Egg").rate.divisor)
+    }
+
+    @Test
+    fun `bread and jam and miscellaneous may be left blank and count as 0, main expenses may not`() {
+        val base = MessBillCalculator.calculate(input())
+        val blank = MessBillCalculator.calculate(input(cfg = config().copy(breadJam = null, miscellaneous = null)))
+        assertEquals(base.totalExpense!! - bd("14392.00") - bd("5600.00"), blank.totalExpense)
+        assertTrue(blank.issues.none { it.code == "AMOUNT_MISSING" }, blank.issues.toString())
+
+        val noGrocery = MessBillCalculator.calculate(input(cfg = config().copy(grocery = null)))
+        assertNull(noGrocery.totalExpense)
+        assertEquals(listOf("Grocery amount is not entered."), noGrocery.issues.filter { it.code == "AMOUNT_MISSING" }.map { it.message })
+        assertTrue(noGrocery.blocking)
+    }
 }

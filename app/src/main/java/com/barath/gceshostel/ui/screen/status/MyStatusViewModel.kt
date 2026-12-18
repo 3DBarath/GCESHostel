@@ -51,7 +51,10 @@ data class MyStatusUiState(
     val user: User? = null,
 
 
-    val isRefreshing: Boolean = false
+    val isRefreshing: Boolean = false,
+
+    /** Set while away on an approved mess reduction: attendance and meals are closed. */
+    val awayLock: com.barath.common.dto.MessReductionLock? = null
 )
 
 @HiltViewModel
@@ -64,6 +67,7 @@ class MyStatusViewModel @Inject constructor(
     private val menuRepository: MenuRepository,
     private val getMenuForDayUseCase: GetMenuForDayUseCase,
     private val sessionManager: SessionManager,
+    private val tokenRepository: com.barath.gceshostel.data.repository.TokenRepository,
     @ApplicationContext private val appContext: Context
 ) : ViewModel() {
 
@@ -77,6 +81,7 @@ class MyStatusViewModel @Inject constructor(
     private val _weeklyPlan = MutableStateFlow<WeeklyDietPlanRequest?>(null)
     private val _tomorrowMenu = MutableStateFlow<List<MenuResponse>>(emptyList())
     private val _error = MutableStateFlow<String?>(null)
+    private val _awayLock = MutableStateFlow<com.barath.common.dto.MessReductionLock?>(null)
 
     private var currentUserId: String? = null
 
@@ -121,6 +126,8 @@ class MyStatusViewModel @Inject constructor(
             canEdit = localDailyCount < 5,
             error = error
         )
+    }.combine(_awayLock) { state, lock ->
+        state.copy(awayLock = lock)
     }.stateIn(
         viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
@@ -186,6 +193,12 @@ class MyStatusViewModel @Inject constructor(
 
     fun refreshData() {
         val userId = currentUserId ?: return
+        viewModelScope.launch {
+            if (sessionManager.getUser().first() is Student) {
+                tokenRepository.getMessReductionLock()
+                    .onSuccess { _awayLock.value = it.takeIf { lock -> lock.locked } }
+            }
+        }
         viewModelScope.launch {
             _planLoading.value = true
 

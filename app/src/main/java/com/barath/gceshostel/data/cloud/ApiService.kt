@@ -214,6 +214,14 @@ interface ApiService {
         @Body request: com.barath.common.dto.UpdateTokenClosingRequest
     ): ApiResponse<String>
 
+    /** Whether attendance, tokens and meals are closed today by an approved mess reduction. */
+    @GET("/api/student/mess-reduction-lock")
+    suspend fun getMessReductionLock(): ApiResponse<MessReductionLock>
+
+    /** The student's own tokens month by month, split by token type. */
+    @GET("/api/student/tokens/history")
+    suspend fun getMyTokenHistory(@Query("months") months: Int = 12): ApiResponse<List<TokenHistoryMonth>>
+
     @GET("/api/tokens/stats")
     suspend fun getTokenStats(
         @Query("date") date: String?

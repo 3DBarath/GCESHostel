@@ -105,16 +105,17 @@ class StudentTokenHistoryRepositoryIntegrationTest {
         assertThat(sheet.getPaneInformation().getHorizontalSplitPosition()).isEqualTo((short) 5);
 
         Row header = sheet.getRow(4);
-        assertThat(header.getCell(0).getStringCellValue()).isEqualTo("Register No");
-        assertThat(header.getCell(1).getStringCellValue()).isEqualTo("Name");
+        assertThat(header.getCell(1).getStringCellValue()).isEqualTo("Register No");
+        assertThat(header.getCell(2).getStringCellValue()).isEqualTo("Name");
 
-        assertThat(sheet.getLastRowNum()).isEqualTo(5);
+        // One student row, then the Total row.
+        assertThat(sheet.getLastRowNum()).isEqualTo(6);
         Row data = sheet.getRow(5);
-        assertThat(data.getCell(0).getStringCellValue()).isEqualTo("123456789");
-        assertThat(data.getCell(1).getStringCellValue()).isEqualTo("Alice");
-        assertThat(data.getCell(0).getStringCellValue()).isNotEqualTo(withReg);
-        assertThat(data.getCell(2).getNumericCellValue()).isEqualTo(2.0);
-        assertThat(data.getCell(3).getNumericCellValue()).isEqualTo(2.0);
+        assertThat(data.getCell(1).getStringCellValue()).isEqualTo("123456789");
+        assertThat(data.getCell(2).getStringCellValue()).isEqualTo("Alice");
+        assertThat(data.getCell(1).getStringCellValue()).isNotEqualTo(withReg);
+        assertThat(data.getCell(6).getNumericCellValue()).isEqualTo(2.0);
+        assertThat(data.getCell(7).getNumericCellValue()).isEqualTo(2.0);
         wb.close();
     }
 }

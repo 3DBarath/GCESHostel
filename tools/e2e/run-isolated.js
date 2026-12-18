@@ -180,6 +180,17 @@ function runScripts(list) {
   return rows;
 }
 
+// ShedLock's table is not in Flyway (the live database has it; see V48). Without it every
+// @SchedulerLock job (food snapshot, midnight reset, away marking) fails in the test database.
+async function ensureShedlock() {
+  assertTestDb(DB);
+  const c = new Client({ ...PG, database: DB }); await c.connect();
+  try {
+    await c.query(`CREATE TABLE IF NOT EXISTS shedlock (name VARCHAR(64) NOT NULL PRIMARY KEY,
+      lock_until TIMESTAMP NOT NULL, locked_at TIMESTAMP NOT NULL, locked_by VARCHAR(255) NOT NULL)`);
+  } finally { await c.end(); }
+}
+
 async function main() {
   const [mode, ...rest] = process.argv.slice(2);
   assertTestDb(DB);
@@ -201,6 +212,7 @@ async function main() {
   let scripts;
   if (mode === 'fresh') {
     await recreate(DB);
+    await ensureShedlock();
     // GCESHostel's oldest tables predate its Flyway history (V48 onwards), so a new
     // database gets them from the entities once, then Flyway applies every migration.
     const p = await startGh(['--spring.flyway.enabled=false', '--spring.jpa.hibernate.ddl-auto=update']);
@@ -212,8 +224,9 @@ async function main() {
     const has = await admin(async (c) => (await c.query('select 1 from pg_database where datname=$1', [FIXTURE])).rowCount > 0);
     if (!has) throw new Error(`${FIXTURE} does not exist; create it with: node run-isolated.js freeze --from <database>`);
     await recreate(DB, FIXTURE);
+    await ensureShedlock();
     await startGh();
-    scripts = ['00_contacts.js', '16_lifecycle_billing.js', '17_central_settings.js', '18_round3.js', '18b_review_fixes.js', '19_promotion.js', '20_mr_app_halts.js', '21_rbac.js', '22_existing_admission.js', '23_new_rules.js'];
+    scripts = ['00_contacts.js', '16_lifecycle_billing.js', '17_central_settings.js', '18_round3.js', '18b_review_fixes.js', '19_promotion.js', '20_mr_app_halts.js', '21_rbac.js', '22_existing_admission.js', '23_new_rules.js', '24_mr_away.js'];
   } else if (mode === 'serve') {
     assertTestDb(DB);
     await startGh();

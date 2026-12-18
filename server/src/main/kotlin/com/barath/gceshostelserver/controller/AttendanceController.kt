@@ -18,7 +18,10 @@ import jakarta.validation.Valid
 
 @RestController
 @RequestMapping("/api")
-open class AttendanceController(protected val userRepository: UserRepository) {
+open class AttendanceController(
+    protected val userRepository: UserRepository,
+    protected val awayService: com.barath.gceshostelserver.service.messreduction.MessReductionAwayService? = null
+) {
     @PostMapping("/update_attendance")
     fun updateAttendance(
         @com.barath.gceshostelserver.security.CurrentUserId userId: String,
@@ -30,6 +33,8 @@ open class AttendanceController(protected val userRepository: UserRepository) {
             if (!user.toDomain().permission.attendanceCap.canPost) {
                 throw PermissionDeniedException("Not allowed to update attendance")
             }
+            // Away on an approved mess reduction: present again only from the arrival day.
+            if (request.state) awayService?.requireNotLocked(user.id, "Marking present")
             user.attendance = request.state
             userRepository.save(user)
             return ResponseEntity.ok(MessageResponse("Attendance updated", success = true))

@@ -165,15 +165,15 @@ class SmartFoodSchedulerServiceTest {
                 mockedDate.when(LocalDate::now).thenReturn(today);
                 
                 // Active Verified Counts
-                when(studentDailyStatusRepository.countVerifiedNextDayBreakfastByGender())
+                when(studentDailyStatusRepository.countVerifiedNextDayBreakfastByGender(anyCollection(), anyCollection()))
                         .thenReturn(List.of(new Object[]{"MALE", 10}, new Object[]{"FEMALE", 15}));
-                when(studentDailyStatusRepository.countVerifiedNextDayLunchByGender())
+                when(studentDailyStatusRepository.countVerifiedNextDayLunchByGender(anyCollection(), anyCollection()))
                         .thenReturn(List.of(new Object[]{"MALE", 20}, new Object[]{"FEMALE", 25}));
-                when(studentDailyStatusRepository.countVerifiedNextDayDinnerByGender())
+                when(studentDailyStatusRepository.countVerifiedNextDayDinnerByGender(anyCollection(), anyCollection()))
                         .thenReturn(List.of(new Object[]{"MALE", 30}, new Object[]{"FEMALE", 35}));
 
                 // Passive Default Counts (for Saturday tomorrow)
-                when(studentRepository.countUnverifiedDefaultsSaturday())
+                when(studentRepository.countUnverifiedDefaultsSaturday(anyCollection(), anyCollection()))
                         .thenReturn(List.of(
                                 new Object[]{"MALE", 5, 2, 8, 10},
                                 new Object[]{"FEMALE", 3, 4, 6, 15}
@@ -203,10 +203,10 @@ class SmartFoodSchedulerServiceTest {
                 mockedDate.when(() -> LocalDate.now(any(ZoneId.class))).thenReturn(today);
 
                 when(dailyMessStatsRepository.existsByDate(any())).thenReturn(false);
-                when(studentDailyStatusRepository.countVerifiedNextDayBreakfastByGender()).thenReturn(Collections.emptyList());
-                when(studentDailyStatusRepository.countVerifiedNextDayLunchByGender()).thenReturn(Collections.emptyList());
-                when(studentDailyStatusRepository.countVerifiedNextDayDinnerByGender()).thenReturn(Collections.emptyList());
-                when(studentRepository.countUnverifiedDefaultsSaturday()).thenReturn(Collections.emptyList());
+                when(studentDailyStatusRepository.countVerifiedNextDayBreakfastByGender(anyCollection(), anyCollection())).thenReturn(Collections.emptyList());
+                when(studentDailyStatusRepository.countVerifiedNextDayLunchByGender(anyCollection(), anyCollection())).thenReturn(Collections.emptyList());
+                when(studentDailyStatusRepository.countVerifiedNextDayDinnerByGender(anyCollection(), anyCollection())).thenReturn(Collections.emptyList());
+                when(studentRepository.countUnverifiedDefaultsSaturday(anyCollection(), anyCollection())).thenReturn(Collections.emptyList());
 
                 List<String> adminTokens = List.of("admin1", "admin2");
                 when(studentRepository.findAllAdminTokens()).thenReturn(adminTokens);
@@ -238,7 +238,7 @@ class SmartFoodSchedulerServiceTest {
                 
                 when(notificationLogRepository.existsByNotificationTypeAndReferenceDate(startsWith("UNVERIFIED"), any()))
                         .thenReturn(false);
-                when(studentRepository.findUnverifiedPresentTokens()).thenReturn(List.of("u1"));
+                when(studentRepository.findUnverifiedPresentTokens(anyCollection(), anyCollection())).thenReturn(List.of("u1"));
 
                 schedulerService.sendUnverifiedReminder(); // 08:00
                 schedulerService.sendUnverifiedReminder0900(); // 09:00

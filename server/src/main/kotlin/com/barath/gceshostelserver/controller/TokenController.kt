@@ -30,7 +30,8 @@ class TokenController(
     private val studentTokenHistoryRepository: com.barath.gceshostelserver.repository.StudentTokenHistoryRepository,
     private val systemSettingsRepository: SystemSettingsRepository,
     private val sseEmitterManager: SseEmitterManager,
-    private val jdbcTemplate: org.springframework.jdbc.core.JdbcTemplate
+    private val jdbcTemplate: org.springframework.jdbc.core.JdbcTemplate,
+    private val awayService: com.barath.gceshostelserver.service.messreduction.MessReductionAwayService? = null
 ) {
 
     private val log = LoggerFactory.getLogger(TokenController::class.java)
@@ -205,7 +206,8 @@ class TokenController(
                 request.dept,
                 effectiveGender,
                 day,
-                request.tokenName.trim()
+                request.tokenName.trim(),
+                awayOnMealDay(resolvedDate, day)
             )
         }
 
@@ -259,7 +261,8 @@ class TokenController(
                 viewTokenRequest.dept,
                 effectiveGender,
                 day,
-                viewTokenRequest.tokenName.trim()
+                viewTokenRequest.tokenName.trim(),
+                awayOnMealDay(resolvedDate, day)
             )
         }
 
@@ -315,6 +318,18 @@ class TokenController(
                         MessageResponse("You are leaving the hostel on $leaving. Tokens for meals after that day cannot be booked.")
                     )
                 }
+            }
+        }
+
+        // A student away on an approved mess reduction cannot book while away, nor
+        // for a meal day they are away. Cancelling is always allowed.
+        if ((request.isToken || request.isAlwaysToken) && awayService != null) {
+            val mealDay = token.day?.let { d -> java.time.DayOfWeek.entries.firstOrNull { it.name.equals(d.trim(), true) } }
+            val lock = awayService.lockFor(request.id)
+                ?: mealDay?.let { TokenLockUtil.getNextDateForDay(it) }
+                    ?.let { d -> awayService.periods(d, d, request.id).firstOrNull { it.awayOn(d) } }
+            if (lock != null) {
+                return ResponseEntity.badRequest().body(MessageResponse(awayService.lockMessage(lock, "Token booking")))
             }
         }
 
@@ -478,7 +493,9 @@ class TokenController(
         } else {
             // Today or a future (upcoming bookable) date: read the current live subscriptions.
             val dayOfWeek = targetDate.dayOfWeek.name
-            userRepository.findActiveTokenDetailsByDay(dayOfWeek)
+            // Students away on an approved mess reduction that day are not counted.
+            val away = awayService?.awayOn(targetDate).orEmpty()
+            userRepository.findActiveTokenDetailsByDay(dayOfWeek).filter { (it.getOrNull(4) as? String) !in away }
         }
 
         val statsItems = buildTokenStatsItems(rows, effectiveGender)
@@ -527,6 +544,14 @@ class TokenController(
      * raw rows shaped as [gender, year, dept, tokenName]. This is shared by both the
      * historical (archived) and the current (live) data paths so the numbers are comparable.
      */
+    /** Students away on an approved mess reduction on the meal day: left out of subscriber lists. */
+    private fun awayOnMealDay(date: LocalDate?, day: String): Collection<String> {
+        val service = awayService ?: return listOf("")
+        val mealDate = date ?: java.time.DayOfWeek.entries.firstOrNull { it.name.equals(day.trim(), true) }
+            ?.let { TokenLockUtil.getNextDateForDay(it) } ?: return listOf("")
+        return com.barath.gceshostelserver.service.messreduction.MessReductionAwayService.inList(service.awayOn(mealDate))
+    }
+
     private fun buildTokenStatsItems(rows: List<Array<Any>>, effectiveGender: String): List<TokenStatsItem> {
         val validRows = rows.filter { row ->
             val count = (row[1] as? Number)?.toInt() ?: 0

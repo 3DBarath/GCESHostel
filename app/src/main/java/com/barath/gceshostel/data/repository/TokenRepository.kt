@@ -70,6 +70,22 @@ class TokenRepository @Inject constructor(
         }
     }
 
+    /** Today's mess reduction lock of the signed-in student (never cached: it changes by date). */
+    suspend fun getMessReductionLock(): Result<com.barath.common.dto.MessReductionLock> =
+        com.barath.gceshostel.data.cloud.safeApiCall {
+            val response = apiService.getMessReductionLock()
+            if (response.success && response.data != null) response.data!!
+            else throw Exception(response.message ?: "Could not check the mess reduction")
+        }
+
+    /** The signed-in student's tokens month by month, newest first. */
+    suspend fun getMyTokenHistory(months: Int = 12): Result<List<com.barath.common.dto.TokenHistoryMonth>> =
+        com.barath.gceshostel.data.cloud.safeApiCall {
+            val response = apiService.getMyTokenHistory(months)
+            if (response.success && response.data != null) response.data!!
+            else throw Exception(response.message ?: "Could not load your token history")
+        }
+
     suspend fun toggleHaltToken(tokenId: Long, halted: Boolean): Result<com.barath.common.dto.MessageResponse> =
         com.barath.gceshostel.data.cloud.safeApiCall { apiService.toggleHaltToken(tokenId, halted) }
 

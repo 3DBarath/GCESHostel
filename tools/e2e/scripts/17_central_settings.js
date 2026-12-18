@@ -67,9 +67,10 @@ const addDays = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDa
   // ── 3. Old admin pages no longer change settings ──────────────────────
   const mrAdmin = (await call(MR, 'POST', '/api/staff/login', { body: { userName: 'OF02', password: PW, role: 'ADMIN' } })).json.token;
   r = await call(MR, 'PUT', '/api/admin/settings/holiday-deduction', { token: mrAdmin, body: { deductionDays: 0 } });
-  check('Mess Reduction admin can no longer change the deduction (410, points to GCES Office)', r.status === 410 && /GCES Office/.test(r.text), `${r.status} ${r.text.slice(0, 160)}`);
+  // The Mess Reduction admin area is a read-only reduction history now: the settings pages are gone.
+  check('Mess Reduction admin has no settings page to change the deduction', r.status === 404 || r.status === 405, `${r.status} ${r.text.slice(0, 160)}`);
   r = await call(MR, 'PUT', '/api/admin/settings/reminder-offset', { token: mrAdmin, body: { reminderDays: 9 } });
-  check('Mess Reduction admin can no longer change the reminder (410)', r.status === 410, `${r.status}`);
+  check('Mess Reduction admin has no settings page to change the reminder', r.status === 404 || r.status === 405, `${r.status}`);
   check('Nothing was changed by those attempts', (await q(`select setting_value v from mr_system_settings where setting_key='HOLIDAY_DEDUCTION_DAYS'`))[0].v === mrDb.HOLIDAY_DEDUCTION_DAYS);
 
   // ── 4. Mess Reduction follows the Office: deduction and daily limit ───
@@ -84,8 +85,8 @@ const addDays = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDa
   check('Office changes the deduction from 3 to 2 days', r.status === 200 && r.json.data.value === '2' && r.json.data.lastChangedByName, `${r.status} ${r.text.slice(0, 200)}`);
   r = await set('MESS_REDUCTION', 'DAILY_SUBMISSION_LIMIT', 1, 'One request per day during the exam period (E2E)');
   check('Office sets the daily request limit to 1 (a new setting; it was fixed at 3 in code)', r.status === 200 && r.json.data.value === '1', `${r.status} ${r.text.slice(0, 200)}`);
-  r = await call(MR, 'GET', '/api/admin/settings', { token: mrAdmin });
-  check('Mess Reduction shows the new values at once (no restart)', r.status === 200 && r.json.deductionDays === 2 && r.json.dailySubmissionLimit === 1, r.text.slice(0, 200));
+  // Mess Reduction picks the new values up at once: the student's daily limit and the
+  // deduction of the next request are checked below.
 
   // A first year who has never used Mess Reduction.
   const reg = '830127104262';

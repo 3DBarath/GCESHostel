@@ -52,6 +52,10 @@ class TokenViewModel @Inject constructor(
 
     private val _availableTokens = MutableStateFlow<List<TokenItem>?>(null)
 
+    /** Set while the student is away on an approved mess reduction; booking is closed then. */
+    private val _awayLock = MutableStateFlow<com.barath.common.dto.MessReductionLock?>(null)
+    val awayLock: StateFlow<com.barath.common.dto.MessReductionLock?> = _awayLock
+
     val uiState: StateFlow<TokenUiState> = combine(
         getUserUseCase(),
         _loadingTokens,
@@ -74,6 +78,7 @@ class TokenViewModel @Inject constructor(
 
     init {
         fetchAvailableTokens()
+        refreshAwayLock()
         // Refresh near real time when the HEAD changes a token's closing time / halt state
         viewModelScope.launch {
             sseEventHub.events("token_version").collect {
@@ -91,6 +96,14 @@ class TokenViewModel @Inject constructor(
         viewModelScope.launch {
             val items = getAvailableTokensUseCase()
             _availableTokens.value = items
+        }
+    }
+
+    fun refreshAwayLock() {
+        viewModelScope.launch {
+            if (getUserUseCase().first() !is Student) return@launch
+            tokenRepository.getMessReductionLock()
+                .onSuccess { _awayLock.value = it.takeIf { lock -> lock.locked } }
         }
     }
 

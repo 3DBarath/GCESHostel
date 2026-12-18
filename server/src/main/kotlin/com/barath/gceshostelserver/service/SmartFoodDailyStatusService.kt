@@ -19,7 +19,8 @@ import java.util.Locale
 @Service
 class SmartFoodDailyStatusService(
     private val userRepository: UserRepository,
-    private val studentDailyStatusRepository: StudentDailyStatusRepository
+    private val studentDailyStatusRepository: StudentDailyStatusRepository,
+    private val awayService: com.barath.gceshostelserver.service.messreduction.MessReductionAwayService? = null
 ) {
 
     @CacheEvict(value = ["tomorrowStats"], allEntries = true)
@@ -33,6 +34,10 @@ class SmartFoodDailyStatusService(
         if (userOpt.isEmpty) return ResponseEntity.status(404).build()
 
         val student = userOpt.get() as? StudentEntity ?: return ResponseEntity.status(403).body(null)
+        awayService?.let {
+            it.requireNotLocked(student.id, "Changing meals")
+            it.requireNotAway(student.id, if (now.hour >= 12) now.toLocalDate().plusDays(2) else now.toLocalDate().plusDays(1), "Changing meals")
+        }
 
         val status = studentDailyStatusRepository.findById(student.id).orElse(
             StudentDailyStatusEntity(student.id, student)

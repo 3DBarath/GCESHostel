@@ -21,6 +21,19 @@ data class DailyMeals(
 data class DailyMessStatsJson(
     val male: DailyGenderStats = DailyGenderStats(),
     val female: DailyGenderStats = DailyGenderStats(),
+    val unverified: Int = 0,
+    /** The same counts per gender, year and department; days saved before this was added have none. */
+    val groups: List<GroupMealStats>? = null
+) : Serializable
+
+/** Meals counted for one gender, year and department (verified + plan defaults). */
+data class GroupMealStats(
+    val gender: String = "",
+    val year: Int = 0,
+    val dept: String = "",
+    val breakfast: Int = 0,
+    val lunch: Int = 0,
+    val dinner: Int = 0,
     val unverified: Int = 0
 ) : Serializable
 

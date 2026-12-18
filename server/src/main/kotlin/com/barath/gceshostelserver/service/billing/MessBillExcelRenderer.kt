@@ -128,7 +128,7 @@ object MessBillExcelRenderer {
         val c = v.config
         val items = listOf(
             "GROCERY" to c.grocery, "RICE" to c.rice, "VEGETABLES" to c.vegetables, "MILK" to c.milk,
-            "GAS" to c.gas, "MISCELLANEOUS" to c.miscellaneous, "BREAD & JAM" to c.breadJam
+            "GAS" to c.gas, "MISCELLANEOUS" to (c.miscellaneous ?: BigDecimal.ZERO), "BREAD & JAM" to (c.breadJam ?: BigDecimal.ZERO)
         ) + c.extraExpenses.map { it.label.uppercase() to it.amount }
         val firstItem = r
         items.forEachIndexed { i, (name, amount) ->

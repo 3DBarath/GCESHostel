@@ -31,7 +31,8 @@ class SmartFoodController(
     private val userRepository: UserRepository,
     private val dailyMessStatsRepository: com.barath.gceshostelserver.repository.DailyMessStatsRepository,
     private val messWastageRepository: com.barath.gceshostelserver.repository.MessWastageRepository,
-    private val smartFoodDailyStatusService: SmartFoodDailyStatusService
+    private val smartFoodDailyStatusService: SmartFoodDailyStatusService,
+    private val awayService: com.barath.gceshostelserver.service.messreduction.MessReductionAwayService? = null
 ) {
 
     private fun resolveAuthorizedTargetId(requesterId: String, requestedUserId: String): String {
@@ -54,6 +55,7 @@ class SmartFoodController(
         if (userOpt.isEmpty) return ResponseEntity.status(404).body("User not found")
 
         val student = userOpt.get() as? StudentEntity ?: return ResponseEntity.status(403).body("Not a student")
+        awayService?.requireNotLocked(student.id, "Changing the weekly meal plan")
 
         val plan = weeklyDietPlanRepository.findById(student.id).orElse(
             WeeklyDietPlanEntity(student.id, student)
@@ -169,7 +171,15 @@ class SmartFoodController(
     @Cacheable(value = ["tomorrowStats"], unless = "#result == null")
     @GetMapping("/stats/tomorrow")
     fun getTomorrowStats(): ResponseEntity<com.barath.common.dto.DailyMessStatsDto> {
-        val aggregatedStats = studentDailyStatusRepository.getTomorrowAggregatedStatsByGender()
+        // Tomorrow's count leaves out students away on an approved mess reduction that
+        // day and includes those marked away today who are back tomorrow.
+        // After noon the next-day choices are for the day after tomorrow (as when they are saved).
+        val countNow = java.time.LocalDateTime.now(com.barath.gceshostelserver.service.messreduction.MessReductionAwayService.IST)
+        val countDay = countNow.toLocalDate().plusDays(if (countNow.hour >= 12) 2 else 1)
+        val aggregatedStats = studentDailyStatusRepository.getTomorrowAggregatedStatsByGender(
+            com.barath.gceshostelserver.service.messreduction.MessReductionAwayService.inList(awayService?.awayOn(countDay).orEmpty()),
+            com.barath.gceshostelserver.service.messreduction.MessReductionAwayService.inList(awayService?.backBy(countDay).orEmpty())
+        )
 
         var m_bf = 0L; var f_bf = 0L
         var m_ln = 0L; var f_ln = 0L

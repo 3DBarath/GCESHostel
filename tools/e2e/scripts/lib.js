@@ -35,7 +35,7 @@ async function call(base, method, p, { token, body, form, headers = {} } = {}) {
   const text = await res.text();
   let json = null;
   try { json = JSON.parse(text); } catch { /* not JSON */ }
-  return { status: res.status, json, text, location: res.headers.get('location') };
+  return { status: res.status, json, text, location: res.headers.get('location'), headers: Object.fromEntries(res.headers) };
 }
 
 function check(name, ok, detail = '') {

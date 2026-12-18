@@ -37,6 +37,7 @@ import com.barath.gceshostel.ui.screen.review.ReviewRoute
 import com.barath.gceshostel.ui.screen.status.MyStatusRoute
 import com.barath.gceshostel.ui.screen.status.MyStatusViewModel
 import com.barath.gceshostel.ui.screen.status.ViewStatusRoute
+import com.barath.gceshostel.ui.screen.token.TokenHistoryRoute
 import com.barath.gceshostel.ui.screen.token.TokenRoute
 import com.barath.gceshostel.ui.viewmodel.*
 import java.security.InvalidParameterException
@@ -104,6 +105,7 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
 
     data object Complaint : Screen("complaint", "Complaints", icon = Icons.Default.ReportProblem)
     data object Token : Screen("token", "Token", icon = Icons.Default.DeveloperBoard)
+    data object TokenHistory : Screen("token_history", "Token history")
     data object Announcement : Screen("announcement", "Announcement")
     data object Room : Screen("room", "Room number")
     data object Notifications : Screen("notifications", "Notifications")
@@ -574,7 +576,14 @@ fun NavGraph(
         }
 
         composable(Screen.Token.route) {
-            TokenRoute(onShowToast = onShowToast)
+            TokenRoute(
+                onShowToast = onShowToast,
+                onOpenHistory = { navController.navigate(Screen.TokenHistory.route) }
+            )
+        }
+
+        composable(Screen.TokenHistory.route) {
+            TokenHistoryRoute()
         }
 
         /* TODO FUTURE RELEASE

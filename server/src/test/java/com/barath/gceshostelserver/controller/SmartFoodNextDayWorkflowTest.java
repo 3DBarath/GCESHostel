@@ -176,7 +176,7 @@ class SmartFoodNextDayWorkflowTest {
         java.util.List<Object[]> rows = new java.util.ArrayList<>();
         rows.add(new Object[]{"MALE", 10L, 8L, 5L, 0L, 0L, 0L, 10L});
         rows.add(new Object[]{"FEMALE", 6L, 6L, 2L, 0L, 0L, 0L, 6L});
-        when(studentDailyStatusRepository.getTomorrowAggregatedStatsByGender()).thenReturn(rows);
+        when(studentDailyStatusRepository.getTomorrowAggregatedStatsByGender(anyCollection(), anyCollection())).thenReturn(rows);
 
         ResponseEntity<com.barath.common.dto.DailyMessStatsDto> response = controller.getTomorrowStats();
 

@@ -31,7 +31,8 @@ class SmartFoodSchedulerService(
     private val jdbcTemplate: org.springframework.jdbc.core.JdbcTemplate,
     private val menuTokenRepository: MenuTokenRepository,
     private val systemSettingsRepository: SystemSettingsRepository,
-    private val selfProvider: org.springframework.beans.factory.ObjectProvider<SmartFoodSchedulerService>
+    private val selfProvider: org.springframework.beans.factory.ObjectProvider<SmartFoodSchedulerService>,
+    private val awayService: com.barath.gceshostelserver.service.messreduction.MessReductionAwayService? = null
 ) {
     private val logger = LoggerFactory.getLogger(SmartFoodSchedulerService::class.java)
 
@@ -73,10 +74,14 @@ class SmartFoodSchedulerService(
             val yesterdayDayName = yesterdayDate.dayOfWeek.name
             logger.info("Running Midnight Reset for passed day: $yesterdayDayName ($yesterdayDate)")
             
-            // 1. Archive yesterday's active selections to student_token_history
+            // 1. Cancel the tokens of students who were away on an approved mess reduction
+            // that day: they ate nothing in the hostel, so nothing is archived or billed.
+            cancelTokensWhileAway(yesterdayDate, yesterdayDayName)
+
+            // 2. Archive yesterday's active selections to student_token_history
             archiveActiveTokens(yesterdayDate, yesterdayDayName)
             
-            // 2. Sync active tokens back to permanent default subscriptions
+            // 3. Sync active tokens back to permanent default subscriptions
             syncActiveTokensFromPermanent(yesterdayDayName)
             
             logger.info("Midnight token reset and archiving completed successfully for $yesterdayDayName")
@@ -113,19 +118,24 @@ class SmartFoodSchedulerService(
         logger.info("Taking Snapshot for $nextDayDate ($targetDay)")
 
 
-        val bfVerifiedStats = studentDailyStatusRepository.countVerifiedNextDayBreakfastByGender()
-        val lnVerifiedStats = studentDailyStatusRepository.countVerifiedNextDayLunchByGender()
-        val dnVerifiedStats = studentDailyStatusRepository.countVerifiedNextDayDinnerByGender()
+        // Students away on an approved mess reduction that day are not counted; those
+        // marked away today who are back that day are.
+        val away = com.barath.gceshostelserver.service.messreduction.MessReductionAwayService.inList(awayService?.awayOn(nextDayDate).orEmpty())
+        val back = com.barath.gceshostelserver.service.messreduction.MessReductionAwayService.inList(awayService?.backBy(nextDayDate).orEmpty())
+
+        val bfVerifiedStats = studentDailyStatusRepository.countVerifiedNextDayBreakfastByGender(away, back)
+        val lnVerifiedStats = studentDailyStatusRepository.countVerifiedNextDayLunchByGender(away, back)
+        val dnVerifiedStats = studentDailyStatusRepository.countVerifiedNextDayDinnerByGender(away, back)
 
 
         val passiveStats = when (targetDay) {
-            DayOfWeek.MONDAY -> studentRepository.countUnverifiedDefaultsMonday()
-            DayOfWeek.TUESDAY -> studentRepository.countUnverifiedDefaultsTuesday()
-            DayOfWeek.WEDNESDAY -> studentRepository.countUnverifiedDefaultsWednesday()
-            DayOfWeek.THURSDAY -> studentRepository.countUnverifiedDefaultsThursday()
-            DayOfWeek.FRIDAY -> studentRepository.countUnverifiedDefaultsFriday()
-            DayOfWeek.SATURDAY -> studentRepository.countUnverifiedDefaultsSaturday()
-            DayOfWeek.SUNDAY -> studentRepository.countUnverifiedDefaultsSunday()
+            DayOfWeek.MONDAY -> studentRepository.countUnverifiedDefaultsMonday(away, back)
+            DayOfWeek.TUESDAY -> studentRepository.countUnverifiedDefaultsTuesday(away, back)
+            DayOfWeek.WEDNESDAY -> studentRepository.countUnverifiedDefaultsWednesday(away, back)
+            DayOfWeek.THURSDAY -> studentRepository.countUnverifiedDefaultsThursday(away, back)
+            DayOfWeek.FRIDAY -> studentRepository.countUnverifiedDefaultsFriday(away, back)
+            DayOfWeek.SATURDAY -> studentRepository.countUnverifiedDefaultsSaturday(away, back)
+            DayOfWeek.SUNDAY -> studentRepository.countUnverifiedDefaultsSunday(away, back)
         }
 
 
@@ -174,7 +184,8 @@ class SmartFoodSchedulerService(
                     lunch = MealStats(f_ln_ver, f_ln_auto, f_ln_ver + f_ln_auto),
                     dinner = MealStats(f_dn_ver, f_dn_auto, f_dn_ver + f_dn_auto)
                 ),
-                unverified = total_unverified
+                unverified = total_unverified,
+                groups = groupCounts(targetDay, away.toSet(), back.toSet())
             )
         )
 
@@ -243,7 +254,11 @@ class SmartFoodSchedulerService(
             return
         }
 
-        val tokens = studentRepository.findUnverifiedPresentTokens()
+        val tomorrow = today.plusDays(1)
+        val tokens = studentRepository.findUnverifiedPresentTokens(
+            com.barath.gceshostelserver.service.messreduction.MessReductionAwayService.inList(awayService?.awayOn(tomorrow).orEmpty()),
+            com.barath.gceshostelserver.service.messreduction.MessReductionAwayService.inList(awayService?.backBy(tomorrow, today).orEmpty())
+        )
             .filterNotNull()
             .filter { it.isNotBlank() }
 
@@ -347,6 +362,65 @@ class SmartFoodSchedulerService(
             WHERE mt.day = ? AND mt.is_halted = false
         """.trimIndent()
         jdbcTemplate.update(insertSql, dayName)
+    }
+
+    /**
+     * The same counts as the snapshot, per gender, year and department, so the
+     * Office report can filter by year and department. Same rules: verified
+     * choices for verified students, the weekly plan for the others.
+     */
+    private fun groupCounts(day: DayOfWeek, away: Set<String>, back: Set<String>): List<com.barath.gceshostelserver.data.entity.json.GroupMealStats> {
+        val key = day.name.lowercase()
+        data class Acc(var bf: Int = 0, var ln: Int = 0, var dn: Int = 0, var unverified: Int = 0)
+        val acc = LinkedHashMap<Triple<String, Int, String>, Acc>()
+        jdbcTemplate.query(
+            """SELECT s.user_id, UPPER(COALESCE(s.gender, '')) AS gender, COALESCE(s.year, 0) AS year,
+                      COALESCE(TRIM(s.dept), '') AS dept, s.attendance,
+                      COALESCE(d.is_verified, false) AS verified,
+                      COALESCE(d.next_day_bf, false) AS v_bf, COALESCE(d.next_day_ln, false) AS v_ln,
+                      COALESCE(d.next_day_dn, false) AS v_dn,
+                      w.student_id IS NOT NULL AS has_plan,
+                      COALESCE((w.meal_preferences -> ? ->> 'breakfast')::boolean, false) AS p_bf,
+                      COALESCE((w.meal_preferences -> ? ->> 'lunch')::boolean, false) AS p_ln,
+                      COALESCE((w.meal_preferences -> ? ->> 'dinner')::boolean, false) AS p_dn
+               FROM students s
+               LEFT JOIN student_daily_status d ON d.student_id = s.user_id
+               LEFT JOIN weekly_diet_plans w ON w.student_id = s.user_id""",
+            org.springframework.jdbc.core.RowCallbackHandler { rs ->
+                val id = rs.getString("user_id")
+                if (id in away || !(rs.getBoolean("attendance") || id in back)) return@RowCallbackHandler
+                val verified = rs.getBoolean("verified")
+                if (!verified && !rs.getBoolean("has_plan")) return@RowCallbackHandler
+                val a = acc.getOrPut(Triple(rs.getString("gender"), rs.getInt("year"), rs.getString("dept"))) { Acc() }
+                if (verified) {
+                    if (rs.getBoolean("v_bf")) a.bf++
+                    if (rs.getBoolean("v_ln")) a.ln++
+                    if (rs.getBoolean("v_dn")) a.dn++
+                } else {
+                    a.unverified++
+                    if (rs.getBoolean("p_bf")) a.bf++
+                    if (rs.getBoolean("p_ln")) a.ln++
+                    if (rs.getBoolean("p_dn")) a.dn++
+                }
+            },
+            key, key, key
+        )
+        return acc.map { (k, a) ->
+            com.barath.gceshostelserver.data.entity.json.GroupMealStats(k.first, k.second, k.third, a.bf, a.ln, a.dn, a.unverified)
+        }
+    }
+
+    /** Removes the day's booked tokens of students away on an approved mess reduction that day. */
+    private fun cancelTokensWhileAway(date: LocalDate, dayName: String) {
+        val away = awayService?.awayOn(date).orEmpty()
+        if (away.isEmpty()) return
+        val removed = away.sumOf { id ->
+            jdbcTemplate.update(
+                "DELETE FROM student_active_tokens WHERE student_id = ? AND token_id IN (SELECT id FROM menu_tokens WHERE day = ? AND is_halted = false)",
+                id, dayName
+            )
+        }
+        logger.info("Cancelled $removed tokens of ${away.size} students away on a mess reduction on $date")
     }
 
     private fun archiveActiveTokens(date: java.time.LocalDate, dayName: String) {

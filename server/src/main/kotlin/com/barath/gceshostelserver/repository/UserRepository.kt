@@ -211,6 +211,7 @@ interface UserRepository : JpaRepository<UserEntity, String> {
           AND (:day = '' OR :day IS NULL OR mt.day = :day)
           AND mt.token_name = :tokenName
           AND mt.is_halted = false
+          AND s.user_id NOT IN (:away)
         GROUP BY u.name, u.register_number
         ORDER BY u.register_number ASC NULLS LAST, u.name ASC
     """,
@@ -221,7 +222,8 @@ interface UserRepository : JpaRepository<UserEntity, String> {
         @Param("dept") dept: String,
         @Param("gender") gender: String,
         @Param("day") day: String,
-        @Param("tokenName") tokenName: String
+        @Param("tokenName") tokenName: String,
+        @Param("away") away: Collection<String>
     ): List<Array<Any?>>
 
     @Query(
@@ -277,7 +279,7 @@ interface UserRepository : JpaRepository<UserEntity, String> {
 
     @Query(
         """
-        SELECT s.gender, s.year, s.dept, mt.tokenName
+        SELECT s.gender, s.year, s.dept, mt.tokenName, s.id
         FROM StudentEntity s
         JOIN s.activeTokens mt
         WHERE mt.day = :day

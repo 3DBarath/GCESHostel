@@ -14,7 +14,8 @@ import com.barath.gceshostelserver.repository.StudentTokenHistoryRepository
 class TokenService(
     private val menuTokenRepository: MenuTokenRepository,
     private val userRepository: UserRepository,
-    private val studentTokenHistoryRepository: StudentTokenHistoryRepository
+    private val studentTokenHistoryRepository: StudentTokenHistoryRepository,
+    private val awayService: com.barath.gceshostelserver.service.messreduction.MessReductionAwayService? = null
 ) {
 
     @Transactional(readOnly = true)
@@ -83,7 +84,11 @@ class TokenService(
                 request.dept,
                 request.gender,
                 day,
-                request.tokenName.trim()
+                request.tokenName.trim(),
+                // Students away on an approved mess reduction that day are not listed.
+                (resolvedDate ?: java.time.DayOfWeek.entries.firstOrNull { it.name.equals(day.trim(), true) }
+                    ?.let { com.barath.gceshostelserver.util.TokenLockUtil.getNextDateForDay(it) })
+                    ?.let { d -> awayService?.awayOn(d) }?.let { com.barath.gceshostelserver.service.messreduction.MessReductionAwayService.inList(it) } ?: listOf("")
             )
         }
 
