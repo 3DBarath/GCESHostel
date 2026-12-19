@@ -354,18 +354,16 @@ class StudentManagementService(
 
         // Tell the student only once the removal has been committed: a refused or
         // rolled-back removal must not log them out or say their account is gone.
-        val studentId = student.id
-        val hasDevice = student.fcmToken != null
-        if (hasDevice) {
+        // The device token is read now: after the commit the account row no longer exists,
+        // so a send by user id could not find the phone (the notice and sign-out were lost).
+        val token = student.fcmToken?.takeIf { it.isNotBlank() }
+        if (token != null) {
             afterCommit {
                 try {
-                    fcmService.sendNotification(
-                        targetUserId = studentId,
+                    fcmService.sendMulticastNotification(
+                        tokens = listOf(token),
                         title = "Account Removed",
-                        body = "Your hostel account has been removed by the hostel office."
-                    )
-                    fcmService.sendDataNotification(
-                        targetUserId = studentId,
+                        body = "Your hostel account has been removed by the hostel office.",
                         data = mapOf("action" to "FORCE_LOGOUT", "reason" to "Account deleted by admin")
                     )
                 } catch (e: Exception) {
