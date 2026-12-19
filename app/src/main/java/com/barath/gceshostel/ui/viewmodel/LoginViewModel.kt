@@ -97,7 +97,11 @@ class LoginViewModel @Inject constructor(
             hasError = true
         }
 
-        val passValidation = InputValidator.validatePassword(currentForm.password)
+        // Initial sign-in may use a short counselling number. Onboarding and
+        // password resets still enforce the full new-password policy.
+        val passValidation = if (!currentForm.isStaffMode && currentForm.password.isNotBlank()
+            && currentForm.password == currentForm.registerNo.trim()) InputValidator.ValidationResult.Valid
+            else InputValidator.validatePassword(currentForm.password)
         if (passValidation is InputValidator.ValidationResult.Invalid) {
             newState = newState.copy(passwordError = passValidation.reason)
             hasError = true

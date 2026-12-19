@@ -29,6 +29,16 @@ class StudentDetailServiceTest {
     private fun student(id: String, reg: Long) =
         StudentEntity(id, "Student $reg", "x", "ECE", 2, "MALE", admin_level = "NONE").apply { rollNumber = reg }
 
+    @Test
+    fun `temporary number update preserves student identity`() {
+        assertEquals(15L, StudentManagementService.admissionNumber("15"))
+        val firstYear = student("s1", StudentManagementService.admissionNumber("87654321"))
+        `when`(users.findById("s1")).thenReturn(Optional.of(firstYear))
+        service.updateStudentDetails("OFF001", "s1", newRegisterNumber = "830101106001")
+        assertEquals("s1", firstYear.id)
+        assertEquals(830101106001L, firstYear.rollNumber)
+    }
+
     init {
         `when`(users.findById("OFF001")).thenReturn(Optional.of(office))
     }

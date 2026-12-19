@@ -2,7 +2,7 @@ package com.barath.gceshostel.ui.util
 
 object InputValidator {
 
-    private val REGISTER_NO_PATTERN = Regex("^[0-9]{12}$")
+    private val REGISTER_NO_PATTERN = Regex("^[0-9]+$")
     private val DEPT_PATTERN = Regex("^[A-Z]{2,5}$")
     private val YEAR_PATTERN = Regex("^[1-4]$")
 
@@ -22,7 +22,7 @@ object InputValidator {
     private fun validateRegisterNumber(value: String): ValidationResult {
         if (value.isBlank()) return ValidationResult.Invalid("Register number cannot be empty")
         return if (REGISTER_NO_PATTERN.matches(value.trim())) ValidationResult.Valid
-        else ValidationResult.Invalid("Please enter a valid 12-digit Register Number")
+        else ValidationResult.Invalid("Please enter a valid application or register number")
     }
 
     fun validateDept(dept: String): ValidationResult {

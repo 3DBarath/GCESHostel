@@ -549,7 +549,7 @@ object MessBillCalculator {
 
         if (input.unmatchedReductions.isNotEmpty()) {
             issues += BillIssue(
-                Severity.WARNING, "REDUCTION_UNMATCHED",
+                Severity.BLOCKING, "REDUCTION_UNMATCHED",
                 "Approved reductions for register numbers ${input.unmatchedReductions.distinct().joinToString(", ")} do not match any student billed this month and are not applied."
             )
         }

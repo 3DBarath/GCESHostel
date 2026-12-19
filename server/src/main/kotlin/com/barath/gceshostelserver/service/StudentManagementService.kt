@@ -146,7 +146,7 @@ class StudentManagementService(
             throw ValidationException("Registration number cannot be empty")
         }
 
-        val registerNo = parseOrGenerateRegisterNumber(regno, dept, year, departmentRepository)
+        val registerNo = admissionNumber(regno)
 
         if (userRepository.findByRollNumber(registerNo) != null) {
             throw ValidationException("Student with register number $registerNo already exists")
@@ -163,7 +163,7 @@ class StudentManagementService(
             gender = gender,
             admin_level = "NONE",
             isProfileComplete = false,
-            studentType = StudentEntity.detectStudentType(registerNo)
+            studentType = if (registerNo.toString().length == 12) StudentEntity.detectStudentType(registerNo) else "STANDARD"
         ).also { it.rollNumber = registerNo }
 
         userRepository.save(skeletonStudent)
@@ -196,7 +196,7 @@ class StudentManagementService(
             throw ValidationException("Registration number cannot be empty")
         }
 
-        val registerNo = parseOrGenerateRegisterNumber(regno, dept, year, departmentRepository)
+        val registerNo = admissionNumber(regno)
 
         if (userRepository.findByRollNumber(registerNo) != null) {
             throw ValidationException("Student with register number $registerNo already exists")
@@ -213,7 +213,7 @@ class StudentManagementService(
             gender = gender,
             admin_level = "NONE",
             isProfileComplete = false,
-            studentType = StudentEntity.detectStudentType(registerNo)
+            studentType = if (registerNo.toString().length == 12) StudentEntity.detectStudentType(registerNo) else "STANDARD"
         ).also { it.rollNumber = registerNo }
 
         userRepository.save(student)
@@ -524,6 +524,12 @@ class StudentManagementService(
                 return (Math.abs(clean.hashCode()) % 700 + 200).toString().padStart(3, '0')
             }
             throw ValidationException("Unknown department: $dept")
+        }
+
+        @JvmStatic
+        fun admissionNumber(value: String): Long = value.trim().let { digits ->
+            digits.takeIf { it.all { c -> c in '0'..'9' } }?.toLongOrNull()?.takeIf { it > 0 }
+                ?: throw ValidationException("Enter a positive application or register number within the supported integer range")
         }
 
         @JvmStatic

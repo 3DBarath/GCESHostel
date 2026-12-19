@@ -63,7 +63,8 @@ class MessReductionAwayService(private val jdbc: NamedParameterJdbcTemplate) {
             """SELECT f.form_id, u.id AS user_id, f.leave_date, f.to_date, f.arrival_date
                FROM mr_reduction_form f
                JOIN mr_student_details d ON d.student_id = f.student_id
-               JOIN users u ON TRIM(CAST(u.register_number AS text)) = TRIM(d.register_no)
+               LEFT JOIN hostel_reduction_identity i ON i.mr_student_id=d.student_id
+               JOIN users u ON (u.id=i.user_id OR (i.user_id IS NULL AND u.register_number::text=TRIM(d.register_no)))
                JOIN students s ON s.user_id = u.id
                WHERE f.current_status = 'Approved' AND f.deleted_by_student = false
                  AND f.leave_date <= :t
@@ -119,39 +120,38 @@ class MessReductionAwayService(private val jdbc: NamedParameterJdbcTemplate) {
      * the leaving day. Runs often so a request approved on the leaving day takes
      * effect the same day; students already away are left alone.
      */
+    @org.springframework.context.event.EventListener(org.springframework.boot.context.event.ApplicationReadyEvent::class)
     @Scheduled(cron = "0 */10 * * * *", zone = "Asia/Kolkata")
     @SchedulerLock(name = "messReductionMarkAway", lockAtMostFor = "5m", lockAtLeastFor = "30s")
+    @org.springframework.transaction.annotation.Transactional
     fun markAway() {
+        if (!available()) return
         val day = today()
-        val locked = periods(day, day).filter { it.lockedOn(day) }.mapTo(HashSet()) { it.userId }
-        if (locked.isEmpty()) return
-        val n = jdbc.update(
-            "UPDATE students SET attendance = false WHERE attendance = true AND user_id IN (:ids)",
-            MapSqlParameterSource().addValue("ids", locked)
-        )
-        if (n > 0) log.info("Marked $n students away on an approved mess reduction")
-    }
-
-    /**
-     * On the arrival day, marks present the students whose reduction ended
-     * yesterday (and who are not locked by another one), as the user asked:
-     * present again from the arrival day without doing anything.
-     */
-    @Scheduled(cron = "0 2 0 * * *", zone = "Asia/Kolkata")
-    @SchedulerLock(name = "messReductionMarkBack", lockAtMostFor = "5m", lockAtLeastFor = "30s")
-    fun markBack() {
-        val day = today()
-        val all = periods(day.minusDays(1), day)
-        val stillLocked = all.filter { it.lockedOn(day) }.mapTo(HashSet()) { it.userId }
-        val back = all.filter { it.lastAwayDay == day.minusDays(1) && it.userId !in stillLocked }.mapTo(HashSet()) { it.userId }
-        if (back.isEmpty()) return
-        val n = jdbc.update(
-            """UPDATE students s SET attendance = true
-               FROM users u WHERE u.id = s.user_id AND u.is_enabled = true
-                 AND s.attendance = false AND s.user_id IN (:ids)""",
-            MapSqlParameterSource().addValue("ids", back)
-        )
-        log.info("Marked $n students present on their mess reduction arrival day")
+        val active = periods(day, day).filter { it.lockedOn(day) }
+        // Group by return day so overlapping or consecutive approvals extend the marker.
+        for ((until, rows) in active.groupBy { it.lastAwayDay.plusDays(1) }) {
+            val args = MapSqlParameterSource("ids", rows.map { it.userId }).addValue("until", until)
+            jdbc.update(
+                """WITH changed AS (
+                       UPDATE students SET attendance=false WHERE attendance AND user_id IN (:ids)
+                       RETURNING user_id
+                   )
+                   INSERT INTO hostel_reduction_absence(user_id,return_on)
+                   SELECT user_id,:until FROM changed
+                   ON CONFLICT(user_id) DO UPDATE SET return_on=GREATEST(hostel_reduction_absence.return_on, EXCLUDED.return_on)""", args)
+            jdbc.update("""UPDATE hostel_reduction_absence SET return_on=:until
+                           WHERE user_id IN (:ids) AND return_on < :until""", args)
+        }
+        val restored = jdbc.update(
+            """WITH due AS (
+                 DELETE FROM hostel_reduction_absence a USING users u
+                 WHERE a.user_id=u.id AND u.is_enabled AND a.return_on <= :day
+                 RETURNING a.user_id
+               )
+               UPDATE students s SET attendance=true FROM due
+               WHERE s.user_id=due.user_id AND NOT s.attendance""",
+            MapSqlParameterSource("day", day))
+        if (restored > 0) log.info("Restored attendance for $restored returning students")
     }
 
     fun lockMessage(p: AwayPeriod, what: String): String =

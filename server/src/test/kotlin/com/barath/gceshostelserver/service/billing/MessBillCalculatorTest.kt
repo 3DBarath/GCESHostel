@@ -11,6 +11,12 @@ import java.time.YearMonth
 
 class MessBillCalculatorTest {
 
+    @Test
+    fun `unmatched approved reductions prevent finalization`() {
+        val result = MessBillCalculator.calculate(input().copy(unmatchedReductions = listOf("87654321")))
+        assertTrue(result.issues.any { it.code == "REDUCTION_UNMATCHED" && it.severity == Severity.BLOCKING })
+    }
+
     private val oct = YearMonth.of(2026, 10)
     private fun d(day: Int) = LocalDate.of(2026, 10, day)
     private fun bd(v: String) = BigDecimal(v)

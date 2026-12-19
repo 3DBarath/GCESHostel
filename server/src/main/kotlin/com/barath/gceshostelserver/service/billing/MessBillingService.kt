@@ -219,6 +219,7 @@ class MessBillingService(
         if (version != null && version != period.version) conflict()
 
         val menu = loadMenu()
+        if (!messReductionAvailable()) throw ValidationException("Cannot finalize until Mess Reduction data is available.")
         val result = MessBillCalculator.calculate(loadInput(period.config, period.id, menu))
         val blocking = result.issues.filter { it.severity == Severity.BLOCKING }
         if (blocking.isNotEmpty()) {
@@ -350,9 +351,10 @@ class MessBillingService(
                     "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'mr_reduction_form' AND column_name = 'holiday_deduction_days')",
                     MapSqlParameterSource(), Boolean::class.java) == true) "f.holiday_deduction_days" else "NULL::int"
             jdbc.query(
-                """SELECT f.form_id, TRIM(d.register_no) AS register_no, f.leave_date, f.to_date,
+                """SELECT f.form_id, i.user_id AS linked_id, TRIM(d.register_no) AS register_no, f.leave_date, f.to_date,
                           f.arrival_date, f.total_holidays, $storedDeduction AS deduction, f.current_status
-                   FROM mr_reduction_form f JOIN mr_student_details d ON d.student_id = f.student_id
+                   FROM mr_reduction_form f LEFT JOIN mr_student_details d ON d.student_id = f.student_id
+                   LEFT JOIN hostel_reduction_identity i ON i.mr_student_id=d.student_id
                    WHERE f.deleted_by_student = false
                      AND f.leave_date <= :l AND COALESCE(f.to_date, f.arrival_date) >= :f""",
                 MapSqlParameterSource().addValue("f", first).addValue("l", last),
@@ -361,7 +363,9 @@ class MessBillingService(
                     when {
                         status == "Approved" -> {
                             val reg = rs.getString("register_no")
-                            val student = reg?.let { byRegister[it] }
+                            val linked = rs.getString("linked_id")
+                            val student = if (linked == null) reg?.let { byRegister[it] }
+                                else students.firstOrNull { it.studentId == (lineOf[linked] ?: linked) }
                             if (student == null) {
                                 unmatched += (reg ?: "(none)")
                             } else {

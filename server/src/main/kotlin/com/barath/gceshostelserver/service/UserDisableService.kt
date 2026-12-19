@@ -129,7 +129,7 @@ class UserDisableService(
     }
 
     fun autoEnableExpiredUsers(): Int {
-        val now = LocalDateTime.now()
+        val now = LocalDateTime.now(java.time.ZoneId.of("Asia/Kolkata"))
 
         val usersToEnable = transactionTemplate.execute {
             val users = userRepository.findExpiredStudents(now)
@@ -241,7 +241,9 @@ class UserDisableService(
                     throw ValidationException("Custom date required when using CUSTOM disable option")
                 }
                 try {
-                    LocalDateTime.parse(customDate, DateTimeFormatter.ISO_DATE_TIME)
+                    if (customDate.length == 10) {
+                        java.time.LocalDate.parse(customDate).atStartOfDay()
+                    } else LocalDateTime.parse(customDate, DateTimeFormatter.ISO_DATE_TIME)
                 } catch (e: Exception) {
                     throw ValidationException("Invalid date format. Use ISO 8601 format")
                 }

@@ -130,8 +130,8 @@ class StudentDetailService(
         newDept?.let { student.dept = it }
         newGender?.let { student.gender = it }
         newRegisterNumber?.let { regNo ->
-            val regNoLong = regNo.toLongOrNull()
-                ?: throw ValidationException("Invalid register number format: $regNo")
+            val regNoLong = StudentManagementService.admissionNumber(regNo)
+            if (student.rollNumber == regNoLong) return@let
             // The edit form sends the student's own number back; only another student's number is a clash.
             val holder = userRepository.findByRollNumber(regNoLong)
             if (holder != null && holder.id != student.id) {
@@ -171,11 +171,11 @@ class StudentDetailService(
         val errors = mutableListOf<String>()
 
         for (mapping in mappings) {
-            val studentId = mapping.identifier.trim().uppercase()
+            val studentId = mapping.identifier.trim()
             val reg = mapping.registerNo.trim()
             if (studentId.isBlank() || reg.isBlank()) continue
 
-            val regNo = reg.toLongOrNull()
+            val regNo = reg.toLongOrNull()?.takeIf { it > 0 && reg.all { c -> c in '0'..'9' } }
             if (regNo == null) {
                 errors.add("Invalid register number format: $reg")
                 skippedCount++

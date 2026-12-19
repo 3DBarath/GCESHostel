@@ -70,7 +70,7 @@ class SystemMaintenanceService(
     }
 
 
-    @Scheduled(cron = "0 0 3 * * *", zone = "Asia/Kolkata")
+    @Scheduled(cron = "0 */10 * * * *", zone = "Asia/Kolkata")
     @SchedulerLock(name = "autoEnableExpiredUsers", lockAtMostFor = "5m", lockAtLeastFor = "30s")
     @Transactional
     fun autoEnableExpiredUsers() {

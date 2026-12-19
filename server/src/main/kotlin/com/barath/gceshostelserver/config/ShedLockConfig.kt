@@ -28,6 +28,7 @@ class ShedLockConfig {
      * the cloud DB only — never on a per-instance local database.
      */
     @Bean
+    @org.springframework.boot.sql.init.dependency.DependsOnDatabaseInitialization
     fun lockProvider(
         jdbcTemplate: JdbcTemplate,
         @Qualifier("cloudJdbcTemplate") cloudJdbcProvider: ObjectProvider<JdbcTemplate>,
@@ -46,6 +47,7 @@ class ShedLockConfig {
             if (cloudJdbc != null) "CLOUD database (shared lock across instances)"
             else "primary DataSource (no cloud sync configured)"
         )
+        chosen.execute("SELECT name, lock_until, locked_at, locked_by FROM shedlock LIMIT 0")
         return JdbcTemplateLockProvider(
             JdbcTemplateLockProvider.Configuration.builder()
                 .withJdbcTemplate(chosen)
