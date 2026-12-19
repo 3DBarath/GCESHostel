@@ -1,6 +1,7 @@
 package com.barath.gceshostelserver.service;
 
 import com.barath.common.dto.UpdateStaffRequest;
+import com.barath.common.exception.ValidationException;
 import com.barath.gceshostelserver.data.entity.AdminAuditLog;
 import com.barath.gceshostelserver.data.entity.StaffEntity;
 import com.barath.gceshostelserver.repository.AdminAuditLogRepository;
@@ -19,6 +20,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -67,5 +69,14 @@ class StaffManagementServiceTest {
         verify(auditLogRepository, never()).save(any());
         verify(jwtAuthenticationFilter, never()).invalidateUserRoleCache(any());
         assertEquals("ECE", target.getDepartment());
+    }
+
+    @Test
+    void updateStaffNormalizesGenderAndRejectsInvalidValues() {
+        service.updateStaff("OF02", new UpdateStaffRequest("WD01", null, " female ", null, null));
+        assertEquals("FEMALE", target.getGender());
+
+        assertThrows(ValidationException.class, () ->
+                service.updateStaff("OF02", new UpdateStaffRequest("WD01", null, "OTHER", null, null)));
     }
 }

@@ -40,7 +40,7 @@ const as = (who, token, extra = {}) => ({ token, headers: { 'X-Forwarded-For': c
     ['edit student details', 'PUT', '/api/admin/manage/student/update', { body: { targetId: target.id, newYear: 4 } }],
     ['remove a student', 'DELETE', `/api/admin/manage/remove/${target.reg}?via=APP`, {}],
     ['disable a class', 'POST', '/api/admin/manage/disable-class', { body: { dept: 'CSE', year: 1, enabled: false } }],
-    ['add staff', 'POST', '/api/admin/manage/staffs', { body: { id: 'E2ERBAC1', name: 'E2E', role: 'STAFF_NORMAL' } }],
+    ['add staff', 'POST', '/api/admin/manage/staffs', { body: { id: 'E2ERBAC1', role: 'STAFF_NORMAL', gender: 'MALE' } }],
     ['promote a year', 'PUT', '/api/admin/manage/students/promote-year', { body: { headId, fromYear: 1, toYear: 2 } }]
   ];
   for (const [what, method, path, extra] of refused) {
@@ -163,11 +163,11 @@ const as = (who, token, extra = {}) => ({ token, headers: { 'X-Forwarded-For': c
   check('The office cannot disable its own account', r.status >= 400 && r.status < 500, `${r.status} ${r.text.slice(0, 120)}`);
 
   // ── Staff accounts get staff roles only ──────────────────────────────
-  r = await call(GH, 'POST', '/api/admin/manage/staffs', O({ body: { id: 'E2ERBAC2', name: 'E2E Rep', role: 'HEAD' } }));
+  r = await call(GH, 'POST', '/api/admin/manage/staffs', O({ body: { id: 'E2ERBAC2', role: 'HEAD', gender: 'MALE' } }));
   check('A staff account cannot be given a student role', r.status === 400, `${r.status} ${r.text.slice(0, 120)}`);
-  r = await call(GH, 'POST', '/api/admin/manage/staffs', O({ body: { id: 'E2ERBAC3', name: 'E2E Office', role: 'STAFF_ADMIN' } }));
+  r = await call(GH, 'POST', '/api/admin/manage/staffs', O({ body: { id: 'E2ERBAC3', role: 'STAFF_ADMIN', gender: 'MALE' } }));
   check('Only the developer administrator gives the Office role', r.status === 403, `${r.status} ${r.text.slice(0, 120)}`);
-  r = await call(GH, 'POST', '/api/admin/manage/staffs', O({ body: { id: 'E2ERBAC4', name: 'E2E Electrician', role: 'STAFF_ELECTRITION' } }));
+  r = await call(GH, 'POST', '/api/admin/manage/staffs', O({ body: { id: 'E2ERBAC4', role: 'STAFF_ELECTRITION', gender: 'MALE' } }));
   check('The office adds an electrician (older spelling accepted)', r.status === 200, `${r.status} ${r.text.slice(0, 120)}`);
   const elec = (await q(`select role from users where id='E2ERBAC4'`))[0];
   check('The electrician is stored as STAFF_ELECTRICIAN', elec && elec.role === 'STAFF_ELECTRICIAN', JSON.stringify(elec));

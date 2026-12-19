@@ -44,6 +44,14 @@ class StaffManagementService(
         return ManagedStaffsResponse(staffs = staffs)
     }
 
+    private fun requireGender(raw: String?): String {
+        val gender = raw?.trim()?.uppercase()
+        if (gender != "MALE" && gender != "FEMALE") {
+            throw ValidationException("Choose the staff member's gender")
+        }
+        return gender
+    }
+
     @Transactional
     fun addStaff(adminId: String, request: AddStaffRequest): String {
         val admin = userRepository.getOrThrow(adminId, "User")
@@ -56,10 +64,7 @@ class StaffManagementService(
         if (request.id.isBlank() || request.role.isBlank()) {
             throw ValidationException("Staff ID and Role are mandatory")
         }
-        val gender = request.gender?.trim()?.uppercase()
-        if (gender != "MALE" && gender != "FEMALE") {
-            throw ValidationException("Choose the staff member's gender")
-        }
+        val gender = requireGender(request.gender)
 
         // Only staff roles; STAFF_ADMIN only from the developer administrator.
         val staffRole = com.barath.gceshostelserver.security.AccessPolicy.staffRole(request.role, admin)
@@ -120,8 +125,8 @@ class StaffManagementService(
 
         val previousRole = targetUser.role
         newRole?.let { targetUser.role = it }
-        request.gender?.let { targetUser.gender = it }
-        request.department?.let { targetUser.department = it }
+        request.gender?.let { targetUser.gender = requireGender(it) }
+        request.department?.let { targetUser.department = it.trim().takeIf { d -> d.isNotEmpty() } }
 
         userRepository.save(targetUser)
         if (targetUser.role != previousRole) {
