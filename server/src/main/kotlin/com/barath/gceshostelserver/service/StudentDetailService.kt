@@ -132,7 +132,9 @@ class StudentDetailService(
         newRegisterNumber?.let { regNo ->
             val regNoLong = regNo.toLongOrNull()
                 ?: throw ValidationException("Invalid register number format: $regNo")
-            if (userRepository.findByRollNumber(regNoLong) != null) {
+            // The edit form sends the student's own number back; only another student's number is a clash.
+            val holder = userRepository.findByRollNumber(regNoLong)
+            if (holder != null && holder.id != student.id) {
                 throw ValidationException("Register number $regNo is already assigned to another student")
             }
             student.rollNumber = regNoLong
