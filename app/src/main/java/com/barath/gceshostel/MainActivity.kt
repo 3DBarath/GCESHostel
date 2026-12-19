@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -38,12 +39,13 @@ import kotlinx.coroutines.launch
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
-    private var hasNotificationPermission by mutableStateOf(false)
+    /** Notifications on for this app (the permission on Android 13+, and not switched off in settings). */
+    private var notificationsOn by mutableStateOf(true)
 
     private val requestPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { isGranted: Boolean ->
-        hasNotificationPermission = isGranted
+    ) { _: Boolean ->
+        checkPermissionStatus()
     }
 
     private val viewModel: MainViewModel by viewModels()
@@ -63,6 +65,8 @@ class MainActivity : ComponentActivity() {
         NotificationHelper.createNotificationChannel(this)
         notificationSubscribe()
         checkPermissionStatus()
+        // Ask once when the app opens; after that the gate's button asks again or opens settings.
+        if (savedInstanceState == null && !notificationsOn && !isTestLab) askForNotifications()
 
         enableEdgeToEdge()
         setContent {
@@ -131,6 +135,8 @@ class MainActivity : ComponentActivity() {
                                         isRefreshing = isRefreshing,
                                         roomUpdateRequired = roomUpdateRequired,
                                         phoneRequired = phoneRequired,
+                                        notificationsRequired = !notificationsOn && !isTestLab,
+                                        onAllowNotifications = { askForNotifications() },
                                         windowSizeClass = windowSizeClass,
                                         onLogout = { viewModel.logout() },
                                         onRefresh = { viewModel.refreshUserStatus() }
@@ -171,12 +177,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            hasNotificationPermission = ContextCompat.checkSelfPermission(
-                this,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) == PackageManager.PERMISSION_GRANTED
-        }
+        // Back from the phone settings (or notifications switched off meanwhile).
+        checkPermissionStatus()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -193,21 +195,45 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun checkPermissionStatus() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            hasNotificationPermission = ContextCompat.checkSelfPermission(
-                this,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) == PackageManager.PERMISSION_GRANTED
+        val permitted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        // areNotificationsEnabled is also false when the user switched the app's notifications off in settings.
+        notificationsOn = permitted && NotificationManagerCompat.from(this).areNotificationsEnabled()
+    }
+
+    /**
+     * Shows the system "Allow notifications" popup while Android still offers it (Android 13+:
+     * first time, or after one "Don't allow"). Otherwise the system will not show it again,
+     * so the app's notification settings open instead.
+     */
+    private fun askForNotifications() {
+        val prefs = getSharedPreferences(NOTIFICATION_PREFS, MODE_PRIVATE)
+        val permission = Manifest.permission.POST_NOTIFICATIONS
+        val canAsk = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, permission) != PackageManager.PERMISSION_GRANTED &&
+            (!prefs.getBoolean(KEY_ASKED, false) || shouldShowRequestPermissionRationale(permission))
+        if (canAsk) {
+            prefs.edit().putBoolean(KEY_ASKED, true).apply()
+            requestPermissionLauncher.launch(permission)
         } else {
-            hasNotificationPermission = true
+            openNotificationSettings()
         }
     }
 
-    private fun openAppSettings() {
-        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-            data = Uri.fromParts("package", packageName, null)
+    private fun openNotificationSettings() {
+        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+        } else {
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).setData(Uri.fromParts("package", packageName, null))
         }
-        startActivity(intent)
+        runCatching { startActivity(intent) }.onFailure {
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).setData(Uri.fromParts("package", packageName, null)))
+        }
+    }
+
+    private companion object {
+        const val NOTIFICATION_PREFS = "notification_gate"
+        const val KEY_ASKED = "asked_post_notifications"
     }
 }
 
@@ -234,6 +260,8 @@ private fun AppContent(
     isRefreshing: Boolean,
     roomUpdateRequired: Boolean,
     phoneRequired: Boolean,
+    notificationsRequired: Boolean,
+    onAllowNotifications: () -> Unit,
     windowSizeClass: androidx.compose.material3.windowsizeclass.WindowSizeClass,
     onLogout: () -> Unit,
     onRefresh: () -> Unit
@@ -249,6 +277,12 @@ private fun AppContent(
                 onRefresh = onRefresh,
                 isRefreshing = isRefreshing
             )
+        }
+
+        // Notices, menu changes and mess reduction decisions reach students only as
+        // notifications, so the app stays closed while they are off for this app.
+        notificationsRequired -> {
+            com.barath.gceshostel.ui.screen.notification.NotificationGateScreen(onAllow = onAllowNotifications)
         }
 
         isMaintenanceTime && !isAdmin -> {
