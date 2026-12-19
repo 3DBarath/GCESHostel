@@ -105,7 +105,7 @@ class OnboardingService(
             if (request.name.isBlank()) {
                 throw ValidationException("Name cannot be empty")
             }
-            val email = request.email.trim()
+            val email = request.email.trim().lowercase()
             val emailRegex = "^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,6}$".toRegex()
             if (!emailRegex.matches(email)) {
                 throw ValidationException("Invalid email format")
