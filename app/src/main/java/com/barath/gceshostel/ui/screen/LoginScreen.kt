@@ -59,10 +59,8 @@ import com.barath.gceshostel.ui.common.UiState
 import com.barath.gceshostel.ui.components.HostelAmbientBackdrop
 import com.barath.gceshostel.ui.components.HostelSegmentedTabBar
 import com.barath.gceshostel.ui.components.HostelSegmentedTabItem
-import com.barath.gceshostel.ui.theme.BoysCeruleanPalette
 import com.barath.gceshostel.ui.theme.DisplayFontFamily
 import com.barath.gceshostel.ui.theme.GCESHostelTheme
-import com.barath.gceshostel.ui.theme.GirlsBlossomPalette
 import com.barath.gceshostel.ui.theme.HostelPaletteTokens
 import com.barath.gceshostel.ui.theme.LocalHostelTokens
 import com.barath.gceshostel.ui.theme.MotionTokens
@@ -396,7 +394,7 @@ fun BorderlessTonalInputWell(
 
     val focusedSurface = if (tokens.isDark) tokens.canvasElevated else tokens.cardSurface
     val containerBackground by animateColorAsState(
-        targetValue = if (isFocused) focusedSurface else tokens.tonalWellFill,
+        targetValue = if (isFocused) focusedSurface else tokens.cardSurface,
         animationSpec = if (reducedMotion) snap() else MotionTokens.fluidTween(durationMillis = 180),
         label = "InputBgColor"
     )
@@ -405,7 +403,7 @@ fun BorderlessTonalInputWell(
         targetValue = when {
             errorMessage != null -> MaterialTheme.colorScheme.error
             isFocused -> tokens.brandPrimary
-            else -> tokens.cardBorder
+            else -> tokens.subtitleInk.copy(alpha = 0.82f)
         },
         animationSpec = if (reducedMotion) snap() else MotionTokens.fluidTween(durationMillis = 180),
         label = "InputBorderColor"
@@ -415,7 +413,7 @@ fun BorderlessTonalInputWell(
         if (label.isNotBlank()) {
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelLarge,
                 color = if (errorMessage != null) MaterialTheme.colorScheme.error else tokens.bodyInk,
                 modifier = Modifier.padding(start = 4.dp, bottom = 6.dp)
             )
@@ -456,7 +454,7 @@ fun BorderlessTonalInputWell(
                         Text(
                             text = placeholder,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = tokens.subtitleInk.copy(alpha = 0.65f)
+                            color = tokens.subtitleInk
                         )
                     }
 
@@ -555,6 +553,7 @@ fun TactilePrimaryLoginButton(
 }
 
 @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
+@Preview(name = "Cerulean Dark", widthDp = 390, heightDp = 844, uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
 @Preview(name = "Boys Cerulean Variant", showBackground = true, widthDp = 390, heightDp = 844)
 @Composable
 fun LoginPreviewBoys() {
@@ -563,8 +562,7 @@ fun LoginPreviewBoys() {
             formState = LoginFormState(registerNo = "830123104001", password = ""),
             isLoading = false,
             onEvent = {},
-            onForgotPassword = {},
-            paletteTokens = BoysCeruleanPalette
+            onForgotPassword = {}
         )
     }
 }
@@ -578,8 +576,7 @@ fun LoginPreviewGirls() {
             formState = LoginFormState(registerNo = "830123104002", password = ""),
             isLoading = false,
             onEvent = {},
-            onForgotPassword = {},
-            paletteTokens = GirlsBlossomPalette
+            onForgotPassword = {}
         )
     }
 }
