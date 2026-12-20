@@ -1,5 +1,6 @@
 package com.barath.gceshostel.ui.screen
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import android.annotation.SuppressLint
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -170,7 +171,7 @@ fun LoginScreen(
             ) {
                 ExpressiveDaylightHeader(tokens = tokens)
 
-                Spacer(modifier = Modifier.height(40.dp))
+                Spacer(modifier = Modifier.height(24.dp))
 
                 TonalPillSwitcher(
                     isStaffMode = formState.isStaffMode,
@@ -324,26 +325,21 @@ fun ExpressiveDaylightHeader(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.Start
     ) {
-        Image(
-            painter = painterResource(id = R.drawable.gces),
-            contentDescription = stringResource(R.string.gces_logo_description),
-            modifier = Modifier.size(84.dp),
-            contentScale = ContentScale.Fit
-        )
+        Box(Modifier.fillMaxWidth().height(142.dp).clip(RoundedCornerShape(26.dp))) {
+            HomeSky(rememberCampusMinute(), tokens, Modifier.matchParentSize())
+            Image(
+                painter = painterResource(id = R.drawable.gces),
+                contentDescription = stringResource(R.string.gces_logo_description),
+                modifier = Modifier.padding(16.dp).size(68.dp),
+                contentScale = ContentScale.Fit
+            )
+        }
 
         Spacer(modifier = Modifier.height(20.dp))
 
         Text(
             text = stringResource(R.string.app_name),
-            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-            color = tokens.brandPrimary
-        )
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        Text(
-            text = stringResource(R.string.welcome),
-            style = MaterialTheme.typography.displaySmall.copy(
+            style = MaterialTheme.typography.headlineSmall.copy(
                 fontFamily = DisplayFontFamily,
                 fontWeight = FontWeight.Bold
             ),
