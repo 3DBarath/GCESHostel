@@ -341,7 +341,7 @@ fun ExpressiveDaylightHeader(
         )
         Spacer(Modifier.height(16.dp))
         Box(Modifier.fillMaxWidth().height(118.dp).clip(RoundedCornerShape(24.dp))) {
-            HomeSky(rememberCampusMinute(), tokens, Modifier.matchParentSize())
+            HomeSky(rememberCampusMinute(), tokens, Modifier.matchParentSize(), loginBanner = true)
         }
     }
 }

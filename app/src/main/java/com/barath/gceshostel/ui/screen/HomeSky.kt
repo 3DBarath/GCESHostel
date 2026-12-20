@@ -11,7 +11,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import com.barath.gceshostel.ui.theme.GirlsBlossomLightPalette
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
@@ -191,9 +195,24 @@ internal fun skyPalette(minute: Int): SkyPalette {
 }
 
 @Composable
-internal fun HomeSky(minute: Int, tokens: HostelPaletteTokens, modifier: Modifier) {
+internal fun HomeSky(
+    minute: Int,
+    tokens: HostelPaletteTokens,
+    modifier: Modifier,
+    loginBanner: Boolean = false
+) {
     val time = remember(minute) { skyTime(minute) }
-    val palette = remember(minute) { skyPalette(minute) }
+    val blendTop = loginBanner && !tokens.isDark
+    val blossom = blendTop && tokens == GirlsBlossomLightPalette
+    val palette = remember(minute, blossom) {
+        val sky = skyPalette(minute)
+        if (!blossom) sky else sky.copy(
+            top = lerp(Color(0xFFE995B1), Color(0xFF361C38), sky.night),
+            mid = lerp(Color(0xFFF6AFBF), Color(0xFF56304B), sky.night),
+            horizon = lerp(Color(0xFFFFDECE), Color(0xFF734662), sky.night),
+            hill = lerp(Color(0xFFBA6E8C), Color(0xFF47243D), sky.night)
+        )
+    }
     val reduced = rememberReducedMotion()
     val phase = remember { mutableStateOf(0f) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -214,12 +233,17 @@ internal fun HomeSky(minute: Int, tokens: HostelPaletteTokens, modifier: Modifie
         })
     }
 
-    Canvas(modifier) {
+    // Isolate the alpha mask so the real sign-in backdrop shows through the sky.
+    val layer = if (blendTop) modifier.graphicsLayer {
+        compositingStrategy = CompositingStrategy.Offscreen
+    } else modifier
+    Canvas(layer) {
         val w = size.width
         val h = size.height
         val motion = if (reduced) 0f else phase.value * 2f * PI.toFloat()
         // The sky follows campus time independently of the app theme.
         val base = when {
+            blossom -> tokens.canvasBg
             !time.daylight -> tokens.canvasBg
             tokens.isDark -> Color(0xFFACD9F2)
             else -> Color(0xFFE5F3FF)
@@ -303,7 +327,11 @@ internal fun HomeSky(minute: Int, tokens: HostelPaletteTokens, modifier: Modifie
                 lineTo(0f, h)
                 close()
             }
-            val shadow = if (tokens.isDark) tokens.canvasBg else Color(0xFF163957)
+            val shadow = when {
+                tokens.isDark -> tokens.canvasBg
+                blossom -> Color(0xFF692E51)
+                else -> Color(0xFF163957)
+            }
             drawPath(ridge, lerp(palette.mid, shadow, .36f))
             drawPath(hill, lerp(palette.mid, shadow, .66f))
         }
@@ -336,5 +364,14 @@ internal fun HomeSky(minute: Int, tokens: HostelPaletteTokens, modifier: Modifie
             lineTo(0f, h)
             close()
         }, tokens.canvasBg)
+        if (blendTop) {
+            drawRect(
+                Brush.verticalGradient(
+                    colors = listOf(Color.Transparent, Color.Black),
+                    endY = h * .32f
+                ),
+                blendMode = BlendMode.DstIn
+            )
+        }
     }
 }
