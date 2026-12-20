@@ -204,16 +204,18 @@ internal fun HomeSky(
 ) {
     val time = remember(minute) { skyTime(minute) }
     val blendTop = loginBanner && !tokens.isDark
-    val darkBlossom = loginBanner && tokens == GirlsBlossomDarkPalette
-    val blossom = darkBlossom || (blendTop && tokens == GirlsBlossomLightPalette)
-    val palette = remember(minute, blossom, darkBlossom) {
+    val blossom = loginBanner && (tokens == GirlsBlossomDarkPalette || tokens == GirlsBlossomLightPalette)
+    val palette = remember(minute, blossom) {
         val sky = skyPalette(minute)
-        if (!blossom) sky else sky.copy(
-            top = lerp(if (darkBlossom) Color(0xFF9B4C76) else Color(0xFFE995B1), Color(0xFF361C38), sky.night),
-            mid = lerp(if (darkBlossom) Color(0xFFE38C9E) else Color(0xFFF6AFBF), Color(0xFF56304B), sky.night),
-            horizon = lerp(Color(0xFFFFDECE), Color(0xFF734662), sky.night),
-            hill = lerp(Color(0xFFBA6E8C), Color(0xFF47243D), sky.night)
-        )
+        // Keep the sun, horizon and nightfall tied to campus time. Warm the haze near the hills.
+        if (!blossom) sky else {
+            val daylight = 1f - sky.night
+            sky.copy(
+                top = lerp(sky.top, Color(0xFFA9BBD6), .52f * daylight),
+                mid = lerp(sky.mid, Color(0xFFFFE8DD), .48f * daylight),
+                horizon = lerp(sky.horizon, Color(0xFFFFD4BF), .65f * daylight)
+            )
+        }
     }
     val reduced = rememberReducedMotion()
     val phase = remember { mutableStateOf(0f) }
@@ -245,8 +247,7 @@ internal fun HomeSky(
         val motion = if (reduced) 0f else phase.value * 2f * PI.toFloat()
         // The sky follows campus time independently of the app theme.
         val base = when {
-            darkBlossom && time.daylight -> Color(0xFFCA7999)
-            blossom -> tokens.canvasBg
+            blossom && time.daylight -> palette.horizon
             !time.daylight -> tokens.canvasBg
             tokens.isDark -> Color(0xFFACD9F2)
             else -> Color(0xFFE5F3FF)
@@ -332,7 +333,7 @@ internal fun HomeSky(
             }
             val shadow = when {
                 tokens.isDark -> tokens.canvasBg
-                blossom -> Color(0xFF692E51)
+                blossom -> Color(0xFF644B64)
                 else -> Color(0xFF163957)
             }
             drawPath(ridge, lerp(palette.mid, shadow, .36f))
