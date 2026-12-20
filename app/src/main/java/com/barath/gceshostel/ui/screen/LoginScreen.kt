@@ -323,20 +323,15 @@ fun ExpressiveDaylightHeader(
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.Start
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Box(Modifier.fillMaxWidth().height(142.dp).clip(RoundedCornerShape(26.dp))) {
-            HomeSky(rememberCampusMinute(), tokens, Modifier.matchParentSize())
-            Image(
-                painter = painterResource(id = R.drawable.gces),
-                contentDescription = stringResource(R.string.gces_logo_description),
-                modifier = Modifier.padding(16.dp).size(68.dp),
-                contentScale = ContentScale.Fit
-            )
-        }
-
-        Spacer(modifier = Modifier.height(20.dp))
-
+        Image(
+            painter = painterResource(id = R.drawable.gces),
+            contentDescription = stringResource(R.string.gces_logo_description),
+            modifier = Modifier.size(96.dp),
+            contentScale = ContentScale.Fit
+        )
+        Spacer(Modifier.height(8.dp))
         Text(
             text = stringResource(R.string.app_name),
             style = MaterialTheme.typography.headlineSmall.copy(
@@ -346,6 +341,10 @@ fun ExpressiveDaylightHeader(
             color = tokens.headingInk,
             modifier = Modifier.semantics { heading() }
         )
+        Spacer(Modifier.height(16.dp))
+        Box(Modifier.fillMaxWidth().height(118.dp).clip(RoundedCornerShape(24.dp))) {
+            HomeSky(rememberCampusMinute(), tokens, Modifier.matchParentSize())
+        }
     }
 }
 
