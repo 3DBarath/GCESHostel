@@ -3,7 +3,7 @@ package com.barath.gceshostel.ui.screen
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -30,7 +29,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -41,7 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import com.barath.gceshostel.ui.components.MealIllustration
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalView
@@ -77,20 +75,6 @@ private data class HomeMeal(
     val openMinute: Int,
     val rating: Float
 )
-
-@Composable
-internal fun rememberAuroraRimBrush(
-    tokens: HostelPaletteTokens,
-    leadAccent: Color = tokens.brandPrimary
-): Brush = remember(tokens, leadAccent) {
-    Brush.linearGradient(
-        colors = listOf(
-            leadAccent.copy(alpha = if (tokens.isDark) 0.65f else 0.44f),
-            tokens.cardBorder.copy(alpha = if (tokens.isDark) 0.34f else 0.52f),
-            tokens.committeeGoldBorder.copy(alpha = if (tokens.isDark) 0.42f else 0.36f)
-        )
-    )
-}
 
 @Composable
 internal fun ScenicMealHeader(
@@ -189,129 +173,136 @@ internal fun ScenicMealHeader(
                         onNav(listOf(Screen.Profile.route))
                     }
                 )
-                Column(
-                    Modifier.padding(top = 24.dp, bottom = 90.dp)
-                        .fillMaxWidth().clickable(onClick = onRateClick)
-                        .testTag("home_review_${meal.title.lowercase()}")
-                ) {
-                    Text(
-                        meal.title,
-                        color = tokens.brandPrimary,
-                        style = MaterialTheme.typography.titleSmall
-                    )
-                    Text(
-                        parseMenuText(todayDishes[meal.key]?.takeIf { it.isNotBlank() } ?: meal.timeWindow),
-                        modifier = Modifier.padding(top = 8.dp, end = 52.dp),
-                        style = MaterialTheme.typography.bodyLarge, color = tokens.headingInk
-                    )
-                    Row(
-                        Modifier.defaultMinSize(minHeight = 48.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (meal.rating > 0f && !isLoading) {
-                            Text("%.1f ★".format(meal.rating), color = tokens.headingInk)
-                        }
-                        if (isOpen) {
-                            Text(
-                                "★  Write a review",
-                                color = tokens.brandPrimary, fontWeight = FontWeight.Bold,
-                                modifier = Modifier.minimumInteractiveComponentSize()
-                                    .clickable(role = Role.Button, onClick = onRateClick)
-                                    .testTag("home_rate_${meal.title.lowercase()}")
-                            )
-                        } else if (isUserAtHome || !isEnrolled) {
-                            Text(if (isUserAtHome) "Away" else "Not enrolled", color = tokens.subtitleInk)
-                        } else if (!isTimeOpen && user.permission.reviewCap.canPost) {
-                            val opening = listOf("7:30 AM", "12:30 PM", "7:30 PM")[selected]
-                            Text("Reviews open at $opening", color = tokens.subtitleInk)
-                        }
-                    }
-                }
+                Spacer(Modifier.height(94.dp))
             }
         }
-        Row(Modifier.fillMaxWidth().selectableGroup().padding(horizontal = 8.dp)) {
-            meals.forEachIndexed { index, option ->
-                val chosen = index == selected
-                Column(
-                    Modifier.weight(1f).selectable(chosen, role = Role.Tab) {
-                        if (!chosen) Haptics.clockTick(view)
-                        selected = index
-                    }.defaultMinSize(minHeight = 48.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        option.title, modifier = Modifier.padding(vertical = 12.dp),
-                        color = if (chosen) tokens.brandPrimary else tokens.subtitleInk,
-                        style = MaterialTheme.typography.titleSmall
-                    )
-                    if (chosen) {
-                        Spacer(Modifier.width(64.dp).height(3.dp).background(tokens.brandPrimary, ShapePill))
-                    }
-                }
-            }
-        }
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp).defaultMinSize(minHeight = 48.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Column(
+            Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                .clip(RoundedCornerShape(26.dp))
+                .background(tokens.cardSurface)
+                .padding(vertical = 6.dp)
         ) {
-            if (showServices) {
-                Text("Services", color = tokens.headingInk, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-            } else {
-                Spacer(Modifier.weight(1f))
-            }
-            if (isLoading) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(16.dp),
-                    strokeWidth = 2.dp,
-                    color = tokens.brandPrimary
-                )
-            } else if (statsError != null) {
-                Surface(
-                    onClick = {
-                        Haptics.clockTick(view)
-                        onRetryStats()
-                    },
-                    shape = ShapePill,
-                    color = tokens.errorSoftBg,
-                    modifier = Modifier.testTag("home_stats_retry_chip")
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+            Row(Modifier.fillMaxWidth().selectableGroup().padding(horizontal = 4.dp)) {
+                meals.forEachIndexed { index, option ->
+                    val chosen = index == selected
+                    Column(
+                        Modifier.weight(1f)
+                            .clip(ShapePill)
+                            .background(if (chosen) tokens.brandPrimary else Color.Transparent)
+                            .selectable(chosen, role = Role.Tab) {
+                                if (!chosen) Haptics.clockTick(view)
+                                selected = index
+                            }.defaultMinSize(minHeight = 48.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Refresh,
-                            contentDescription = "Retry ratings",
-                            tint = tokens.errorSoftInk,
-                            modifier = Modifier.size(13.dp)
-                        )
                         Text(
-                            text = "Retry",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = tokens.errorSoftInk,
-                            maxLines = 1
+                            option.title, modifier = Modifier.padding(vertical = 12.dp),
+                            color = if (chosen) tokens.onBrandPrimary else tokens.subtitleInk,
+                            style = MaterialTheme.typography.titleSmall
                         )
                     }
                 }
             }
-            if (canViewMenu) {
-                Text(
-                    text = stringResource(R.string.full_menu_arrow),
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                    color = tokens.brandPrimary,
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .clip(ShapePill)
-                        .clickable(role = Role.Button) {
-                            Haptics.clockTick(view)
-                            onNav(listOf(Screen.Menu.route))
-                        }
-                        .padding(horizontal = 10.dp, vertical = 6.dp)
-                        .testTag("home_full_menu_button")
-                )
+            Column(
+                Modifier.fillMaxWidth().clickable(onClick = onRateClick)
+                    .testTag("home_review_${meal.title.lowercase()}")
+                    .padding(horizontal = 18.dp, vertical = 10.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(meal.timeWindow, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = tokens.subtitleInk)
+                    if (meal.rating > 0f && !isLoading) {
+                        Text("★ %.1f".format(meal.rating), color = tokens.headingInk, fontWeight = FontWeight.Bold)
+                    }
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    val dishes = todayDishes[meal.key]?.takeIf { it.isNotBlank() }
+                    Text(
+                        parseMenuText(dishes ?: "Menu unavailable"),
+                        modifier = Modifier.weight(1f).padding(vertical = 8.dp),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = tokens.headingInk
+                    )
+                    if (dishes != null && androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.15f) {
+                        MealIllustration(meal.key, 76.dp)
+                    }
+                }
             }
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp).defaultMinSize(minHeight = 48.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(Modifier.weight(1f)) {
+                    if (isOpen) {
+                        androidx.compose.material3.Button(
+                            onClick = onRateClick,
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                            modifier = Modifier.testTag("home_rate_${meal.title.lowercase()}")
+                        ) { Text("Rate ${meal.title.lowercase()}") }
+                    } else if (isUserAtHome || !isEnrolled) {
+                        Text(if (isUserAtHome) "Away" else "Not enrolled", color = tokens.subtitleInk)
+                    } else if (!isTimeOpen && user.permission.reviewCap.canPost) {
+                        val opening = listOf("7:30 AM", "12:30 PM", "7:30 PM")[selected]
+                        Text("Reviews open at $opening", color = tokens.subtitleInk)
+                    }
+                }
+                if (isLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = tokens.brandPrimary
+                    )
+                } else if (statsError != null) {
+                    Surface(
+                        onClick = {
+                            Haptics.clockTick(view)
+                            onRetryStats()
+                        },
+                        shape = ShapePill,
+                        color = tokens.errorSoftBg,
+                        modifier = Modifier.testTag("home_stats_retry_chip")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Refresh,
+                                contentDescription = "Retry ratings",
+                                tint = tokens.errorSoftInk,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = "Retry",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = tokens.errorSoftInk,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+                if (canViewMenu) {
+                    Text(
+                        text = stringResource(R.string.full_menu_arrow),
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        color = tokens.brandPrimary,
+                        modifier = Modifier
+                            .clip(ShapePill)
+                            .clickable(role = Role.Button) {
+                                Haptics.clockTick(view)
+                                onNav(listOf(Screen.Menu.route))
+                            }
+                            .padding(horizontal = 10.dp, vertical = 16.dp)
+                            .testTag("home_full_menu_button")
+                    )
+                }
+            }
+        }
+        if (showServices) {
+            Text("Services", color = tokens.headingInk, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 20.dp, top = 8.dp))
         }
     }
 }
@@ -343,23 +334,18 @@ fun HomeServiceTile(
     val resolvedIconTint = item.iconTint().let {
         if (it != Color.Unspecified) it else tokens.brandPrimary
     }
-    val resolvedRimAccent = item.rimAccent().let {
-        if (it != Color.Unspecified) it else resolvedIconTint
-    }
-    val borderBrush = rememberAuroraRimBrush(tokens = tokens, leadAccent = resolvedRimAccent)
     val surfaceColor = tokens.cardSurface.copy(alpha = if (tokens.isDark) 0.88f else 0.97f)
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = 96.dp)
+            .defaultMinSize(minHeight = 80.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             }
             .clip(ShapeBentoTile)
             .background(surfaceColor)
-            .border(1.dp, borderBrush, ShapeBentoTile)
             .clickable(
                 interactionSource = interactionSource,
                 indication = ripple(),

@@ -224,8 +224,8 @@ internal fun HomeSky(minute: Int, tokens: HostelPaletteTokens, modifier: Modifie
                 0f to palette.top, .48f to palette.mid, .74f to palette.horizon, 1f to base
             )
         )
-        val radius = minOf(34.dp.toPx(), w * .085f)
-        val x = w * (.76f + .12f * time.progress)
+        val radius = minOf(28.dp.toPx(), w * .072f)
+        val x = w * (.60f + .10f * time.progress)
         val y = h * (.52f - .16f * sin(PI * time.progress).toFloat())
         val center = Offset(x, y)
         if (time.daylight) {

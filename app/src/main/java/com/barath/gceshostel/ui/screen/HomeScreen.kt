@@ -63,7 +63,6 @@ import com.barath.common.dto.ReviewSummary
 import com.barath.gceshostel.Screen
 import com.barath.gceshostel.ui.common.UiEvent
 import com.barath.gceshostel.ui.common.UiState
-import com.barath.gceshostel.ui.components.HostelAmbientBackdrop
 import com.barath.gceshostel.ui.components.StaggeredItem
 import com.barath.gceshostel.ui.theme.DisplayFontFamily
 import com.barath.gceshostel.ui.theme.GCESHostelTheme
@@ -83,7 +82,6 @@ data class DashboardItem(
     val route: List<String>,
     val containerColor: @Composable () -> Color = { Color.Unspecified },
     val iconTint: @Composable () -> Color = { Color.Unspecified },
-    val rimAccent: @Composable () -> Color = iconTint
 )
 
 @Composable
@@ -191,7 +189,6 @@ fun HomeScreen(
             .background(tokens.canvasBg),
         contentAlignment = Alignment.TopCenter
     ) {
-        HostelAmbientBackdrop(tokens = tokens)
 
         PullToRefreshBox(
             isRefreshing = isRefreshing,
@@ -412,7 +409,6 @@ private fun rememberDashboardItems(user: User): List<DashboardItem> {
                         route = listOf(Screen.Token.route),
                         containerColor = { MaterialTheme.colorScheme.secondaryContainer },
                         iconTint = { MaterialTheme.colorScheme.onSecondaryContainer },
-                        rimAccent = { LocalHostelTokens.current.brandPrimary }
                     )
                 )
             }
@@ -426,7 +422,6 @@ private fun rememberDashboardItems(user: User): List<DashboardItem> {
                         route = listOf(Screen.ViewStatus.route),
                         containerColor = { LocalHostelTokens.current.brandContainerActive },
                         iconTint = { LocalHostelTokens.current.onBrandContainerActive },
-                        rimAccent = { LocalHostelTokens.current.brandPrimary }
                     )
                 )
             }
@@ -479,6 +474,7 @@ private fun rememberDashboardItems(user: User): List<DashboardItem> {
     }
 }
 
+@Preview(name = "Compact", widthDp = 320, heightDp = 720, fontScale = 1.3f)
 @Preview(name = "Home Screen Boys Light", showBackground = true, widthDp = 390, heightDp = 844)
 @Preview(name = "Home Screen Boys Dark", showBackground = true, widthDp = 390, heightDp = 844, uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
 @Composable
