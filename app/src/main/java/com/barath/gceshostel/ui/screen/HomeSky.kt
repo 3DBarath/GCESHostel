@@ -293,8 +293,8 @@ internal fun HomeSky(minute: Int, tokens: HostelPaletteTokens, modifier: Modifie
             ),
             topLeft = Offset.Zero, size = Size(w * .72f, h)
         )
-        // Layer the horizon so the sunlit sky has a middle tone before the dark foreground.
-        if (time.daylight && tokens.isDark) {
+        // Keep the daytime ridge visible against both light and dark canvases.
+        if (time.daylight) {
             val ridge = Path().apply {
                 moveTo(0f, h * .73f)
                 cubicTo(w * .16f, h * .62f, w * .24f, h * .92f, w * .58f, h * .76f)
@@ -303,8 +303,9 @@ internal fun HomeSky(minute: Int, tokens: HostelPaletteTokens, modifier: Modifie
                 lineTo(0f, h)
                 close()
             }
-            drawPath(ridge, lerp(palette.mid, tokens.canvasBg, .36f))
-            drawPath(hill, lerp(palette.mid, tokens.canvasBg, .66f))
+            val shadow = if (tokens.isDark) tokens.canvasBg else Color(0xFF163957)
+            drawPath(ridge, lerp(palette.mid, shadow, .36f))
+            drawPath(hill, lerp(palette.mid, shadow, .66f))
         }
         // Preserve the facade's 2:1 aspect ratio and leave the left side clear for text.
         val width = minOf(w * .62f, 224.dp.toPx()).toInt()
