@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import com.barath.gceshostel.ui.components.MealIllustration
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -179,7 +180,10 @@ internal fun ScenicMealHeader(
         Column(
             Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                 .clip(RoundedCornerShape(26.dp))
-                .background(tokens.cardSurface)
+                .background(
+                    if (tokens.isDark) lerp(tokens.cardSurface, tokens.brandPrimary, .10f)
+                    else tokens.cardSurface
+                )
                 .padding(vertical = 6.dp)
         ) {
             Row(Modifier.fillMaxWidth().selectableGroup().padding(horizontal = 4.dp)) {

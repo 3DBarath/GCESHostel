@@ -219,14 +219,18 @@ internal fun HomeSky(minute: Int, tokens: HostelPaletteTokens, modifier: Modifie
         val h = size.height
         val motion = if (reduced) 0f else phase.value * 2f * PI.toFloat()
         // The sky follows campus time independently of the app theme.
-        val base = if (time.daylight) Color(0xFFE5F3FF) else tokens.canvasBg
+        val base = when {
+            !time.daylight -> tokens.canvasBg
+            tokens.isDark -> Color(0xFFACD9F2)
+            else -> Color(0xFFE5F3FF)
+        }
         drawRect(
             Brush.verticalGradient(
                 0f to palette.top, .48f to palette.mid, .74f to palette.horizon, 1f to base
             )
         )
         val radius = minOf(28.dp.toPx(), w * .072f)
-        val x = w * (.60f + .10f * time.progress)
+        val x = w * (.50f + .10f * time.progress)
         val y = h * (.52f - .16f * sin(PI * time.progress).toFloat())
         val center = Offset(x, y)
         if (time.daylight) {
@@ -289,6 +293,19 @@ internal fun HomeSky(minute: Int, tokens: HostelPaletteTokens, modifier: Modifie
             ),
             topLeft = Offset.Zero, size = Size(w * .72f, h)
         )
+        // Layer the horizon so the sunlit sky has a middle tone before the dark foreground.
+        if (time.daylight && tokens.isDark) {
+            val ridge = Path().apply {
+                moveTo(0f, h * .73f)
+                cubicTo(w * .16f, h * .62f, w * .24f, h * .92f, w * .58f, h * .76f)
+                lineTo(w, h * .66f)
+                lineTo(w, h)
+                lineTo(0f, h)
+                close()
+            }
+            drawPath(ridge, lerp(palette.mid, tokens.canvasBg, .36f))
+            drawPath(hill, lerp(palette.mid, tokens.canvasBg, .66f))
+        }
         // Preserve the facade's 2:1 aspect ratio and leave the left side clear for text.
         val width = minOf(w * .62f, 224.dp.toPx()).toInt()
         val height = width / 2
