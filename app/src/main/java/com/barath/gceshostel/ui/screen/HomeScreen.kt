@@ -484,31 +484,38 @@ private fun rememberDashboardItems(user: User): List<DashboardItem> {
 @Composable
 fun HomeScreenPreview() {
     GCESHostelTheme(isFemale = false) {
-        HomeScreen(
-            user = Student(
-                id = "25CS501",
-                name = "Barath B",
-                dept = "CSE",
-                gender = Gender.MALE,
-                year = 3,
-                attendance = true,
-                isEnabled = true,
-                admin_level = AdminLevel.NORMAL
-            ),
-            stats = DailyReviewStats(
-                overallAverage = 4.3,
-                totalReviews = 48,
-                breakfastStats = ReviewSummary(averageRating = 4.1, totalReviews = 18),
-                lunchStats = ReviewSummary(averageRating = 4.5, totalReviews = 22),
-                dinnerStats = ReviewSummary(averageRating = 0.0, totalReviews = 0)
-            ),
-            isLoadingStats = false,
-            todayDishes = mapOf(
-                "BREAKFAST" to "Idly, Vada, Sambar & Coconut Chutney",
-                "LUNCH" to "Steamed Rice, Sambar, Rasam, Curd & Poriyal",
-                "DINNER" to "Chapati, Paneer Butter Masala & Veg Fried Rice"
-            ),
-            onNav = {}
+        val sample = Student(
+            id = "25CS501",
+            name = "Barath B",
+            dept = "CSE",
+            gender = Gender.MALE,
+            year = 3,
+            attendance = true,
+            isEnabled = true,
+            admin_level = AdminLevel.NORMAL
         )
+        androidx.compose.material3.Scaffold(
+            bottomBar = { AppBottomBar(true, Screen.Home.route, sample) {} }
+        ) { padding ->
+            androidx.compose.runtime.CompositionLocalProvider(LocalInnerPadding provides padding) {
+                HomeScreen(
+                    user = sample,
+                    stats = DailyReviewStats(
+                        overallAverage = 4.3,
+                        totalReviews = 48,
+                        breakfastStats = ReviewSummary(averageRating = 4.1, totalReviews = 18),
+                        lunchStats = ReviewSummary(averageRating = 4.5, totalReviews = 22),
+                        dinnerStats = ReviewSummary(averageRating = 0.0, totalReviews = 0)
+                    ),
+                    isLoadingStats = false,
+                    todayDishes = mapOf(
+                        "BREAKFAST" to "Idly, Vada, Sambar & Coconut Chutney",
+                        "LUNCH" to "Steamed Rice, Sambar, Rasam, Curd & Poriyal",
+                        "DINNER" to "Chapati, Paneer Butter Masala & Veg Fried Rice"
+                    ),
+                    onNav = {}
+                )
+            }
+        }
     }
 }

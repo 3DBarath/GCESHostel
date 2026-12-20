@@ -40,6 +40,7 @@ internal fun campusMinute(epochMillis: Long): Int =
 
 @Composable
 internal fun rememberCampusMinute(): Int {
+    if (androidx.compose.ui.platform.LocalInspectionMode.current) return 13 * 60
     var minute by remember { mutableIntStateOf(campusMinute(System.currentTimeMillis())) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle) {
