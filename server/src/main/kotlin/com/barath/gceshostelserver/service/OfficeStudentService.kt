@@ -54,7 +54,7 @@ class OfficeStudentService(
         requireOffice(actorId)
         val p = MapSqlParameterSource("id", studentId)
         val row = jdbc.query(
-            """SELECT u.id, u.register_number, u.name, u.email, u.role, u.is_enabled, u.disable_reason,
+            """SELECT u.id, COALESCE(u.student_number, u.register_number::text) AS register_number, u.name, u.email, u.role, u.is_enabled, u.disable_reason,
                       u.is_profile_complete, u.last_login, s.dept, s.year, s.gender, s.phone_number, s.student_type
                FROM users u JOIN students s ON s.user_id = u.id WHERE u.id = :id""", p
         ) { rs, _ ->

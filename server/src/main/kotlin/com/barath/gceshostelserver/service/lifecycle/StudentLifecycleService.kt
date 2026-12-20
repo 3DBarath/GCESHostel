@@ -214,7 +214,7 @@ class StudentLifecycleService(
             if (it.isBefore(today.minusYears(MAX_YEARS_BACK))) throw ValidationException("The joining date $it is more than $MAX_YEARS_BACK years ago.")
         }
         for (s in students) {
-            val reg = s.rollNumber?.toString()
+            val reg = s.displayNumber
             val earlier = reg?.let { staysOfRegister(it) }.orEmpty()
             earlier.firstOrNull { it.open }?.let {
                 throw ValidationException("Register number $reg already has an open hostel stay (account ${it.studentId}).")
@@ -362,7 +362,7 @@ class StudentLifecycleService(
     private fun openStayOfRegister(regno: String): Stay {
         val reg = regno.trim()
         val account = jdbc.queryForList(
-            "SELECT u.id FROM users u JOIN students s ON s.user_id = u.id WHERE CAST(u.register_number AS text) = :r OR u.id = :r",
+            "SELECT u.id FROM users u JOIN students s ON s.user_id = u.id WHERE COALESCE(u.student_number, CAST(u.register_number AS text)) = :r OR u.id = :r",
             MapSqlParameterSource("r", reg), String::class.java
         ).firstOrNull() ?: throw ResourceNotFoundException("Student", reg)
         return openStayOf(account) ?: throw ValidationException("$reg has no open hostel stay. Record their joining date first.")
@@ -377,7 +377,15 @@ class StudentLifecycleService(
             try { YearMonth.parse(it.trim()) } catch (e: Exception) { throw ValidationException("Month \"$it\" is not valid (YYYY-MM).") }
         }
         val active = activeAccountIds()
-        val all = jdbc.query("SELECT * FROM student_hostel_stays ORDER BY id DESC", MapSqlParameterSource(), ::mapStay)
+        val all = jdbc.query(
+            """SELECT st.*, COALESCE(u.student_number, u.register_number::text) AS current_number
+               FROM student_hostel_stays st LEFT JOIN users u
+                 ON u.id=st.student_id AND st.exit_processed_at IS NULL
+               ORDER BY st.id DESC""", MapSqlParameterSource()
+        ) { rs, row ->
+            val stay = mapStay(rs, row)
+            stay.copy(registerNo = rs.getString("current_number") ?: stay.registerNo)
+        }
         val q = query?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
         val stays = all.filter { s ->
             when (filter?.uppercase()) {
@@ -388,7 +396,7 @@ class StudentLifecycleService(
                 else -> true
             }
         }.filter { s -> ym == null || touches(s, ym) }
-            .filter { s -> q == null || s.name.lowercase().contains(q) || (s.registerNo ?: "").contains(q) }
+            .filter { s -> q == null || s.studentId.equals(q, ignoreCase = true) || s.name.lowercase().contains(q) || (s.registerNo ?: "").contains(q) }
             .take(MAX_LIST)
         return StayListView(
             stays = stays.map { view(it, active) },
@@ -512,7 +520,7 @@ class StudentLifecycleService(
             MapSqlParameterSource().addValue("f", first).addValue("l", last), ::mapStay
         )
         val missing = jdbc.query(
-            """SELECT u.id, CAST(u.register_number AS text) AS reg, u.name, s.dept, s.year, s.gender, s.created_at
+            """SELECT u.id, COALESCE(u.student_number, CAST(u.register_number AS text)) AS reg, u.name, s.dept, s.year, s.gender, s.created_at
                FROM students s JOIN users u ON u.id = s.user_id
                WHERE s.year > 0 AND NOT EXISTS (SELECT 1 FROM student_hostel_stays st WHERE st.student_id = u.id AND st.exit_processed_at IS NULL)""",
             MapSqlParameterSource()
@@ -580,7 +588,7 @@ class StudentLifecycleService(
 
     private fun loadAccounts(ids: Collection<String>): Map<String, Account> =
         jdbc.query(
-            """SELECT u.id, CAST(u.register_number AS text) AS reg, u.name, s.dept, s.year, s.gender, s.created_at
+            """SELECT u.id, COALESCE(u.student_number, CAST(u.register_number AS text)) AS reg, u.name, s.dept, s.year, s.gender, s.created_at
                FROM students s JOIN users u ON u.id = s.user_id WHERE u.id IN (:ids)""",
             MapSqlParameterSource("ids", ids.toList())
         ) { rs, _ ->

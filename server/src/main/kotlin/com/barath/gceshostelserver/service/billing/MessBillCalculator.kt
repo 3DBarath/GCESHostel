@@ -118,13 +118,9 @@ data class ApprovedReduction(
     val reducedDays: Long
         get() = maxOf(0L, daysInBetween - maxOf(0, deduction))
 
-    /**
-     * Every day the student is away: from the day after leaving to [lastAwayDay].
-     * Wider than the reduced days (the deduction is still billed), but no meal or
-     * token of these days is eaten in the hostel.
-     */
+    /** Token eligibility follows physical absence, independently of the financial deduction. */
     fun awayDates(): List<LocalDate> =
-        (1..daysInBetween).map { leaveDate.plusDays(it) }
+        (0L until java.time.temporal.ChronoUnit.DAYS.between(leaveDate, arrivalDate)).map { leaveDate.plusDays(it) }
 
     companion object {
         /**

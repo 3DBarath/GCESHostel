@@ -303,7 +303,10 @@ class SmartFoodSchedulerService(
                 return
             }
 
-            val tokens = studentRepository.findOptedInMealTokens(today.dayOfWeek.name.lowercase(), meal.name.lowercase())
+            val tokens = studentRepository.findOptedInMealTokens(
+                today.dayOfWeek.name.lowercase(), meal.name.lowercase(),
+                com.barath.gceshostelserver.service.messreduction.MessReductionAwayService.inList(awayService?.awayOn(today).orEmpty())
+            )
                 .filterNotNull().filter { it.isNotBlank() }
 
             if (tokens.isEmpty()) return

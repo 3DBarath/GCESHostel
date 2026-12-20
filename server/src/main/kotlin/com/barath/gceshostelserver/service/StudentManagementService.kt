@@ -146,29 +146,30 @@ class StudentManagementService(
             throw ValidationException("Registration number cannot be empty")
         }
 
-        val registerNo = admissionNumber(regno)
+        val number = regno.trim()
+        val registerNo = admissionNumber(number)
 
         if (userRepository.findByRollNumber(registerNo) != null) {
-            throw ValidationException("Student with register number $registerNo already exists")
+            throw ValidationException("Student with register number $number already exists")
         }
 
         val studentId = UUID.randomUUID().toString()
 
         val skeletonStudent = StudentEntity(
             id = studentId,
-            name = "Student $registerNo",
-            password = passwordEncoder.encode(registerNo.toString()),
+            name = "Student $number",
+            password = passwordEncoder.encode(number),
             dept = dept,
             year = year,
             gender = gender,
             admin_level = "NONE",
             isProfileComplete = false,
-            studentType = if (registerNo.toString().length == 12) StudentEntity.detectStudentType(registerNo) else "STANDARD"
-        ).also { it.rollNumber = registerNo }
+            studentType = admissionType(admission?.admissionCategory)
+        ).also { it.rollNumber = registerNo; it.studentNumber = number }
 
         userRepository.save(skeletonStudent)
         lifecycle.admit(headId, listOf(skeletonStudent), admission)
-        return "Student $registerNo added successfully. Default password: $registerNo"
+        return "Student $number added successfully. Default password: $number"
     }
 
     @Transactional
@@ -196,29 +197,30 @@ class StudentManagementService(
             throw ValidationException("Registration number cannot be empty")
         }
 
-        val registerNo = admissionNumber(regno)
+        val number = regno.trim()
+        val registerNo = admissionNumber(number)
 
         if (userRepository.findByRollNumber(registerNo) != null) {
-            throw ValidationException("Student with register number $registerNo already exists")
+            throw ValidationException("Student with register number $number already exists")
         }
 
         val studentId = UUID.randomUUID().toString()
 
         val student = StudentEntity(
             id = studentId,
-            name = "Student $registerNo",
-            password = passwordEncoder.encode(registerNo.toString()),
+            name = "Student $number",
+            password = passwordEncoder.encode(number),
             dept = dept,
             year = year,
             gender = gender,
             admin_level = "NONE",
             isProfileComplete = false,
-            studentType = if (registerNo.toString().length == 12) StudentEntity.detectStudentType(registerNo) else "STANDARD"
-        ).also { it.rollNumber = registerNo }
+            studentType = admissionType(admission?.admissionCategory)
+        ).also { it.rollNumber = registerNo; it.studentNumber = number }
 
         userRepository.save(student)
         lifecycle.admit(headId, listOf(student), admission)
-        return "Student $registerNo added successfully"
+        return "Student $number added successfully"
     }
 
     @Transactional
@@ -301,7 +303,7 @@ class StudentManagementService(
                 gender = gender,
                 admin_level = "NONE",
                 isProfileComplete = false,
-                studentType = StudentEntity.detectStudentType(registerNo)
+                studentType = admission?.admissionCategory?.let { admissionType(it) } ?: StudentEntity.detectStudentType(registerNo)
             ).also { it.rollNumber = registerNo }
 
             toCreate.add(student)
@@ -346,7 +348,7 @@ class StudentManagementService(
             throw PermissionDeniedException("Cannot remove users with HEAD or DEV_ADMIN privileges")
         }
 
-        val displayIdentifier = student.rollNumber?.toString() ?: student.name
+        val displayIdentifier = student.displayNumber ?: student.name
         // The hostel stay is closed first and keeps who the student was, so their
         // final mess bill, token history and room records stay linked to them.
         lifecycle.recordExits(headId, listOf(student.id), exit, via)
@@ -442,7 +444,7 @@ class StudentManagementService(
                 isEnabled = student.isEnabled,
                 attendance = student.attendance,
                 isVerified = student.studentDailyStatus?.isVerified ?: false,
-                registerNumber = student.rollNumber?.toString(),
+                registerNumber = student.displayNumber,
                 email = student.email
             )
         }
@@ -527,8 +529,15 @@ class StudentManagementService(
         }
 
         @JvmStatic
+        fun admissionType(category: String?): String = when (category?.trim()?.uppercase()) {
+            "LATERAL" -> "LATERAL"
+            "TRANSFER" -> "TRANSFER"
+            else -> "STANDARD"
+        }
+
+        @JvmStatic
         fun admissionNumber(value: String): Long = value.trim().let { digits ->
-            digits.takeIf { it.all { c -> c in '0'..'9' } }?.toLongOrNull()?.takeIf { it > 0 }
+            digits.takeIf { it.length <= 20 && it.all { c -> c in '0'..'9' } }?.toLongOrNull()?.takeIf { it > 0 }
                 ?: throw ValidationException("Enter a positive application or register number within the supported integer range")
         }
 

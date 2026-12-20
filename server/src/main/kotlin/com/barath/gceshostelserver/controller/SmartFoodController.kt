@@ -15,7 +15,6 @@ import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.*
 import org.springframework.cache.annotation.CacheEvict
 import jakarta.validation.Valid
-import org.springframework.cache.annotation.Cacheable
 import com.barath.common.exception.PermissionDeniedException
 import com.barath.gceshostelserver.monitoring.Timed
 import com.barath.gceshostelserver.security.CurrentUserId
@@ -168,7 +167,7 @@ class SmartFoodController(
     }
 
     @Timed
-    @Cacheable(value = ["tomorrowStats"], unless = "#result == null")
+    // Approvals in the separate Mess Reduction app cannot invalidate a cached count.
     @GetMapping("/stats/tomorrow")
     fun getTomorrowStats(): ResponseEntity<com.barath.common.dto.DailyMessStatsDto> {
         // Tomorrow's count leaves out students away on an approved mess reduction that

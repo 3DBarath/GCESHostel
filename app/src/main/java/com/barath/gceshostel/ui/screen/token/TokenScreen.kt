@@ -304,7 +304,14 @@ fun TokenScreen(
                                     key = { it.key },
                                     contentType = { "food_tile" }
                                 ) { token ->
-                                    val isTaken = student.active_tokens.contains(token.key)
+                                    // Hide this week's cancelled occurrence without changing the weekly subscription.
+                                    val skipped = awayLock?.backOn?.let { arrival ->
+                                        val today = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata"))
+                                        val weekday = java.time.DayOfWeek.entries.firstOrNull { it.name.equals(token.day.trim(), true) }
+                                        weekday != null && today.with(java.time.temporal.TemporalAdjusters.nextOrSame(weekday))
+                                            .isBefore(java.time.LocalDate.parse(arrival))
+                                    } ?: false
+                                    val isTaken = !skipped && student.active_tokens.contains(token.key)
                                     val isAlways = student.permanent_tokens.contains(token.key)
                                     val isMainLoading = uiState.loadingTokens.contains(token.key)
                                     val isBadgeLoading = uiState.loadingAlwaysTokens.contains(token.key)
@@ -320,8 +327,7 @@ fun TokenScreen(
                                         isLoading = isMainLoading,
                                         isBadgeLoading = isBadgeLoading,
                                         isHalted = token.isHalted,
-                                        // While away only cancelling is open (the server refuses new bookings).
-                                        isLocked = token.isLocked || (awayLock != null && !isTaken),
+                                        isLocked = token.isLocked || awayLock != null,
                                         primaryColor = tokens.brandPrimary,
                                         icon = Icons.Default.Fastfood,
                                         onToggleTaken = { onDailyToggle(token.key, it) },

@@ -58,8 +58,8 @@ fun MessReductionAwayBanner(lock: MessReductionLock, modifier: Modifier = Modifi
                 )
                 Text(
                     "Leaving ${pretty(lock.leaveDate)}, back on ${pretty(lock.backOn)}. " +
-                        "Attendance, tokens and meal changes are closed until you are back. " +
-                        "You are not counted or charged for meals while away.",
+                        "Attendance, reviews, tokens and meal changes are closed until you are back. " +
+                        "You can still view the app. Meal and token counts exclude these dates.",
                     style = MaterialTheme.typography.bodySmall,
                     color = tokens.headingInk
                 )

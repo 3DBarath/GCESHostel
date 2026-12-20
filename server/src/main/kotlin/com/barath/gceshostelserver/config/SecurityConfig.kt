@@ -300,7 +300,7 @@ class SecurityConfig(
             var name: String? = null
             if (userId != null) {
                 userRepository.findById(userId).ifPresent { user ->
-                    regno = user.rollNumber?.toString()
+                    regno = user.displayNumber
                     role = user.role
                     name = user.name
                 }

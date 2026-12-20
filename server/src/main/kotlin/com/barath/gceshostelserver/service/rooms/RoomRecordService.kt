@@ -437,7 +437,7 @@ class RoomRecordService(
     private data class StudentRow(val id: String, val registerNo: String?, val name: String, val gender: String?)
 
     private fun loadStudent(id: String): StudentRow? = jdbc.query(
-        """SELECT u.id, CAST(u.register_number AS text) AS reg, u.name, s.gender
+        """SELECT u.id, COALESCE(u.student_number, CAST(u.register_number AS text)) AS reg, u.name, s.gender
            FROM students s JOIN users u ON u.id = s.user_id WHERE u.id = :id""",
         MapSqlParameterSource("id", id)
     ) { rs, _ -> StudentRow(rs.getString("id"), rs.getString("reg"), rs.getString("name") ?: "", rs.getString("gender")) }.firstOrNull()
@@ -622,7 +622,7 @@ class RoomRecordService(
     }
 
     private fun openPeriodRows(hostel: Hostel, period: PeriodView, since: OffsetDateTime): List<RoomRow> = jdbc.query(
-        """SELECT u.id, CAST(u.register_number AS text) AS reg, u.name, u.is_enabled, (u.fcm_token IS NOT NULL) AS has_device,
+        """SELECT u.id, COALESCE(u.student_number, CAST(u.register_number AS text)) AS reg, u.name, u.is_enabled, (u.fcm_token IS NOT NULL) AS has_device,
                   s.dept, s.year,
                   r.id AS rid, r.status, r.room_number, r.effective_from, r.source, r.recorded_at,
                   r.correction_requested_at, r.correction_reason,

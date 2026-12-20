@@ -37,7 +37,7 @@ class StudentMessController(
             locked = true,
             leaveDate = p.leaveDate.toString(),
             backOn = p.backOn.toString(),
-            message = awayService.lockMessage(p, "Attendance, tokens and meal changes")
+            message = awayService.lockMessage(p, "Attendance, reviews, tokens and meal changes")
         )
         return ResponseEntity.ok(ApiResponse(success = true, data = body))
     }

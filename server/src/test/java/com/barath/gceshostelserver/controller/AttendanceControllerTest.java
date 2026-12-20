@@ -155,7 +155,7 @@ class AttendanceControllerTest {
         List<Map<String, Object>> rows = new ArrayList<>();
         rows.add(Map.of("year", 30, "dept", "CSE", "gender", "MALE",
                 "totalDeptWise", 60, "presentCount", 25));
-        when(userRepository.getAttendanceRaw()).thenReturn(rows);
+        when(userRepository.getAttendanceRaw(List.of(""))).thenReturn(rows);
 
         ResponseEntity<ViewAttendanceResponse> response = attendanceController.getAttendance();
 
@@ -171,7 +171,7 @@ class AttendanceControllerTest {
     @Test
     @DisplayName("WF-HAPPY-01: getAttendance with no rows returns 'No Student Data' not success")
     void getToday_noRows_returnsEmptyMessage() {
-        when(userRepository.getAttendanceRaw()).thenReturn(new ArrayList<>());
+        when(userRepository.getAttendanceRaw(List.of(""))).thenReturn(new ArrayList<>());
 
         ResponseEntity<ViewAttendanceResponse> response = attendanceController.getAttendance();
 

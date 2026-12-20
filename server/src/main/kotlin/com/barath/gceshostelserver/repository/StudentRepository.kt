@@ -18,10 +18,11 @@ interface StudentRepository : JpaRepository<StudentEntity, String> {
         WHERE s.attendance = true AND u.fcm_token IS NOT NULL
         AND u.is_enabled = true
         AND EXISTS (SELECT 1 FROM user_sessions us WHERE us.user_id = u.id AND us.is_active = true)
+        AND u.id NOT IN (:away)
         AND COALESCE((w.meal_preferences -> :day ->> :meal)::boolean, false) = true
         """, nativeQuery = true
     )
-    fun findOptedInMealTokens(@Param("day") day: String, @Param("meal") meal: String): List<String>
+    fun findOptedInMealTokens(@Param("day") day: String, @Param("meal") meal: String, @Param("away") away: Collection<String>): List<String>
 
 
     @Query("SELECT s.fcmToken FROM StudentEntity s WHERE s.role <> 'NONE'")

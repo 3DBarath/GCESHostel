@@ -338,7 +338,7 @@ class AuthService(
     fun getStudentDetailsForExternal(identifier: String): Map<String, Any?>? {
         val user = userRepository.findByIdentifier(identifier.trim()) as? com.barath.gceshostelserver.data.entity.StudentEntity
             ?: return null
-        val regNo = user.rollNumber?.toString() ?: user.id
+        val regNo = user.displayNumber ?: user.id
         return mapOf(
             "name" to user.name,
             "registerNo" to regNo,

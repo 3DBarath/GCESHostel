@@ -434,7 +434,7 @@ class MessBillingService(
         val rooms = roomRecords.roomsForMonth(ym, LocalDate.now(ZONE))
         data class Live(val registerNo: String?, val name: String, val dept: String?, val year: Int?, val gender: String?)
         val live = jdbc.query(
-            """SELECT u.id, CAST(u.register_number AS text) AS register_no, u.name, s.dept, s.year, s.gender
+            """SELECT u.id, COALESCE(u.student_number, CAST(u.register_number AS text)) AS register_no, u.name, s.dept, s.year, s.gender
                FROM students s JOIN users u ON u.id = s.user_id""",
             MapSqlParameterSource()
         ) { rs, _ ->

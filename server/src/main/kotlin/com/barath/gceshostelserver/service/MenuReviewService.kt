@@ -17,7 +17,8 @@ class MenuReviewService(
     private val menuRepository: com.barath.gceshostelserver.repository.WeeklyMenuRepository,
     private val studentRepository: com.barath.gceshostelserver.repository.StudentRepository,
     private val dietPlanRepository: com.barath.gceshostelserver.repository.WeeklyDietPlanRepository,
-    private val userRepository: com.barath.gceshostelserver.repository.UserRepository
+    private val userRepository: com.barath.gceshostelserver.repository.UserRepository,
+    private val awayService: com.barath.gceshostelserver.service.messreduction.MessReductionAwayService? = null
 ) {
 
     @Transactional
@@ -33,6 +34,8 @@ class MenuReviewService(
             .orElseThrow { IllegalArgumentException("User not found") }
 
         if (user is StudentEntity) {
+            awayService?.requireNotLocked(authenticatedUserId, "Meal reviews")
+            awayService?.requireNotAway(authenticatedUserId, date, "Meal reviews")
             // 1. Check Student Eligibility (Attendance/Presence)
             if (!user.attendance) {
                 throw IllegalArgumentException("You are not registered for mess food.")
@@ -113,6 +116,7 @@ class MenuReviewService(
     @Transactional
     fun deleteReview(userId: String, reviewId: Long) {
         val user = userRepository.findById(userId).orElse(null)
+        if (user is StudentEntity) awayService?.requireNotLocked(userId, "Meal reviews")
         val role = user?.role ?: "NONE"
         val isAdmin = role == "DEV_ADMIN" || role == "STAFF_ADMIN" || role == "HEAD"
         if (!isAdmin) {

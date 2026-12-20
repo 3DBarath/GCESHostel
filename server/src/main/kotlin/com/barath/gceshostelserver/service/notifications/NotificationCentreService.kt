@@ -340,7 +340,7 @@ class NotificationCentreService(
     private fun candidates(): List<RecipientCandidate> {
         val roomByStudent = rooms.currentRooms()
         return jdbc.query(
-            """SELECT u.id, CAST(u.register_number AS text) AS reg, u.name, u.is_enabled, (u.fcm_token IS NOT NULL) AS has_device,
+            """SELECT u.id, COALESCE(u.student_number, CAST(u.register_number AS text)) AS reg, u.name, u.is_enabled, (u.fcm_token IS NOT NULL) AS has_device,
                       s.dept, s.year, s.gender
                FROM students s JOIN users u ON u.id = s.user_id
                WHERE s.year > 0

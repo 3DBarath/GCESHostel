@@ -49,6 +49,16 @@ class MenuReviewServiceTest {
     @MockitoBean private StudentRepository studentRepository;
     @MockitoBean private WeeklyDietPlanRepository dietPlanRepository;
     @MockitoBean private UserRepository userRepository;
+    @MockitoBean private com.barath.gceshostelserver.service.messreduction.MessReductionAwayService away;
+
+    @Test
+    void approvedLeaveRejectsReviewEvenBeforeAttendanceJobRuns() {
+        org.mockito.Mockito.doThrow(new IllegalArgumentException("Away"))
+            .when(away).requireNotLocked("s-1", "Meal reviews");
+        assertThrows(IllegalArgumentException.class,
+            () -> menuReviewService.submitReview("s-1", request("Food was ok")));
+        org.mockito.Mockito.verifyNoInteractions(repository);
+    }
 
     private StudentEntity student;
     private WeeklyDietPlanEntity dietPlan;

@@ -18,11 +18,12 @@ import java.util.Optional
 class StudentDetailServiceTest {
 
     private val users = mock(UserRepository::class.java)
+    private val encoder = org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder(4)
     private val service = StudentDetailService(
         users,
         mock(StudentDailyStatusRepository::class.java),
         mock(WeeklyDietPlanRepository::class.java),
-        mock(AdminAuditLogRepository::class.java)
+        mock(AdminAuditLogRepository::class.java), encoder
     )
     private val office = StaffEntity("OFF001", "Office", "x", "STAFF_ADMIN")
 
@@ -37,6 +38,35 @@ class StudentDetailServiceTest {
         service.updateStudentDetails("OFF001", "s1", newRegisterNumber = "830101106001")
         assertEquals("s1", firstYear.id)
         assertEquals(830101106001L, firstYear.rollNumber)
+    }
+
+    @Test
+    fun `rotate only the original first login password and preserve zeros`() {
+        val s = student("s2", 1234).apply {
+            isProfileComplete = false
+            studentNumber = "001234"
+            password = encoder.encode("001234")
+        }
+        `when`(users.findById("s2")).thenReturn(Optional.of(s))
+        service.updateStudentDetails("OFF001", "s2", newRegisterNumber = "00076543")
+        assertEquals("00076543", s.displayNumber)
+        assertEquals(true, encoder.matches("00076543", s.password))
+        val personal = encoder.encode("personal-password")
+        s.password = personal
+        service.updateStudentDetails("OFF001", "s2", newRegisterNumber = "830101106001")
+        assertEquals(personal, s.password)
+        s.isProfileComplete = true
+        val changed = encoder.encode("830101106001")
+        s.password = changed
+        service.updateStudentDetails("OFF001", "s2", newRegisterNumber = "830101106002")
+        assertEquals(changed, s.password)
+    }
+
+    @Test
+    fun `admission type comes from office selection`() {
+        assertEquals("STANDARD", StudentManagementService.admissionType("NEW"))
+        assertEquals("TRANSFER", StudentManagementService.admissionType("TRANSFER"))
+        assertEquals("LATERAL", StudentManagementService.admissionType("LATERAL"))
     }
 
     init {

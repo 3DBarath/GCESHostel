@@ -44,7 +44,10 @@ open class AttendanceController(
 
     @PostMapping("/get_attendance")
     fun getAttendance(): ResponseEntity<ViewAttendanceResponse> {
-        val usersOptional = userRepository.getAttendanceRaw().map {
+        val away = awayService?.let { it.awayOn(it.today()) }.orEmpty()
+        val usersOptional = userRepository.getAttendanceRaw(
+            com.barath.gceshostelserver.service.messreduction.MessReductionAwayService.inList(away)
+        ).map {
             SQLAttendance(
                 year = (it["year"] as? Number)?.toInt() ?: 0,
                 dept = it["dept"] as? String ?: "",

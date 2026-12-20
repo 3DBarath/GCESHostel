@@ -439,19 +439,19 @@ class MessBillCalculatorTest {
 
     @Test
     fun `tokens dated while away on an approved reduction are not billed, even on deducted days`() {
-        // Leave 5, arrive 11: away 6 to 10 (6 and 7 reduced, 8 to 10 still billed as the deduction).
+        // Leave 5, arrive 11: away 5 to 10 (6 and 7 reduced, 8 to 10 still billed as the deduction).
         val leave = ApprovedReduction(22, "1", d(5), d(11), 3)
         val result = MessBillCalculator.calculate(input(
             reductions = listOf(leave),
             tokenDates = mapOf("1" to mapOf("Egg" to listOf(d(5), d(9), d(11)), "Chicken" to listOf(d(6))))
         ))
         val line = result.lines.single()
-        // The leaving day (5) and the arrival day (11) are eaten in the hostel: billed.
-        assertEquals(listOf(LineToken("Egg", 2, bd("14.00")), LineToken("Chicken", 0, bd("0.00"))), line.tokens)
+        // Only the arrival date token remains chargeable.
+        assertEquals(listOf(LineToken("Egg", 1, bd("7.00")), LineToken("Chicken", 0, bd("0.00"))), line.tokens)
         val issue = result.issues.single { it.code == "TOKENS_WHILE_AWAY" }
         assertEquals(Severity.WARNING, issue.severity)
-        assertTrue(issue.message.contains("2 tokens"), issue.message)
-        assertEquals(2L, result.token("Egg").rate.divisor)
+        assertTrue(issue.message.contains("3 tokens"), issue.message)
+        assertEquals(1L, result.token("Egg").rate.divisor)
     }
 
     @Test

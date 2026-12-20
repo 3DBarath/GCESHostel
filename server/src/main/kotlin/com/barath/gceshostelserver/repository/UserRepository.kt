@@ -20,7 +20,7 @@ interface UserRepository : JpaRepository<UserEntity, String> {
 
     fun findByIdentifier(identifier: String): UserEntity? {
         return findByIdentifierById(identifier)
-            ?: identifier.toLongOrNull()?.let { findByRollNumber(it) }
+            ?: identifier.toLongOrNull()?.let { findByRollNumber(it) }?.takeIf { it.displayNumber == identifier }
     }
 
     @Query("SELECT u FROM UserEntity u WHERE u.rollNumber = :rollNumber AND TYPE(u) IN (StudentEntity, StaffEntity)")
@@ -49,7 +49,7 @@ interface UserRepository : JpaRepository<UserEntity, String> {
         s.role,
         s.isEnabled, s.attendance,
         COALESCE(ds.isVerified, false),
-        CAST(s.rollNumber AS string),
+        COALESCE(s.studentNumber, CAST(s.rollNumber AS string)),
         s.email
     )
     FROM StudentEntity s
@@ -154,7 +154,7 @@ interface UserRepository : JpaRepository<UserEntity, String> {
         SELECT s FROM StudentEntity s
         WHERE (LOWER(s.name) LIKE LOWER(CONCAT('%', :query, '%'))
         OR LOWER(s.id) LIKE LOWER(CONCAT('%', :query, '%'))
-        OR CAST(s.rollNumber AS string) LIKE CONCAT('%', :query, '%'))
+        OR COALESCE(s.studentNumber, CAST(s.rollNumber AS string)) LIKE CONCAT('%', :query, '%'))
         ORDER BY s.rollNumber ASC NULLS LAST, s.id ASC
     """
     )
@@ -165,7 +165,7 @@ interface UserRepository : JpaRepository<UserEntity, String> {
         SELECT s FROM StudentEntity s
         WHERE (LOWER(s.name) LIKE LOWER(CONCAT('%', :query, '%'))
            OR LOWER(s.id) LIKE LOWER(CONCAT('%', :query, '%'))
-           OR CAST(s.rollNumber AS string) LIKE CONCAT('%', :query, '%'))
+           OR COALESCE(s.studentNumber, CAST(s.rollNumber AS string)) LIKE CONCAT('%', :query, '%'))
         AND (:dept IS NULL OR s.dept = :dept)
         AND (:year IS NULL OR s.year = :year)
         AND (:gender IS NULL OR s.gender = :gender)
@@ -188,7 +188,7 @@ interface UserRepository : JpaRepository<UserEntity, String> {
             dept, 
             gender,
             COUNT(*) AS totalDeptWise,
-            COUNT(*) FILTER (WHERE attendance = TRUE) AS presentCount
+            COUNT(*) FILTER (WHERE attendance = TRUE AND user_id NOT IN (:away)) AS presentCount
         FROM students
         WHERE year > 0
         GROUP BY year, dept, gender
@@ -196,11 +196,11 @@ interface UserRepository : JpaRepository<UserEntity, String> {
     """,
         nativeQuery = true
     )
-    fun getAttendanceRaw(): List<Map<String, Any>>
+    fun getAttendanceRaw(@Param("away") away: Collection<String>): List<Map<String, Any>>
 
     @Query(
         value = """
-        SELECT u.name, CAST(u.register_number AS text)
+        SELECT u.name, COALESCE(u.student_number, CAST(u.register_number AS text))
         FROM users u
         JOIN students s ON u.id = s.user_id
         JOIN student_active_tokens sat ON s.user_id = sat.student_id
@@ -212,7 +212,7 @@ interface UserRepository : JpaRepository<UserEntity, String> {
           AND mt.token_name = :tokenName
           AND mt.is_halted = false
           AND s.user_id NOT IN (:away)
-        GROUP BY u.name, u.register_number
+        GROUP BY u.name, u.register_number, u.student_number
         ORDER BY u.register_number ASC NULLS LAST, u.name ASC
     """,
         nativeQuery = true

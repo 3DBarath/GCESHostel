@@ -27,7 +27,7 @@ interface StudentTokenHistoryRepository : JpaRepository<StudentTokenHistoryEntit
         JOIN StudentEntity s ON s.id = sth.studentId
         WHERE sth.date BETWEEN :start AND :end
           AND (:gender = '' OR UPPER(s.gender) = UPPER(:gender))
-        GROUP BY sth.studentId, u.rollNumber, u.name, sth.tokenName
+        GROUP BY sth.studentId, u.studentNumber, u.rollNumber, u.name, sth.tokenName
         ORDER BY u.rollNumber
     """)
     fun findMonthlyTokenConsumption(
@@ -41,7 +41,7 @@ interface StudentTokenHistoryRepository : JpaRepository<StudentTokenHistoryEntit
      * and gender; [studyYear] 0 and blank [dept] mean every year and department.
      */
     @Query("""
-        SELECT sth.studentId, u.rollNumber, u.name, s.year, s.dept, s.gender, sth.tokenName, COUNT(sth)
+        SELECT sth.studentId, COALESCE(u.studentNumber, CAST(u.rollNumber AS string)), u.name, s.year, s.dept, s.gender, sth.tokenName, COUNT(sth)
         FROM StudentTokenHistoryEntity sth
         JOIN UserEntity u ON u.id = sth.studentId
         JOIN StudentEntity s ON s.id = sth.studentId
@@ -49,7 +49,7 @@ interface StudentTokenHistoryRepository : JpaRepository<StudentTokenHistoryEntit
           AND (:gender = '' OR UPPER(s.gender) = UPPER(:gender))
           AND (:studyYear = 0 OR s.year = :studyYear)
           AND (:dept = '' OR UPPER(TRIM(s.dept)) = UPPER(:dept))
-        GROUP BY sth.studentId, u.rollNumber, u.name, s.year, s.dept, s.gender, sth.tokenName
+        GROUP BY sth.studentId, u.studentNumber, u.rollNumber, u.name, s.year, s.dept, s.gender, sth.tokenName
     """)
     fun findMonthlyTokenConsumptionDetailed(
         @Param("start") start: LocalDate,
@@ -75,7 +75,7 @@ interface StudentTokenHistoryRepository : JpaRepository<StudentTokenHistoryEntit
 
     @Query(
         value = """
-        SELECT u.name, CAST(u.register_number AS text)
+        SELECT u.name, COALESCE(u.student_number, CAST(u.register_number AS text))
         FROM users u
         JOIN student_token_history sth ON u.id = sth.student_id
         JOIN students s ON u.id = s.user_id
@@ -84,7 +84,7 @@ interface StudentTokenHistoryRepository : JpaRepository<StudentTokenHistoryEntit
           AND (:dept = '' OR :dept IS NULL OR s.dept = :dept)
           AND (:gender = '' OR :gender IS NULL OR UPPER(s.gender) = UPPER(:gender))
           AND sth.token_name = :tokenName
-        GROUP BY u.name, u.register_number
+        GROUP BY u.name, u.register_number, u.student_number
         ORDER BY u.register_number ASC NULLS LAST, u.name ASC
     """,
         nativeQuery = true

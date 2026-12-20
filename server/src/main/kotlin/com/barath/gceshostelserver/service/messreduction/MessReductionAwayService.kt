@@ -1,7 +1,6 @@
 package com.barath.gceshostelserver.service.messreduction
 
 import com.barath.common.exception.ValidationException
-import com.barath.gceshostelserver.service.billing.ApprovedReduction
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock
 import org.slf4j.LoggerFactory
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource
@@ -12,22 +11,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-/**
- * When a student is away on an approved Mess Reduction, read from Mess
- * Reduction's own tables in the shared database. One rule for every count,
- * lock and token job, the same one billing uses ([ApprovedReduction]):
- *
- * - away: the days strictly between the leaving day and the arrival day
- *   (capped by the request's "to" date). The student eats nothing in the
- *   hostel then, so they are left out of food and token counts and their
- *   tokens are cancelled.
- * - locked: the leaving day up to the last away day. The student is marked
- *   away and cannot mark present, book tokens or change meals; they are
- *   present again from the arrival day.
- *
- * The leaving day and the arrival day are billed and eaten in the hostel, so
- * they are not away days.
- */
+/** Operational leave is [departure, arrival). Financial deductions have their own rules. */
 @Service
 class MessReductionAwayService(private val jdbc: NamedParameterJdbcTemplate) {
     private val log = LoggerFactory.getLogger(MessReductionAwayService::class.java)
@@ -39,17 +23,10 @@ class MessReductionAwayService(private val jdbc: NamedParameterJdbcTemplate) {
         val arrivalDate: LocalDate,
         val toDate: LocalDate?
     ) {
-        private val rule = ApprovedReduction(formId, userId, leaveDate, arrivalDate, 0, toDate)
-
-        /** The last day away: the day before arrival, or the "to" date when earlier. */
-        val lastAwayDay: LocalDate get() = rule.lastAwayDay
-
-        /** The first day the student is back: the day after [lastAwayDay]. */
-        val backOn: LocalDate get() = lastAwayDay.plusDays(1)
-
-        fun awayOn(day: LocalDate): Boolean = day.isAfter(leaveDate) && !day.isAfter(lastAwayDay)
-
-        fun lockedOn(day: LocalDate): Boolean = !day.isBefore(leaveDate) && !day.isAfter(lastAwayDay)
+        val backOn: LocalDate get() = arrivalDate
+        val lastAwayDay: LocalDate get() = backOn.minusDays(1)
+        fun awayOn(day: LocalDate): Boolean = !day.isBefore(leaveDate) && day.isBefore(backOn)
+        fun lockedOn(day: LocalDate): Boolean = awayOn(day)
     }
 
     fun today(): LocalDate = LocalDate.now(IST)
@@ -64,7 +41,7 @@ class MessReductionAwayService(private val jdbc: NamedParameterJdbcTemplate) {
                FROM mr_reduction_form f
                JOIN mr_student_details d ON d.student_id = f.student_id
                LEFT JOIN hostel_reduction_identity i ON i.mr_student_id=d.student_id
-               JOIN users u ON (u.id=i.user_id OR (i.user_id IS NULL AND u.register_number::text=TRIM(d.register_no)))
+               JOIN users u ON (u.id=i.user_id OR (i.user_id IS NULL AND COALESCE(u.student_number, u.register_number::text)=TRIM(d.register_no)))
                JOIN students s ON s.user_id = u.id
                WHERE f.current_status = 'Approved' AND f.deleted_by_student = false
                  AND f.leave_date <= :t
@@ -118,7 +95,7 @@ class MessReductionAwayService(private val jdbc: NamedParameterJdbcTemplate) {
     /**
      * Marks students away for the days their approved reduction locks them, from
      * the leaving day. Runs often so a request approved on the leaving day takes
-     * effect the same day; students already away are left alone.
+     * effect the same day. Track the return even when attendance was already off.
      */
     @org.springframework.context.event.EventListener(org.springframework.boot.context.event.ApplicationReadyEvent::class)
     @Scheduled(cron = "0 */10 * * * *", zone = "Asia/Kolkata")
@@ -128,19 +105,18 @@ class MessReductionAwayService(private val jdbc: NamedParameterJdbcTemplate) {
         if (!available()) return
         val day = today()
         val active = periods(day, day).filter { it.lockedOn(day) }
-        // Group by return day so overlapping or consecutive approvals extend the marker.
-        for ((until, rows) in active.groupBy { it.lastAwayDay.plusDays(1) }) {
-            val args = MapSqlParameterSource("ids", rows.map { it.userId }).addValue("until", until)
-            jdbc.update(
-                """WITH changed AS (
-                       UPDATE students SET attendance=false WHERE attendance AND user_id IN (:ids)
-                       RETURNING user_id
-                   )
-                   INSERT INTO hostel_reduction_absence(user_id,return_on)
-                   SELECT user_id,:until FROM changed
-                   ON CONFLICT(user_id) DO UPDATE SET return_on=GREATEST(hostel_reduction_absence.return_on, EXCLUDED.return_on)""", args)
-            jdbc.update("""UPDATE hostel_reduction_absence SET return_on=:until
-                           WHERE user_id IN (:ids) AND return_on < :until""", args)
+        // A student may already be absent when approved. Track every approved
+        // interval, including those that started before recovery was installed.
+        // A later overlapping request keeps the student away until the last return.
+        val returns = active.groupBy { it.userId }.mapValues { (_, periods) -> periods.maxOf { it.backOn } }
+        for ((until, rows) in returns.entries.groupBy { it.value }) {
+            val args = MapSqlParameterSource("ids", rows.map { it.key }).addValue("until", until)
+            jdbc.update("""UPDATE students SET attendance=false
+                           WHERE attendance AND user_id IN (:ids)""", args)
+            jdbc.update("""INSERT INTO hostel_reduction_absence(user_id,return_on)
+                           SELECT user_id,:until FROM students WHERE user_id IN (:ids)
+                           ON CONFLICT(user_id) DO UPDATE SET return_on=EXCLUDED.return_on
+                           WHERE hostel_reduction_absence.return_on <> EXCLUDED.return_on""", args)
         }
         val restored = jdbc.update(
             """WITH due AS (

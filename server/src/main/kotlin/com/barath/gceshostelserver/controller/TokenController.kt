@@ -322,8 +322,8 @@ class TokenController(
         }
 
         // A student away on an approved mess reduction cannot book while away, nor
-        // for a meal day they are away. Cancelling is always allowed.
-        if ((request.isToken || request.isAlwaysToken) && awayService != null) {
+        // for a meal day they are away. While away, both booking and cancellation are read-only.
+        if (awayService != null) {
             val mealDay = token.day?.let { d -> java.time.DayOfWeek.entries.firstOrNull { it.name.equals(d.trim(), true) } }
             val lock = awayService.lockFor(request.id)
                 ?: mealDay?.let { TokenLockUtil.getNextDateForDay(it) }

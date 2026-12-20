@@ -27,7 +27,9 @@ class StudentDetailService(
     private val userRepository: UserRepository,
     private val dailyStatusRepository: StudentDailyStatusRepository,
     private val weeklyPlanRepository: WeeklyDietPlanRepository,
-    private val auditLogRepository: AdminAuditLogRepository
+    private val auditLogRepository: AdminAuditLogRepository,
+    private val passwordEncoder: org.springframework.security.crypto.password.PasswordEncoder,
+    private val awayService: com.barath.gceshostelserver.service.messreduction.MessReductionAwayService? = null
 ) {
 
     @Transactional(readOnly = true)
@@ -103,7 +105,7 @@ class StudentDetailService(
             weeklyPlan = weeklyPlanRequest,
             active_tokens = student.activeTokens.map { it.id.toString() },
             permanent_tokens = student.permanentTokens.toList(),
-            registerNumber = student.rollNumber?.toString()
+            registerNumber = student.displayNumber
         )
     }
 
@@ -131,13 +133,13 @@ class StudentDetailService(
         newGender?.let { student.gender = it }
         newRegisterNumber?.let { regNo ->
             val regNoLong = StudentManagementService.admissionNumber(regNo)
-            if (student.rollNumber == regNoLong) return@let
+            if (student.displayNumber == regNo.trim()) return@let
             // The edit form sends the student's own number back; only another student's number is a clash.
             val holder = userRepository.findByRollNumber(regNoLong)
             if (holder != null && holder.id != student.id) {
                 throw ValidationException("Register number $regNo is already assigned to another student")
             }
-            student.rollNumber = regNoLong
+            changeNumber(student, regNo.trim(), regNoLong)
         }
 
         newEmail?.let { email ->
@@ -160,6 +162,19 @@ class StudentDetailService(
         return "Student details updated successfully"
     }
 
+    // Only rotate a verified first-login default. A personal or reset password must survive an ID edit.
+    private fun changeNumber(student: StudentEntity, digits: String, numeric: Long) {
+        val old = student.displayNumber
+        if (old == digits) return
+        val hash = student.password
+        if (!student.isProfileComplete && old != null && !hash.isNullOrBlank() && passwordEncoder.matches(old, hash)) {
+            student.password = passwordEncoder.encode(digits)
+        }
+        if (!student.isProfileComplete && student.name == "Student $old") student.name = "Student $digits"
+        student.rollNumber = numeric
+        student.studentNumber = digits
+    }
+
     @Transactional
     fun bulkUpdateRegisterNumbers(headId: String, mappings: List<RegisterNumberMapping>): String {
         val head = userRepository.getOrThrow(headId, "User")
@@ -175,7 +190,7 @@ class StudentDetailService(
             val reg = mapping.registerNo.trim()
             if (studentId.isBlank() || reg.isBlank()) continue
 
-            val regNo = reg.toLongOrNull()?.takeIf { it > 0 && reg.all { c -> c in '0'..'9' } }
+            val regNo = reg.toLongOrNull()?.takeIf { reg.length <= 20 && it > 0 && reg.all { c -> c in '0'..'9' } }
             if (regNo == null) {
                 errors.add("Invalid register number format: $reg")
                 skippedCount++
@@ -196,7 +211,7 @@ class StudentDetailService(
                 continue
             }
 
-            student.rollNumber = regNo
+            changeNumber(student, reg, regNo)
             toUpdate.add(student)
         }
 
@@ -217,6 +232,7 @@ class StudentDetailService(
 
         when (request.field) {
             EditField.ATTENDANCE -> {
+                if (request.attendance == true) awayService?.requireNotLocked(student.id, "Marking present")
                 val previousValue = student.attendance.toString()
                 val newValue = request.attendance.toString()
 

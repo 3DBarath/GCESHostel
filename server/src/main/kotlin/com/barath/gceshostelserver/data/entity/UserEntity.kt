@@ -72,7 +72,14 @@ abstract class UserEntity(
 
     @Column(name = "disable_reason", length = 500)
     var disableReason: String? = null
-)
+) {
+    // Preserve the digits supplied by the office without changing the shared legacy bigint.
+    @Column(name = "student_number", length = 20)
+    var studentNumber: String? = null
+
+    @get:jakarta.persistence.Transient
+    val displayNumber: String? get() = studentNumber ?: rollNumber?.toString()
+}
 
 @Entity
 @Table(

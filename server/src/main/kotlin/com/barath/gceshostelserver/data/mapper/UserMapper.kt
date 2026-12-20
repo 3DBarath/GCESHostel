@@ -57,7 +57,7 @@ fun StudentEntity.toDomain(): Student {
         isEnabled = this.isEnabled,
         disabledUntil = this.disabledUntil?.toString(),
         disableReason = this.disableReason,
-        registerNumber = this.rollNumber?.toString(),
+        registerNumber = this.displayNumber,
         studentType = com.barath.common.data.StudentType.fromString(this.studentType)
     )
 }
