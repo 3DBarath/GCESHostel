@@ -271,6 +271,7 @@ fun HomeExpressiveHeader(
     onProfileClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    val daylight = skyTime(hour * 60).daylight
     val greeting = when {
         hour < 12 -> "Good morning"
         hour < 17 -> "Good afternoon"
@@ -301,7 +302,7 @@ fun HomeExpressiveHeader(
             Text(
                 text = greeting,
                 style = MaterialTheme.typography.titleSmall,
-                color = tokens.subtitleInk,
+                color = if (daylight) Color(0xFF314E63) else tokens.subtitleInk,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -312,7 +313,7 @@ fun HomeExpressiveHeader(
                     fontWeight = FontWeight.Bold,
                     fontSize = 30.sp
                 ),
-                color = tokens.headingInk,
+                color = if (daylight) Color(0xFF0F212E) else tokens.headingInk,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )

@@ -218,7 +218,8 @@ internal fun HomeSky(minute: Int, tokens: HostelPaletteTokens, modifier: Modifie
         val w = size.width
         val h = size.height
         val motion = if (reduced) 0f else phase.value * 2f * PI.toFloat()
-        val base = tokens.canvasBg
+        // The sky follows campus time independently of the app theme.
+        val base = if (time.daylight) Color(0xFFE5F3FF) else tokens.canvasBg
         drawRect(
             Brush.verticalGradient(
                 0f to palette.top, .48f to palette.mid, .74f to palette.horizon, 1f to base
@@ -316,6 +317,6 @@ internal fun HomeSky(minute: Int, tokens: HostelPaletteTokens, modifier: Modifie
             lineTo(w, h)
             lineTo(0f, h)
             close()
-        }, base)
+        }, tokens.canvasBg)
     }
 }
