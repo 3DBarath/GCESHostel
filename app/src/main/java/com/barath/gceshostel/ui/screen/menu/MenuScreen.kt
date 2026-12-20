@@ -17,7 +17,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -102,7 +101,7 @@ fun MenuScreen(
             {
                 HostelSegmentedTabBar(
                     tabs = listOf(
-                        HostelSegmentedTabItem(label = "Day View", testTag = "menu_tab_day"),
+                        HostelSegmentedTabItem(label = "Day", testTag = "menu_tab_day"),
                         HostelSegmentedTabItem(label = "Week", testTag = "menu_tab_week")
                     ),
                     selectedIndex = selectedModeIndex,
@@ -110,7 +109,7 @@ fun MenuScreen(
                     modifier = Modifier
                         .widthIn(max = 460.dp)
                         .padding(horizontal = 20.dp, vertical = 4.dp),
-                    height = 44.dp
+                    height = 48.dp
                 )
             }
         } else null,
@@ -361,7 +360,6 @@ private fun TimelineSpotlightMealRow(
     showConnectorBelow: Boolean
 ) {
     val tokens = LocalHostelTokens.current
-    val specialCount = remember(dishes) { dishes.count { it.isSpecial } }
     val railColor = if (isSpotlight) tokens.brandPrimary.copy(alpha = 0.55f) else tokens.cardBorder
 
     Row(
@@ -402,7 +400,7 @@ private fun TimelineSpotlightMealRow(
             color = if (isSpotlight) {
                 tokens.brandContainerActive.copy(alpha = if (tokens.isDark) 0.38f else 0.48f)
             } else {
-                tokens.cardSurface.copy(alpha = if (tokens.isDark) 0.52f else 0.72f)
+                tokens.cardSurface
             }
         ) {
             Column(
@@ -425,46 +423,17 @@ private fun TimelineSpotlightMealRow(
                         modifier = Modifier.weight(1f)
                     )
 
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (specialCount > 0) {
-                            Surface(
-                                shape = ShapePill,
-                                color = tokens.committeeGoldBg
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Star,
-                                        contentDescription = null,
-                                        tint = tokens.committeeGoldInk,
-                                        modifier = Modifier.size(11.dp)
-                                    )
-                                    Text(
-                                        text = "Special",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = tokens.committeeGoldInk
-                                    )
-                                }
-                            }
-                        }
-                        if (isSpotlight) {
-                            Surface(
-                                shape = ShapePill,
-                                color = tokens.brandContainerActive
-                            ) {
-                                Text(
-                                    text = "Up Next",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = tokens.onBrandContainerActive,
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
-                                )
-                            }
+                    if (isSpotlight) {
+                        Surface(
+                            shape = ShapePill,
+                            color = tokens.brandContainerActive
+                        ) {
+                            Text(
+                                text = "Up Next",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = tokens.onBrandContainerActive,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                            )
                         }
                     }
                 }
@@ -556,7 +525,7 @@ private fun MenuWeekOverview(weeklyMenu: List<WeeklyMenuDto>) {
                     color = if (isToday) {
                         tokens.brandContainerActive.copy(alpha = if (tokens.isDark) 0.38f else 0.48f)
                     } else {
-                        tokens.cardSurface.copy(alpha = if (tokens.isDark) 0.52f else 0.72f)
+                        tokens.cardSurface
                     }
                 ) {
                     Column(
