@@ -568,6 +568,7 @@ fun LoginPreviewBoys() {
 }
 
 @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
+@Preview(name = "Blossom Dark", widthDp = 390, heightDp = 844, uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
 @Preview(name = "Girls Blossom Variant", showBackground = true, widthDp = 390, heightDp = 844)
 @Composable
 fun LoginPreviewGirls() {

@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import com.barath.gceshostel.ui.theme.GirlsBlossomDarkPalette
 import com.barath.gceshostel.ui.theme.GirlsBlossomLightPalette
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -203,12 +204,13 @@ internal fun HomeSky(
 ) {
     val time = remember(minute) { skyTime(minute) }
     val blendTop = loginBanner && !tokens.isDark
-    val blossom = blendTop && tokens == GirlsBlossomLightPalette
-    val palette = remember(minute, blossom) {
+    val darkBlossom = loginBanner && tokens == GirlsBlossomDarkPalette
+    val blossom = darkBlossom || (blendTop && tokens == GirlsBlossomLightPalette)
+    val palette = remember(minute, blossom, darkBlossom) {
         val sky = skyPalette(minute)
         if (!blossom) sky else sky.copy(
-            top = lerp(Color(0xFFE995B1), Color(0xFF361C38), sky.night),
-            mid = lerp(Color(0xFFF6AFBF), Color(0xFF56304B), sky.night),
+            top = lerp(if (darkBlossom) Color(0xFF9B4C76) else Color(0xFFE995B1), Color(0xFF361C38), sky.night),
+            mid = lerp(if (darkBlossom) Color(0xFFE38C9E) else Color(0xFFF6AFBF), Color(0xFF56304B), sky.night),
             horizon = lerp(Color(0xFFFFDECE), Color(0xFF734662), sky.night),
             hill = lerp(Color(0xFFBA6E8C), Color(0xFF47243D), sky.night)
         )
@@ -243,6 +245,7 @@ internal fun HomeSky(
         val motion = if (reduced) 0f else phase.value * 2f * PI.toFloat()
         // The sky follows campus time independently of the app theme.
         val base = when {
+            darkBlossom && time.daylight -> Color(0xFFCA7999)
             blossom -> tokens.canvasBg
             !time.daylight -> tokens.canvasBg
             tokens.isDark -> Color(0xFFACD9F2)
