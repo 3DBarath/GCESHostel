@@ -17,7 +17,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Matrix
@@ -39,67 +38,24 @@ import com.barath.gceshostel.ui.theme.HostelPolygons
 import com.barath.gceshostel.ui.theme.LocalHostelTokens
 import com.barath.gceshostel.ui.theme.ShapePill
 
-/**
- * Shared Ambient Daylight / Midnight Backdrop used across Login, Home, Error, Maintenance, and Update screens
- * to avoid generic flat backgrounds while remaining clean and restrained.
- */
+/** A quiet tonal surface behind shared navigation, forms and lists. */
 @Composable
 fun HostelAmbientBackdrop(
     tokens: HostelPaletteTokens = LocalHostelTokens.current,
     modifier: Modifier = Modifier
 ) {
     Box(
-        modifier = modifier
-            .fillMaxSize()
-            .drawWithCache {
-                val gradient = Brush.verticalGradient(
-                    colors = listOf(
-                        tokens.blobAccentPrimary.copy(alpha = if (tokens.isDark) 0.36f else 0.72f),
-                        tokens.canvasBg,
-                        tokens.blobAccentSecondary.copy(alpha = if (tokens.isDark) 0.24f else 0.45f)
-                    )
-                )
-                onDrawBehind {
-                    drawRect(gradient)
-                }
+        modifier.fillMaxSize().drawWithCache {
+            val gradient = Brush.verticalGradient(
+                listOf(tokens.blobAccentPrimary.copy(alpha = 0.24f), tokens.canvasBg),
+                endY = 248.dp.toPx()
+            )
+            onDrawBehind {
+                drawRect(tokens.canvasBg)
+                drawRect(gradient)
             }
-    ) {
-        Box(
-            modifier = Modifier
-                .size(280.dp)
-                .align(Alignment.TopEnd)
-                .offset(x = 76.dp, y = (-68).dp)
-                .drawWithCache {
-                    val scale = size.minDimension * 0.9f
-                    val matrix = Matrix().apply {
-                        translate(size.width / 2f, size.height / 2f)
-                        scale(scale, scale)
-                    }
-                    val finalPath = Path().apply {
-                        addPath(HostelPolygons.ScallopedPath)
-                        transform(matrix)
-                    }
-                    val blobColor = tokens.blobAccentPrimary.copy(alpha = if (tokens.isDark) 0.34f else 0.85f)
-                    onDrawBehind {
-                        drawPath(
-                            path = finalPath,
-                            color = blobColor,
-                            style = Fill
-                        )
-                    }
-                }
-        )
-
-        Box(
-            modifier = Modifier
-                .size(180.dp)
-                .align(Alignment.BottomStart)
-                .offset(x = (-58).dp, y = 46.dp)
-                .rotate(-14f)
-                .clip(AppShapes.extraLarge)
-                .background(tokens.blobAccentSecondary.copy(alpha = if (tokens.isDark) 0.28f else 0.70f))
-        )
-    }
+        }
+    )
 }
 
 /**
