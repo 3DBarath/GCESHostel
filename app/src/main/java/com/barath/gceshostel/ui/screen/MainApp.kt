@@ -267,6 +267,9 @@ fun FloatingHostelDock(
     onNav: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+    val screenWidth = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
+    val showIcons = (minOf(screenWidth - 40, 440) - 10) / 3 >= 34 + 50 * fontScale
     val tokens = LocalHostelTokens.current
     val items = DOCK_NAV_ITEMS
     val context = LocalContext.current
@@ -359,13 +362,15 @@ fun FloatingHostelDock(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.Center
                                 ) {
-                                    Icon(
-                                        imageVector = icon,
-                                        contentDescription = name,
-                                        tint = contentTint,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
+                                    if (showIcons) {
+                                        Icon(
+                                            imageVector = icon,
+                                            contentDescription = null,
+                                            tint = contentTint,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                    }
                                     Text(
                                         text = name,
                                         style = MaterialTheme.typography.labelLarge.copy(
