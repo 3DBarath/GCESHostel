@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -185,7 +186,7 @@ internal fun ScenicMealHeader(
                     if (tokens.isDark) lerp(tokens.cardSurface, tokens.brandPrimary, .10f)
                     else tokens.cardSurface
                 )
-                .padding(vertical = 6.dp)
+                .padding(vertical = 8.dp)
         ) {
             Row(Modifier.fillMaxWidth().selectableGroup().padding(horizontal = 4.dp)) {
                 meals.forEachIndexed { index, option ->
@@ -213,14 +214,15 @@ internal fun ScenicMealHeader(
                     .testTag("home_review_${meal.title.lowercase()}")
             ) {
                 Row(
-                    Modifier.fillMaxWidth().height(148.dp).padding(horizontal = 18.dp, vertical = 10.dp),
+                    Modifier.fillMaxWidth().heightIn(min = 104.dp)
+                        .padding(horizontal = 20.dp).padding(top = 4.dp),
                     verticalAlignment = Alignment.Top,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     val dishes = todayDishes[meal.key]?.takeIf { it.isNotBlank() }
                     Column(
-                        Modifier.weight(1f).padding(vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         Text(
                             parseMenuText(dishes ?: "Menu unavailable"),
@@ -245,8 +247,7 @@ internal fun ScenicMealHeader(
                         Text(
                             meal.timeWindow,
                             style = MaterialTheme.typography.labelLarge,
-                            color = tokens.subtitleInk,
-                            modifier = Modifier.padding(top = 8.dp)
+                            color = tokens.subtitleInk
                         )
                         if (dishes != null && androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.15f) {
                             MealIllustration(meal.key, 76.dp)
@@ -255,7 +256,7 @@ internal fun ScenicMealHeader(
                 }
             }
             Row(
-                Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 12.dp),
+                Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 20.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(Modifier.weight(1f)) {
@@ -319,7 +320,7 @@ internal fun ScenicMealHeader(
                                 Haptics.clockTick(view)
                                 onNav(listOf(Screen.Menu.route))
                             }
-                            .padding(horizontal = 10.dp, vertical = 16.dp)
+                            .padding(start = 10.dp, top = 14.dp, bottom = 14.dp)
                             .testTag("home_full_menu_button")
                     )
                 }
