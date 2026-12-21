@@ -2099,20 +2099,6 @@ private fun TodayReviews(
         ),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        if (current?.permission?.reviewCap?.canPost == true && !away && eligible.isNotEmpty() && reviewed != null) {
-            item {
-                val completed = eligible.count { it.first.uppercase() in reviewed.orEmpty() }
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("$completed of ${eligible.size} meals reviewed", color = colors.subtitleInk)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        repeat(eligible.size) { index ->
-                            Box(Modifier.weight(1f).height(5.dp).clip(CapsulePillShape)
-                                .background(if (index < completed) colors.brandPrimary else colors.cardBorder))
-                        }
-                    }
-                }
-            }
-        }
         items(meals.size) { index ->
             val (name, opens) = meals[index]
             val key = name.uppercase()
