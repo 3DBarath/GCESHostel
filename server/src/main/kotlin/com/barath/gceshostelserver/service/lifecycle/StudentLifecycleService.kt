@@ -370,6 +370,33 @@ class StudentLifecycleService(
 
     // ── Office ───────────────────────────────────────────────────────────
 
+    data class ArchivedStudent(
+        val name: String, val registerNo: String?, val dept: String?, val year: Int?,
+        val gender: String?, val joinedOn: LocalDate?, val lastDay: LocalDate?,
+        val reason: String, val batch: String?
+    )
+
+    // Use the snapshot at departure. Register numbers can later belong to another account.
+    @Transactional(readOnly = true)
+    fun archive(actorId: String): List<ArchivedStudent> {
+        requireOffice(actorId)
+        return jdbc.query(
+            """SELECT student_name, register_no, dept, study_year, gender, joined_on, last_day, exit_reason
+               FROM student_hostel_stays
+               WHERE exit_processed_at IS NOT NULL AND exit_reason IN ('VACATED', 'GRADUATED')
+               ORDER BY last_day DESC NULLS LAST, id DESC""", MapSqlParameterSource()
+        ) { rs, _ ->
+            val number = rs.getString("register_no")
+            val batch = number?.takeIf { it.matches(Regex("8301[0-9]{8}")) }?.let { "20" + it.substring(4, 6) }
+            ArchivedStudent(
+                rs.getString("student_name").orEmpty(), number, rs.getString("dept"),
+                rs.getInt("study_year").takeUnless { rs.wasNull() }, rs.getString("gender"),
+                rs.getDate("joined_on")?.toLocalDate(), rs.getDate("last_day")?.toLocalDate(),
+                rs.getString("exit_reason"), batch
+            )
+        }
+    }
+
     @Transactional(readOnly = true)
     fun list(actorId: String, filter: String?, month: String?, query: String?): StayListView {
         requireOffice(actorId)

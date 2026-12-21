@@ -24,6 +24,9 @@ import org.springframework.web.bind.annotation.RestController
 @RestController
 class HostelStayController(private val lifecycle: StudentLifecycleService) {
 
+    @GetMapping("/api/office/student-archive")
+    fun archive(@CurrentUserId actor: String) = ok(lifecycle.archive(actor))
+
     @GetMapping("/api/office/stays")
     fun list(
         @CurrentUserId actor: String,

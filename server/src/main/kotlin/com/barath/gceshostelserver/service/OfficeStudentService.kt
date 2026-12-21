@@ -23,6 +23,7 @@ data class OfficeStudentProfile(
     val dept: String?,
     val year: Int?,
     val studentType: String?,
+    val scheme75: Boolean,
     val role: String,
     val enabled: Boolean,
     val disableReason: String?,
@@ -55,7 +56,7 @@ class OfficeStudentService(
         val p = MapSqlParameterSource("id", studentId)
         val row = jdbc.query(
             """SELECT u.id, COALESCE(u.student_number, u.register_number::text) AS register_number, u.name, u.email, u.role, u.is_enabled, u.disable_reason,
-                      u.is_profile_complete, u.last_login, s.dept, s.year, s.gender, s.phone_number, s.student_type
+                      u.is_profile_complete, u.last_login, s.dept, s.year, s.gender, s.phone_number, s.student_type, s.scheme_75
                FROM users u JOIN students s ON s.user_id = u.id WHERE u.id = :id""", p
         ) { rs, _ ->
             OfficeStudentProfile(
@@ -68,6 +69,7 @@ class OfficeStudentService(
                 dept = rs.getString("dept"),
                 year = (rs.getObject("year") as? Number)?.toInt(),
                 studentType = rs.getString("student_type"),
+                scheme75 = rs.getBoolean("scheme_75"),
                 role = rs.getString("role") ?: "NONE",
                 enabled = rs.getBoolean("is_enabled"),
                 disableReason = rs.getString("disable_reason"),

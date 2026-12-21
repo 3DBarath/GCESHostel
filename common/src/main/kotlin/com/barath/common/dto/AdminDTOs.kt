@@ -54,7 +54,8 @@ data class ManagedStudentDTO(
     val attendance: Boolean,
     val isVerified: Boolean = false,
     val registerNumber: String? = null,
-    val email: String? = null
+    val email: String? = null,
+    val scheme75: Boolean = false
 )
 
 

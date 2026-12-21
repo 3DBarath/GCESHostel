@@ -131,7 +131,7 @@ class MessBillingService(
             if (req.version != null && req.version != existing.version) conflict()
         }
         val before = existing?.config ?: emptyConfig(ym)
-        val next = validateConfig(ym, req, before.extraExpenses)
+        val next = validateConfig(ym, req, before.extraExpenses, before.additionalCharges)
         val periodId = existing?.id ?: insertPeriod(ym, actorId)
 
         jdbc.update(
@@ -142,6 +142,7 @@ class MessBillingService(
                  approved_daily_rate = :rDaily, approved_salary_rate = :rSalary,
                  common_reduction_dates = CAST(:common AS jsonb), token_charges = CAST(:tokens AS jsonb),
                  mess_halts = CAST(:halts AS jsonb), extra_expenses = CAST(:extras AS jsonb),
+                 additional_charges = CAST(:charges AS jsonb),
                  updated_by = :actor, updated_at = now(), version = version + 1
                WHERE id = :id""",
             MapSqlParameterSource()
@@ -153,6 +154,7 @@ class MessBillingService(
                 .addValue("tokens", json(next.tokenCharges))
                 .addValue("halts", json(next.messHalts))
                 .addValue("extras", json(next.extraExpenses))
+                .addValue("charges", json(next.additionalCharges))
                 .addValue("actor", actorId).addValue("id", periodId)
         )
         val changes = configChanges(before, next)
@@ -207,6 +209,52 @@ class MessBillingService(
         return getMonth(actorId, year, month)
     }
 
+    private fun BillResult.balances() = lines.map {
+        BalanceEntry(it.student.studentId, it.student.registerNo, it.previousDues)
+    }
+
+    private fun currentUpload(periodId: Long, result: BillResult): Boolean {
+        val last = jdbc.query(
+            """SELECT detail->>'fingerprint' FROM mess_bill_audit WHERE period_id = :id
+               AND action IN ('BALANCES_IMPORTED','REOPENED') ORDER BY id DESC LIMIT 1""",
+            mapOf("id" to periodId)
+        ) { rs, _ -> rs.getString(1).orEmpty() }.firstOrNull() ?: return false
+        return last == BalanceSheet.fingerprint(result.balances())
+    }
+
+    @Transactional(readOnly = true)
+    fun balanceTemplate(actorId: String, year: Int, month: Int): ByteArray {
+        val view = getMonth(actorId, year, month)
+        if (view.status != "DRAFT") throw ValidationException("Choose a draft month.")
+        return BalanceSheet.template(view.lines.map { BalanceEntry(it.studentId, it.registerNo, it.previousDues) })
+    }
+
+    @Transactional
+    fun uploadBalances(actorId: String, year: Int, month: Int, version: Long, file: org.springframework.web.multipart.MultipartFile): BillMonthView {
+        requireBillingRole(actorId)
+        if (file.isEmpty || file.size > 2_097_152 || file.originalFilename?.endsWith(".xlsx", true) != true)
+            throw ValidationException("Upload a completed .xlsx file up to 2 MB.")
+        val period = lockPeriod(yearMonth(year, month)) ?: throw ValidationException("Save the month's amounts first.")
+        requireDraft(period)
+        if (version != period.version) conflict()
+        val result = MessBillCalculator.calculate(loadInput(period.config, period.id, loadMenu()))
+        val (imported, summary) = BalanceSheet.read(file.bytes, result.balances())
+        if (imported.isNotEmpty()) jdbc.batchUpdate(
+            """INSERT INTO mess_bill_adjustments (period_id, student_id, previous_dues, updated_by)
+               VALUES (:p, :s, :d, :a)
+               ON CONFLICT (period_id,student_id) DO UPDATE SET previous_dues = EXCLUDED.previous_dues,
+               updated_by = EXCLUDED.updated_by, updated_at = now()""",
+            imported.map { entry -> MapSqlParameterSource().addValue("p", period.id).addValue("s", entry.id)
+                .addValue("d", entry.amount).addValue("a", actorId) }.toTypedArray()
+        )
+        jdbc.update("UPDATE mess_bill_periods SET updated_by=:a, updated_at=now(), version=version+1 WHERE id=:id",
+            mapOf("a" to actorId, "id" to period.id))
+        audit(period.id, actorId, "BALANCES_IMPORTED", mapOf("students" to imported.size,
+            "skipped" to summary.skipped.size, "missing" to summary.missing.size,
+            "total" to imported.sumOf { it.amount }, "fingerprint" to BalanceSheet.fingerprint(imported)))
+        return getMonth(actorId, year, month).copy(balanceUpload = summary)
+    }
+
     @Transactional
     fun finalizeMonth(actorId: String, year: Int, month: Int, version: Long?): BillMonthView {
         requireBillingRole(actorId)
@@ -221,6 +269,9 @@ class MessBillingService(
         val menu = loadMenu()
         if (!messReductionAvailable()) throw ValidationException("Cannot finalize until Mess Reduction data is available.")
         val result = MessBillCalculator.calculate(loadInput(period.config, period.id, menu))
+        if (!currentUpload(period.id, result)) throw ValidationException(
+            "Upload the latest outstanding balances for all billed students before finalizing."
+        )
         val blocking = result.issues.filter { it.severity == Severity.BLOCKING }
         if (blocking.isNotEmpty()) {
             throw ValidationException("The month cannot be finalized: " + blocking.joinToString(" ") { it.message })
@@ -239,7 +290,7 @@ class MessBillingService(
                 .addValue("detail", json(mapOf(
                     "remarks" to l.remarks, "reductions" to l.reductions, "salaryApplies" to l.salaryApplies,
                     "stays" to l.stays, "accountActive" to l.accountActive, "unbilledTokens" to l.unbilledTokens,
-                    "haltsApplied" to l.haltsApplied
+                    "haltsApplied" to l.haltsApplied, "additionalAmount" to l.additionalAmount
                 )))
         }
         jdbc.batchUpdate(
@@ -542,7 +593,8 @@ class MessBillingService(
                 commonReductionDates = stringList(rs.getString("common_reduction_dates")).map(LocalDate::parse).toSet(),
                 tokenCharges = tokenCharges(rs.getString("token_charges_text")),
                 messHalts = messHalts(rs.getString("mess_halts_text")),
-                extraExpenses = extraExpenses(rs.getString("extra_expenses_text"))
+                extraExpenses = extraExpenses(rs.getString("extra_expenses_text")),
+                additionalCharges = objectMapper.readValue(rs.getString("additional_charges"), object : TypeReference<List<AdditionalCharge>>() {})
             ),
             summary = rs.getString("summary_text"),
             updatedBy = rs.getString("updated_by"), updatedAt = rs.getObject("updated_at", OffsetDateTime::class.java),
@@ -583,7 +635,7 @@ class MessBillingService(
                 roomNumber = l.student.roomNumber, monthDays = l.monthDays, admissionDays = l.admissionDays,
                 commonDays = l.commonDays, reductionDays = l.reductionDays, messDays = l.messDays,
                 messAmount = l.messAmount, tokens = l.tokens.map { LineTokenView(it.name, it.count, it.amount) },
-                salaryAmount = l.salaryAmount, salaryApplies = l.salaryApplies,
+                salaryAmount = l.salaryAmount, additionalAmount = l.additionalAmount, salaryApplies = l.salaryApplies,
                 currentAmount = l.currentAmount, previousDues = l.previousDues, totalAmount = l.totalAmount,
                 joinedOn = l.joinedOn, vacatedOn = l.vacatedOn, remarks = l.adjustment.remarks,
                 reductions = l.reductionsUsed, stays = l.student.stays, accountActive = l.student.accountActive,
@@ -594,6 +646,7 @@ class MessBillingService(
         return BillMonthView(
             year = ym.year, month = ym.monthValue, monthDays = ym.lengthOfMonth(),
             status = "DRAFT", saved = period != null,
+            balancesUploaded = period != null && currentUpload(period.id, result),
             revision = period?.revision ?: 0, version = period?.version,
             config = configView(config, result.lines),
             totalExpense = result.totalExpense, netExpense = result.netExpense,
@@ -627,6 +680,7 @@ class MessBillingService(
                 commonDays = rs.getInt("common_days"), reductionDays = rs.getInt("reduction_days"), messDays = rs.getInt("mess_days"),
                 messAmount = rs.getBigDecimal("mess_amount"),
                 tokens = objectMapper.readValue(rs.getString("tokens_text"), object : TypeReference<List<LineTokenView>>() {}),
+                additionalAmount = detail.path("additionalAmount").decimalValue(),
                 salaryAmount = rs.getBigDecimal("salary_amount"), salaryApplies = detail.path("salaryApplies").asBoolean(true),
                 currentAmount = rs.getBigDecimal("current_amount"), previousDues = rs.getBigDecimal("previous_dues"),
                 totalAmount = rs.getBigDecimal("total_amount"),
@@ -683,14 +737,14 @@ class MessBillingService(
         messHalts = c.messHalts.mapIndexed { i, h ->
             MessHaltView(h.from, h.to, h.reason, h.targets, h.describe(), lines.count { i in it.haltsApplied })
         },
-        extraExpenses = c.extraExpenses
+        extraExpenses = c.extraExpenses, additionalCharges = c.additionalCharges
     )
 
     private fun rateView(r: RateFigure) = RateView(r.amount, r.divisor, r.calculated, r.suggested, r.approved)
 
     // ── Validation and helpers ───────────────────────────────────────────
 
-    private fun validateConfig(ym: YearMonth, req: BillConfigRequest, savedExtras: List<ExtraExpense> = emptyList()): BillConfig {
+    private fun validateConfig(ym: YearMonth, req: BillConfigRequest, savedExtras: List<ExtraExpense>, savedCharges: List<AdditionalCharge>): BillConfig {
         fun amount(v: BigDecimal?, label: String): BigDecimal? {
             if (v == null) return null
             if (v.signum() < 0) throw ValidationException("$label cannot be negative.")
@@ -707,6 +761,26 @@ class MessBillingService(
         dates.forEach { if (YearMonth.from(it) != ym) throw ValidationException("Common reduction date $it is not in $ym.") }
         if (dates.size != dates.toSet().size) throw ValidationException("A common reduction date is listed twice.")
         val halts = validateHalts(ym, req.messHalts.orEmpty())
+        val perStudentCharges = req.additionalCharges?.let { list ->
+            if (list.size > 20) throw ValidationException("Add at most 20 additional charges.")
+            val items = list.map { item ->
+                val label = item.label.trim()
+                val dept = item.dept?.trim()?.uppercase()
+                if (label.length !in 1..60) throw ValidationException("Enter a charge name of up to 60 characters.")
+                if (dept != null && dept.length !in 1..50) throw ValidationException("Choose a valid department.")
+                if (item.year != null && item.year !in 1..4) throw ValidationException("Choose a year from 1 to 4.")
+                if (item.amount.signum() <= 0 || item.amount.scale() > 2 || item.amount > BigDecimal("9999999"))
+                    throw ValidationException("Enter a positive charge up to 9999999 with at most two decimal places.")
+                item.copy(label = label, dept = dept, amount = item.amount.setScale(2))
+            }
+            items.forEachIndexed { i, a ->
+                if (items.take(i).any { b -> a.label.equals(b.label, true) &&
+                        (a.dept == null || b.dept == null || a.dept == b.dept) &&
+                        (a.year == null || b.year == null || a.year == b.year) })
+                    throw ValidationException("The groups for the same charge overlap. Check the department and year.")
+            }
+            items
+        } ?: savedCharges
         val extras = req.extraExpenses?.let { list ->
             if (list.size > MAX_EXTRA_EXPENSES) throw ValidationException("At most $MAX_EXTRA_EXPENSES extra expense items can be added.")
             list.map { e ->
@@ -741,7 +815,7 @@ class MessBillingService(
             approvedDailyRate = rate(req.approvedDailyRate, "Daily rate"), approvedSalaryRate = rate(req.approvedSalaryRate, "Salary rate"),
             commonReductionDates = dates.toSet(),
             messHalts = halts,
-            extraExpenses = extras,
+            extraExpenses = extras, additionalCharges = perStudentCharges,
             // Only token types with a figure are kept; an empty entry is the same as not entered.
             tokenCharges = tokens.filter { it.purchase != null || it.approvedRate != null }.sortedBy { it.name }
         )
@@ -755,6 +829,7 @@ class MessBillingService(
             "approvedDailyRate" to { it.approvedDailyRate }, "approvedSalaryRate" to { it.approvedSalaryRate },
             "commonReductionDates" to { c -> c.commonReductionDates.sorted().map { it.toString() } },
             "messHalts" to { c -> c.messHalts.map { h -> "${h.from} to ${h.to}, ${h.describe()}: ${h.reason}" } },
+            "additionalCharges" to { c -> c.additionalCharges.map { "${it.label} (${HaltTarget(dept = it.dept, year = it.year).describe()}): ${it.amount.toPlainString()}" } },
             "extraExpenses" to { c -> c.extraExpenses.map { "${it.label}: ${it.amount.toPlainString()}" } }
         )
         fun same(b: Any?, a: Any?) = if (b is BigDecimal && a is BigDecimal) b.compareTo(a) == 0 else b == a

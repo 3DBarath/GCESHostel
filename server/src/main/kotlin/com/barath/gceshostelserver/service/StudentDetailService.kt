@@ -117,7 +117,8 @@ class StudentDetailService(
         newDept: String? = null,
         newGender: String? = null,
         newRegisterNumber: String? = null,
-        newEmail: String? = null
+        newEmail: String? = null,
+        scheme75: Boolean? = null
     ): String {
         val head = userRepository.getOrThrow(headId, "User")
         val role = head.role ?: "NONE"
@@ -131,6 +132,7 @@ class StudentDetailService(
         }
         newDept?.let { student.dept = it }
         newGender?.let { student.gender = it }
+        scheme75?.let { student.scheme75 = it }
         newRegisterNumber?.let { regNo ->
             val regNoLong = StudentManagementService.admissionNumber(regNo)
             if (student.displayNumber == regNo.trim()) return@let

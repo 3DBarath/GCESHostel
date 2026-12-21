@@ -51,6 +51,18 @@ class MessBillingController(private val service: MessBillingService) {
         @PathVariable studentId: String, @RequestBody request: BillAdjustmentRequest
     ): ResponseEntity<ApiResponse<BillMonthView>> = ok(service.saveAdjustment(actor, year, month, studentId, request), "Saved")
 
+    @GetMapping("/{year}/{month}/balances.xlsx")
+    fun balanceTemplate(@CurrentUserId actor: String, @PathVariable year: Int, @PathVariable month: Int) =
+        file(service.balanceTemplate(actor, year, month),
+            MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+            "previous-dues-$year-$month.xlsx")
+
+    @PostMapping("/{year}/{month}/balances")
+    fun uploadBalances(
+        @CurrentUserId actor: String, @PathVariable year: Int, @PathVariable month: Int,
+        @RequestParam version: Long, @RequestParam file: org.springframework.web.multipart.MultipartFile
+    ): ResponseEntity<ApiResponse<BillMonthView>> = ok(service.uploadBalances(actor, year, month, version, file), "Balances imported")
+
     @PostMapping("/{year}/{month}/finalize")
     fun finalizeMonth(
         @CurrentUserId actor: String, @PathVariable year: Int, @PathVariable month: Int,

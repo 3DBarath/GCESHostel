@@ -33,7 +33,8 @@ data class BillConfigRequest(
     /** Mess halts for chosen groups of students. Null keeps nothing: the whole list is replaced on every save. */
     val messHalts: List<MessHaltRequest>? = null,
     /** Expense items added for this month only. Null keeps the saved list; a list replaces it. */
-    val extraExpenses: List<ExtraExpenseRequest>? = null
+    val extraExpenses: List<ExtraExpenseRequest>? = null,
+    val additionalCharges: List<AdditionalCharge>? = null
 )
 
 data class ExtraExpenseRequest(val label: String? = null, val amount: BigDecimal? = null)
@@ -92,7 +93,8 @@ data class ConfigView(
     val commonReductionDates: List<LocalDate>,
     val tokenCharges: List<TokenChargeView>,
     val messHalts: List<MessHaltView> = emptyList(),
-    val extraExpenses: List<ExtraExpense> = emptyList()
+    val extraExpenses: List<ExtraExpense> = emptyList(),
+    val additionalCharges: List<AdditionalCharge> = emptyList()
 )
 
 data class MessHaltView(
@@ -169,7 +171,8 @@ data class LineView(
     /** Tokens dated outside the stays, not billed. */
     val unbilledTokens: Int = 0,
     /** The month's mess halts that apply to this student, as positions in [ConfigView.messHalts]. */
-    val haltsApplied: List<Int> = emptyList()
+    val haltsApplied: List<Int> = emptyList(),
+    val additionalAmount: BigDecimal = BigDecimal.ZERO
 )
 
 /** A student whose bill would differ if a finalized month were calculated again today. */
@@ -208,7 +211,16 @@ data class BillMonthView(
     /** Finalized months only: students whose figures differ in today's records. */
     val changesSinceFinalization: List<LineChangeView> = emptyList(),
     /** Finalized months only: what would block finalizing again with today's records. */
-    val liveBlocking: List<IssueView> = emptyList()
+    val liveBlocking: List<IssueView> = emptyList(),
+    val balancesUploaded: Boolean = false,
+    val balanceUpload: BalanceUploadSummary? = null
+)
+
+data class SkippedBalance(val row: Int, val number: String, val reason: String)
+data class BalanceUploadSummary(
+    val updated: Int,
+    val skipped: List<SkippedBalance>,
+    val missing: List<String>
 )
 
 data class AuditEntry(

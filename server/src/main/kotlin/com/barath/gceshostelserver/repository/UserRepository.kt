@@ -50,7 +50,7 @@ interface UserRepository : JpaRepository<UserEntity, String> {
         s.isEnabled, s.attendance,
         COALESCE(ds.isVerified, false),
         COALESCE(s.studentNumber, CAST(s.rollNumber AS string)),
-        s.email
+        s.email, s.scheme75
     )
     FROM StudentEntity s
     LEFT JOIN s.studentDailyStatus ds

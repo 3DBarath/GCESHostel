@@ -124,6 +124,9 @@ open class StudentEntity(
     var permanentTokens: MutableSet<String> = mutableSetOf()
 ) : UserEntity(id, name) {
 
+    @Column(name = "scheme_75", nullable = false)
+    var scheme75: Boolean = false
+
     init {
         this.password = password
         this.role = admin_level

@@ -60,6 +60,15 @@ data class StayPeriod(
  * Who a mess halt applies to. A null field matches everyone, so an empty target
  * is every student; {dept = "ECE", year = 3} is third-year ECE only.
  */
+data class AdditionalCharge(
+    val label: String,
+    val amount: BigDecimal,
+    val dept: String? = null,
+    val year: Int? = null
+) {
+    fun appliesTo(student: BillStudent) = HaltTarget(dept = dept, year = year).matches(student)
+}
+
 data class HaltTarget(val hostel: String? = null, val dept: String? = null, val year: Int? = null) {
     fun matches(student: BillStudent): Boolean =
         (hostel == null || Hostel.ofGender(student.gender)?.name == hostel) &&
@@ -170,7 +179,8 @@ data class BillConfig(
     /** Mess halts for chosen groups of students (direct reductions). */
     val messHalts: List<MessHalt> = emptyList(),
     /** Expense items the office added for this month only, beyond the standard ones (for example "Pasta"). */
-    val extraExpenses: List<ExtraExpense> = emptyList()
+    val extraExpenses: List<ExtraExpense> = emptyList(),
+    val additionalCharges: List<AdditionalCharge> = emptyList()
 ) {
     fun charge(name: String): TokenCharge? = tokenCharges.firstOrNull { it.name == name }
 }
@@ -237,7 +247,8 @@ data class BillLine(
     /** Tokens dated outside the student's stays: not billed. */
     val unbilledTokens: Int,
     /** The month's mess halts that apply to this student, as positions in [BillConfig.messHalts]. */
-    val haltsApplied: List<Int> = emptyList()
+    val haltsApplied: List<Int> = emptyList(),
+    val additionalAmount: BigDecimal = BigDecimal.ZERO
 )
 
 data class RateFigure(
@@ -566,13 +577,14 @@ object MessBillCalculator {
             }
             val salaryApplies = d.mess > 0
             val salaryAmount = if (salaryApplies) money(salary.approved) else ZERO
-            val current = lineTokens.fold(messAmount + salaryAmount) { sum, t -> sum + t.amount }
+            val additional = money(cfg.additionalCharges.filter { it.appliesTo(d.student) }.sumOf { it.amount })
+            val current = lineTokens.fold(messAmount + salaryAmount + additional) { sum, t -> sum + t.amount }
             val previous = d.adj.previousDues.setScale(2, RoundingMode.HALF_UP)
             BillLine(
                 student = d.student, hostel = d.hostel, monthDays = monthDays,
                 admissionDays = d.admission, commonDays = d.common, reductionDays = d.individual, messDays = d.mess,
                 messAmount = messAmount, tokens = lineTokens,
-                salaryAmount = salaryAmount, currentAmount = current, previousDues = previous,
+                salaryAmount = salaryAmount, additionalAmount = additional, currentAmount = current, previousDues = previous,
                 totalAmount = current + previous, adjustment = d.adj, reductionsUsed = d.uses,
                 salaryApplies = salaryApplies, joinedOn = d.joinedOn, vacatedOn = d.vacatedOn, unbilledTokens = d.unbilledTokens,
                 haltsApplied = d.haltsApplied

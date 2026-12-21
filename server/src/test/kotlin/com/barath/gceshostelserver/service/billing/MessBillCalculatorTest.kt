@@ -61,6 +61,30 @@ class MessBillCalculatorTest {
     private fun BillResult.token(name: String) = tokens.single { it.name == name }
 
     @Test
+    fun `fixed charges match department and year without changing meal rates`() {
+        val students = listOf(student("1"), student("2","FEMALE").copy(year = 2),
+            student("3").copy(dept = "ECE"), student("4","FEMALE").copy(dept = "ECE", year = 2))
+        val original = input(students = students, adjustments = mapOf("1" to BillAdjustment(bd("50.00"))))
+        val base = MessBillCalculator.calculate(original)
+        val cfg = config().copy(additionalCharges = listOf(
+            AdditionalCharge("Pongal", bd("100")), AdditionalCharge("Lab", bd("20"), dept = "CSE"),
+            AdditionalCharge("Maintenance", bd("10"), year = 1),
+            AdditionalCharge("Event", bd("5.50"), dept = "cse", year = 1)
+        ))
+        val result = MessBillCalculator.calculate(input(cfg, students, adjustments = original.adjustments))
+        assertEquals(base.daily, result.daily)
+        assertEquals(base.salary, result.salary)
+        val amounts = mapOf("1" to "135.50", "2" to "120.00", "3" to "110.00", "4" to "100.00")
+        result.lines.forEach { line ->
+            val before = base.lines.single { it.student.studentId == line.student.studentId }
+            val charge = bd(amounts.getValue(line.student.studentId))
+            assertEquals(charge, line.additionalAmount)
+            assertEquals(before.currentAmount + charge, line.currentAmount)
+            assertEquals(before.totalAmount + charge, line.totalAmount)
+        }
+    }
+
+    @Test
     fun `reference row - 28 mess days, 2 eggs, 2 chicken and salary make 2096`() {
         val result = MessBillCalculator.calculate(input())
         val line = result.lines.single()

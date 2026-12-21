@@ -98,6 +98,10 @@ object MessBillReportColumns {
             col("salary", "Mess Workers Salary Rs.${rupees(report.salaryRate)}/-", 22f, true, ColumnKind.NUMBER,
                 { if (it.salaryApplies) rupees(it.salaryAmount) else "" }, { if (it.salaryApplies) it.salaryAmount else null },
                 summed = true, partOfCurrent = true),
+        ) + (if (report.lines.any { it.additionalAmount.signum() > 0 }) listOf(
+            col("additional", "Additional Charges", 24f, true, ColumnKind.NUMBER,
+                { rupees(it.additionalAmount) }, { it.additionalAmount }, summed = true, partOfCurrent = true)
+        ) else emptyList()) + listOf(
             col("current", "Mess Bill for $mon $year", 30f, true, ColumnKind.NUMBER, { rupees(it.currentAmount) }, { it.currentAmount }, summed = true),
             col("previous", "Previous Dues", 28f, true, ColumnKind.NUMBER, { rupees(it.previousDues) }, { it.previousDues }, summed = true),
             col("total", "Total Amt. Rs.", 34f, false, ColumnKind.NUMBER, { rupees(it.totalAmount) }, { it.totalAmount }, summed = true)

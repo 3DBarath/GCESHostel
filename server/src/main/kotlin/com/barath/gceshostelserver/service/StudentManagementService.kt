@@ -445,7 +445,8 @@ class StudentManagementService(
                 attendance = student.attendance,
                 isVerified = student.studentDailyStatus?.isVerified ?: false,
                 registerNumber = student.displayNumber,
-                email = student.email
+                email = student.email,
+                scheme75 = student.scheme75
             )
         }
 
