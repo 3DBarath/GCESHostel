@@ -2117,7 +2117,7 @@ private fun TodayReviews(
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(name, style = MaterialTheme.typography.titleLarge, color = colors.headingInk)
-                            dishes[key]?.let { Text(it, color = colors.subtitleInk, style = MaterialTheme.typography.bodyLarge) }
+                            dishes[key]?.let { Text(parseMenuText(it), color = colors.subtitleInk, style = MaterialTheme.typography.bodyLarge) }
                         }
                         MealIllustration(key, 76.dp)
                     }
