@@ -2,13 +2,19 @@ package com.barath.gceshostel.ui.screen.contact
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.barath.gceshostel.data.local.SessionManager
 import com.barath.gceshostel.data.repository.StudentContactRepository
 import com.barath.gceshostel.ui.viewmodel.OnboardingViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -21,11 +27,23 @@ data class PhoneGateUiState(
 
 @HiltViewModel
 class PhoneGateViewModel @Inject constructor(
-    private val repository: StudentContactRepository
+    private val repository: StudentContactRepository,
+    sessionManager: SessionManager
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(PhoneGateUiState())
     val state: StateFlow<PhoneGateUiState> = _state.asStateFlow()
+    private var saveJob: Job? = null
+
+    init {
+        // This gate shares the activity's ViewModelStore across sign-ins.
+        viewModelScope.launch {
+            sessionManager.getUser().map { it?.id }.distinctUntilChanged().drop(1).collect {
+                saveJob?.cancel()
+                _state.value = PhoneGateUiState()
+            }
+        }
+    }
 
     fun onInput(value: String) {
         val cleaned = value.filter { it.isDigit() || it == '+' || it == ' ' }.take(16)
@@ -42,9 +60,10 @@ class PhoneGateViewModel @Inject constructor(
             return
         }
         _state.update { it.copy(saving = true, saveError = null) }
-        viewModelScope.launch {
-            repository.save(phone)
-                .onSuccess { _state.update { it.copy(saving = false) } }
+        saveJob = viewModelScope.launch {
+            val result = repository.save(phone)
+            if (!isActive) return@launch
+            result.onSuccess { _state.value = PhoneGateUiState() }
                 .onFailure { e -> _state.update { it.copy(saving = false, saveError = e.message ?: "Could not save your mobile number.") } }
         }
     }
