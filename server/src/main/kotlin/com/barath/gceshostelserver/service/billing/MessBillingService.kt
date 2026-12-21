@@ -103,6 +103,9 @@ class MessBillingService(
     @Transactional(readOnly = true)
     fun reportData(actorId: String, year: Int, month: Int, hostel: Hostel): BillReport {
         val view = getMonth(actorId, year, month)
+        if (view.status == "DRAFT" && !view.balancesUploaded) {
+            throw ValidationException("Upload previous dues for both hostels before generating a draft report.")
+        }
         if (view.status != "FINALIZED" && view.issues.any { it.severity == Severity.BLOCKING && it.code in REPORT_BLOCKERS }) {
             throw ValidationException("Enter all amounts and approved rates before generating a report.")
         }
