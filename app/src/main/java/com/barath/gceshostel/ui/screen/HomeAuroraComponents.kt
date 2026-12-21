@@ -48,6 +48,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.barath.common.data.Student
 import com.barath.common.data.User
@@ -210,32 +211,51 @@ internal fun ScenicMealHeader(
             Column(
                 Modifier.fillMaxWidth().clickable(onClick = onRateClick)
                     .testTag("home_review_${meal.title.lowercase()}")
-                    .padding(horizontal = 18.dp, vertical = 10.dp)
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(meal.timeWindow, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = tokens.subtitleInk)
-                    if (meal.rating > 0f && !isLoading) {
-                        Text("★ %.1f".format(meal.rating), color = tokens.headingInk, fontWeight = FontWeight.Bold)
-                    }
-                }
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
+                    Modifier.fillMaxWidth().height(148.dp).padding(horizontal = 18.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.Top,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     val dishes = todayDishes[meal.key]?.takeIf { it.isNotBlank() }
-                    Text(
-                        parseMenuText(dishes ?: "Menu unavailable"),
-                        modifier = Modifier.weight(1f).padding(vertical = 8.dp),
-                        style = MaterialTheme.typography.titleLarge,
-                        color = tokens.headingInk
-                    )
-                    if (dishes != null && androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.15f) {
-                        MealIllustration(meal.key, 76.dp)
+                    Column(
+                        Modifier.weight(1f).padding(vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            parseMenuText(dishes ?: "Menu unavailable"),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = tokens.headingInk,
+                            maxLines = 4,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (meal.rating > 0f && !isLoading) {
+                            Text(
+                                "★ %.1f".format(meal.rating),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = tokens.headingInk,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                    Column(
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            meal.timeWindow,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = tokens.subtitleInk,
+                            modifier = Modifier.padding(top = 8.dp)
+                        )
+                        if (dishes != null && androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.15f) {
+                            MealIllustration(meal.key, 76.dp)
+                        }
                     }
                 }
             }
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 12.dp).defaultMinSize(minHeight = 48.dp),
+                Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(Modifier.weight(1f)) {
