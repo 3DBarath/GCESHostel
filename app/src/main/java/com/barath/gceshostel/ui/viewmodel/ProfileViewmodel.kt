@@ -89,20 +89,25 @@ class ProfileViewmodel @Inject constructor(
         themeManager.generateThemeFromColor(baseColor, isDark)
     }
 
+    /** Outpass, signed in as this student. Null when no ticket could be made (offline, or signed out). */
+    suspend fun outpassPortalUrl(): String? = signedInPortalUrl("outpass-sso")
+
+    private suspend fun signedInPortalUrl(path: String): String? {
+        val ticket = safeApiCall {
+            val response = apiService.createSsoTicket()
+            if (response.success && !response.data.isNullOrBlank()) {
+                response.data!!
+            } else {
+                throw Exception(response.message ?: "Failed to create SSO ticket")
+            }
+        }.getOrNull() ?: return null
+        val baseUrl = serverRegistry.getActiveUrl().trimEnd('/')
+        return "$baseUrl/api/auth/$path?ticket=${Uri.encode(ticket)}"
+    }
+
     suspend fun resolveMessReductionPortalUrl(user: User?): String {
         if (user != null) {
-            val ticket = safeApiCall {
-                val response = apiService.createSsoTicket()
-                if (response.success && !response.data.isNullOrBlank()) {
-                    response.data!!
-                } else {
-                    throw Exception(response.message ?: "Failed to create SSO ticket")
-                }
-            }.getOrNull()
-            if (!ticket.isNullOrBlank()) {
-                val baseUrl = serverRegistry.getActiveUrl().trimEnd('/')
-                return "$baseUrl/api/auth/messreduction-sso?ticket=${Uri.encode(ticket)}"
-            }
+            signedInPortalUrl("messreduction-sso")?.let { return it }
             return if (user is Staff) {
                 "https://messreduction.gces.net.in/staff-login"
             } else {

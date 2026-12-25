@@ -93,6 +93,10 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
     data object MessReduction : Screen("mess_reduction_web?url={url}", "Mess Reduction") {
         fun createRoute(url: String): String = "mess_reduction_web?url=${android.net.Uri.encode(url)}"
     }
+    /** The Outpass website, opened with a sign-on link. */
+    data object Outpass : Screen("outpass_web?url={url}", "Outpass") {
+        fun createRoute(url: String): String = "outpass_web?url=${android.net.Uri.encode(url)}"
+    }
     /** Students: Mess Reduction in the app. The route is also the notification deep link "mess_reduction". */
     data object MessReductionStudent : Screen("mess_reduction", "Mess Reduction")
     data object PersonalSite : Screen("personal_site", "Developer's Page")
@@ -160,6 +164,7 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector?
                 ClearancePortal,
                 MessReduction,
                 MessReductionStudent,
+                Outpass,
                 PersonalSite,
                 DeveloperConsole,
                 VersionControl,
@@ -320,6 +325,9 @@ fun NavGraph(
                 onNavigateToMessReductionStudent = {
                     navController.navigate(Screen.MessReductionStudent.route) { launchSingleTop = true }
                 },
+                onNavigateToOutpass = { url ->
+                    navController.navigate(Screen.Outpass.createRoute(url)) { launchSingleTop = true }
+                },
                 onNavigateToRoom = { navController.navigate(Screen.Room.route) { launchSingleTop = true } },
                 onNavigateToNotifications = { navController.navigate(Screen.Notifications.route) { launchSingleTop = true } },
                 onNavigateToDeveloperConsole = {
@@ -368,6 +376,28 @@ fun NavGraph(
                 allowedHost = "gces.net.in",
                 onNavigateBack = { navController.popBackStack() },
                 showTopBar = false
+            )
+        }
+
+        composable(
+            route = Screen.Outpass.route,
+            arguments = listOf(
+                navArgument("url") {
+                    type = NavType.StringType
+                    defaultValue = "https://outpass.gces.net.in/"
+                }
+            )
+        ) { backStackEntry ->
+            val url = backStackEntry.arguments?.getString("url")
+                ?.takeIf { it.isNotBlank() }
+                ?: "https://outpass.gces.net.in/"
+            ClearancePortalScreen(
+                url = url,
+                title = "Outpass",
+                allowedHost = "gces.net.in",
+                onNavigateBack = { navController.popBackStack() },
+                showTopBar = false,
+                padSystemBars = true
             )
         }
 

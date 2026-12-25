@@ -71,6 +71,7 @@ fun ProfileRoute(
     onNavigateToClearancePortal: () -> Unit = {},
     onNavigateToMessReduction: (String) -> Unit = {},
     onNavigateToMessReductionStudent: () -> Unit = {},
+    onNavigateToOutpass: (String) -> Unit = {},
     onNavigateToRoom: () -> Unit = {},
     onNavigateToNotifications: () -> Unit = {},
     onNavigateToDeveloperConsole: () -> Unit = {},
@@ -108,6 +109,7 @@ fun ProfileRoute(
         }
     } else if (userUiState.user != null) {
         val coroutineScope = rememberCoroutineScope()
+        var openingOutpass by remember { mutableStateOf(false) }
         ProfileScreen(
             user = userUiState.user!!,
             currentTheme = themeOverride,
@@ -129,6 +131,17 @@ fun ProfileRoute(
                 } else {
                     coroutineScope.launch {
                         onNavigateToMessReduction(viewModel.resolveMessReductionPortalUrl(userUiState.user))
+                    }
+                }
+            },
+            onNavigateToOutpass = {
+                if (!openingOutpass) {
+                    openingOutpass = true
+                    coroutineScope.launch {
+                        val url = viewModel.outpassPortalUrl()
+                        openingOutpass = false
+                        if (url != null) onNavigateToOutpass(url)
+                        else onShowToast("Could not open Outpass. Check your internet and try again.")
                     }
                 }
             },
@@ -220,6 +233,7 @@ fun ProfileScreen(
     onShowToast: (String) -> Unit,
     onNavigateToClearancePortal: () -> Unit = {},
     onNavigateToMessReduction: () -> Unit = {},
+    onNavigateToOutpass: () -> Unit = {},
     onNavigateToRoom: () -> Unit = {},
     onNavigateToNotifications: () -> Unit = {},
     onNavigateToDeveloperConsole: () -> Unit = {},
@@ -421,6 +435,7 @@ fun ProfileScreen(
                         auditLogs = auditLogs,
                         onNavigateToClearancePortal = onNavigateToClearancePortal,
                         onNavigateToMessReduction = onNavigateToMessReduction,
+                        onNavigateToOutpass = onNavigateToOutpass,
                         onNavigateToRoom = onNavigateToRoom,
                         onNavigateToNotifications = onNavigateToNotifications,
                         onShowAuditLogs = { showAuditLogsSheet = true }
@@ -458,6 +473,7 @@ fun ProfileScreen(
                     auditLogs = auditLogs,
                     onNavigateToClearancePortal = onNavigateToClearancePortal,
                     onNavigateToMessReduction = onNavigateToMessReduction,
+                    onNavigateToOutpass = onNavigateToOutpass,
                     onNavigateToRoom = onNavigateToRoom,
                     onNavigateToNotifications = onNavigateToNotifications,
                     onShowAuditLogs = { showAuditLogsSheet = true }
@@ -733,6 +749,7 @@ fun ProfileDetailsSection(
     auditLogs: List<AdminLogEntryDTO>,
     onNavigateToClearancePortal: () -> Unit,
     onNavigateToMessReduction: () -> Unit = {},
+    onNavigateToOutpass: () -> Unit = {},
     onNavigateToRoom: () -> Unit = {},
     onNavigateToNotifications: () -> Unit = {},
     onShowAuditLogs: () -> Unit
@@ -774,6 +791,20 @@ fun ProfileDetailsSection(
                     onClick = onNavigateToMessReduction,
                     modifier = Modifier.testTag("profile_mess_reduction_row")
                 )
+
+                // Outpass is used by the girls' hostel; the Outpass server checks this again.
+                if (user is Student && user.gender == Gender.FEMALE) {
+                    HorizontalDivider(color = tokens.dividerHairline, thickness = 1.dp, modifier = Modifier.padding(horizontal = 16.dp))
+                    HostelActionRow(
+                        icon = Icons.Default.ConfirmationNumber,
+                        title = "Outpass",
+                        tokens = tokens,
+                        iconContainerColor = tokens.brandContainerActive,
+                        iconTint = tokens.onBrandContainerActive,
+                        onClick = onNavigateToOutpass,
+                        modifier = Modifier.testTag("profile_outpass_row")
+                    )
+                }
 
                 if (user is Student) {
                     HorizontalDivider(color = tokens.dividerHairline, thickness = 1.dp, modifier = Modifier.padding(horizontal = 16.dp))

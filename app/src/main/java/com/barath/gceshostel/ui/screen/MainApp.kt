@@ -128,7 +128,12 @@ fun MainApp(
             if (dest == MainViewModel.STAFF_OPEN_MESS_REDUCTION || dest == MainViewModel.STAFF_OPEN_OUTPASS) {
                 consumedDeepLink = dest
                 val url = viewmodel.staffPortalUrl(dest)
-                navController.navigate(if (url != null) Screen.MessReduction.createRoute(url) else Screen.Notifications.route) {
+                val target = when {
+                    url == null -> Screen.Notifications.route
+                    dest == MainViewModel.STAFF_OPEN_OUTPASS -> Screen.Outpass.createRoute(url)
+                    else -> Screen.MessReduction.createRoute(url)
+                }
+                navController.navigate(target) {
                     launchSingleTop = true
                 }
                 return@LaunchedEffect

@@ -8,16 +8,20 @@ import android.webkit.*
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.barath.gceshostel.ui.components.HostelSubScreenScaffold
 import com.barath.gceshostel.ui.theme.LocalHostelTokens
 
@@ -28,7 +32,13 @@ fun ClearancePortalScreen(
     title: String,
     allowedHost: String,
     onNavigateBack: () -> Unit,
-    showTopBar: Boolean = true
+    showTopBar: Boolean = true,
+    /**
+     * Keeps the page clear of the status bar, navigation bar and keyboard here, and tells the
+     * page there are none. A WebView does not pass the safe area to every page it loads, so a
+     * page that relies on it can end up under the clock.
+     */
+    padSystemBars: Boolean = false
 ) {
     val tokens = LocalHostelTokens.current
     var isLoading by remember { mutableStateOf(false) }
@@ -60,6 +70,7 @@ fun ClearancePortalScreen(
                 url = url,
                 allowedHost = allowedHost,
                 modifier = Modifier.fillMaxSize(),
+                consumeInsets = padSystemBars,
                 onLoadingStateChange = { isLoading = it },
                 onWebViewCreated = { webView = it },
                 onShowFileChooser = { callback, params ->
@@ -102,7 +113,7 @@ fun ClearancePortalScreen(
             content(Modifier.padding(innerPadding))
         }
     } else {
-        content(Modifier)
+        content(if (padSystemBars) Modifier.background(tokens.canvasBg).safeDrawingPadding() else Modifier)
     }
 }
 
@@ -112,6 +123,7 @@ fun ClearanceWebContainer(
     url: String,
     allowedHost: String,
     modifier: Modifier = Modifier,
+    consumeInsets: Boolean = false,
     onLoadingStateChange: (Boolean) -> Unit,
     onWebViewCreated: (WebView) -> Unit,
     onShowFileChooser: (ValueCallback<Array<Uri>>, WebChromeClient.FileChooserParams) -> Boolean
@@ -137,6 +149,9 @@ fun ClearanceWebContainer(
         factory = { context ->
             WebView(context).apply {
                 createdWebView = this
+                if (consumeInsets) {
+                    ViewCompat.setOnApplyWindowInsetsListener(this) { _, _ -> WindowInsetsCompat.CONSUMED }
+                }
                 val cookieManager = CookieManager.getInstance()
                 cookieManager.setAcceptCookie(true)
                 cookieManager.setAcceptThirdPartyCookies(this, true)
